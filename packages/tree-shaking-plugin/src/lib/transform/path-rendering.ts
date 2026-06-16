@@ -81,8 +81,12 @@ export function applyConfiguredImportExtension(
 ) {
   if (!importExtension) return importPath;
   if (!isPathLikeSpecifier(importPath)) return importPath;
-  if (importPath.endsWith(importExtension)) return importPath;
-  return `${stripSourceExtension(stripQueryAndHash(importPath))}${importExtension}`;
+  const suffixIndex = importPath.search(/[?#]/);
+  const basePath =
+    suffixIndex >= 0 ? importPath.slice(0, suffixIndex) : importPath;
+  const suffix = suffixIndex >= 0 ? importPath.slice(suffixIndex) : '';
+  if (basePath.endsWith(importExtension)) return importPath;
+  return `${stripSourceExtension(basePath)}${importExtension}${suffix}`;
 }
 
 export function stripSourceExtension(importPath: string) {

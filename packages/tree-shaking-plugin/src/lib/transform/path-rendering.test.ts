@@ -136,6 +136,12 @@ describe('path rendering helpers', () => {
     expect(applyConfiguredImportExtension('./api/context.js', '.js')).toBe(
       './api/context.js'
     );
+    expect(applyConfiguredImportExtension('./api/context.js?raw', '.js')).toBe(
+      './api/context.js?raw'
+    );
+    expect(
+      applyConfiguredImportExtension('./api/context.ts?raw#x', '.js')
+    ).toBe('./api/context.js?raw#x');
     expect(applyConfiguredImportExtension('@api/my-api', '.js')).toBe(
       '@api/my-api'
     );
