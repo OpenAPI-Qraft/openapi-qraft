@@ -129,6 +129,9 @@ createAPIClient().pets.getPets.useQuery();
           './api',
           './api',
           './services',
+          'Service',
+          '',
+          '',
           '',
         ]),
         moduleAccessTrace: expect.not.arrayContaining([
@@ -195,6 +198,9 @@ createAPIClient().pets.getPets.useQuery();
           './api',
           './api',
           './services',
+          'Service',
+          '',
+          '',
           '',
         ]),
         moduleAccessTrace: expect.arrayContaining([
@@ -267,6 +273,9 @@ createAPIClient().pets.getPets.useQuery();
           './api',
           './api',
           './services',
+          'Service',
+          '',
+          '',
           '',
         ]),
         moduleAccessTrace: expect.arrayContaining([
