@@ -26,12 +26,17 @@ export function composeImportPath(importerId: string, targetFile: string) {
 export function resolvePrecreatedOptionsImportPath(
   importerId: string,
   configuredModule: string,
-  resolvedFile: string | null
+  resolvedFile: string | null,
+  importExtension = ''
 ) {
   if (!isPathLikeSpecifier(configuredModule)) return configuredModule;
-  if (!resolvedFile) return configuredModule;
+  if (!resolvedFile) {
+    return applyConfiguredImportExtension(configuredModule, importExtension);
+  }
   const emittedPath = composeResolvedSourceImportPath(importerId, resolvedFile);
-  return emittedPath === configuredModule ? configuredModule : emittedPath;
+  const importPath =
+    emittedPath === configuredModule ? configuredModule : emittedPath;
+  return applyConfiguredImportExtension(importPath, importExtension);
 }
 
 export function normalizeResolvedId(resolvedId: string) {
@@ -55,15 +60,29 @@ export function composeResolvedSourceImportPath(
 export function composeServiceOperationImportPath(
   moduleSpecifierBase: string,
   servicesDir: string,
-  serviceImportPath: string
+  serviceImportPath: string,
+  importExtension = ''
 ) {
-  return joinImportPathSegments(
-    moduleSpecifierBase,
-    normalizeImportSubpathSegment(servicesDir),
-    normalizeImportSubpathSegment(
-      stripIndexSourceExtension(stripSourceExtension(serviceImportPath))
-    )
+  return applyConfiguredImportExtension(
+    joinImportPathSegments(
+      moduleSpecifierBase,
+      normalizeImportSubpathSegment(servicesDir),
+      normalizeImportSubpathSegment(
+        stripIndexSourceExtension(stripSourceExtension(serviceImportPath))
+      )
+    ),
+    importExtension
   );
+}
+
+export function applyConfiguredImportExtension(
+  importPath: string,
+  importExtension: string
+) {
+  if (!importExtension) return importPath;
+  if (!isPathLikeSpecifier(importPath)) return importPath;
+  if (importPath.endsWith(importExtension)) return importPath;
+  return `${stripSourceExtension(stripQueryAndHash(importPath))}${importExtension}`;
 }
 
 export function stripSourceExtension(importPath: string) {

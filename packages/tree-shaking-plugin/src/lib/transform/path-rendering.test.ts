@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applyConfiguredImportExtension,
   composeImportPath,
   composeResolvedSourceImportPath,
   composeServiceOperationImportPath,
@@ -105,5 +106,73 @@ describe('path rendering helpers', () => {
         './PetsService/index.ts'
       )
     ).toBe('@api/my-api/services/PetsService');
+
+    expect(
+      composeServiceOperationImportPath(
+        './api',
+        './services',
+        './Pets.ts',
+        '.js'
+      )
+    ).toBe('./api/services/Pets.js');
+
+    expect(
+      composeServiceOperationImportPath(
+        './api',
+        './services',
+        './Pets.js',
+        '.js'
+      )
+    ).toBe('./api/services/Pets.js');
+  });
+
+  it('applies configured extensions only to path-like import specifiers', () => {
+    expect(applyConfiguredImportExtension('./api/context', '.js')).toBe(
+      './api/context.js'
+    );
+    expect(applyConfiguredImportExtension('./api/context.ts', '.js')).toBe(
+      './api/context.js'
+    );
+    expect(applyConfiguredImportExtension('./api/context.js', '.js')).toBe(
+      './api/context.js'
+    );
+    expect(applyConfiguredImportExtension('@api/my-api', '.js')).toBe(
+      '@api/my-api'
+    );
+    expect(applyConfiguredImportExtension('@scope/client/options', '.js')).toBe(
+      '@scope/client/options'
+    );
+    expect(applyConfiguredImportExtension('./api/context', '')).toBe(
+      './api/context'
+    );
+  });
+
+  it('applies configured extensions to path-like precreated options imports', () => {
+    expect(
+      resolvePrecreatedOptionsImportPath(
+        '/repo/src/App.tsx',
+        './client-options',
+        '/repo/src/client-options.ts',
+        '.js'
+      )
+    ).toBe('./client-options.js');
+
+    expect(
+      resolvePrecreatedOptionsImportPath(
+        '/repo/src/App.tsx',
+        './client-options.js',
+        '/repo/src/client-options.ts',
+        '.js'
+      )
+    ).toBe('./client-options.js');
+
+    expect(
+      resolvePrecreatedOptionsImportPath(
+        '/repo/src/App.tsx',
+        '@scope/client/options',
+        '/repo/node_modules/@scope/client/options.js',
+        '.js'
+      )
+    ).toBe('@scope/client/options');
   });
 });
