@@ -27,7 +27,10 @@ describe('normalizeEntrypoints', () => {
           '@api/my-api',
           '@api/my-api',
           './services',
+          'Service',
+          '',
           '@api/my-api',
+          '',
         ]),
         factory: {
           exportName: 'createReactAPIClient',
@@ -36,10 +39,13 @@ describe('normalizeEntrypoints', () => {
         services: {
           moduleSpecifierBase: '@api/my-api',
           directory: './services',
+          fileNamePostfix: 'Service',
+          importExtension: '',
         },
         reactContext: {
           exportName: 'APIClientContext',
           moduleSpecifier: '@api/my-api',
+          importExtension: '',
         },
       },
     ]);
@@ -69,6 +75,9 @@ describe('normalizeEntrypoints', () => {
         '@api/my-api',
         '@api/my-public-root',
         './services',
+        'Service',
+        '',
+        '',
         '',
       ]),
       services: {
@@ -102,6 +111,9 @@ describe('normalizeEntrypoints', () => {
         '@api/my-api',
         '@api/my-api',
         './generated-services',
+        'Service',
+        '',
+        '',
         '',
       ]),
       services: {
@@ -143,8 +155,11 @@ describe('normalizeEntrypoints', () => {
           '@api/my-api',
           'createNodeAPIClientOptions',
           './client-options',
+          '',
           '@api/my-api',
           './services',
+          'Service',
+          '',
         ]),
         client: {
           exportName: 'nodeAPIClient',
@@ -157,13 +172,118 @@ describe('normalizeEntrypoints', () => {
         optionsFactory: {
           exportName: 'createNodeAPIClientOptions',
           moduleSpecifier: './client-options',
+          importExtension: '',
         },
         services: {
           moduleSpecifierBase: '@api/my-api',
           directory: './services',
+          fileNamePostfix: 'Service',
+          importExtension: '',
         },
       },
     ]);
+  });
+
+  it('preserves explicit service, context, and options import layout fields', () => {
+    const [generatedFactory, precreatedClient] = normalizeEntrypoints({
+      entrypoints: [
+        {
+          kind: 'clientFactory',
+          factory: {
+            exportName: 'createReactAPIClient',
+            moduleSpecifier: '@api/my-api',
+          },
+          services: {
+            moduleSpecifierBase: '@api/my-public-root',
+            directory: './generated-services',
+            fileNamePostfix: '',
+            importExtension: '.js',
+          },
+          reactContext: {
+            exportName: 'APIClientContext',
+            moduleSpecifier: './api/APIClientContext',
+            importExtension: '.js',
+          },
+        },
+        {
+          kind: 'precreatedClient',
+          client: {
+            exportName: 'nodeAPIClient',
+            moduleSpecifier: './client',
+          },
+          factory: {
+            exportName: 'createNodeAPIClient',
+            moduleSpecifier: '@api/my-api',
+          },
+          optionsFactory: {
+            exportName: 'createNodeAPIClientOptions',
+            moduleSpecifier: './client-options',
+            importExtension: '.js',
+          },
+          services: {
+            moduleSpecifierBase: '@api/my-public-root',
+            directory: './generated-services',
+            fileNamePostfix: '',
+            importExtension: '.js',
+          },
+        },
+      ],
+    });
+
+    expect(generatedFactory).toMatchObject({
+      kind: 'generatedFactory',
+      key: JSON.stringify([
+        'generatedFactory',
+        'createReactAPIClient',
+        '@api/my-api',
+        '@api/my-public-root',
+        './generated-services',
+        '',
+        '.js',
+        './api/APIClientContext',
+        '.js',
+      ]),
+      services: {
+        moduleSpecifierBase: '@api/my-public-root',
+        directory: './generated-services',
+        fileNamePostfix: '',
+        importExtension: '.js',
+      },
+      reactContext: {
+        exportName: 'APIClientContext',
+        moduleSpecifier: './api/APIClientContext',
+        importExtension: '.js',
+      },
+    });
+
+    expect(precreatedClient).toMatchObject({
+      kind: 'precreatedClient',
+      key: JSON.stringify([
+        'precreatedClient',
+        'nodeAPIClient',
+        './client',
+        'createNodeAPIClient',
+        '@api/my-api',
+        'createNodeAPIClientOptions',
+        './client-options',
+        '.js',
+        '@api/my-public-root',
+        './generated-services',
+        '',
+        '.js',
+      ]),
+      optionsFactory: {
+        exportName: 'createNodeAPIClientOptions',
+        moduleSpecifier: './client-options',
+        importExtension: '.js',
+      },
+      services: {
+        moduleSpecifierBase: '@api/my-public-root',
+        directory: './generated-services',
+        fileNamePostfix: '',
+        importExtension: '.js',
+      },
+    });
   });
 
   it('encodes generatedFactory keys without colon ambiguity', () => {
@@ -194,7 +314,10 @@ describe('normalizeEntrypoints', () => {
         'npm:@scope/pkg:client',
         'npm:@scope/pkg:services',
         './client/services',
+        'Service',
+        '',
         'npm:@scope/pkg:context',
+        '',
       ])
     );
   });

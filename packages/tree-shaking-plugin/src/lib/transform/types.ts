@@ -16,16 +16,27 @@ export type ModuleExportTarget = {
 export type ReactContextTarget = {
   exportName: string;
   moduleSpecifier?: string;
+  importExtension?: string;
 };
 
 export type ServicesTarget = {
   moduleSpecifierBase?: string;
   directory?: string;
+  fileNamePostfix?: string;
+  importExtension?: string;
+};
+
+export type OptionsFactoryTarget = {
+  exportName: string;
+  moduleSpecifier: string;
+  importExtension?: string;
 };
 
 export type ServicesConfig = {
   moduleSpecifierBase: string;
   directory: string;
+  fileNamePostfix: string;
+  importExtension: string;
 };
 
 export type QraftClientFactoryEntrypointConfig = {
@@ -39,7 +50,7 @@ export type QraftPrecreatedClientEntrypointConfig = {
   kind: 'precreatedClient';
   client: ModuleExportTarget;
   factory: ModuleExportTarget;
-  optionsFactory: ModuleExportTarget;
+  optionsFactory: OptionsFactoryTarget;
   services?: ServicesTarget;
 };
 
@@ -52,11 +63,13 @@ export type DiagnosticsLevel = 'error' | 'warn' | 'off';
 export type ImportTarget = {
   exportName: string;
   moduleSpecifier: string;
+  importExtension?: string;
 };
 
 export type ReactContextConfig = {
   exportName: string;
   moduleSpecifier: string;
+  importExtension: string;
 };
 
 export type RuntimeInput =

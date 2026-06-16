@@ -1,12 +1,16 @@
 import type {
   ClientEntrypoint,
+  OptionsFactoryTarget,
   QraftClientFactoryEntrypointConfig,
   QraftPrecreatedClientEntrypointConfig,
   QraftTreeShakeOptions,
+  ReactContextTarget,
   ServicesTarget,
 } from './types.js';
 
 export const CONVENTIONAL_GENERATED_SERVICES_DIR = './services';
+export const CONVENTIONAL_GENERATED_SERVICE_FILE_POSTFIX = 'Service';
+export const DEFAULT_IMPORT_EXTENSION = '';
 
 export function normalizeEntrypoints(
   options: Pick<QraftTreeShakeOptions, 'entrypoints'>
@@ -39,7 +43,10 @@ function normalizeClientFactoryEntrypoint(
       config.factory.moduleSpecifier,
       services.moduleSpecifierBase,
       services.directory,
-      reactContext?.moduleSpecifier ?? ''
+      services.fileNamePostfix,
+      services.importExtension,
+      reactContext?.moduleSpecifier ?? '',
+      reactContext?.importExtension ?? DEFAULT_IMPORT_EXTENSION
     ),
     factory: config.factory,
     services,
@@ -54,6 +61,7 @@ function normalizePrecreatedEntrypoint(
     config.factory.moduleSpecifier,
     config.services
   );
+  const optionsFactory = normalizeOptionsFactory(config.optionsFactory);
 
   return {
     kind: 'precreatedClient',
@@ -65,12 +73,15 @@ function normalizePrecreatedEntrypoint(
       config.factory.moduleSpecifier,
       config.optionsFactory.exportName,
       config.optionsFactory.moduleSpecifier,
+      optionsFactory.importExtension,
       services.moduleSpecifierBase,
       services.directory,
+      services.fileNamePostfix,
+      services.importExtension,
     ]),
     client: config.client,
     factory: config.factory,
-    optionsFactory: config.optionsFactory,
+    optionsFactory,
     services,
   };
 }
@@ -80,7 +91,10 @@ function composeGeneratedFactoryEntrypointKey(
   moduleSpecifier: string,
   servicesModuleSpecifierBase: string,
   servicesDirectory: string,
-  contextModuleSpecifier: string
+  servicesFileNamePostfix: string,
+  servicesImportExtension: string,
+  contextModuleSpecifier: string,
+  contextImportExtension: string
 ) {
   return composeEntrypointKey([
     'generatedFactory',
@@ -88,7 +102,10 @@ function composeGeneratedFactoryEntrypointKey(
     moduleSpecifier,
     servicesModuleSpecifierBase,
     servicesDirectory,
+    servicesFileNamePostfix,
+    servicesImportExtension,
     contextModuleSpecifier,
+    contextImportExtension,
   ]);
 }
 
@@ -100,19 +117,33 @@ function normalizeServices(
     moduleSpecifierBase:
       services?.moduleSpecifierBase ?? factoryModuleSpecifier,
     directory: services?.directory ?? CONVENTIONAL_GENERATED_SERVICES_DIR,
+    fileNamePostfix:
+      services?.fileNamePostfix ?? CONVENTIONAL_GENERATED_SERVICE_FILE_POSTFIX,
+    importExtension: services?.importExtension ?? DEFAULT_IMPORT_EXTENSION,
   };
 }
 
 function normalizeReactContext(
   factoryModuleSpecifier: string,
-  reactContext: { exportName: string; moduleSpecifier?: string } | undefined
+  reactContext: ReactContextTarget | undefined
 ) {
   return reactContext
     ? {
         exportName: reactContext.exportName,
         moduleSpecifier: reactContext.moduleSpecifier ?? factoryModuleSpecifier,
+        importExtension:
+          reactContext.importExtension ?? DEFAULT_IMPORT_EXTENSION,
       }
     : null;
+}
+
+function normalizeOptionsFactory(optionsFactory: OptionsFactoryTarget) {
+  return {
+    exportName: optionsFactory.exportName,
+    moduleSpecifier: optionsFactory.moduleSpecifier,
+    importExtension:
+      optionsFactory.importExtension ?? DEFAULT_IMPORT_EXTENSION,
+  };
 }
 
 function composeEntrypointKey(parts: string[]) {
