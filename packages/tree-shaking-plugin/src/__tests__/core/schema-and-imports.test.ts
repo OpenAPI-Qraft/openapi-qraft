@@ -232,4 +232,76 @@ APIClient.pets.getPets.schema;
       _getPets.schema;"
     `);
   });
+
+  it('keeps colon-bearing generated operation import cache keys distinct', async () => {
+    const root = await createFixture();
+    const sourceFile = path.join(root, 'src/App.tsx');
+    const factoryA = path.join(root, 'src/generated/a');
+    const factoryB = path.join(root, 'src/generated/a:./b');
+    const factorySource = `
+import { qraftAPIClient } from '@openapi-qraft/react';
+
+export function createAPIClient(callbacks = {}) {
+  return qraftAPIClient({}, callbacks);
+}
+`;
+    const factorySources = new Map([
+      [factoryA, factorySource],
+      [factoryB, factorySource],
+    ]);
+
+    const result = await transformQraftTreeShaking(
+      `
+import { createAPIClient as createAPIClientA } from './api-a';
+import { createAPIClient as createAPIClientB } from './api-b';
+
+createAPIClientA().pets.getPets.schema;
+createAPIClientB().pets.getPets.schema;
+`,
+      sourceFile,
+      {
+        entrypoints: [
+          {
+            kind: 'clientFactory',
+            factory: {
+              exportName: 'createAPIClient',
+              moduleSpecifier: './api-a',
+            },
+            services: {
+              moduleSpecifierBase: './b:c',
+              importExtension: '.js',
+            },
+          },
+          {
+            kind: 'clientFactory',
+            factory: {
+              exportName: 'createAPIClient',
+              moduleSpecifier: './api-b',
+            },
+            services: {
+              moduleSpecifierBase: 'c',
+              importExtension: '.js',
+            },
+          },
+        ],
+        moduleAccess: {
+          async resolve(specifier) {
+            if (specifier === './api-a') return factoryA;
+            if (specifier === './api-b') return factoryB;
+            return null;
+          },
+          async load(id) {
+            return factorySources.get(id) ?? null;
+          },
+        },
+      }
+    );
+
+    expect(result?.code).toMatchInlineSnapshot(`
+      "import { getPets } from "./b:c/services/PetsService.js";
+      import { getPets as _getPets } from "c/services/PetsService";
+      getPets.schema;
+      _getPets.schema;"
+    `);
+  });
 });

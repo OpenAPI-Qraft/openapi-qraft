@@ -1428,7 +1428,7 @@ function resolveOperationImport(
   reservedImportLocalNames: Set<string>,
   operationImports: Map<string, OperationImportInfo>
 ): OperationImportInfo | null {
-  const key = [
+  const key = JSON.stringify([
     generatedInfo.clientFile,
     generatedInfo.servicesModuleSpecifierBase,
     generatedInfo.servicesDir,
@@ -1436,7 +1436,7 @@ function resolveOperationImport(
     generatedInfo.servicesImportExtension,
     serviceName,
     operationName,
-  ].join(':');
+  ]);
   const cached = operationImports.get(key);
   if (cached) return cached;
 
