@@ -133,6 +133,7 @@ createAPIClient().pets.getPets.useQuery();
           '',
           '',
           '',
+          'all',
         ]),
         moduleAccessTrace: expect.not.arrayContaining([
           expect.objectContaining({
@@ -202,6 +203,7 @@ createAPIClient().pets.getPets.useQuery();
           '',
           '',
           '',
+          'all',
         ]),
         moduleAccessTrace: expect.arrayContaining([
           expect.objectContaining({
@@ -277,6 +279,7 @@ createAPIClient().pets.getPets.useQuery();
           '',
           '',
           '',
+          'all',
         ]),
         moduleAccessTrace: expect.arrayContaining([
           expect.objectContaining({
