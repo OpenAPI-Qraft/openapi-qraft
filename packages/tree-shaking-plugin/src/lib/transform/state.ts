@@ -11,6 +11,7 @@ import type {
   GeneratedClientMetadata,
   GeneratedFactoryEntrypoint,
   GeneratedInfoRequest,
+  InlineCallbackImportRequest,
   InlineImportRequest,
   OperationImportInfo,
   OperationUsage,
@@ -479,6 +480,13 @@ export async function createTransformState(
 
   const usageMap = new Map<string, OperationUsage>();
   const inlineImports: InlineImportRequest[] = [];
+  const inlineWrapperHelperNamesByOperation = new Map<
+    string,
+    {
+      callbacksFunctionName: string;
+      clientFunctionName: string;
+    }
+  >();
   const schemaUsageMap = new Map<string, SchemaUsage>();
   const transformedReferenceKeys = new Set<string>();
   const generatedInfoRequests = new Map<string, GeneratedInfoRequest>();
@@ -703,13 +711,46 @@ export async function createTransformState(
         fileBindingNames
       );
 
+      const runtimeInput: InlineCallbackImportRequest['runtimeInput'] =
+        match.optionsExpression
+        ? match.entrypoint.factoryCallbacks === 'partial'
+          ? {
+              kind: 'callbacksOrOptionsExpression',
+              expression: t.cloneNode(match.optionsExpression, true),
+            }
+          : {
+              kind: 'optionsExpression',
+              expression: t.cloneNode(match.optionsExpression, true),
+            }
+        : { kind: 'none' };
+      const wrapperHelperNames =
+        runtimeInput.kind === 'callbacksOrOptionsExpression'
+          ? getOrCreateInlineWrapperHelperNames({
+              wrapperHelperNamesByOperation:
+                inlineWrapperHelperNamesByOperation,
+              createImportPath: match.createImportPath,
+              entrypointKey: match.entrypoint.key,
+              serviceName: match.serviceName,
+              operationName: match.operationName,
+              programScope: activeProgramScope,
+              fileBindingNames,
+              reservedImportLocalNames,
+            })
+          : null;
+
       inlineImports.push({
         createImportPath: match.createImportPath,
+        createImportLoadId: match.createImportLoadId,
+        entrypoint: match.entrypoint,
+        runtimeInput,
         serviceName: match.serviceName,
         operationName: match.operationName,
         callbackName: match.callbackName,
         callbackLocalName,
         operationImport,
+        wrapperCallbacksFunctionName:
+          wrapperHelperNames?.callbacksFunctionName,
+        wrapperClientFunctionName: wrapperHelperNames?.clientFunctionName,
       });
     },
     MemberExpression(memberPath) {
@@ -1617,6 +1658,63 @@ function composeLocalClientName(
   operationName: string
 ) {
   return `${clientName}_${serviceName}_${operationName}`;
+}
+
+function getOrCreateInlineWrapperHelperNames({
+  wrapperHelperNamesByOperation,
+  createImportPath,
+  entrypointKey,
+  serviceName,
+  operationName,
+  programScope,
+  fileBindingNames,
+  reservedImportLocalNames,
+}: {
+  wrapperHelperNamesByOperation: Map<
+    string,
+    {
+      callbacksFunctionName: string;
+      clientFunctionName: string;
+    }
+  >;
+  createImportPath: string;
+  entrypointKey: string;
+  serviceName: string;
+  operationName: string;
+  programScope: Scope;
+  fileBindingNames: Set<string>;
+  reservedImportLocalNames: Set<string>;
+}) {
+  const key = [
+    createImportPath,
+    entrypointKey,
+    serviceName,
+    operationName,
+  ].join(':');
+  const existing = wrapperHelperNamesByOperation.get(key);
+  if (existing) return existing;
+
+  const wrapperHelperStem = toPascalCase(
+    composeLocalClientName('api', serviceName, operationName)
+  );
+  const next = {
+    callbacksFunctionName: createProgramUniqueName(
+      programScope,
+      `create${wrapperHelperStem}Callbacks`,
+      fileBindingNames,
+      reservedImportLocalNames
+    ),
+    clientFunctionName: createProgramUniqueName(
+      programScope,
+      `create${wrapperHelperStem}Client`,
+      fileBindingNames,
+      reservedImportLocalNames
+    ),
+  };
+  reservedImportLocalNames.add(next.callbacksFunctionName);
+  reservedImportLocalNames.add(next.clientFunctionName);
+  wrapperHelperNamesByOperation.set(key, next);
+  return next;
 }
 
 function toPascalCase(value: string) {

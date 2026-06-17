@@ -202,15 +202,37 @@ export type OperationUsage = {
   scopeKey: string;
 };
 
-export type InlineImportRequest = {
+export type InlineCallbackImportRequest = {
   createImportPath: string;
+  createImportLoadId: string;
+  entrypoint: GeneratedFactoryEntrypoint;
+  runtimeInput:
+    | { kind: 'none' }
+    | { kind: 'optionsExpression'; expression: t.Expression }
+    | { kind: 'callbacksOrOptionsExpression'; expression: t.Expression };
   serviceName: string;
   operationName: string;
   callbackName: string;
   callbackLocalName: string;
   operationImport: OperationImportInfo;
-  kind?: 'callback' | 'schema';
+  wrapperCallbacksFunctionName?: string;
+  wrapperClientFunctionName?: string;
+  kind?: 'callback';
 };
+
+export type InlineSchemaImportRequest = {
+  createImportPath: string;
+  serviceName: string;
+  operationName: string;
+  callbackName: 'schema';
+  callbackLocalName: 'schema';
+  operationImport: OperationImportInfo;
+  kind: 'schema';
+};
+
+export type InlineImportRequest =
+  | InlineCallbackImportRequest
+  | InlineSchemaImportRequest;
 
 export type SchemaUsage = {
   client: ClientBinding | null;

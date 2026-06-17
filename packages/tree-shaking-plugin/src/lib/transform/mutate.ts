@@ -3,6 +3,7 @@ import type {
   ClientBinding,
   CreateImportEntry,
   GeneratedClientInfo,
+  InlineCallbackImportRequest,
   InlineImportRequest,
   OperationUsage,
   RuntimeLocalNames,
@@ -103,14 +104,17 @@ export function applyTransformMutations(state: TransformState): void {
   const { runtimeLocalNames } = state;
   const usages = [...state.namedUsages];
   const inlineCallbackUsages = state.inlineUsages.filter(
-    (usage) => usage.kind !== 'schema'
+    (usage): usage is InlineCallbackImportRequest => usage.kind !== 'schema'
   );
+  const wrapperHelpers: WrapperHelperDeclaration[] = [];
   rewriteNamedClientCalls(state.ast, state.clients, state.namedUsages);
   rewriteInlineClientCalls(
     state.ast,
     state.createImports,
+    state.generatedInfoByImport,
     runtimeLocalNames,
-    inlineCallbackUsages
+    inlineCallbackUsages,
+    wrapperHelpers
   );
   rewriteSchemaAccesses(
     state.ast,
@@ -122,6 +126,7 @@ export function applyTransformMutations(state: TransformState): void {
     state.ast,
     usages,
     state.generatedInfoByImport,
+    wrapperHelpers,
     {
       api: runtimeLocalNames.api,
       react: runtimeLocalNames.react,
@@ -129,11 +134,11 @@ export function applyTransformMutations(state: TransformState): void {
   );
   const wrapperTypeLocalNames = getWrapperTypeLocalNames(
     state.ast,
-    optimizedOutput.wrapperHelpers
+    wrapperHelpers
   );
   insertWrapperHelpers(
     state.ast,
-    optimizedOutput.wrapperHelpers,
+    wrapperHelpers,
     wrapperTypeLocalNames,
     {
       api: runtimeLocalNames.api,
@@ -147,7 +152,7 @@ export function applyTransformMutations(state: TransformState): void {
     state.schemaUsages,
     state.generatedInfoByImport,
     optimizedOutput.generatedDeclarations,
-    optimizedOutput.wrapperHelpers,
+    wrapperHelpers,
     wrapperTypeLocalNames,
     {
       api: runtimeLocalNames.api,
@@ -214,8 +219,10 @@ function rewriteNamedClientCalls(
 function rewriteInlineClientCalls(
   ast: t.File,
   createImports: Map<string, CreateImportEntry>,
+  generatedInfoByImport: Map<string, GeneratedClientInfo | null>,
   runtimeLocalNames: RuntimeLocalNames,
-  inlineUsages: InlineImportRequest[]
+  inlineUsages: InlineCallbackImportRequest[],
+  wrapperHelpers: WrapperHelperDeclaration[]
 ) {
   const inlineUsagesByMatchKey = new Map(
     inlineUsages.map((usage) => [getInlineUsageMatchKey(usage), usage])
@@ -229,26 +236,15 @@ function rewriteInlineClientCalls(
       const usage = inlineUsagesByMatchKey.get(getInlineUsageMatchKey(match));
       if (!usage) return;
 
-      const args: t.Expression[] = [
-        t.identifier(usage.operationImport.localName),
-        t.objectExpression([
-          t.objectProperty(
-            t.identifier(match.callbackName),
-            t.identifier(usage.callbackLocalName),
-            false,
-            true
-          ),
-        ]),
-      ];
-
-      if (match.optionsExpression) {
-        args.push(match.optionsExpression);
-      }
-
-      const newClientCall = t.callExpression(
-        t.identifier(runtimeLocalNames.api),
-        args
-      );
+      const newClientCall =
+        usage.runtimeInput.kind === 'callbacksOrOptionsExpression'
+          ? createInlineWrappedClientCall(
+              usage,
+              generatedInfoByImport,
+              wrapperHelpers,
+              runtimeLocalNames.api
+            )
+          : createInlineDirectClientCall(usage, runtimeLocalNames.api);
 
       if (match.callbackName === 'operationInvokeFn') {
         callPath.node.callee = newClientCall;
@@ -260,6 +256,68 @@ function rewriteInlineClientCalls(
       }
     },
   });
+}
+
+function createInlineWrappedClientCall(
+  usage: InlineCallbackImportRequest,
+  generatedInfoByImport: Map<string, GeneratedClientInfo | null>,
+  wrapperHelpers: WrapperHelperDeclaration[],
+  runtimeLocalName: string
+) {
+  const callbacksFunctionName = usage.wrapperCallbacksFunctionName;
+  const clientFunctionName = usage.wrapperClientFunctionName;
+  if (
+    usage.runtimeInput.kind !== 'callbacksOrOptionsExpression' ||
+    !callbacksFunctionName ||
+    !clientFunctionName
+  ) {
+    return createInlineDirectClientCall(usage, runtimeLocalName);
+  }
+
+  const generatedInfo = generatedInfoByImport.get(
+    getGeneratedInfoKey(usage.createImportPath, usage.entrypoint.key)
+  );
+  registerWrapperHelperDeclaration(wrapperHelpers, {
+    key: `${callbacksFunctionName}:${clientFunctionName}`,
+    runtimeKind: 'api',
+    callbacksFunctionName,
+    clientFunctionName,
+    operationLocalName: usage.operationImport.localName,
+    callbacks: [
+      {
+        callbackName: usage.callbackName,
+        callbackLocalName: usage.callbackLocalName,
+      },
+    ],
+    contextName: generatedInfo?.contextName ?? null,
+  });
+
+  return t.callExpression(t.identifier(clientFunctionName), [
+    t.cloneNode(usage.runtimeInput.expression, true),
+  ]);
+}
+
+function createInlineDirectClientCall(
+  usage: InlineCallbackImportRequest,
+  runtimeLocalName: string
+) {
+  const args: t.Expression[] = [
+    t.identifier(usage.operationImport.localName),
+    t.objectExpression([
+      t.objectProperty(
+        t.identifier(usage.callbackName),
+        t.identifier(usage.callbackLocalName),
+        false,
+        true
+      ),
+    ]),
+  ];
+
+  if (usage.runtimeInput.kind === 'optionsExpression') {
+    args.push(t.cloneNode(usage.runtimeInput.expression, true));
+  }
+
+  return t.callExpression(t.identifier(runtimeLocalName), args);
 }
 
 function getInlineUsageMatchKey({
@@ -798,10 +856,10 @@ function insertOptimizedClients(
   ast: t.File,
   usages: OperationUsage[],
   generatedInfoByImport: Map<string, GeneratedClientInfo | null>,
+  wrapperHelpers: WrapperHelperDeclaration[],
   runtimeLocalNames: RuntimeLocalNames
 ): {
   generatedDeclarations: t.VariableDeclaration[];
-  wrapperHelpers: WrapperHelperDeclaration[];
 } {
   const contextUsages = usages.filter(
     (usage) => usage.client.mode.type === 'context'
@@ -814,8 +872,6 @@ function insertOptimizedClients(
   const precreatedUsages = usages.filter(
     (usage) => usage.client.mode.type === 'precreated'
   );
-  const wrapperHelpers: WrapperHelperDeclaration[] = [];
-
   const precreatedDeclarations = createOptimizedClientDeclarations(
     precreatedUsages,
     precreatedUsages,
@@ -896,7 +952,6 @@ function insertOptimizedClients(
 
   return {
     generatedDeclarations: insertedDeclarations,
-    wrapperHelpers,
   };
 }
 
@@ -1000,7 +1055,7 @@ function createOptimizedClientDeclaration(
       );
     }
 
-    wrapperHelpers.push({
+    registerWrapperHelperDeclaration(wrapperHelpers, {
       key: `${callbacksFunctionName}:${clientFunctionName}`,
       runtimeKind: selectOptimizedClientRuntimeHelper(usage, callbacks),
       callbacksFunctionName,
@@ -1077,6 +1132,30 @@ function createDirectOptimizedClientDeclaration(
       t.callExpression(t.identifier(runtimeImportLocalName), args)
     ),
   ]);
+}
+
+function registerWrapperHelperDeclaration(
+  wrapperHelpers: WrapperHelperDeclaration[],
+  wrapperHelper: WrapperHelperDeclaration
+) {
+  const existing = wrapperHelpers.find(
+    (candidate) => candidate.key === wrapperHelper.key
+  );
+  if (!existing) {
+    wrapperHelpers.push(wrapperHelper);
+    return;
+  }
+
+  for (const callback of wrapperHelper.callbacks) {
+    if (
+      existing.callbacks.some(
+        (candidate) => candidate.callbackName === callback.callbackName
+      )
+    ) {
+      continue;
+    }
+    existing.callbacks.push(callback);
+  }
 }
 
 function insertWrapperHelpers(
@@ -1577,17 +1656,36 @@ function matchInlineClientCall(
     };
   }
 
-  if (root.arguments.length !== 1) return null;
-  if (!isExpression(root.arguments[0])) return null;
+  if (root.arguments.length === 1) {
+    if (!isExpression(root.arguments[0])) return null;
 
-  return {
-    createImportPath: createImport.factoryFile,
-    entrypointKey: createImport.entrypointKey,
-    optionsExpression: t.cloneNode(root.arguments[0], true),
-    serviceName,
-    operationName,
-    callbackName,
-  };
+    return {
+      createImportPath: createImport.factoryFile,
+      entrypointKey: createImport.entrypointKey,
+      optionsExpression: t.cloneNode(root.arguments[0], true),
+      serviceName,
+      operationName,
+      callbackName,
+    };
+  }
+
+  if (
+    root.arguments.length === 2 &&
+    createImport.entrypoint.factoryCallbacks === 'partial' &&
+    isExpression(root.arguments[0]) &&
+    isExpression(root.arguments[1])
+  ) {
+    return {
+      createImportPath: createImport.factoryFile,
+      entrypointKey: createImport.entrypointKey,
+      optionsExpression: t.cloneNode(root.arguments[0], true),
+      serviceName,
+      operationName,
+      callbackName,
+    };
+  }
+
+  return null;
 }
 
 function findLastImportIndex(body: t.Statement[]) {
