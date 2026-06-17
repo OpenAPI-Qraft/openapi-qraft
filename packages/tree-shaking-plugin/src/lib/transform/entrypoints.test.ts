@@ -31,11 +31,13 @@ describe('normalizeEntrypoints', () => {
           '',
           '@api/my-api',
           '',
+          'all',
         ]),
         factory: {
           exportName: 'createReactAPIClient',
           moduleSpecifier: '@api/my-api',
         },
+        factoryCallbacks: 'all',
         services: {
           moduleSpecifierBase: '@api/my-api',
           directory: './services',
@@ -79,6 +81,7 @@ describe('normalizeEntrypoints', () => {
         '',
         '',
         '',
+        'all',
       ]),
       services: {
         moduleSpecifierBase: '@api/my-public-root',
@@ -115,6 +118,7 @@ describe('normalizeEntrypoints', () => {
         '',
         '',
         '',
+        'all',
       ]),
       services: {
         moduleSpecifierBase: '@api/my-api',
@@ -242,6 +246,7 @@ describe('normalizeEntrypoints', () => {
         '.js',
         './api/APIClientContext',
         '.js',
+        'all',
       ]),
       services: {
         moduleSpecifierBase: '@api/my-public-root',
@@ -318,7 +323,60 @@ describe('normalizeEntrypoints', () => {
         '',
         'npm:@scope/pkg:context',
         '',
+        'all',
       ])
     );
+  });
+
+  it('defaults generated factory callback shape to all', () => {
+    const [entrypoint] = normalizeEntrypoints({
+      entrypoints: [
+        {
+          kind: 'clientFactory',
+          factory: {
+            exportName: 'createAPIClient',
+            moduleSpecifier: './api',
+          },
+        },
+      ],
+    });
+
+    expect(entrypoint).toMatchObject({
+      kind: 'generatedFactory',
+      factoryCallbacks: 'all',
+    });
+  });
+
+  it('preserves explicit generated factory callback shape in the entrypoint key', () => {
+    const [allEntrypoint] = normalizeEntrypoints({
+      entrypoints: [
+        {
+          kind: 'clientFactory',
+          factory: {
+            exportName: 'createAPIClient',
+            moduleSpecifier: './api',
+            callbacks: 'all',
+          },
+        },
+      ],
+    });
+    const [partialEntrypoint] = normalizeEntrypoints({
+      entrypoints: [
+        {
+          kind: 'clientFactory',
+          factory: {
+            exportName: 'createAPIClient',
+            moduleSpecifier: './api',
+            callbacks: 'partial',
+          },
+        },
+      ],
+    });
+
+    expect(partialEntrypoint).toMatchObject({
+      kind: 'generatedFactory',
+      factoryCallbacks: 'partial',
+    });
+    expect(partialEntrypoint?.key).not.toBe(allEntrypoint?.key);
   });
 });

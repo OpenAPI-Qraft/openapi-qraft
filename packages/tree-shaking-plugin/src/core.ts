@@ -17,9 +17,12 @@ import { createTransformState } from './lib/transform/state.js';
 
 export type FilterPattern = string | RegExp | Array<string | RegExp>;
 
+export type FactoryCallbacksShape = 'all' | 'partial' | 'none';
+
 export type ModuleExportTarget = {
   exportName: string;
   moduleSpecifier: string;
+  callbacks?: FactoryCallbacksShape;
 };
 
 export type ReactContextTarget = {

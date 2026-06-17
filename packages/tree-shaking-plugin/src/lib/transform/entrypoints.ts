@@ -1,5 +1,6 @@
 import type {
   ClientEntrypoint,
+  FactoryCallbacksShape,
   OptionsFactoryTarget,
   QraftClientFactoryEntrypointConfig,
   QraftPrecreatedClientEntrypointConfig,
@@ -11,6 +12,7 @@ import type {
 export const CONVENTIONAL_GENERATED_SERVICES_DIR = './services';
 export const CONVENTIONAL_GENERATED_SERVICE_FILE_POSTFIX = 'Service';
 export const DEFAULT_IMPORT_EXTENSION = '';
+const DEFAULT_FACTORY_CALLBACKS: FactoryCallbacksShape = 'all';
 
 export function normalizeEntrypoints(
   options: Pick<QraftTreeShakeOptions, 'entrypoints'>
@@ -35,6 +37,8 @@ function normalizeClientFactoryEntrypoint(
     config.factory.moduleSpecifier,
     config.reactContext
   );
+  const factoryCallbacks =
+    config.factory.callbacks ?? DEFAULT_FACTORY_CALLBACKS;
 
   return {
     kind: 'generatedFactory',
@@ -46,11 +50,13 @@ function normalizeClientFactoryEntrypoint(
       services.fileNamePostfix,
       services.importExtension,
       reactContext?.moduleSpecifier ?? '',
-      reactContext?.importExtension ?? DEFAULT_IMPORT_EXTENSION
+      reactContext?.importExtension ?? DEFAULT_IMPORT_EXTENSION,
+      factoryCallbacks
     ),
     factory: config.factory,
     services,
     reactContext,
+    factoryCallbacks,
   };
 }
 
@@ -94,7 +100,8 @@ function composeGeneratedFactoryEntrypointKey(
   servicesFileNamePostfix: string,
   servicesImportExtension: string,
   contextModuleSpecifier: string,
-  contextImportExtension: string
+  contextImportExtension: string,
+  factoryCallbacks: FactoryCallbacksShape
 ) {
   return composeEntrypointKey([
     'generatedFactory',
@@ -106,6 +113,7 @@ function composeGeneratedFactoryEntrypointKey(
     servicesImportExtension,
     contextModuleSpecifier,
     contextImportExtension,
+    factoryCallbacks,
   ]);
 }
 

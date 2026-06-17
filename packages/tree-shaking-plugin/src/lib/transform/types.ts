@@ -8,9 +8,12 @@ import type {
 
 export type FilterPattern = string | RegExp | Array<string | RegExp>;
 
+export type FactoryCallbacksShape = 'all' | 'partial' | 'none';
+
 export type ModuleExportTarget = {
   exportName: string;
   moduleSpecifier: string;
+  callbacks?: FactoryCallbacksShape;
 };
 
 export type ReactContextTarget = {
@@ -84,6 +87,7 @@ export type GeneratedFactoryEntrypoint = {
   factory: ImportTarget;
   services: ServicesConfig;
   reactContext: ReactContextConfig | null;
+  factoryCallbacks: FactoryCallbacksShape;
 };
 
 export type PrecreatedClientEntrypoint = {
