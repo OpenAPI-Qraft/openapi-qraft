@@ -58,6 +58,7 @@ const traverse =
 type EntrypointUseSignal = {
   key: string;
   bindingNode: t.Node;
+  factoryCallbacks?: GeneratedFactoryEntrypoint['factoryCallbacks'];
 };
 
 /**
@@ -264,6 +265,7 @@ export async function createTransformState(
       factoryImportSignals.set(specifier.local.name, {
         key: matched.key,
         bindingNode: specifier.local,
+        factoryCallbacks: matched.factoryCallbacks,
       });
 
       if (resolvedAbs) {
@@ -849,13 +851,16 @@ function collectUsedEntrypointKeys(
       if (!t.isIdentifier(variablePath.node.id)) return;
       if (!t.isCallExpression(variablePath.node.init)) return;
       if (!t.isIdentifier(variablePath.node.init.callee)) return;
-      if (!isSupportedFactoryCallArity(variablePath.node.init)) return;
 
       const factorySignal = factoryImportSignals.get(
         variablePath.node.init.callee.name
       );
       if (
         !factorySignal ||
+        !isSupportedFactoryCallArity(
+          variablePath.node.init,
+          factorySignal.factoryCallbacks
+        ) ||
         !bindingMatches(
           variablePath,
           variablePath.node.init.callee.name,
@@ -889,11 +894,11 @@ function collectUsedEntrypointKeys(
     const root = getStaticMemberRoot(memberPath.node);
     if (t.isCallExpression(root) && t.isIdentifier(root.callee)) {
       if (!isInlineTransformCandidateMemberUse(memberPath, path)) return;
-      if (!isSupportedFactoryCallArity(root)) return;
 
       const factorySignal = factoryImportSignals.get(root.callee.name);
       if (
         factorySignal &&
+        isSupportedFactoryCallArity(root, factorySignal.factoryCallbacks) &&
         bindingMatches(memberPath, root.callee.name, factorySignal) &&
         path.length >= 2
       ) {
@@ -938,11 +943,15 @@ function isInlineTransformCandidateMemberUse(
   return Boolean(callbackName && isSupportedCallbackName(callbackName));
 }
 
-function isSupportedFactoryCallArity(call: t.CallExpression) {
+function isSupportedFactoryCallArity(
+  call: t.CallExpression,
+  factoryCallbacks?: GeneratedFactoryEntrypoint['factoryCallbacks']
+) {
   if (call.arguments.length === 0) return true;
   if (call.arguments.length === 1) return isExpression(call.arguments[0]);
   return (
     call.arguments.length === 2 &&
+    factoryCallbacks === 'partial' &&
     isExpression(call.arguments[0]) &&
     isExpression(call.arguments[1])
   );

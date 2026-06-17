@@ -126,10 +126,59 @@ api.pets.getPets.getQueryKey();
     expect(state.clients).toHaveLength(1);
     expect(state.clients[0]?.runtimeInput).toMatchObject({
       kind: 'callbacksOrOptionsExpression',
+      expression: {
+        type: 'Identifier',
+        name: 'callbacksOrOptions',
+      },
     });
     expect(state.clients[0]?.mode).toMatchObject({
       type: 'callbacksOrOptions',
+      callbacksOrOptionsExpression: {
+        type: 'Identifier',
+        name: 'callbacksOrOptions',
+      },
     });
+  });
+
+  it('ignores non-partial two-arg inline roots while collecting partial generated factory calls usage signals', async () => {
+    const fixture = await createFixture();
+    const sourceFile = path.join(fixture, 'src/App.tsx');
+    const apiIndex = path.join(fixture, 'src/api/index.ts');
+
+    const result = await transformQraftTreeShaking(
+      `
+import { createAPIClient } from './api';
+
+createAPIClient({ queryClient: {} }, { getQueryKey }).pets.getPets.getQueryKey();
+`,
+      sourceFile,
+      {
+        entrypoints: [
+          {
+            kind: 'clientFactory',
+            factory: {
+              exportName: 'createAPIClient',
+              moduleSpecifier: './api',
+            },
+          },
+        ],
+        moduleAccess: {
+          async load(id) {
+            if (id === apiIndex) {
+              return `
+export function createAPIClient() {
+  return {};
+}
+`;
+            }
+
+            return null;
+          },
+        },
+      }
+    );
+
+    expect(result).toBeNull();
   });
 
   it('imports an operation directly for a context API client', async () => {
