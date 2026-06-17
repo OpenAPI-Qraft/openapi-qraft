@@ -401,6 +401,7 @@ export async function createTransformState(
                 context: {
                   exportName: generatedInfo.contextName,
                   moduleSpecifier: generatedInfo.contextImportPath,
+                  importExtension: '',
                 },
               }
             : { kind: 'none' as const };
