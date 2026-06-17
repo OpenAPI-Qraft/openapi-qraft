@@ -53,7 +53,10 @@ function normalizeClientFactoryEntrypoint(
       reactContext?.importExtension ?? DEFAULT_IMPORT_EXTENSION,
       factoryCallbacks
     ),
-    factory: config.factory,
+    factory: {
+      exportName: config.factory.exportName,
+      moduleSpecifier: config.factory.moduleSpecifier,
+    },
     services,
     reactContext,
     factoryCallbacks,

@@ -377,6 +377,11 @@ describe('normalizeEntrypoints', () => {
       kind: 'generatedFactory',
       factoryCallbacks: 'partial',
     });
+    expect(partialEntrypoint?.factory).toEqual({
+      exportName: 'createAPIClient',
+      moduleSpecifier: './api',
+    });
+    expect(partialEntrypoint?.factory).not.toHaveProperty('callbacks');
     expect(partialEntrypoint?.key).not.toBe(allEntrypoint?.key);
   });
 });
