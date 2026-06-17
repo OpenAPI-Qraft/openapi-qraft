@@ -147,15 +147,10 @@ export function applyTransformMutations(state: TransformState): void {
     state.ast,
     wrapperHelpers
   );
-  insertWrapperHelpers(
-    state.ast,
-    wrapperHelpers,
-    wrapperTypeLocalNames,
-    {
-      api: runtimeLocalNames.api,
-      react: runtimeLocalNames.react,
-    }
-  );
+  insertWrapperHelpers(state.ast, wrapperHelpers, wrapperTypeLocalNames, {
+    api: runtimeLocalNames.api,
+    react: runtimeLocalNames.react,
+  });
   insertImports(
     state.ast,
     usages,
@@ -517,7 +512,8 @@ function insertImports(
   if (
     callbackInlineImports.some(
       (inline) =>
-        !inline.wrapperCallbacksFunctionName || !inline.wrapperClientFunctionName
+        !inline.wrapperCallbacksFunctionName ||
+        !inline.wrapperClientFunctionName
     )
   ) {
     needsApiRuntimeImport = true;
@@ -577,7 +573,9 @@ function insertImports(
     );
   }
   if (
-    wrapperHelpers.some((wrapperHelper) => wrapperHelper.runtimeKind === 'react') &&
+    wrapperHelpers.some(
+      (wrapperHelper) => wrapperHelper.runtimeKind === 'react'
+    ) &&
     wrapperTypeLocalNames.apiQueryClientMethodsServices &&
     wrapperTypeLocalNames.apiQueryClientHooksServices
   ) {
@@ -745,9 +743,7 @@ function addNamedImportDeclaration(
     t.identifier(importedName)
   );
   specifier.importKind = importKind;
-  declarations.push(
-    t.importDeclaration([specifier], t.stringLiteral(source))
-  );
+  declarations.push(t.importDeclaration([specifier], t.stringLiteral(source)));
 }
 
 function getRuntimeHelperUsageKey(usage: OperationUsage) {
@@ -1180,7 +1176,10 @@ function createOptimizedClientDeclarations(
           ) === index
       );
     const generatedInfo = generatedInfoByImport.get(
-      getGeneratedInfoKey(usage.client.createImportPath, usage.client.entrypointKey)
+      getGeneratedInfoKey(
+        usage.client.createImportPath,
+        usage.client.entrypointKey
+      )
     );
 
     return createOptimizedClientDeclaration(
@@ -1234,7 +1233,11 @@ function createOptimizedClientDeclaration(
     ]);
   }
 
-  return createDirectOptimizedClientDeclaration(usage, callbacks, runtimeLocalNames);
+  return createDirectOptimizedClientDeclaration(
+    usage,
+    callbacks,
+    runtimeLocalNames
+  );
 }
 
 function createDirectOptimizedClientDeclaration(
@@ -1339,14 +1342,16 @@ function insertWrapperHelpers(
   wrapperTypeLocalNames: WrapperTypeLocalNames,
   runtimeLocalNames: RuntimeLocalNames
 ) {
-  const declarations = dedupeWrapperHelpers(wrapperHelpers).flatMap((wrapperHelper) => [
-    createCallbacksFunctionDeclaration(wrapperHelper),
-    createClientFunctionDeclaration(
-      wrapperHelper,
-      wrapperTypeLocalNames,
-      runtimeLocalNames
-    ),
-  ]);
+  const declarations = dedupeWrapperHelpers(wrapperHelpers).flatMap(
+    (wrapperHelper) => [
+      createCallbacksFunctionDeclaration(wrapperHelper),
+      createClientFunctionDeclaration(
+        wrapperHelper,
+        wrapperTypeLocalNames,
+        runtimeLocalNames
+      ),
+    ]
+  );
 
   if (declarations.length === 0) return;
 
@@ -1357,7 +1362,8 @@ function insertWrapperHelpers(
 function dedupeWrapperHelpers(wrapperHelpers: WrapperHelperDeclaration[]) {
   return wrapperHelpers.filter(
     (wrapperHelper, index, all) =>
-      all.findIndex((candidate) => candidate.key === wrapperHelper.key) === index
+      all.findIndex((candidate) => candidate.key === wrapperHelper.key) ===
+      index
   );
 }
 
@@ -1459,7 +1465,7 @@ function createClientFunctionDeclaration(
           )
         )
       ),
-    ]),
+    ])
   );
   declaration.returnType = t.tsTypeAnnotation(
     createWrapperReturnType(wrapperHelper, wrapperTypeLocalNames)
@@ -1478,7 +1484,9 @@ function createWrapperReturnType(
       t.tsTypeQuery(t.identifier(wrapperHelper.callbacksFunctionName)),
     ])
   );
-  const operationType = t.tsTypeQuery(t.identifier(wrapperHelper.operationLocalName));
+  const operationType = t.tsTypeQuery(
+    t.identifier(wrapperHelper.operationLocalName)
+  );
 
   if (wrapperHelper.runtimeKind === 'react') {
     return t.tsUnionType([
@@ -1487,10 +1495,7 @@ function createWrapperReturnType(
           wrapperTypeLocalNames.apiQueryClientMethodsServices ??
             'APIQueryClientMethodsServices'
         ),
-        t.tsTypeParameterInstantiation([
-          operationType,
-          callbacksReturnType,
-        ])
+        t.tsTypeParameterInstantiation([operationType, callbacksReturnType])
       ),
       t.tsTypeReference(
         t.identifier(
@@ -1513,10 +1518,7 @@ function createWrapperReturnType(
   return t.tsUnionType([
     t.tsTypeReference(
       t.identifier(wrapperTypeLocalNames.apiQueryClientServices),
-      t.tsTypeParameterInstantiation([
-        operationType,
-        callbacksReturnType,
-      ])
+      t.tsTypeParameterInstantiation([operationType, callbacksReturnType])
     ),
     t.tsTypeReference(
       t.identifier(wrapperTypeLocalNames.apiUtilityClientServices),

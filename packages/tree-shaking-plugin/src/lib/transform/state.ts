@@ -713,16 +713,16 @@ export async function createTransformState(
 
       const runtimeInput: InlineCallbackImportRequest['runtimeInput'] =
         match.optionsExpression
-        ? match.entrypoint.factoryCallbacks === 'partial'
-          ? {
-              kind: 'callbacksOrOptionsExpression',
-              expression: t.cloneNode(match.optionsExpression, true),
-            }
-          : {
-              kind: 'optionsExpression',
-              expression: t.cloneNode(match.optionsExpression, true),
-            }
-        : { kind: 'none' };
+          ? match.entrypoint.factoryCallbacks === 'partial'
+            ? {
+                kind: 'callbacksOrOptionsExpression',
+                expression: t.cloneNode(match.optionsExpression, true),
+              }
+            : {
+                kind: 'optionsExpression',
+                expression: t.cloneNode(match.optionsExpression, true),
+              }
+          : { kind: 'none' };
       const wrapperHelperNames =
         runtimeInput.kind === 'callbacksOrOptionsExpression'
           ? getOrCreateInlineWrapperHelperNames({
@@ -748,8 +748,7 @@ export async function createTransformState(
         callbackName: match.callbackName,
         callbackLocalName,
         operationImport,
-        wrapperCallbacksFunctionName:
-          wrapperHelperNames?.callbacksFunctionName,
+        wrapperCallbacksFunctionName: wrapperHelperNames?.callbacksFunctionName,
         wrapperClientFunctionName: wrapperHelperNames?.clientFunctionName,
       });
     },
