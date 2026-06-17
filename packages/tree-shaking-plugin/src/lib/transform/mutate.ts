@@ -31,6 +31,14 @@ const traverse =
     traverseModule
   );
 
+type WrapperTypeLocalNames = {
+  createAPIClientOptions: string;
+  apiQueryClientServices: string;
+  apiUtilityClientServices: string;
+  apiQueryClientMethodsServices: string | null;
+  apiQueryClientHooksServices: string | null;
+};
+
 function selectRuntimeHelper(
   callbackNames: readonly { callbackName: string }[]
 ): WrapperRuntimeKind {
@@ -119,10 +127,19 @@ export function applyTransformMutations(state: TransformState): void {
       react: runtimeLocalNames.react,
     }
   );
-  insertWrapperHelpers(state.ast, optimizedOutput.wrapperHelpers, {
-    api: runtimeLocalNames.api,
-    react: runtimeLocalNames.react,
-  });
+  const wrapperTypeLocalNames = getWrapperTypeLocalNames(
+    state.ast,
+    optimizedOutput.wrapperHelpers
+  );
+  insertWrapperHelpers(
+    state.ast,
+    optimizedOutput.wrapperHelpers,
+    wrapperTypeLocalNames,
+    {
+      api: runtimeLocalNames.api,
+      react: runtimeLocalNames.react,
+    }
+  );
   insertImports(
     state.ast,
     usages,
@@ -131,6 +148,7 @@ export function applyTransformMutations(state: TransformState): void {
     state.generatedInfoByImport,
     optimizedOutput.generatedDeclarations,
     optimizedOutput.wrapperHelpers,
+    wrapperTypeLocalNames,
     {
       api: runtimeLocalNames.api,
       react: runtimeLocalNames.react,
@@ -311,6 +329,7 @@ function insertImports(
   generatedInfoByImport: Map<string, GeneratedClientInfo | null>,
   generatedDeclarations: t.VariableDeclaration[],
   wrapperHelpers: WrapperHelperDeclaration[],
+  wrapperTypeLocalNames: WrapperTypeLocalNames,
   runtimeLocalNames: RuntimeLocalNames
 ) {
   const body = ast.program.body;
@@ -394,7 +413,7 @@ function insertImports(
       imported,
       '@openapi-qraft/react',
       'CreateAPIClientOptions',
-      'CreateAPIClientOptions',
+      wrapperTypeLocalNames.createAPIClientOptions,
       'type'
     );
     addNamedImportDeclaration(
@@ -402,7 +421,7 @@ function insertImports(
       imported,
       '@openapi-qraft/react',
       'APIQueryClientServices',
-      'APIQueryClientServices',
+      wrapperTypeLocalNames.apiQueryClientServices,
       'type'
     );
     addNamedImportDeclaration(
@@ -410,17 +429,21 @@ function insertImports(
       imported,
       '@openapi-qraft/react',
       'APIUtilityClientServices',
-      'APIUtilityClientServices',
+      wrapperTypeLocalNames.apiUtilityClientServices,
       'type'
     );
   }
-  if (wrapperHelpers.some((wrapperHelper) => wrapperHelper.runtimeKind === 'react')) {
+  if (
+    wrapperHelpers.some((wrapperHelper) => wrapperHelper.runtimeKind === 'react') &&
+    wrapperTypeLocalNames.apiQueryClientMethodsServices &&
+    wrapperTypeLocalNames.apiQueryClientHooksServices
+  ) {
     addNamedImportDeclaration(
       declarations,
       imported,
       '@openapi-qraft/react',
       'APIQueryClientMethodsServices',
-      'APIQueryClientMethodsServices',
+      wrapperTypeLocalNames.apiQueryClientMethodsServices,
       'type'
     );
     addNamedImportDeclaration(
@@ -428,7 +451,7 @@ function insertImports(
       imported,
       '@openapi-qraft/react',
       'APIQueryClientHooksServices',
-      'APIQueryClientHooksServices',
+      wrapperTypeLocalNames.apiQueryClientHooksServices,
       'type'
     );
   }
@@ -579,6 +602,163 @@ function getExistingImports(ast: t.File) {
   return imported;
 }
 
+function getWrapperTypeLocalNames(
+  ast: t.File,
+  wrapperHelpers: WrapperHelperDeclaration[]
+): WrapperTypeLocalNames {
+  const programScope = getProgramScope(ast);
+  if (!programScope) {
+    return {
+      createAPIClientOptions: 'CreateAPIClientOptions',
+      apiQueryClientServices: 'APIQueryClientServices',
+      apiUtilityClientServices: 'APIUtilityClientServices',
+      apiQueryClientMethodsServices: 'APIQueryClientMethodsServices',
+      apiQueryClientHooksServices: 'APIQueryClientHooksServices',
+    };
+  }
+
+  const fileBindingNames = getAllBindingNames(ast);
+  const reservedImportLocalNames = getAllImportLocalNames(ast);
+  const importLocalNames = new Map<string, string>();
+  const hasReactWrappers = wrapperHelpers.some(
+    (wrapperHelper) => wrapperHelper.runtimeKind === 'react'
+  );
+
+  return {
+    createAPIClientOptions: getOrCreateImportLocalName({
+      ast,
+      importLocalNames,
+      reservedImportLocalNames,
+      fileBindingNames,
+      programScope,
+      source: '@openapi-qraft/react',
+      importedName: 'CreateAPIClientOptions',
+      preferredLocalName: 'CreateAPIClientOptions',
+      importKind: 'type',
+    }),
+    apiQueryClientServices: getOrCreateImportLocalName({
+      ast,
+      importLocalNames,
+      reservedImportLocalNames,
+      fileBindingNames,
+      programScope,
+      source: '@openapi-qraft/react',
+      importedName: 'APIQueryClientServices',
+      preferredLocalName: 'APIQueryClientServices',
+      importKind: 'type',
+    }),
+    apiUtilityClientServices: getOrCreateImportLocalName({
+      ast,
+      importLocalNames,
+      reservedImportLocalNames,
+      fileBindingNames,
+      programScope,
+      source: '@openapi-qraft/react',
+      importedName: 'APIUtilityClientServices',
+      preferredLocalName: 'APIUtilityClientServices',
+      importKind: 'type',
+    }),
+    apiQueryClientMethodsServices: hasReactWrappers
+      ? getOrCreateImportLocalName({
+          ast,
+          importLocalNames,
+          reservedImportLocalNames,
+          fileBindingNames,
+          programScope,
+          source: '@openapi-qraft/react',
+          importedName: 'APIQueryClientMethodsServices',
+          preferredLocalName: 'APIQueryClientMethodsServices',
+          importKind: 'type',
+        })
+      : null,
+    apiQueryClientHooksServices: hasReactWrappers
+      ? getOrCreateImportLocalName({
+          ast,
+          importLocalNames,
+          reservedImportLocalNames,
+          fileBindingNames,
+          programScope,
+          source: '@openapi-qraft/react',
+          importedName: 'APIQueryClientHooksServices',
+          preferredLocalName: 'APIQueryClientHooksServices',
+          importKind: 'type',
+        })
+      : null,
+  };
+}
+
+function getOrCreateImportLocalName({
+  ast,
+  importLocalNames,
+  reservedImportLocalNames,
+  fileBindingNames,
+  programScope,
+  source,
+  importedName,
+  preferredLocalName,
+  importKind,
+}: {
+  ast: t.File;
+  importLocalNames: Map<string, string>;
+  reservedImportLocalNames: Set<string>;
+  fileBindingNames: Set<string>;
+  programScope: import('@babel/traverse').Scope;
+  source: string;
+  importedName: string;
+  preferredLocalName: string;
+  importKind: 'value' | 'type';
+}) {
+  const key = `${importKind}:${source}:${importedName}`;
+  const existing = importLocalNames.get(key);
+  if (existing) return existing;
+
+  const existingImportLocalName = findExistingImportLocalName(
+    ast,
+    source,
+    importedName,
+    importKind
+  );
+  if (existingImportLocalName) {
+    importLocalNames.set(key, existingImportLocalName);
+    reservedImportLocalNames.add(existingImportLocalName);
+    return existingImportLocalName;
+  }
+
+  const localName = createProgramUniqueName(
+    programScope,
+    preferredLocalName,
+    fileBindingNames,
+    reservedImportLocalNames
+  );
+  importLocalNames.set(key, localName);
+  reservedImportLocalNames.add(localName);
+  return localName;
+}
+
+function findExistingImportLocalName(
+  ast: t.File,
+  source: string,
+  importedName: string,
+  importKind: 'value' | 'type'
+) {
+  for (const node of ast.program.body) {
+    if (!t.isImportDeclaration(node) || node.source.value !== source) continue;
+    for (const specifier of node.specifiers) {
+      if (
+        t.isImportSpecifier(specifier) &&
+        t.isIdentifier(specifier.imported) &&
+        t.isIdentifier(specifier.local) &&
+        specifier.imported.name === importedName &&
+        getImportKindForSpecifier(node, specifier) === importKind
+      ) {
+        return specifier.local.name;
+      }
+    }
+  }
+
+  return null;
+}
+
 function getImportKindForSpecifier(
   declaration: t.ImportDeclaration,
   specifier: t.ImportSpecifier
@@ -586,6 +766,19 @@ function getImportKindForSpecifier(
   return declaration.importKind === 'type' || specifier.importKind === 'type'
     ? 'type'
     : 'value';
+}
+
+function getAllImportLocalNames(ast: t.File) {
+  const names = new Set<string>();
+
+  for (const node of ast.program.body) {
+    if (!t.isImportDeclaration(node)) continue;
+    for (const specifier of node.specifiers) {
+      names.add(specifier.local.name);
+    }
+  }
+
+  return names;
 }
 
 function hasImportLocalName(ast: t.File, name: string) {
@@ -889,11 +1082,16 @@ function createDirectOptimizedClientDeclaration(
 function insertWrapperHelpers(
   ast: t.File,
   wrapperHelpers: WrapperHelperDeclaration[],
+  wrapperTypeLocalNames: WrapperTypeLocalNames,
   runtimeLocalNames: RuntimeLocalNames
 ) {
   const declarations = dedupeWrapperHelpers(wrapperHelpers).flatMap((wrapperHelper) => [
     createCallbacksFunctionDeclaration(wrapperHelper),
-    createClientFunctionDeclaration(wrapperHelper, runtimeLocalNames),
+    createClientFunctionDeclaration(
+      wrapperHelper,
+      wrapperTypeLocalNames,
+      runtimeLocalNames
+    ),
   ]);
 
   if (declarations.length === 0) return;
@@ -934,6 +1132,7 @@ function createCallbacksFunctionDeclaration(
 
 function createClientFunctionDeclaration(
   wrapperHelper: WrapperHelperDeclaration,
+  wrapperTypeLocalNames: WrapperTypeLocalNames,
   runtimeLocalNames: RuntimeLocalNames
 ) {
   const callbacksOrOptionsIdentifier = t.identifier('callbacksOrOptions');
@@ -944,8 +1143,12 @@ function createClientFunctionDeclaration(
   );
   callbacksOrOptionsIdentifier.typeAnnotation = t.tsTypeAnnotation(
     t.tsUnionType([
-      t.tsTypeReference(t.identifier('CreateAPIClientOptions')),
+      t.tsTypeReference(
+        t.identifier(wrapperTypeLocalNames.createAPIClientOptions)
+      ),
       t.tsTypeLiteral([]),
+      t.tsNullKeyword(),
+      t.tsUndefinedKeyword(),
     ])
   );
 
@@ -963,10 +1166,14 @@ function createClientFunctionDeclaration(
     t.blockStatement([
       t.returnStatement(
         t.conditionalExpression(
-          t.binaryExpression(
-            'in',
-            t.stringLiteral('requestFn'),
-            t.identifier('callbacksOrOptions')
+          t.logicalExpression(
+            '&&',
+            t.identifier('callbacksOrOptions'),
+            t.binaryExpression(
+              'in',
+              t.stringLiteral('requestFn'),
+              t.identifier('callbacksOrOptions')
+            )
           ),
           t.callExpression(runtimeIdentifier, [
             t.identifier(wrapperHelper.operationLocalName),
@@ -977,10 +1184,14 @@ function createClientFunctionDeclaration(
             t.identifier('callbacksOrOptions'),
           ]),
           t.conditionalExpression(
-            t.binaryExpression(
-              'in',
-              t.stringLiteral('queryClient'),
-              t.identifier('callbacksOrOptions')
+            t.logicalExpression(
+              '&&',
+              t.identifier('callbacksOrOptions'),
+              t.binaryExpression(
+                'in',
+                t.stringLiteral('queryClient'),
+                t.identifier('callbacksOrOptions')
+              )
             ),
             t.callExpression(runtimeIdentifier, [
               t.identifier(wrapperHelper.operationLocalName),
@@ -997,13 +1208,16 @@ function createClientFunctionDeclaration(
     ]),
   );
   declaration.returnType = t.tsTypeAnnotation(
-    createWrapperReturnType(wrapperHelper)
+    createWrapperReturnType(wrapperHelper, wrapperTypeLocalNames)
   );
 
   return declaration;
 }
 
-function createWrapperReturnType(wrapperHelper: WrapperHelperDeclaration) {
+function createWrapperReturnType(
+  wrapperHelper: WrapperHelperDeclaration,
+  wrapperTypeLocalNames: WrapperTypeLocalNames
+) {
   const callbacksReturnType = t.tsTypeReference(
     t.identifier('ReturnType'),
     t.tsTypeParameterInstantiation([
@@ -1015,14 +1229,20 @@ function createWrapperReturnType(wrapperHelper: WrapperHelperDeclaration) {
   if (wrapperHelper.runtimeKind === 'react') {
     return t.tsUnionType([
       t.tsTypeReference(
-        t.identifier('APIQueryClientMethodsServices'),
+        t.identifier(
+          wrapperTypeLocalNames.apiQueryClientMethodsServices ??
+            'APIQueryClientMethodsServices'
+        ),
         t.tsTypeParameterInstantiation([
           operationType,
           callbacksReturnType,
         ])
       ),
       t.tsTypeReference(
-        t.identifier('APIQueryClientHooksServices'),
+        t.identifier(
+          wrapperTypeLocalNames.apiQueryClientHooksServices ??
+            'APIQueryClientHooksServices'
+        ),
         t.tsTypeParameterInstantiation([
           t.tsTypeQuery(t.identifier(wrapperHelper.operationLocalName)),
           t.tsTypeReference(
@@ -1038,14 +1258,14 @@ function createWrapperReturnType(wrapperHelper: WrapperHelperDeclaration) {
 
   return t.tsUnionType([
     t.tsTypeReference(
-      t.identifier('APIQueryClientServices'),
+      t.identifier(wrapperTypeLocalNames.apiQueryClientServices),
       t.tsTypeParameterInstantiation([
         operationType,
         callbacksReturnType,
       ])
     ),
     t.tsTypeReference(
-      t.identifier('APIUtilityClientServices'),
+      t.identifier(wrapperTypeLocalNames.apiUtilityClientServices),
       t.tsTypeParameterInstantiation([
         t.tsTypeQuery(t.identifier(wrapperHelper.operationLocalName)),
         t.tsTypeReference(
@@ -1057,6 +1277,65 @@ function createWrapperReturnType(wrapperHelper: WrapperHelperDeclaration) {
       ])
     ),
   ]);
+}
+
+function getAllBindingNames(ast: t.File) {
+  const names = new Set<string>();
+
+  traverse(ast, {
+    Scopable(path) {
+      for (const name of Object.keys(path.scope.bindings)) {
+        names.add(name);
+      }
+    },
+  });
+
+  return names;
+}
+
+function getProgramScope(ast: t.File) {
+  let programScope: import('@babel/traverse').Scope | null = null;
+
+  traverse(ast, {
+    Program(path) {
+      programScope = path.scope;
+      path.stop();
+    },
+  });
+
+  return programScope;
+}
+
+function createProgramUniqueName(
+  programScope: import('@babel/traverse').Scope,
+  baseName: string,
+  fileBindingNames: Set<string>,
+  reservedImportLocalNames: Set<string>
+) {
+  if (
+    !fileBindingNames.has(baseName) &&
+    !reservedImportLocalNames.has(baseName) &&
+    !programScope.hasBinding(baseName) &&
+    !programScope.hasGlobal(baseName)
+  ) {
+    return baseName;
+  }
+
+  if (
+    (fileBindingNames.has(baseName) ||
+      reservedImportLocalNames.has(baseName)) &&
+    !programScope.hasBinding(baseName) &&
+    !programScope.hasGlobal(baseName)
+  ) {
+    programScope.addGlobal(t.identifier(baseName));
+  }
+
+  let candidate = programScope.generateUidIdentifier(baseName).name;
+  while (reservedImportLocalNames.has(candidate)) {
+    candidate = programScope.generateUidIdentifier(baseName).name;
+  }
+
+  return candidate;
 }
 
 function dedupeDeclarations(declarations: t.VariableDeclaration[]) {
