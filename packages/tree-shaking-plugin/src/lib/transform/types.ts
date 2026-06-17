@@ -196,6 +196,8 @@ export type OperationUsage = {
   callbackName: string;
   callbackLocalName: string;
   localClientName: string;
+  wrapperCallbacksFunctionName?: string;
+  wrapperClientFunctionName?: string;
   operationImport: OperationImportInfo;
   scopeKey: string;
 };
@@ -235,6 +237,18 @@ export type CreateImportEntry = GeneratedFactoryEntrypointKeyCompatibility & {
 export type RuntimeLocalNames = {
   api: string;
   react: string;
+};
+
+export type WrapperRuntimeKind = 'api' | 'react';
+
+export type WrapperHelperDeclaration = {
+  key: string;
+  runtimeKind: WrapperRuntimeKind;
+  callbacksFunctionName: string;
+  clientFunctionName: string;
+  operationLocalName: string;
+  callbacks: Array<{ callbackName: string; callbackLocalName: string }>;
+  contextName: string | null;
 };
 
 export type TransformState = {

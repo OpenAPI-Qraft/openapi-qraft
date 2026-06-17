@@ -8,6 +8,8 @@ import type {
   RuntimeLocalNames,
   SchemaUsage,
   TransformState,
+  WrapperHelperDeclaration,
+  WrapperRuntimeKind,
 } from './types.js';
 import * as traverseModule from '@babel/traverse';
 import * as t from '@babel/types';
@@ -29,11 +31,9 @@ const traverse =
     traverseModule
   );
 
-type RuntimeHelperKind = 'api' | 'react';
-
 function selectRuntimeHelper(
   callbackNames: readonly { callbackName: string }[]
-): RuntimeHelperKind {
+): WrapperRuntimeKind {
   return callbackNames.some((callback) =>
     callbackNeedsReactRuntime(callback.callbackName)
   )
@@ -44,7 +44,7 @@ function selectRuntimeHelper(
 function selectOptimizedClientRuntimeHelper(
   usage: OperationUsage,
   callbacks: Array<{ callbackName: string }>
-): RuntimeHelperKind {
+): WrapperRuntimeKind {
   if (usage.client.runtimeInput.kind !== 'context') return 'api';
   return selectRuntimeHelper(callbacks);
 }
@@ -110,7 +110,7 @@ export function applyTransformMutations(state: TransformState): void {
     state.clients,
     state.schemaUsages
   );
-  const generatedDeclarations = insertOptimizedClients(
+  const optimizedOutput = insertOptimizedClients(
     state.ast,
     usages,
     state.generatedInfoByImport,
@@ -119,13 +119,18 @@ export function applyTransformMutations(state: TransformState): void {
       react: runtimeLocalNames.react,
     }
   );
+  insertWrapperHelpers(state.ast, optimizedOutput.wrapperHelpers, {
+    api: runtimeLocalNames.api,
+    react: runtimeLocalNames.react,
+  });
   insertImports(
     state.ast,
     usages,
     inlineCallbackUsages,
     state.schemaUsages,
     state.generatedInfoByImport,
-    generatedDeclarations,
+    optimizedOutput.generatedDeclarations,
+    optimizedOutput.wrapperHelpers,
     {
       api: runtimeLocalNames.api,
       react: runtimeLocalNames.react,
@@ -305,6 +310,7 @@ function insertImports(
   schemaUsages: SchemaUsage[],
   generatedInfoByImport: Map<string, GeneratedClientInfo | null>,
   generatedDeclarations: t.VariableDeclaration[],
+  wrapperHelpers: WrapperHelperDeclaration[],
   runtimeLocalNames: RuntimeLocalNames
 ) {
   const body = ast.program.body;
@@ -327,7 +333,7 @@ function insertImports(
   }
   const runtimeHelperKindsByClientScopeKey = new Map<
     string,
-    RuntimeHelperKind
+    WrapperRuntimeKind
   >();
   for (const [usageKey, callbackNames] of callbacksByClientScopeKey) {
     const usage = usages.find(
@@ -354,6 +360,13 @@ function insertImports(
   if (callbackInlineImports.length > 0) {
     needsApiRuntimeImport = true;
   }
+  for (const wrapperHelper of wrapperHelpers) {
+    if (wrapperHelper.runtimeKind === 'api') {
+      needsApiRuntimeImport = true;
+    } else {
+      needsReactRuntimeImport = true;
+    }
+  }
 
   if (needsApiRuntimeImport) {
     addNamedImportDeclaration(
@@ -372,6 +385,51 @@ function insertImports(
       '@openapi-qraft/react',
       'qraftReactAPIClient',
       runtimeLocalNames.react
+    );
+  }
+
+  if (wrapperHelpers.length > 0) {
+    addNamedImportDeclaration(
+      declarations,
+      imported,
+      '@openapi-qraft/react',
+      'CreateAPIClientOptions',
+      'CreateAPIClientOptions',
+      'type'
+    );
+    addNamedImportDeclaration(
+      declarations,
+      imported,
+      '@openapi-qraft/react',
+      'APIQueryClientServices',
+      'APIQueryClientServices',
+      'type'
+    );
+    addNamedImportDeclaration(
+      declarations,
+      imported,
+      '@openapi-qraft/react',
+      'APIUtilityClientServices',
+      'APIUtilityClientServices',
+      'type'
+    );
+  }
+  if (wrapperHelpers.some((wrapperHelper) => wrapperHelper.runtimeKind === 'react')) {
+    addNamedImportDeclaration(
+      declarations,
+      imported,
+      '@openapi-qraft/react',
+      'APIQueryClientMethodsServices',
+      'APIQueryClientMethodsServices',
+      'type'
+    );
+    addNamedImportDeclaration(
+      declarations,
+      imported,
+      '@openapi-qraft/react',
+      'APIQueryClientHooksServices',
+      'APIQueryClientHooksServices',
+      'type'
     );
   }
 
@@ -481,16 +539,19 @@ function addNamedImportDeclaration(
   imported: Set<string>,
   source: string,
   importedName: string,
-  localName = importedName
+  localName = importedName,
+  importKind: 'value' | 'type' = 'value'
 ) {
-  const key = `${source}:${importedName}:${localName}`;
+  const key = `${importKind}:${source}:${importedName}:${localName}`;
   if (imported.has(key)) return;
   imported.add(key);
+  const specifier = t.importSpecifier(
+    t.identifier(localName),
+    t.identifier(importedName)
+  );
+  specifier.importKind = importKind;
   declarations.push(
-    t.importDeclaration(
-      [t.importSpecifier(t.identifier(localName), t.identifier(importedName))],
-      t.stringLiteral(source)
-    )
+    t.importDeclaration([specifier], t.stringLiteral(source))
   );
 }
 
@@ -509,7 +570,7 @@ function getExistingImports(ast: t.File) {
       ) {
         if (t.isIdentifier(specifier.local)) {
           imported.add(
-            `${node.source.value}:${specifier.imported.name}:${specifier.local.name}`
+            `${specifier.importKind ?? 'value'}:${node.source.value}:${specifier.imported.name}:${specifier.local.name}`
           );
         }
       }
@@ -536,20 +597,28 @@ function insertOptimizedClients(
   usages: OperationUsage[],
   generatedInfoByImport: Map<string, GeneratedClientInfo | null>,
   runtimeLocalNames: RuntimeLocalNames
-): t.VariableDeclaration[] {
+): {
+  generatedDeclarations: t.VariableDeclaration[];
+  wrapperHelpers: WrapperHelperDeclaration[];
+} {
   const contextUsages = usages.filter(
     (usage) => usage.client.mode.type === 'context'
   );
-  const explicitOptionsUsages = usages.filter(
-    (usage) => usage.client.mode.type === 'options'
+  const explicitRuntimeUsages = usages.filter(
+    (usage) =>
+      usage.client.mode.type === 'options' ||
+      usage.client.mode.type === 'callbacksOrOptions'
   );
   const precreatedUsages = usages.filter(
     (usage) => usage.client.mode.type === 'precreated'
   );
+  const wrapperHelpers: WrapperHelperDeclaration[] = [];
 
   const precreatedDeclarations = createOptimizedClientDeclarations(
     precreatedUsages,
     precreatedUsages,
+    generatedInfoByImport,
+    wrapperHelpers,
     runtimeLocalNames
   );
 
@@ -568,6 +637,8 @@ function insertOptimizedClients(
       createOptimizedClientDeclarations(
         bucket.usages,
         bucket.usages,
+        generatedInfoByImport,
+        wrapperHelpers,
         runtimeLocalNames
       )
     );
@@ -590,7 +661,7 @@ function insertOptimizedClients(
     ClientBinding,
     Map<string, OperationUsage[]>
   >();
-  for (const usage of explicitOptionsUsages) {
+  for (const usage of explicitRuntimeUsages) {
     const scopeUsagesByClient = usagesByClient.get(usage.client) ?? new Map();
     const scopeUsages = scopeUsagesByClient.get(usage.scopeKey) ?? [];
     scopeUsages.push(usage);
@@ -603,6 +674,8 @@ function insertOptimizedClients(
       const declarations = createOptimizedClientDeclarations(
         clientUsages,
         clientUsages,
+        generatedInfoByImport,
+        wrapperHelpers,
         runtimeLocalNames
       );
       const statementPath = client.localInitPath?.parentPath;
@@ -619,7 +692,10 @@ function insertOptimizedClients(
   body.splice(lastImportIndex + 1, 0, ...topLevelDeclarations);
   insertedDeclarations.push(...topLevelDeclarations);
 
-  return insertedDeclarations;
+  return {
+    generatedDeclarations: insertedDeclarations,
+    wrapperHelpers,
+  };
 }
 
 function hasScopeSplitUsage(usages: OperationUsage[]) {
@@ -672,6 +748,8 @@ function groupContextUsagesByScope(
 function createOptimizedClientDeclarations(
   declarationsUsages: OperationUsage[],
   callbackUsages: OperationUsage[],
+  generatedInfoByImport: Map<string, GeneratedClientInfo | null>,
+  wrapperHelpers: WrapperHelperDeclaration[],
   runtimeLocalNames: RuntimeLocalNames
 ) {
   return declarationsUsages.map((usage) => {
@@ -687,16 +765,63 @@ function createOptimizedClientDeclarations(
             (candidate) => candidate.callbackName === item.callbackName
           ) === index
       );
+    const generatedInfo = generatedInfoByImport.get(
+      getGeneratedInfoKey(usage.client.createImportPath, usage.client.entrypointKey)
+    );
 
     return createOptimizedClientDeclaration(
       usage,
       callbacks,
+      generatedInfo ?? null,
+      wrapperHelpers,
       runtimeLocalNames
     );
   });
 }
 
 function createOptimizedClientDeclaration(
+  usage: OperationUsage,
+  callbacks: Array<{ callbackName: string; callbackLocalName: string }>,
+  generatedInfo: GeneratedClientInfo | null,
+  wrapperHelpers: WrapperHelperDeclaration[],
+  runtimeLocalNames: RuntimeLocalNames
+) {
+  if (usage.client.runtimeInput.kind === 'callbacksOrOptionsExpression') {
+    const callbacksFunctionName = usage.wrapperCallbacksFunctionName;
+    const clientFunctionName = usage.wrapperClientFunctionName;
+
+    if (!callbacksFunctionName || !clientFunctionName) {
+      return createDirectOptimizedClientDeclaration(
+        usage,
+        callbacks,
+        runtimeLocalNames
+      );
+    }
+
+    wrapperHelpers.push({
+      key: `${callbacksFunctionName}:${clientFunctionName}`,
+      runtimeKind: selectOptimizedClientRuntimeHelper(usage, callbacks),
+      callbacksFunctionName,
+      clientFunctionName,
+      operationLocalName: usage.operationImport.localName,
+      callbacks,
+      contextName: generatedInfo?.contextName ?? null,
+    });
+
+    return t.variableDeclaration('const', [
+      t.variableDeclarator(
+        t.identifier(usage.localClientName),
+        t.callExpression(t.identifier(clientFunctionName), [
+          t.cloneNode(usage.client.runtimeInput.expression, true),
+        ])
+      ),
+    ]);
+  }
+
+  return createDirectOptimizedClientDeclaration(usage, callbacks, runtimeLocalNames);
+}
+
+function createDirectOptimizedClientDeclaration(
   usage: OperationUsage,
   callbacks: Array<{ callbackName: string; callbackLocalName: string }>,
   runtimeLocalNames: RuntimeLocalNames
@@ -748,6 +873,179 @@ function createOptimizedClientDeclaration(
     t.variableDeclarator(
       t.identifier(usage.localClientName),
       t.callExpression(t.identifier(runtimeImportLocalName), args)
+    ),
+  ]);
+}
+
+function insertWrapperHelpers(
+  ast: t.File,
+  wrapperHelpers: WrapperHelperDeclaration[],
+  runtimeLocalNames: RuntimeLocalNames
+) {
+  const declarations = dedupeWrapperHelpers(wrapperHelpers).flatMap((wrapperHelper) => [
+    createCallbacksFunctionDeclaration(wrapperHelper),
+    createClientFunctionDeclaration(wrapperHelper, runtimeLocalNames),
+  ]);
+
+  if (declarations.length === 0) return;
+
+  const body = ast.program.body;
+  body.push(...declarations);
+}
+
+function dedupeWrapperHelpers(wrapperHelpers: WrapperHelperDeclaration[]) {
+  return wrapperHelpers.filter(
+    (wrapperHelper, index, all) =>
+      all.findIndex((candidate) => candidate.key === wrapperHelper.key) === index
+  );
+}
+
+function createCallbacksFunctionDeclaration(
+  wrapperHelper: WrapperHelperDeclaration
+) {
+  return t.functionDeclaration(
+    t.identifier(wrapperHelper.callbacksFunctionName),
+    [],
+    t.blockStatement([
+      t.returnStatement(
+        t.objectExpression(
+          wrapperHelper.callbacks.map((callback) =>
+            t.objectProperty(
+              t.identifier(callback.callbackName),
+              t.identifier(callback.callbackLocalName),
+              false,
+              true
+            )
+          )
+        )
+      ),
+    ])
+  );
+}
+
+function createClientFunctionDeclaration(
+  wrapperHelper: WrapperHelperDeclaration,
+  runtimeLocalNames: RuntimeLocalNames
+) {
+  const callbacksOrOptionsIdentifier = t.identifier('callbacksOrOptions');
+  const runtimeIdentifier = t.identifier(
+    wrapperHelper.runtimeKind === 'api'
+      ? runtimeLocalNames.api
+      : runtimeLocalNames.react
+  );
+  callbacksOrOptionsIdentifier.typeAnnotation = t.tsTypeAnnotation(
+    t.tsUnionType([
+      t.tsTypeReference(t.identifier('CreateAPIClientOptions')),
+      t.tsTypeLiteral([]),
+    ])
+  );
+
+  const fallbackArgs: t.Expression[] = [
+    t.identifier(wrapperHelper.operationLocalName),
+    t.callExpression(t.identifier(wrapperHelper.callbacksFunctionName), []),
+  ];
+  if (wrapperHelper.runtimeKind === 'react' && wrapperHelper.contextName) {
+    fallbackArgs.push(t.identifier(wrapperHelper.contextName));
+  }
+
+  const declaration = t.functionDeclaration(
+    t.identifier(wrapperHelper.clientFunctionName),
+    [callbacksOrOptionsIdentifier],
+    t.blockStatement([
+      t.returnStatement(
+        t.conditionalExpression(
+          t.binaryExpression(
+            'in',
+            t.stringLiteral('requestFn'),
+            t.identifier('callbacksOrOptions')
+          ),
+          t.callExpression(runtimeIdentifier, [
+            t.identifier(wrapperHelper.operationLocalName),
+            t.callExpression(
+              t.identifier(wrapperHelper.callbacksFunctionName),
+              []
+            ),
+            t.identifier('callbacksOrOptions'),
+          ]),
+          t.conditionalExpression(
+            t.binaryExpression(
+              'in',
+              t.stringLiteral('queryClient'),
+              t.identifier('callbacksOrOptions')
+            ),
+            t.callExpression(runtimeIdentifier, [
+              t.identifier(wrapperHelper.operationLocalName),
+              t.callExpression(
+                t.identifier(wrapperHelper.callbacksFunctionName),
+                []
+              ),
+              t.identifier('callbacksOrOptions'),
+            ]),
+            t.callExpression(runtimeIdentifier, fallbackArgs)
+          )
+        )
+      ),
+    ]),
+  );
+  declaration.returnType = t.tsTypeAnnotation(
+    createWrapperReturnType(wrapperHelper)
+  );
+
+  return declaration;
+}
+
+function createWrapperReturnType(wrapperHelper: WrapperHelperDeclaration) {
+  const callbacksReturnType = t.tsTypeReference(
+    t.identifier('ReturnType'),
+    t.tsTypeParameterInstantiation([
+      t.tsTypeQuery(t.identifier(wrapperHelper.callbacksFunctionName)),
+    ])
+  );
+  const operationType = t.tsTypeQuery(t.identifier(wrapperHelper.operationLocalName));
+
+  if (wrapperHelper.runtimeKind === 'react') {
+    return t.tsUnionType([
+      t.tsTypeReference(
+        t.identifier('APIQueryClientMethodsServices'),
+        t.tsTypeParameterInstantiation([
+          operationType,
+          callbacksReturnType,
+        ])
+      ),
+      t.tsTypeReference(
+        t.identifier('APIQueryClientHooksServices'),
+        t.tsTypeParameterInstantiation([
+          t.tsTypeQuery(t.identifier(wrapperHelper.operationLocalName)),
+          t.tsTypeReference(
+            t.identifier('ReturnType'),
+            t.tsTypeParameterInstantiation([
+              t.tsTypeQuery(t.identifier(wrapperHelper.callbacksFunctionName)),
+            ])
+          ),
+        ])
+      ),
+    ]);
+  }
+
+  return t.tsUnionType([
+    t.tsTypeReference(
+      t.identifier('APIQueryClientServices'),
+      t.tsTypeParameterInstantiation([
+        operationType,
+        callbacksReturnType,
+      ])
+    ),
+    t.tsTypeReference(
+      t.identifier('APIUtilityClientServices'),
+      t.tsTypeParameterInstantiation([
+        t.tsTypeQuery(t.identifier(wrapperHelper.operationLocalName)),
+        t.tsTypeReference(
+          t.identifier('ReturnType'),
+          t.tsTypeParameterInstantiation([
+            t.tsTypeQuery(t.identifier(wrapperHelper.callbacksFunctionName)),
+          ])
+        ),
+      ])
     ),
   ]);
 }

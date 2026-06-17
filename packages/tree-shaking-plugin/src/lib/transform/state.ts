@@ -605,6 +605,23 @@ export async function createTransformState(
             ));
       localClientNamesByOperation.set(operationKey, localClientName);
 
+      const wrapperHelperStem =
+        match.client.runtimeInput.kind === 'callbacksOrOptionsExpression'
+          ? toPascalCase(localClientName)
+          : null;
+      const wrapperCallbacksFunctionName = wrapperHelperStem
+        ? createScopedUniqueName(
+            match.client.declarationScope,
+            `create${wrapperHelperStem}Callbacks`
+          )
+        : undefined;
+      const wrapperClientFunctionName = wrapperHelperStem
+        ? createScopedUniqueName(
+            match.client.declarationScope,
+            `create${wrapperHelperStem}Client`
+          )
+        : undefined;
+
       const key = [
         match.client.clientSourceKey,
         match.client.name,
@@ -621,6 +638,8 @@ export async function createTransformState(
         callbackName: match.callbackName,
         callbackLocalName,
         localClientName,
+        wrapperCallbacksFunctionName,
+        wrapperClientFunctionName,
         operationImport,
         scopeKey,
       };
@@ -1598,6 +1617,14 @@ function composeLocalClientName(
   operationName: string
 ) {
   return `${clientName}_${serviceName}_${operationName}`;
+}
+
+function toPascalCase(value: string) {
+  return value
+    .split(/[_\W]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join('');
 }
 
 function getAllBindingNames(ast: t.File) {
