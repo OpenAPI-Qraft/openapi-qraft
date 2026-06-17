@@ -127,6 +127,8 @@ export type GeneratedClientInfo = {
   clientFile: string;
   servicesModuleSpecifierBase: string;
   servicesDir: string;
+  servicesFileNamePostfix: string;
+  servicesImportExtension: string;
   contextImportPath: string | null;
   contextName: string | null;
 };

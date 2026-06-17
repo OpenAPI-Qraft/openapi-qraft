@@ -44,6 +44,7 @@ import {
 import { getGeneratedInfoKey } from './generated-info-key.js';
 import { inspectGeneratedEntrypoints } from './generated-metadata.js';
 import {
+  applyConfiguredImportExtension,
   composeServiceOperationImportPath,
   normalizeResolvedId,
   resolvePrecreatedOptionsImportPath,
@@ -1430,18 +1431,25 @@ function resolveOperationImport(
   const key = [
     generatedInfo.clientFile,
     generatedInfo.servicesModuleSpecifierBase,
+    generatedInfo.servicesDir,
+    generatedInfo.servicesFileNamePostfix,
+    generatedInfo.servicesImportExtension,
     serviceName,
     operationName,
   ].join(':');
   const cached = operationImports.get(key);
   if (cached) return cached;
 
-  const serviceImportPath = `./${serviceNameToFileBase(serviceName)}`;
+  const serviceImportPath = `./${serviceNameToFileBase(
+    serviceName,
+    generatedInfo.servicesFileNamePostfix
+  )}`;
   const resolved = {
     importPath: composeServiceOperationImportPath(
       generatedInfo.servicesModuleSpecifierBase,
       generatedInfo.servicesDir,
-      serviceImportPath
+      serviceImportPath,
+      generatedInfo.servicesImportExtension
     ),
     operationName,
     localName: createProgramUniqueName(
@@ -1500,6 +1508,8 @@ function toGeneratedClientInfo(
     servicesModuleSpecifierBase:
       metadata.entrypoint.services.moduleSpecifierBase,
     servicesDir: metadata.entrypoint.services.directory,
+    servicesFileNamePostfix: metadata.entrypoint.services.fileNamePostfix,
+    servicesImportExtension: metadata.entrypoint.services.importExtension,
     contextImportPath: resolveMetadataContextImportPath(metadata, entrypoint),
     contextName:
       entrypoint.kind === 'generatedFactory'
@@ -1514,11 +1524,16 @@ function resolveMetadataContextImportPath(
 ) {
   if (entrypoint.kind !== 'generatedFactory') return null;
   if (metadata.entrypoint.kind !== 'generatedFactory') return null;
-  return metadata.entrypoint.reactContext?.moduleSpecifier ?? null;
+  const reactContext = metadata.entrypoint.reactContext;
+  if (!reactContext) return null;
+  return applyConfiguredImportExtension(
+    reactContext.moduleSpecifier,
+    reactContext.importExtension
+  );
 }
 
-function serviceNameToFileBase(serviceName: string) {
-  return `${serviceName[0]?.toUpperCase() ?? ''}${serviceName.slice(1)}Service`;
+function serviceNameToFileBase(serviceName: string, fileNamePostfix: string) {
+  return `${serviceName[0]?.toUpperCase() ?? ''}${serviceName.slice(1)}${fileNamePostfix}`;
 }
 
 function composeLocalClientName(

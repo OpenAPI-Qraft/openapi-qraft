@@ -154,6 +154,57 @@ export function App() {
       `);
   });
 
+  it('uses configured service postfix and import extensions for a generated factory', async () => {
+    const fixture = await createFixture();
+    const sourceFile = path.join(fixture, 'src/App.tsx');
+
+    const result = await transformQraftTreeShaking(
+      `
+import { createAPIClient } from './api';
+
+const api = createAPIClient();
+
+export function App() {
+  return api.pets.getPets.useQuery();
+}
+`,
+      sourceFile,
+      {
+        entrypoints: [
+          {
+            kind: 'clientFactory',
+            factory: {
+              exportName: 'createAPIClient',
+              moduleSpecifier: './api',
+            },
+            services: {
+              fileNamePostfix: '',
+              importExtension: '.js',
+            },
+            reactContext: {
+              exportName: 'APIClientContext',
+              moduleSpecifier: './api/APIClientContext',
+              importExtension: '.js',
+            },
+          },
+        ],
+      }
+    );
+
+    expect(result?.code).toMatchInlineSnapshot(`
+      "import { qraftReactAPIClient } from "@openapi-qraft/react";
+      import { useQuery } from "@openapi-qraft/react/callbacks/useQuery";
+      import { getPets } from "./api/services/Pets.js";
+      import { APIClientContext } from "./api/APIClientContext.js";
+      const api_pets_getPets = qraftReactAPIClient(getPets, {
+        useQuery
+      }, APIClientContext);
+      export function App() {
+        return api_pets_getPets.useQuery();
+      }"
+      `);
+  });
+
   it('throws when a zero-arg client uses context callbacks without configured reactContext', async () => {
     const fixture = await createFixture();
     const sourceFile = path.join(fixture, 'src/App.tsx');
