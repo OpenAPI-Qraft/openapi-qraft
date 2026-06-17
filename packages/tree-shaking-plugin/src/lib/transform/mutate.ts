@@ -142,6 +142,7 @@ export function applyTransformMutations(state: TransformState): void {
       react: runtimeLocalNames.react,
     }
   );
+  resolveWrapperContextLocalNames(state.ast, wrapperHelpers);
   const wrapperTypeLocalNames = getWrapperTypeLocalNames(
     state.ast,
     wrapperHelpers
@@ -360,8 +361,9 @@ function createInlineWrappedClientCall(
         callbackLocalName: usage.callbackLocalName,
       },
     ],
-    contextName: generatedInfo?.contextName ?? null,
     contextImportPath: generatedInfo?.contextImportPath ?? null,
+    contextImportName: generatedInfo?.contextName ?? null,
+    contextLocalName: null,
   });
 
   return t.callExpression(t.identifier(clientFunctionName), [
@@ -512,7 +514,12 @@ function insertImports(
       needsReactRuntimeImport = true;
     }
   }
-  if (callbackInlineImports.length > 0) {
+  if (
+    callbackInlineImports.some(
+      (inline) =>
+        !inline.wrapperCallbacksFunctionName || !inline.wrapperClientFunctionName
+    )
+  ) {
     needsApiRuntimeImport = true;
   }
   for (const wrapperHelper of wrapperHelpers) {
@@ -595,26 +602,29 @@ function insertImports(
   for (const wrapperHelper of wrapperHelpers) {
     const shouldImportContext =
       wrapperHelper.runtimeKind === 'react' &&
-      wrapperHelper.contextName !== null &&
       wrapperHelper.contextImportPath !== null &&
-      !hasImportLocalName(ast, wrapperHelper.contextName);
+      wrapperHelper.contextImportName !== null &&
+      wrapperHelper.contextLocalName !== null;
 
     if (!shouldImportContext) continue;
     if (
       wrapperHelper.contextImportPath === null ||
-      wrapperHelper.contextName === null
+      wrapperHelper.contextImportName === null ||
+      wrapperHelper.contextLocalName === null
     ) {
       continue;
     }
 
     const contextImportPath = wrapperHelper.contextImportPath;
-    const contextName = wrapperHelper.contextName;
+    const contextImportName = wrapperHelper.contextImportName;
+    const contextLocalName = wrapperHelper.contextLocalName;
 
     addNamedImportDeclaration(
       declarations,
       imported,
       contextImportPath,
-      contextName
+      contextImportName,
+      contextLocalName
     );
   }
 
@@ -847,6 +857,49 @@ function getWrapperTypeLocalNames(
         })
       : null,
   };
+}
+
+function resolveWrapperContextLocalNames(
+  ast: t.File,
+  wrapperHelpers: WrapperHelperDeclaration[]
+) {
+  const reactContextWrappers = wrapperHelpers.filter(
+    (wrapperHelper) =>
+      wrapperHelper.runtimeKind === 'react' &&
+      wrapperHelper.contextImportPath !== null &&
+      wrapperHelper.contextImportName !== null
+  );
+  if (reactContextWrappers.length === 0) return;
+
+  const programScope = getProgramScope(ast);
+  if (!programScope) {
+    for (const wrapperHelper of reactContextWrappers) {
+      wrapperHelper.contextLocalName = wrapperHelper.contextImportName;
+    }
+    return;
+  }
+
+  const fileBindingNames = getAllBindingNames(ast);
+  const reservedImportLocalNames = getAllImportLocalNames(ast);
+  const importLocalNames = new Map<string, string>();
+
+  for (const wrapperHelper of reactContextWrappers) {
+    const contextImportPath = wrapperHelper.contextImportPath;
+    const contextImportName = wrapperHelper.contextImportName;
+    if (!contextImportPath || !contextImportName) continue;
+
+    wrapperHelper.contextLocalName = getOrCreateImportLocalName({
+      ast,
+      importLocalNames,
+      reservedImportLocalNames,
+      fileBindingNames,
+      programScope,
+      source: contextImportPath,
+      importedName: contextImportName,
+      preferredLocalName: contextImportName,
+      importKind: 'value',
+    });
+  }
 }
 
 function getOrCreateImportLocalName({
@@ -1166,8 +1219,9 @@ function createOptimizedClientDeclaration(
       clientFunctionName,
       operationLocalName: usage.operationImport.localName,
       callbacks,
-      contextName: generatedInfo?.contextName ?? null,
       contextImportPath: generatedInfo?.contextImportPath ?? null,
+      contextImportName: generatedInfo?.contextName ?? null,
+      contextLocalName: null,
     });
 
     return t.variableDeclaration('const', [
@@ -1255,12 +1309,16 @@ function registerWrapperHelperDeclaration(
     existing.runtimeKind = 'react';
   }
 
-  if (!existing.contextName && wrapperHelper.contextName) {
-    existing.contextName = wrapperHelper.contextName;
+  if (!existing.contextImportName && wrapperHelper.contextImportName) {
+    existing.contextImportName = wrapperHelper.contextImportName;
   }
 
   if (!existing.contextImportPath && wrapperHelper.contextImportPath) {
     existing.contextImportPath = wrapperHelper.contextImportPath;
+  }
+
+  if (!existing.contextLocalName && wrapperHelper.contextLocalName) {
+    existing.contextLocalName = wrapperHelper.contextLocalName;
   }
 
   for (const callback of wrapperHelper.callbacks) {
@@ -1352,8 +1410,8 @@ function createClientFunctionDeclaration(
     t.identifier(wrapperHelper.operationLocalName),
     t.callExpression(t.identifier(wrapperHelper.callbacksFunctionName), []),
   ];
-  if (wrapperHelper.runtimeKind === 'react' && wrapperHelper.contextName) {
-    fallbackArgs.push(t.identifier(wrapperHelper.contextName));
+  if (wrapperHelper.runtimeKind === 'react' && wrapperHelper.contextLocalName) {
+    fallbackArgs.push(t.identifier(wrapperHelper.contextLocalName));
   }
 
   const declaration = t.functionDeclaration(

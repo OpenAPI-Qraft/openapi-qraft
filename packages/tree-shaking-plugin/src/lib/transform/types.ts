@@ -270,8 +270,9 @@ export type WrapperHelperDeclaration = {
   clientFunctionName: string;
   operationLocalName: string;
   callbacks: Array<{ callbackName: string; callbackLocalName: string }>;
-  contextName: string | null;
   contextImportPath: string | null;
+  contextImportName: string | null;
+  contextLocalName: string | null;
 };
 
 export type TransformState = {
