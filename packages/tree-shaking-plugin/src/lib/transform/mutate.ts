@@ -236,15 +236,23 @@ function rewriteInlineClientCalls(
       const usage = inlineUsagesByMatchKey.get(getInlineUsageMatchKey(match));
       if (!usage) return;
 
+      const currentRuntimeExpression = match.optionsExpression
+        ? t.cloneNode(match.optionsExpression, true)
+        : null;
       const newClientCall =
         usage.runtimeInput.kind === 'callbacksOrOptionsExpression'
           ? createInlineWrappedClientCall(
               usage,
+              currentRuntimeExpression,
               generatedInfoByImport,
               wrapperHelpers,
               runtimeLocalNames.api
             )
-          : createInlineDirectClientCall(usage, runtimeLocalNames.api);
+          : createInlineDirectClientCall(
+              usage,
+              currentRuntimeExpression,
+              runtimeLocalNames.api
+            );
 
       if (match.callbackName === 'operationInvokeFn') {
         callPath.node.callee = newClientCall;
@@ -260,6 +268,7 @@ function rewriteInlineClientCalls(
 
 function createInlineWrappedClientCall(
   usage: InlineCallbackImportRequest,
+  currentRuntimeExpression: t.Expression | null,
   generatedInfoByImport: Map<string, GeneratedClientInfo | null>,
   wrapperHelpers: WrapperHelperDeclaration[],
   runtimeLocalName: string
@@ -267,11 +276,16 @@ function createInlineWrappedClientCall(
   const callbacksFunctionName = usage.wrapperCallbacksFunctionName;
   const clientFunctionName = usage.wrapperClientFunctionName;
   if (
+    !currentRuntimeExpression ||
     usage.runtimeInput.kind !== 'callbacksOrOptionsExpression' ||
     !callbacksFunctionName ||
     !clientFunctionName
   ) {
-    return createInlineDirectClientCall(usage, runtimeLocalName);
+    return createInlineDirectClientCall(
+      usage,
+      currentRuntimeExpression,
+      runtimeLocalName
+    );
   }
 
   const generatedInfo = generatedInfoByImport.get(
@@ -293,12 +307,13 @@ function createInlineWrappedClientCall(
   });
 
   return t.callExpression(t.identifier(clientFunctionName), [
-    t.cloneNode(usage.runtimeInput.expression, true),
+    currentRuntimeExpression,
   ]);
 }
 
 function createInlineDirectClientCall(
   usage: InlineCallbackImportRequest,
+  currentRuntimeExpression: t.Expression | null,
   runtimeLocalName: string
 ) {
   const args: t.Expression[] = [
@@ -313,8 +328,8 @@ function createInlineDirectClientCall(
     ]),
   ];
 
-  if (usage.runtimeInput.kind === 'optionsExpression') {
-    args.push(t.cloneNode(usage.runtimeInput.expression, true));
+  if (currentRuntimeExpression) {
+    args.push(currentRuntimeExpression);
   }
 
   return t.callExpression(t.identifier(runtimeLocalName), args);
