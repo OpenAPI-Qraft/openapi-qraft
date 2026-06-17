@@ -1097,7 +1097,8 @@ async function findPrecreatedClients(
       const optionsImportPath = resolvePrecreatedOptionsImportPath(
         importerId,
         optionsModule,
-        optionsFile
+        optionsFile,
+        config.optionsFactory.importExtension ?? ''
       );
 
       return {

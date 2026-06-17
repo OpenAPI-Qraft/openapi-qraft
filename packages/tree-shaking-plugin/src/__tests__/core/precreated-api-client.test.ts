@@ -66,6 +66,124 @@ export function App() {
       `);
   });
 
+  it('uses configured import extension for a path-like precreated options factory', async () => {
+    const root = await fs.mkdtemp(
+      path.join(os.tmpdir(), 'qraft-tree-shaking-')
+    );
+    await writeFixtureFiles(
+      root,
+      createPrecreatedFixtureFiles(`
+import { createAPIClient } from './api';
+import { createAPIClientOptions } from './client-options';
+
+export const APIClient = createAPIClient(createAPIClientOptions());
+`)
+    );
+    const sourceFile = path.join(root, 'src/App.tsx');
+
+    const result = await transformQraftTreeShaking(
+      `
+import { APIClient } from './client';
+
+export function App() {
+  return APIClient.pets.getPets.useQuery();
+}
+`,
+      sourceFile,
+      {
+        entrypoints: [
+          {
+            kind: 'precreatedClient',
+            client: {
+              exportName: 'APIClient',
+              moduleSpecifier: './client',
+            },
+            factory: {
+              exportName: 'createAPIClient',
+              moduleSpecifier: './api',
+            },
+            optionsFactory: {
+              exportName: 'createAPIClientOptions',
+              moduleSpecifier: './client-options',
+              importExtension: '.js',
+            },
+          },
+        ],
+      }
+    );
+
+    expect(result?.code).toMatchInlineSnapshot(`
+      "import { qraftAPIClient } from "@openapi-qraft/react";
+      import { useQuery } from "@openapi-qraft/react/callbacks/useQuery";
+      import { getPets } from "./api/services/PetsService";
+      import { createAPIClientOptions } from "./client-options.js";
+      const APIClient_pets_getPets = qraftAPIClient(getPets, {
+        useQuery
+      }, createAPIClientOptions());
+      export function App() {
+        return APIClient_pets_getPets.useQuery();
+      }"
+      `);
+  });
+
+  it('keeps bare precreated options factory specifiers bare when importExtension is configured', async () => {
+    const root = await fs.mkdtemp(
+      path.join(os.tmpdir(), 'qraft-tree-shaking-')
+    );
+    await writeFixtureFiles(
+      root,
+      createPrecreatedFixtureFiles(`
+import { createAPIClient } from './api';
+import { createAPIClientOptions } from './client-options';
+
+export const APIClient = createAPIClient(createAPIClientOptions());
+`)
+    );
+    const sourceFile = path.join(root, 'src/App.tsx');
+
+    const result = await transformQraftTreeShaking(
+      `
+import { APIClient } from './client';
+
+export function App() {
+  return APIClient.pets.getPets.useQuery();
+}
+`,
+      sourceFile,
+      {
+        entrypoints: [
+          {
+            kind: 'precreatedClient',
+            client: {
+              exportName: 'APIClient',
+              moduleSpecifier: './client',
+            },
+            factory: {
+              exportName: 'createAPIClient',
+              moduleSpecifier: './api',
+            },
+            optionsFactory: {
+              exportName: 'createAPIClientOptions',
+              moduleSpecifier: '@scope/client/options',
+              importExtension: '.js',
+            },
+          },
+        ],
+        async resolve(specifier) {
+          if (specifier === '@scope/client/options') {
+            return path.join(root, 'src/client-options.ts');
+          }
+          return null;
+        },
+      }
+    );
+
+    expect(result?.code).toContain(
+      'import { createAPIClientOptions } from "@scope/client/options";'
+    );
+    expect(result?.code).not.toContain('@scope/client/options.js');
+  });
+
   it('keeps precreated optimized client names collision-safe inside shadowed callbacks', async () => {
     const root = await fs.mkdtemp(
       path.join(os.tmpdir(), 'qraft-tree-shaking-')
