@@ -175,6 +175,15 @@ describe('path rendering helpers', () => {
     expect(
       resolvePrecreatedOptionsImportPath(
         '/repo/src/App.tsx',
+        './client-options?raw#x',
+        '/repo/src/client-options.ts',
+        '.js'
+      )
+    ).toBe('./client-options.js?raw#x');
+
+    expect(
+      resolvePrecreatedOptionsImportPath(
+        '/repo/src/App.tsx',
         '@scope/client/options',
         '/repo/node_modules/@scope/client/options.js',
         '.js'

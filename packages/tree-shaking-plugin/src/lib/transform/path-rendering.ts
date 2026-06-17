@@ -33,9 +33,15 @@ export function resolvePrecreatedOptionsImportPath(
   if (!resolvedFile) {
     return applyConfiguredImportExtension(configuredModule, importExtension);
   }
+  const configuredModuleBase = stripQueryAndHash(configuredModule);
+  const configuredModuleSuffix = configuredModule.slice(
+    configuredModuleBase.length
+  );
   const emittedPath = composeResolvedSourceImportPath(importerId, resolvedFile);
   const importPath =
-    emittedPath === configuredModule ? configuredModule : emittedPath;
+    emittedPath === configuredModuleBase
+      ? configuredModule
+      : `${emittedPath}${configuredModuleSuffix}`;
   return applyConfiguredImportExtension(importPath, importExtension);
 }
 
