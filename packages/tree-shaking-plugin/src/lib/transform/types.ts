@@ -79,6 +79,7 @@ export type RuntimeInput =
   | { kind: 'none' }
   | { kind: 'context'; context: ReactContextConfig }
   | { kind: 'optionsExpression'; expression: t.Expression }
+  | { kind: 'callbacksOrOptionsExpression'; expression: t.Expression }
   | { kind: 'optionsFactoryCall'; target: ImportTarget };
 
 export type GeneratedFactoryEntrypoint = {
@@ -177,6 +178,10 @@ export type ClientBinding = EntrypointKeyCompatibility & {
   mode:
     | { type: 'context' }
     | { type: 'options'; optionsExpression: t.Expression }
+    | {
+        type: 'callbacksOrOptions';
+        callbacksOrOptionsExpression: t.Expression;
+      }
     | {
         type: 'precreated';
         optionsImportPath: string;

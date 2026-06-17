@@ -425,15 +425,35 @@ export async function createTransformState(
         return;
       }
 
-      if (args.length === 1 && isExpression(args[0])) {
-        const runtimeInput = {
-          kind: 'optionsExpression' as const,
-          expression: t.cloneNode(args[0], true),
-        };
-        const mode = {
-          type: 'options',
-          optionsExpression: t.cloneNode(args[0], true),
-        } as const;
+      const [firstArg, secondArg] = args;
+      const isOneArgCall = args.length === 1 && isExpression(firstArg);
+      const isTwoArgPartialCall =
+        args.length === 2 &&
+        createImport.entrypoint.factoryCallbacks === 'partial' &&
+        isExpression(firstArg) &&
+        isExpression(secondArg);
+
+      if (isOneArgCall || isTwoArgPartialCall) {
+        const runtimeInput =
+          createImport.entrypoint.factoryCallbacks === 'partial'
+            ? {
+                kind: 'callbacksOrOptionsExpression' as const,
+                expression: t.cloneNode(firstArg, true),
+              }
+            : {
+                kind: 'optionsExpression' as const,
+                expression: t.cloneNode(firstArg, true),
+              };
+        const mode =
+          createImport.entrypoint.factoryCallbacks === 'partial'
+            ? {
+                type: 'callbacksOrOptions' as const,
+                callbacksOrOptionsExpression: t.cloneNode(firstArg, true),
+              }
+            : {
+                type: 'options' as const,
+                optionsExpression: t.cloneNode(firstArg, true),
+              };
         clients.push({
           name: variablePath.node.id.name,
           clientSourceKey: getClientSourceKey(
@@ -920,7 +940,12 @@ function isInlineTransformCandidateMemberUse(
 
 function isSupportedFactoryCallArity(call: t.CallExpression) {
   if (call.arguments.length === 0) return true;
-  return call.arguments.length === 1 && isExpression(call.arguments[0]);
+  if (call.arguments.length === 1) return isExpression(call.arguments[0]);
+  return (
+    call.arguments.length === 2 &&
+    isExpression(call.arguments[0]) &&
+    isExpression(call.arguments[1])
+  );
 }
 
 function isNamedTransformCandidateMemberUse(
@@ -1407,18 +1432,38 @@ function matchInlineClientCall(
     };
   }
 
-  if (root.arguments.length !== 1) return null;
-  if (!isExpression(root.arguments[0])) return null;
+  if (root.arguments.length === 1) {
+    if (!isExpression(root.arguments[0])) return null;
 
-  return {
-    createImportPath: createImport.factoryFile,
-    createImportLoadId: createImport.factoryLoadId,
-    entrypoint: createImport.entrypoint,
-    optionsExpression: t.cloneNode(root.arguments[0], true),
-    serviceName,
-    operationName,
-    callbackName,
-  };
+    return {
+      createImportPath: createImport.factoryFile,
+      createImportLoadId: createImport.factoryLoadId,
+      entrypoint: createImport.entrypoint,
+      optionsExpression: t.cloneNode(root.arguments[0], true),
+      serviceName,
+      operationName,
+      callbackName,
+    };
+  }
+
+  if (
+    root.arguments.length === 2 &&
+    createImport.entrypoint.factoryCallbacks === 'partial' &&
+    isExpression(root.arguments[0]) &&
+    isExpression(root.arguments[1])
+  ) {
+    return {
+      createImportPath: createImport.factoryFile,
+      createImportLoadId: createImport.factoryLoadId,
+      entrypoint: createImport.entrypoint,
+      optionsExpression: t.cloneNode(root.arguments[0], true),
+      serviceName,
+      operationName,
+      callbackName,
+    };
+  }
+
+  return null;
 }
 
 function resolveOperationImport(

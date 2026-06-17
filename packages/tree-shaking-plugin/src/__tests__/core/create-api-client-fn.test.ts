@@ -55,6 +55,83 @@ export function App() {
     expect(state.inlineUsages).toHaveLength(1);
   });
 
+  it('collects one-arg partial generated factory calls as callbacks-or-options input', async () => {
+    const fixture = await createFixture();
+    const sourceFile = path.join(fixture, 'src/App.tsx');
+    const fixtureModuleAccess = createFixtureModuleAccess(fixture);
+
+    const state = await createTransformState(
+      `
+import { createAPIClient } from './api';
+
+const callbacksOrOptions = { getQueryKey };
+const api = createAPIClient(callbacksOrOptions);
+
+api.pets.getPets.getQueryKey();
+`,
+      sourceFile,
+      {
+        entrypoints: [
+          {
+            kind: 'clientFactory',
+            factory: {
+              exportName: 'createAPIClient',
+              moduleSpecifier: './api',
+              callbacks: 'partial',
+            },
+          },
+        ],
+      },
+      fixtureModuleAccess
+    );
+
+    expect(state.clients).toHaveLength(1);
+    expect(state.clients[0]?.runtimeInput).toMatchObject({
+      kind: 'callbacksOrOptionsExpression',
+    });
+    expect(state.namedUsages).toHaveLength(1);
+  });
+
+  it('collects two-arg partial generated factory calls and stores only the first runtime argument', async () => {
+    const fixture = await createFixture();
+    const sourceFile = path.join(fixture, 'src/App.tsx');
+    const fixtureModuleAccess = createFixtureModuleAccess(fixture);
+
+    const state = await createTransformState(
+      `
+import { createAPIClient } from './api';
+
+const callbacksOrOptions = { queryClient: {} };
+const callbacks = { getQueryKey };
+const api = createAPIClient(callbacksOrOptions, callbacks);
+
+api.pets.getPets.getQueryKey();
+`,
+      sourceFile,
+      {
+        entrypoints: [
+          {
+            kind: 'clientFactory',
+            factory: {
+              exportName: 'createAPIClient',
+              moduleSpecifier: './api',
+              callbacks: 'partial',
+            },
+          },
+        ],
+      },
+      fixtureModuleAccess
+    );
+
+    expect(state.clients).toHaveLength(1);
+    expect(state.clients[0]?.runtimeInput).toMatchObject({
+      kind: 'callbacksOrOptionsExpression',
+    });
+    expect(state.clients[0]?.mode).toMatchObject({
+      type: 'callbacksOrOptions',
+    });
+  });
+
   it('imports an operation directly for a context API client', async () => {
     const fixture = await createFixture();
     const sourceFile = path.join(fixture, 'src/App.tsx');
