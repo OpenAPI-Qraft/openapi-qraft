@@ -275,6 +275,14 @@ The required verification for this task is that the relevant unit and snapshot
 tests are corrected and pass. A full standalone rewrite of the
 `packages/react-client` codebase is not part of this implementation scope.
 
+Source-map behavior should be covered by the existing focused source-map test
+suite. The new wrapper helpers are generated code appended by the transform, so
+they do not need to map back to an original user-authored range. Existing
+source-map guarantees for rewritten user call sites should remain intact. If
+wrapper insertion changes the source-map snapshots, update the focused
+source-map assertions to document that generated helper functions are synthetic
+while transformed user expressions still map sensibly to the input source.
+
 ## Follow-Up E2E Coverage
 
 Bundler e2e coverage should be handled as a separate stage after the focused
