@@ -58,6 +58,16 @@ function selectOptimizedClientRuntimeHelper(
   return selectRuntimeHelper(callbacks);
 }
 
+function selectWrapperRuntimeHelper(
+  callbacks: readonly { callbackName: string }[],
+  generatedInfo: GeneratedClientInfo | null
+): WrapperRuntimeKind {
+  if (selectRuntimeHelper(callbacks) !== 'react') return 'api';
+  return generatedInfo?.contextName && generatedInfo.contextImportPath
+    ? 'react'
+    : 'api';
+}
+
 /**
  * Apply the collected transform mutations by rewriting call sites, inserting
  * imports, emitting optimized clients, and removing declarations that became
@@ -337,7 +347,10 @@ function createInlineWrappedClientCall(
   );
   registerWrapperHelperDeclaration(wrapperHelpers, {
     key: `${callbacksFunctionName}:${clientFunctionName}`,
-    runtimeKind: 'api',
+    runtimeKind: selectWrapperRuntimeHelper(
+      [{ callbackName: usage.callbackName }],
+      generatedInfo ?? null
+    ),
     callbacksFunctionName,
     clientFunctionName,
     operationLocalName: usage.operationImport.localName,
@@ -348,6 +361,7 @@ function createInlineWrappedClientCall(
       },
     ],
     contextName: generatedInfo?.contextName ?? null,
+    contextImportPath: generatedInfo?.contextImportPath ?? null,
   });
 
   return t.callExpression(t.identifier(clientFunctionName), [
@@ -461,7 +475,12 @@ function insertImports(
     Array<{ callbackName: string }>
   >();
   for (const usage of usages) {
-    if (usage.client.runtimeInput.kind === 'optionsFactoryCall') continue;
+    if (
+      usage.client.runtimeInput.kind === 'optionsFactoryCall' ||
+      usage.client.runtimeInput.kind === 'callbacksOrOptionsExpression'
+    ) {
+      continue;
+    }
     const usageKey = getRuntimeHelperUsageKey(usage);
     const callbacks = callbacksByClientScopeKey.get(usageKey) ?? [];
     callbacks.push({ callbackName: usage.callbackName });
@@ -570,6 +589,32 @@ function insertImports(
       'APIQueryClientHooksServices',
       wrapperTypeLocalNames.apiQueryClientHooksServices,
       'type'
+    );
+  }
+
+  for (const wrapperHelper of wrapperHelpers) {
+    const shouldImportContext =
+      wrapperHelper.runtimeKind === 'react' &&
+      wrapperHelper.contextName !== null &&
+      wrapperHelper.contextImportPath !== null &&
+      !hasImportLocalName(ast, wrapperHelper.contextName);
+
+    if (!shouldImportContext) continue;
+    if (
+      wrapperHelper.contextImportPath === null ||
+      wrapperHelper.contextName === null
+    ) {
+      continue;
+    }
+
+    const contextImportPath = wrapperHelper.contextImportPath;
+    const contextName = wrapperHelper.contextName;
+
+    addNamedImportDeclaration(
+      declarations,
+      imported,
+      contextImportPath,
+      contextName
     );
   }
 
@@ -1116,12 +1161,13 @@ function createOptimizedClientDeclaration(
 
     registerWrapperHelperDeclaration(wrapperHelpers, {
       key: `${callbacksFunctionName}:${clientFunctionName}`,
-      runtimeKind: selectOptimizedClientRuntimeHelper(usage, callbacks),
+      runtimeKind: selectWrapperRuntimeHelper(callbacks, generatedInfo),
       callbacksFunctionName,
       clientFunctionName,
       operationLocalName: usage.operationImport.localName,
       callbacks,
       contextName: generatedInfo?.contextName ?? null,
+      contextImportPath: generatedInfo?.contextImportPath ?? null,
     });
 
     return t.variableDeclaration('const', [
@@ -1203,6 +1249,18 @@ function registerWrapperHelperDeclaration(
   if (!existing) {
     wrapperHelpers.push(wrapperHelper);
     return;
+  }
+
+  if (wrapperHelper.runtimeKind === 'react') {
+    existing.runtimeKind = 'react';
+  }
+
+  if (!existing.contextName && wrapperHelper.contextName) {
+    existing.contextName = wrapperHelper.contextName;
+  }
+
+  if (!existing.contextImportPath && wrapperHelper.contextImportPath) {
+    existing.contextImportPath = wrapperHelper.contextImportPath;
   }
 
   for (const callback of wrapperHelper.callbacks) {

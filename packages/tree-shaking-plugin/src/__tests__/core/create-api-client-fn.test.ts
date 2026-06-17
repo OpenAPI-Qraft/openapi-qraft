@@ -195,6 +195,108 @@ api.pets.getPets.getQueryKey();
     `);
   });
 
+  it('wraps partial generated factory calls with configured React context fallback', async () => {
+    const fixture = await createFixture();
+    const sourceFile = path.join(fixture, 'src/App.tsx');
+
+    const result = await transformQraftTreeShaking(
+      `
+import { createAPIClient } from './api';
+
+const callbacksOrOptions = { useQuery };
+const api = createAPIClient(callbacksOrOptions);
+
+export function App() {
+  return api.pets.getPets.useQuery();
+}
+`,
+      sourceFile,
+      {
+        entrypoints: [
+          {
+            kind: 'clientFactory',
+            factory: {
+              exportName: 'createAPIClient',
+              moduleSpecifier: './api',
+              callbacks: 'partial',
+            },
+            reactContext: {
+              exportName: 'APIClientContext',
+            },
+          },
+        ],
+      }
+    );
+
+    expect(result?.code).toMatchInlineSnapshot(`
+      "import { qraftReactAPIClient } from "@openapi-qraft/react";
+      import { type CreateAPIClientOptions } from "@openapi-qraft/react";
+      import { type APIQueryClientServices } from "@openapi-qraft/react";
+      import { type APIUtilityClientServices } from "@openapi-qraft/react";
+      import { type APIQueryClientMethodsServices } from "@openapi-qraft/react";
+      import { type APIQueryClientHooksServices } from "@openapi-qraft/react";
+      import { APIClientContext } from "./api";
+      import { useQuery as _useQuery } from "@openapi-qraft/react/callbacks/useQuery";
+      import { getPets } from "./api/services/PetsService";
+      const callbacksOrOptions = {
+        useQuery
+      };
+      const api_pets_getPets = createApiPetsGetPetsClient(callbacksOrOptions);
+      export function App() {
+        return api_pets_getPets.useQuery();
+      }
+      function createApiPetsGetPetsCallbacks() {
+        return {
+          useQuery: _useQuery
+        };
+      }
+      function createApiPetsGetPetsClient(callbacksOrOptions: CreateAPIClientOptions | {} | null | undefined): APIQueryClientMethodsServices<typeof getPets, ReturnType<typeof createApiPetsGetPetsCallbacks>> | APIQueryClientHooksServices<typeof getPets, ReturnType<typeof createApiPetsGetPetsCallbacks>> {
+        return callbacksOrOptions && "requestFn" in callbacksOrOptions ? qraftReactAPIClient(getPets, createApiPetsGetPetsCallbacks(), callbacksOrOptions) : callbacksOrOptions && "queryClient" in callbacksOrOptions ? qraftReactAPIClient(getPets, createApiPetsGetPetsCallbacks(), callbacksOrOptions) : qraftReactAPIClient(getPets, createApiPetsGetPetsCallbacks(), APIClientContext);
+      }"
+    `);
+  });
+
+  it('keeps direct options output when generated factory callbacks shape is omitted', async () => {
+    const fixture = await createFixture();
+    const sourceFile = path.join(fixture, 'src/App.tsx');
+
+    const result = await transformQraftTreeShaking(
+      `
+import { createAPIClient } from './api';
+
+const options = { queryClient: {} };
+const api = createAPIClient(options);
+
+api.pets.getPets.getQueryKey();
+`,
+      sourceFile,
+      {
+        entrypoints: [
+          {
+            kind: 'clientFactory',
+            factory: {
+              exportName: 'createAPIClient',
+              moduleSpecifier: './api',
+            },
+          },
+        ],
+      }
+    );
+
+    expect(result?.code).toMatchInlineSnapshot(`
+      "import { qraftAPIClient } from "@openapi-qraft/react";
+      import { getQueryKey } from "@openapi-qraft/react/callbacks/getQueryKey";
+      import { getPets } from "./api/services/PetsService";
+      const options = {
+        queryClient: {}
+      };
+      const api_pets_getPets = qraftAPIClient(getPets, {
+        getQueryKey
+      }, options);
+      api_pets_getPets.getQueryKey();"
+    `);
+  });
+
   it('guards nullish callbacks-or-options wrapper inputs before runtime option checks', async () => {
     const fixture = await createFixture();
     const sourceFile = path.join(fixture, 'src/App.tsx');
