@@ -462,6 +462,120 @@ export function App() {
     `);
   });
 
+  it('preserves mixed partial inline calls when arg call comes before zero-arg call', async () => {
+    const fixture = await createFixture();
+    const sourceFile = path.join(fixture, 'src/App.tsx');
+
+    const result = await transformQraftTreeShaking(
+      `
+import { createAPIClient } from './api';
+
+const callbacksOrOptions = { requestFn: async () => new Response('A') };
+
+export function App() {
+  createAPIClient(callbacksOrOptions).pets.getPets.getQueryKey();
+  createAPIClient().pets.getPets.getQueryKey();
+}
+`,
+      sourceFile,
+      {
+        entrypoints: [
+          {
+            kind: 'clientFactory',
+            factory: {
+              exportName: 'createAPIClient',
+              moduleSpecifier: './api',
+              callbacks: 'partial',
+            },
+          },
+        ],
+      }
+    );
+
+    expect(result?.code).toMatchInlineSnapshot(`
+      "import { qraftAPIClient } from "@openapi-qraft/react";
+      import { type CreateAPIClientOptions } from "@openapi-qraft/react";
+      import { type APIQueryClientServices } from "@openapi-qraft/react";
+      import { type APIUtilityClientServices } from "@openapi-qraft/react";
+      import { getQueryKey } from "@openapi-qraft/react/callbacks/getQueryKey";
+      import { getPets } from "./api/services/PetsService";
+      const callbacksOrOptions = {
+        requestFn: async () => new Response('A')
+      };
+      export function App() {
+        createApiPetsGetPetsClient(callbacksOrOptions).getQueryKey();
+        qraftAPIClient(getPets, {
+          getQueryKey
+        }).getQueryKey();
+      }
+      function createApiPetsGetPetsCallbacks() {
+        return {
+          getQueryKey
+        };
+      }
+      function createApiPetsGetPetsClient(callbacksOrOptions: CreateAPIClientOptions | {} | null | undefined): APIQueryClientServices<typeof getPets, ReturnType<typeof createApiPetsGetPetsCallbacks>> | APIUtilityClientServices<typeof getPets, ReturnType<typeof createApiPetsGetPetsCallbacks>> {
+        return callbacksOrOptions && "requestFn" in callbacksOrOptions ? qraftAPIClient(getPets, createApiPetsGetPetsCallbacks(), callbacksOrOptions) : callbacksOrOptions && "queryClient" in callbacksOrOptions ? qraftAPIClient(getPets, createApiPetsGetPetsCallbacks(), callbacksOrOptions) : qraftAPIClient(getPets, createApiPetsGetPetsCallbacks());
+      }"
+    `);
+  });
+
+  it('preserves mixed partial inline calls when zero-arg call comes before arg call', async () => {
+    const fixture = await createFixture();
+    const sourceFile = path.join(fixture, 'src/App.tsx');
+
+    const result = await transformQraftTreeShaking(
+      `
+import { createAPIClient } from './api';
+
+const callbacksOrOptions = { requestFn: async () => new Response('A') };
+
+export function App() {
+  createAPIClient().pets.getPets.getQueryKey();
+  createAPIClient(callbacksOrOptions).pets.getPets.getQueryKey();
+}
+`,
+      sourceFile,
+      {
+        entrypoints: [
+          {
+            kind: 'clientFactory',
+            factory: {
+              exportName: 'createAPIClient',
+              moduleSpecifier: './api',
+              callbacks: 'partial',
+            },
+          },
+        ],
+      }
+    );
+
+    expect(result?.code).toMatchInlineSnapshot(`
+      "import { qraftAPIClient } from "@openapi-qraft/react";
+      import { type CreateAPIClientOptions } from "@openapi-qraft/react";
+      import { type APIQueryClientServices } from "@openapi-qraft/react";
+      import { type APIUtilityClientServices } from "@openapi-qraft/react";
+      import { getQueryKey } from "@openapi-qraft/react/callbacks/getQueryKey";
+      import { getPets } from "./api/services/PetsService";
+      const callbacksOrOptions = {
+        requestFn: async () => new Response('A')
+      };
+      export function App() {
+        qraftAPIClient(getPets, {
+          getQueryKey
+        }).getQueryKey();
+        createApiPetsGetPetsClient(callbacksOrOptions).getQueryKey();
+      }
+      function createApiPetsGetPetsCallbacks() {
+        return {
+          getQueryKey
+        };
+      }
+      function createApiPetsGetPetsClient(callbacksOrOptions: CreateAPIClientOptions | {} | null | undefined): APIQueryClientServices<typeof getPets, ReturnType<typeof createApiPetsGetPetsCallbacks>> | APIUtilityClientServices<typeof getPets, ReturnType<typeof createApiPetsGetPetsCallbacks>> {
+        return callbacksOrOptions && "requestFn" in callbacksOrOptions ? qraftAPIClient(getPets, createApiPetsGetPetsCallbacks(), callbacksOrOptions) : callbacksOrOptions && "queryClient" in callbacksOrOptions ? qraftAPIClient(getPets, createApiPetsGetPetsCallbacks(), callbacksOrOptions) : qraftAPIClient(getPets, createApiPetsGetPetsCallbacks());
+      }"
+    `);
+  });
+
   it('aliases wrapper type imports when local type bindings collide', async () => {
     const fixture = await createFixture();
     const sourceFile = path.join(fixture, 'src/App.tsx');
