@@ -141,8 +141,7 @@ function normalizeOptionsFactory(optionsFactory: OptionsFactoryTarget) {
   return {
     exportName: optionsFactory.exportName,
     moduleSpecifier: optionsFactory.moduleSpecifier,
-    importExtension:
-      optionsFactory.importExtension ?? DEFAULT_IMPORT_EXTENSION,
+    importExtension: optionsFactory.importExtension ?? DEFAULT_IMPORT_EXTENSION,
   };
 }
 
