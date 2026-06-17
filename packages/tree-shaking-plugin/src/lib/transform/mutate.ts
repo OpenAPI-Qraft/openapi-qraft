@@ -570,13 +570,22 @@ function getExistingImports(ast: t.File) {
       ) {
         if (t.isIdentifier(specifier.local)) {
           imported.add(
-            `${specifier.importKind ?? 'value'}:${node.source.value}:${specifier.imported.name}:${specifier.local.name}`
+            `${getImportKindForSpecifier(node, specifier)}:${node.source.value}:${specifier.imported.name}:${specifier.local.name}`
           );
         }
       }
     }
   }
   return imported;
+}
+
+function getImportKindForSpecifier(
+  declaration: t.ImportDeclaration,
+  specifier: t.ImportSpecifier
+): 'value' | 'type' {
+  return declaration.importKind === 'type' || specifier.importKind === 'type'
+    ? 'type'
+    : 'value';
 }
 
 function hasImportLocalName(ast: t.File, name: string) {
