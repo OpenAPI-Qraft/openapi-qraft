@@ -1631,13 +1631,6 @@ function createClientFunctionDeclarations(
     );
   }
 
-  const optionBackedReturnType = t.tsUnionType([
-    queryClientReturnType,
-    basicQueryClientReturnType,
-    basicClientReturnType,
-  ]);
-  const optionOrNullishReturnType = t.tsUnionType(returnTypes);
-
   const overloadDeclarations = [
     createClientFunctionOverloadDeclaration(
       wrapperHelper,
@@ -1662,19 +1655,6 @@ function createClientFunctionDeclarations(
         wrapperTypeLocalNames.createAPIBasicClientOptions
       ),
       basicClientReturnType
-    ),
-    createClientFunctionOverloadDeclaration(
-      wrapperHelper,
-      createTypedParameter(
-        'options',
-        wrapperTypeLocalNames.createAPIClientOptions
-      ),
-      optionBackedReturnType
-    ),
-    createClientFunctionOverloadDeclaration(
-      wrapperHelper,
-      createOptionalOptionsParameter(wrapperTypeLocalNames),
-      optionOrNullishReturnType
     ),
     createClientFunctionOverloadDeclaration(
       wrapperHelper,
@@ -1846,22 +1826,6 @@ function createFallbackParameter() {
   parameter.typeAnnotation = t.tsTypeAnnotation(
     t.tsUnionType([
       t.tsTypeLiteral([]),
-      t.tsNullKeyword(),
-      t.tsUndefinedKeyword(),
-    ])
-  );
-  return parameter;
-}
-
-function createOptionalOptionsParameter(
-  wrapperTypeLocalNames: WrapperTypeLocalNames
-) {
-  const parameter = t.identifier('callbacksOrOptions');
-  parameter.typeAnnotation = t.tsTypeAnnotation(
-    t.tsUnionType([
-      t.tsTypeReference(
-        t.identifier(wrapperTypeLocalNames.createAPIClientOptions)
-      ),
       t.tsNullKeyword(),
       t.tsUndefinedKeyword(),
     ])
