@@ -34,9 +34,16 @@ const traverse =
 
 type WrapperTypeLocalNames = {
   createAPIClientOptions: string;
+  createAPIQueryClientOptions: string;
+  createAPIBasicQueryClientOptions: string;
+  createAPIBasicClientOptions: string;
   apiQueryClientServices: string;
+  apiBasicQueryClientServices: string;
+  apiBasicClientServices: string;
   apiUtilityClientServices: string;
   apiQueryClientMethodsServices: string | null;
+  apiBasicQueryClientMethodsServices: string | null;
+  apiBasicClientMethodsServices: string | null;
   apiQueryClientHooksServices: string | null;
 };
 
@@ -348,6 +355,7 @@ function createInlineWrappedClientCall(
       generatedInfo ?? null
     ),
     callbacksFunctionName,
+    callbacksTypeName: createCallbackTypeName(callbacksFunctionName),
     clientFunctionName,
     operationLocalName: usage.operationImport.localName,
     callbacks: [
@@ -559,8 +567,52 @@ function insertImports(
       declarations,
       imported,
       '@openapi-qraft/react',
+      'CreateAPIQueryClientOptions',
+      wrapperTypeLocalNames.createAPIQueryClientOptions,
+      'type'
+    );
+    addNamedImportDeclaration(
+      declarations,
+      imported,
+      '@openapi-qraft/react',
+      'CreateAPIBasicQueryClientOptions',
+      wrapperTypeLocalNames.createAPIBasicQueryClientOptions,
+      'type'
+    );
+    addNamedImportDeclaration(
+      declarations,
+      imported,
+      '@openapi-qraft/react',
+      'CreateAPIBasicClientOptions',
+      wrapperTypeLocalNames.createAPIBasicClientOptions,
+      'type'
+    );
+  }
+  if (
+    wrapperHelpers.some((wrapperHelper) => wrapperHelper.runtimeKind === 'api')
+  ) {
+    addNamedImportDeclaration(
+      declarations,
+      imported,
+      '@openapi-qraft/react',
       'APIQueryClientServices',
       wrapperTypeLocalNames.apiQueryClientServices,
+      'type'
+    );
+    addNamedImportDeclaration(
+      declarations,
+      imported,
+      '@openapi-qraft/react',
+      'APIBasicQueryClientServices',
+      wrapperTypeLocalNames.apiBasicQueryClientServices,
+      'type'
+    );
+    addNamedImportDeclaration(
+      declarations,
+      imported,
+      '@openapi-qraft/react',
+      'APIBasicClientServices',
+      wrapperTypeLocalNames.apiBasicClientServices,
       'type'
     );
     addNamedImportDeclaration(
@@ -577,6 +629,8 @@ function insertImports(
       (wrapperHelper) => wrapperHelper.runtimeKind === 'react'
     ) &&
     wrapperTypeLocalNames.apiQueryClientMethodsServices &&
+    wrapperTypeLocalNames.apiBasicQueryClientMethodsServices &&
+    wrapperTypeLocalNames.apiBasicClientMethodsServices &&
     wrapperTypeLocalNames.apiQueryClientHooksServices
   ) {
     addNamedImportDeclaration(
@@ -585,6 +639,22 @@ function insertImports(
       '@openapi-qraft/react',
       'APIQueryClientMethodsServices',
       wrapperTypeLocalNames.apiQueryClientMethodsServices,
+      'type'
+    );
+    addNamedImportDeclaration(
+      declarations,
+      imported,
+      '@openapi-qraft/react',
+      'APIBasicQueryClientMethodsServices',
+      wrapperTypeLocalNames.apiBasicQueryClientMethodsServices,
+      'type'
+    );
+    addNamedImportDeclaration(
+      declarations,
+      imported,
+      '@openapi-qraft/react',
+      'APIBasicClientMethodsServices',
+      wrapperTypeLocalNames.apiBasicClientMethodsServices,
       'type'
     );
     addNamedImportDeclaration(
@@ -778,9 +848,17 @@ function getWrapperTypeLocalNames(
   if (!programScope) {
     return {
       createAPIClientOptions: 'CreateAPIClientOptions',
+      createAPIQueryClientOptions: 'CreateAPIQueryClientOptions',
+      createAPIBasicQueryClientOptions: 'CreateAPIBasicQueryClientOptions',
+      createAPIBasicClientOptions: 'CreateAPIBasicClientOptions',
       apiQueryClientServices: 'APIQueryClientServices',
+      apiBasicQueryClientServices: 'APIBasicQueryClientServices',
+      apiBasicClientServices: 'APIBasicClientServices',
       apiUtilityClientServices: 'APIUtilityClientServices',
       apiQueryClientMethodsServices: 'APIQueryClientMethodsServices',
+      apiBasicQueryClientMethodsServices:
+        'APIBasicQueryClientMethodsServices',
+      apiBasicClientMethodsServices: 'APIBasicClientMethodsServices',
       apiQueryClientHooksServices: 'APIQueryClientHooksServices',
     };
   }
@@ -804,6 +882,39 @@ function getWrapperTypeLocalNames(
       preferredLocalName: 'CreateAPIClientOptions',
       importKind: 'type',
     }),
+    createAPIQueryClientOptions: getOrCreateImportLocalName({
+      ast,
+      importLocalNames,
+      reservedImportLocalNames,
+      fileBindingNames,
+      programScope,
+      source: '@openapi-qraft/react',
+      importedName: 'CreateAPIQueryClientOptions',
+      preferredLocalName: 'CreateAPIQueryClientOptions',
+      importKind: 'type',
+    }),
+    createAPIBasicQueryClientOptions: getOrCreateImportLocalName({
+      ast,
+      importLocalNames,
+      reservedImportLocalNames,
+      fileBindingNames,
+      programScope,
+      source: '@openapi-qraft/react',
+      importedName: 'CreateAPIBasicQueryClientOptions',
+      preferredLocalName: 'CreateAPIBasicQueryClientOptions',
+      importKind: 'type',
+    }),
+    createAPIBasicClientOptions: getOrCreateImportLocalName({
+      ast,
+      importLocalNames,
+      reservedImportLocalNames,
+      fileBindingNames,
+      programScope,
+      source: '@openapi-qraft/react',
+      importedName: 'CreateAPIBasicClientOptions',
+      preferredLocalName: 'CreateAPIBasicClientOptions',
+      importKind: 'type',
+    }),
     apiQueryClientServices: getOrCreateImportLocalName({
       ast,
       importLocalNames,
@@ -813,6 +924,28 @@ function getWrapperTypeLocalNames(
       source: '@openapi-qraft/react',
       importedName: 'APIQueryClientServices',
       preferredLocalName: 'APIQueryClientServices',
+      importKind: 'type',
+    }),
+    apiBasicQueryClientServices: getOrCreateImportLocalName({
+      ast,
+      importLocalNames,
+      reservedImportLocalNames,
+      fileBindingNames,
+      programScope,
+      source: '@openapi-qraft/react',
+      importedName: 'APIBasicQueryClientServices',
+      preferredLocalName: 'APIBasicQueryClientServices',
+      importKind: 'type',
+    }),
+    apiBasicClientServices: getOrCreateImportLocalName({
+      ast,
+      importLocalNames,
+      reservedImportLocalNames,
+      fileBindingNames,
+      programScope,
+      source: '@openapi-qraft/react',
+      importedName: 'APIBasicClientServices',
+      preferredLocalName: 'APIBasicClientServices',
       importKind: 'type',
     }),
     apiUtilityClientServices: getOrCreateImportLocalName({
@@ -836,6 +969,32 @@ function getWrapperTypeLocalNames(
           source: '@openapi-qraft/react',
           importedName: 'APIQueryClientMethodsServices',
           preferredLocalName: 'APIQueryClientMethodsServices',
+          importKind: 'type',
+        })
+      : null,
+    apiBasicQueryClientMethodsServices: hasReactWrappers
+      ? getOrCreateImportLocalName({
+          ast,
+          importLocalNames,
+          reservedImportLocalNames,
+          fileBindingNames,
+          programScope,
+          source: '@openapi-qraft/react',
+          importedName: 'APIBasicQueryClientMethodsServices',
+          preferredLocalName: 'APIBasicQueryClientMethodsServices',
+          importKind: 'type',
+        })
+      : null,
+    apiBasicClientMethodsServices: hasReactWrappers
+      ? getOrCreateImportLocalName({
+          ast,
+          importLocalNames,
+          reservedImportLocalNames,
+          fileBindingNames,
+          programScope,
+          source: '@openapi-qraft/react',
+          importedName: 'APIBasicClientMethodsServices',
+          preferredLocalName: 'APIBasicClientMethodsServices',
           importKind: 'type',
         })
       : null,
@@ -1215,6 +1374,7 @@ function createOptimizedClientDeclaration(
       key: `${callbacksFunctionName}:${clientFunctionName}`,
       runtimeKind: selectWrapperRuntimeHelper(callbacks, generatedInfo),
       callbacksFunctionName,
+      callbacksTypeName: createCallbackTypeName(callbacksFunctionName),
       clientFunctionName,
       operationLocalName: usage.operationImport.localName,
       callbacks,
@@ -1322,6 +1482,10 @@ function registerWrapperHelperDeclaration(
 
   if (!existing.contextLocalName && wrapperHelper.contextLocalName) {
     existing.contextLocalName = wrapperHelper.contextLocalName;
+  }
+
+  if (!existing.callbacksTypeName && wrapperHelper.callbacksTypeName) {
+    existing.callbacksTypeName = wrapperHelper.callbacksTypeName;
   }
 
   for (const callback of wrapperHelper.callbacks) {
@@ -1592,6 +1756,14 @@ function createProgramUniqueName(
   }
 
   return candidate;
+}
+
+function createCallbackTypeName(callbacksFunctionName: string) {
+  return callbacksFunctionName
+    .split(/[_\W]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join('');
 }
 
 function dedupeDeclarations(declarations: t.VariableDeclaration[]) {

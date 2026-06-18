@@ -267,6 +267,7 @@ export type WrapperHelperDeclaration = {
   key: string;
   runtimeKind: WrapperRuntimeKind;
   callbacksFunctionName: string;
+  callbacksTypeName: string;
   clientFunctionName: string;
   operationLocalName: string;
   callbacks: Array<{ callbackName: string; callbackLocalName: string }>;
