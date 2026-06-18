@@ -123,7 +123,12 @@ api.pets.getPets.getQueryKey();
     expect(result?.code).toMatchInlineSnapshot(`
       "import { qraftAPIClient } from "@openapi-qraft/react";
       import { type CreateAPIClientOptions } from "@openapi-qraft/react";
+      import { type CreateAPIQueryClientOptions } from "@openapi-qraft/react";
+      import { type CreateAPIBasicQueryClientOptions } from "@openapi-qraft/react";
+      import { type CreateAPIBasicClientOptions } from "@openapi-qraft/react";
       import { type APIQueryClientServices } from "@openapi-qraft/react";
+      import { type APIBasicQueryClientServices } from "@openapi-qraft/react";
+      import { type APIBasicClientServices } from "@openapi-qraft/react";
       import { type APIUtilityClientServices } from "@openapi-qraft/react";
       import { getQueryKey as _getQueryKey } from "@openapi-qraft/react/callbacks/getQueryKey";
       import { getPets } from "./api/services/PetsService";
@@ -135,9 +140,14 @@ api.pets.getPets.getQueryKey();
       function createApiPetsGetPetsCallbacks() {
         return {
           getQueryKey: _getQueryKey
-        };
+        } as const;
       }
-      function createApiPetsGetPetsClient(callbacksOrOptions: CreateAPIClientOptions | {} | null | undefined): APIQueryClientServices<typeof getPets, ReturnType<typeof createApiPetsGetPetsCallbacks>> | APIUtilityClientServices<typeof getPets, ReturnType<typeof createApiPetsGetPetsCallbacks>> {
+      type CreateApiPetsGetPetsCallbacks = ReturnType<typeof createApiPetsGetPetsCallbacks>;
+      function createApiPetsGetPetsClient(options: CreateAPIQueryClientOptions): APIQueryClientServices<typeof getPets, CreateApiPetsGetPetsCallbacks>;
+      function createApiPetsGetPetsClient(options: CreateAPIBasicQueryClientOptions): APIBasicQueryClientServices<typeof getPets, CreateApiPetsGetPetsCallbacks>;
+      function createApiPetsGetPetsClient(options: CreateAPIBasicClientOptions): APIBasicClientServices<typeof getPets, CreateApiPetsGetPetsCallbacks>;
+      function createApiPetsGetPetsClient(callbacksOrOptions: {} | null | undefined): APIUtilityClientServices<typeof getPets, CreateApiPetsGetPetsCallbacks>;
+      function createApiPetsGetPetsClient(callbacksOrOptions: CreateAPIClientOptions | {} | null | undefined): APIQueryClientServices<typeof getPets, CreateApiPetsGetPetsCallbacks> | APIBasicQueryClientServices<typeof getPets, CreateApiPetsGetPetsCallbacks> | APIBasicClientServices<typeof getPets, CreateApiPetsGetPetsCallbacks> | APIUtilityClientServices<typeof getPets, CreateApiPetsGetPetsCallbacks> {
         return callbacksOrOptions && "requestFn" in callbacksOrOptions ? qraftAPIClient(getPets, createApiPetsGetPetsCallbacks(), callbacksOrOptions) : callbacksOrOptions && "queryClient" in callbacksOrOptions ? qraftAPIClient(getPets, createApiPetsGetPetsCallbacks(), callbacksOrOptions) : qraftAPIClient(getPets, createApiPetsGetPetsCallbacks());
       }"
     `);
@@ -960,9 +970,12 @@ export function App() {
       "import { APIClientContext } from './other-context';
       import { qraftReactAPIClient } from "@openapi-qraft/react";
       import { type CreateAPIClientOptions } from "@openapi-qraft/react";
-      import { type APIQueryClientServices } from "@openapi-qraft/react";
-      import { type APIUtilityClientServices } from "@openapi-qraft/react";
+      import { type CreateAPIQueryClientOptions } from "@openapi-qraft/react";
+      import { type CreateAPIBasicQueryClientOptions } from "@openapi-qraft/react";
+      import { type CreateAPIBasicClientOptions } from "@openapi-qraft/react";
       import { type APIQueryClientMethodsServices } from "@openapi-qraft/react";
+      import { type APIBasicQueryClientMethodsServices } from "@openapi-qraft/react";
+      import { type APIBasicClientMethodsServices } from "@openapi-qraft/react";
       import { type APIQueryClientHooksServices } from "@openapi-qraft/react";
       import { APIClientContext as _APIClientContext } from "./api";
       import { useQuery as _useQuery } from "@openapi-qraft/react/callbacks/useQuery";
@@ -977,9 +990,14 @@ export function App() {
       function createApiPetsGetPetsCallbacks() {
         return {
           useQuery: _useQuery
-        };
+        } as const;
       }
-      function createApiPetsGetPetsClient(callbacksOrOptions: CreateAPIClientOptions | {} | null | undefined): APIQueryClientMethodsServices<typeof getPets, ReturnType<typeof createApiPetsGetPetsCallbacks>> | APIQueryClientHooksServices<typeof getPets, ReturnType<typeof createApiPetsGetPetsCallbacks>> {
+      type CreateApiPetsGetPetsCallbacks = ReturnType<typeof createApiPetsGetPetsCallbacks>;
+      function createApiPetsGetPetsClient(options: CreateAPIQueryClientOptions): APIQueryClientMethodsServices<typeof getPets, CreateApiPetsGetPetsCallbacks>;
+      function createApiPetsGetPetsClient(options: CreateAPIBasicQueryClientOptions): APIBasicQueryClientMethodsServices<typeof getPets, CreateApiPetsGetPetsCallbacks>;
+      function createApiPetsGetPetsClient(options: CreateAPIBasicClientOptions): APIBasicClientMethodsServices<typeof getPets, CreateApiPetsGetPetsCallbacks>;
+      function createApiPetsGetPetsClient(callbacksOrOptions: {} | null | undefined): APIQueryClientHooksServices<typeof getPets, CreateApiPetsGetPetsCallbacks>;
+      function createApiPetsGetPetsClient(callbacksOrOptions: CreateAPIClientOptions | {} | null | undefined): APIQueryClientMethodsServices<typeof getPets, CreateApiPetsGetPetsCallbacks> | APIBasicQueryClientMethodsServices<typeof getPets, CreateApiPetsGetPetsCallbacks> | APIBasicClientMethodsServices<typeof getPets, CreateApiPetsGetPetsCallbacks> | APIQueryClientHooksServices<typeof getPets, CreateApiPetsGetPetsCallbacks> {
         return callbacksOrOptions && "requestFn" in callbacksOrOptions ? qraftReactAPIClient(getPets, createApiPetsGetPetsCallbacks(), callbacksOrOptions) : callbacksOrOptions && "queryClient" in callbacksOrOptions ? qraftReactAPIClient(getPets, createApiPetsGetPetsCallbacks(), callbacksOrOptions) : qraftReactAPIClient(getPets, createApiPetsGetPetsCallbacks(), _APIClientContext);
       }"
     `);
