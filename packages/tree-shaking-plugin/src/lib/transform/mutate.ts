@@ -69,10 +69,9 @@ function selectWrapperRuntimeHelper(
   callbacks: readonly { callbackName: string }[],
   generatedInfo: GeneratedClientInfo | null
 ): WrapperRuntimeKind {
-  if (selectRuntimeHelper(callbacks) !== 'react') return 'api';
   return generatedInfo?.contextName && generatedInfo.contextImportPath
     ? 'react'
-    : 'api';
+    : selectRuntimeHelper(callbacks);
 }
 
 /**
