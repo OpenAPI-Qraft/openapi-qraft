@@ -150,6 +150,7 @@ export function applyTransformMutations(state: TransformState): void {
     }
   );
   resolveWrapperContextLocalNames(state.ast, wrapperHelpers);
+  resolveWrapperCallbacksTypeNames(state.ast, wrapperHelpers);
   const wrapperTypeLocalNames = getWrapperTypeLocalNames(
     state.ast,
     wrapperHelpers
@@ -1065,6 +1066,32 @@ function resolveWrapperContextLocalNames(
   }
 }
 
+function resolveWrapperCallbacksTypeNames(
+  ast: t.File,
+  wrapperHelpers: WrapperHelperDeclaration[]
+) {
+  const programScope = getProgramScope(ast);
+  if (!programScope) return;
+
+  const fileBindingNames = getAllBindingNames(ast);
+  const reservedNames = new Set([
+    ...fileBindingNames,
+    ...getAllImportLocalNames(ast),
+    ...wrapperHelpers.map((wrapperHelper) => wrapperHelper.callbacksFunctionName),
+    ...wrapperHelpers.map((wrapperHelper) => wrapperHelper.clientFunctionName),
+  ]);
+
+  for (const wrapperHelper of dedupeWrapperHelpers(wrapperHelpers)) {
+    wrapperHelper.callbacksTypeName = createProgramUniqueSuffixName(
+      programScope,
+      wrapperHelper.callbacksTypeName,
+      fileBindingNames,
+      reservedNames
+    );
+    reservedNames.add(wrapperHelper.callbacksTypeName);
+  }
+}
+
 function getOrCreateImportLocalName({
   ast,
   importLocalNames,
@@ -1925,6 +1952,32 @@ function createProgramUniqueName(
   let candidate = programScope.generateUidIdentifier(baseName).name;
   while (reservedImportLocalNames.has(candidate)) {
     candidate = programScope.generateUidIdentifier(baseName).name;
+  }
+
+  return candidate;
+}
+
+function createProgramUniqueSuffixName(
+  programScope: import('@babel/traverse').Scope,
+  baseName: string,
+  fileBindingNames: Set<string>,
+  reservedNames: Set<string>
+) {
+  const isReserved = (name: string) =>
+    fileBindingNames.has(name) ||
+    reservedNames.has(name) ||
+    programScope.hasBinding(name) ||
+    programScope.hasGlobal(name);
+
+  if (!isReserved(baseName)) {
+    return baseName;
+  }
+
+  let suffix = 2;
+  let candidate = `${baseName}${suffix}`;
+  while (isReserved(candidate)) {
+    suffix += 1;
+    candidate = `${baseName}${suffix}`;
   }
 
   return candidate;

@@ -1003,6 +1003,48 @@ export function App() {
     `);
   });
 
+  it('aliases wrapper callback type names when the preferred alias is already occupied', async () => {
+    const fixture = await createFixture();
+    const sourceFile = path.join(fixture, 'src/App.tsx');
+
+    const result = await transformQraftTreeShaking(
+      `
+import { createAPIClient } from './api';
+
+type CreateApiPetsGetPetsCallbacks = { occupied: true };
+
+const callbacksOrOptions = { getQueryKey };
+const api = createAPIClient(callbacksOrOptions);
+
+export function App() {
+  return api.pets.getPets.getQueryKey();
+}
+`,
+      sourceFile,
+      {
+        entrypoints: [
+          {
+            kind: 'clientFactory',
+            factory: {
+              exportName: 'createAPIClient',
+              moduleSpecifier: './api',
+              callbacks: 'partial',
+            },
+          },
+        ],
+      }
+    );
+
+    expect(result?.code).toContain('type CreateApiPetsGetPetsCallbacks = {');
+    expect(result?.code).toContain('occupied: true;');
+    expect(result?.code).toContain(
+      'type CreateApiPetsGetPetsCallbacks2 = ReturnType<typeof createApiPetsGetPetsCallbacks>'
+    );
+    expect(result?.code).toContain(
+      'APIUtilityClientServices<typeof getPets, CreateApiPetsGetPetsCallbacks2>'
+    );
+  });
+
   it('uses explicit public service and context module specifiers for a generated factory', async () => {
     const fixture = await createFixture();
     const sourceFile = path.join(fixture, 'src/App.tsx');
