@@ -17,6 +17,7 @@ import type {
   OperationUsage,
   PrecreatedClientEntrypoint,
   QraftTreeShakeOptions,
+  RuntimeArgument,
   RuntimeLocalNames,
   SchemaUsage,
   TransformState,
@@ -31,6 +32,7 @@ import {
   getStaticMemberRoot,
   getUsageScopeKey,
   isExpression,
+  isRuntimeArgument,
 } from './ast-utils.js';
 import {
   callbackNeedsRuntimeContext,
@@ -429,11 +431,11 @@ export async function createTransformState(
       }
 
       const [firstArg, secondArg] = args;
-      const isOneArgCall = args.length === 1 && isExpression(firstArg);
+      const isOneArgCall = args.length === 1 && isRuntimeArgument(firstArg);
       const isTwoArgPartialCall =
         args.length === 2 &&
         createImport.entrypoint.factoryCallbacks === 'partial' &&
-        isExpression(firstArg) &&
+        isRuntimeArgument(firstArg) &&
         isExpression(secondArg);
 
       if (isOneArgCall || isTwoArgPartialCall) {
@@ -1007,11 +1009,13 @@ function isSupportedFactoryCallArity(
   factoryCallbacks?: GeneratedFactoryEntrypoint['factoryCallbacks']
 ) {
   if (call.arguments.length === 0) return true;
-  if (call.arguments.length === 1) return isExpression(call.arguments[0]);
+  if (call.arguments.length === 1) {
+    return isRuntimeArgument(call.arguments[0]);
+  }
   return (
     call.arguments.length === 2 &&
     factoryCallbacks === 'partial' &&
-    isExpression(call.arguments[0]) &&
+    isRuntimeArgument(call.arguments[0]) &&
     isExpression(call.arguments[1])
   );
 }
@@ -1459,7 +1463,7 @@ function matchInlineClientCall(
   createImportPath: string;
   createImportLoadId: string;
   entrypoint: GeneratedFactoryEntrypoint;
-  optionsExpression: t.Expression | null;
+  optionsExpression: RuntimeArgument | null;
   serviceName: string;
   operationName: string;
   callbackName: string;
@@ -1501,7 +1505,7 @@ function matchInlineClientCall(
   }
 
   if (root.arguments.length === 1) {
-    if (!isExpression(root.arguments[0])) return null;
+    if (!isRuntimeArgument(root.arguments[0])) return null;
 
     return {
       createImportPath: createImport.factoryFile,
@@ -1517,7 +1521,7 @@ function matchInlineClientCall(
   if (
     root.arguments.length === 2 &&
     createImport.entrypoint.factoryCallbacks === 'partial' &&
-    isExpression(root.arguments[0]) &&
+    isRuntimeArgument(root.arguments[0]) &&
     isExpression(root.arguments[1])
   ) {
     return {

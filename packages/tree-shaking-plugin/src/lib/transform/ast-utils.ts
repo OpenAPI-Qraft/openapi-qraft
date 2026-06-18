@@ -67,3 +67,9 @@ export function isExpression(
 ) {
   return t.isExpression(node);
 }
+
+export function isRuntimeArgument(
+  node: t.Node | t.SpreadElement | t.ArgumentPlaceholder
+) {
+  return t.isExpression(node) || t.isSpreadElement(node);
+}

@@ -6,6 +6,7 @@ import type {
   InlineCallbackImportRequest,
   InlineImportRequest,
   OperationUsage,
+  RuntimeArgument,
   RuntimeLocalNames,
   SchemaUsage,
   TransformState,
@@ -20,6 +21,7 @@ import {
   getStaticMemberRoot,
   getUsageScopeKey,
   isExpression,
+  isRuntimeArgument,
 } from './ast-utils.js';
 import {
   callbackNeedsOptions,
@@ -294,7 +296,7 @@ function rewriteInlineClientCalls(
 function deriveInlineRuntimeInputForCallSite(match: {
   entrypointKey: ClientBinding['entrypointKey'];
   factoryCallbacks?: CreateImportEntry['entrypoint']['factoryCallbacks'];
-  optionsExpression: t.Expression | null;
+  optionsExpression: RuntimeArgument | null;
   serviceName: string;
   operationName: string;
   callbackName: string;
@@ -324,7 +326,7 @@ function createInlineWrappedClientCall(
   usage: InlineCallbackImportRequest,
   currentRuntimeInput: {
     kind: 'none' | 'optionsExpression' | 'callbacksOrOptionsExpression';
-    expression: t.Expression | null;
+    expression: RuntimeArgument | null;
   },
   generatedInfoByImport: Map<string, GeneratedClientInfo | null>,
   wrapperHelpers: WrapperHelperDeclaration[],
@@ -385,10 +387,10 @@ function createInlineWrappedClientCall(
 
 function createInlineDirectClientCall(
   usage: InlineCallbackImportRequest,
-  currentRuntimeExpression: t.Expression | null,
+  currentRuntimeExpression: RuntimeArgument | null,
   runtimeLocalName: string
 ) {
-  const args: t.Expression[] = [
+  const args: RuntimeArgument[] = [
     t.identifier(usage.operationImport.localName),
     t.objectExpression([
       t.objectProperty(
@@ -1439,7 +1441,7 @@ function createDirectOptimizedClientDeclaration(
   callbacks: Array<{ callbackName: string; callbackLocalName: string }>,
   runtimeLocalNames: RuntimeLocalNames
 ) {
-  const args: t.Expression[] = [
+  const args: RuntimeArgument[] = [
     t.identifier(usage.operationImport.localName),
     t.objectExpression(
       callbacks.map((callback) =>
@@ -2157,7 +2159,7 @@ function matchInlineClientCall(
   createImportPath: string;
   entrypointKey: ClientBinding['entrypointKey'];
   factoryCallbacks?: CreateImportEntry['entrypoint']['factoryCallbacks'];
-  optionsExpression: t.Expression | null;
+  optionsExpression: RuntimeArgument | null;
   serviceName: string;
   operationName: string;
   callbackName: string;
@@ -2198,7 +2200,7 @@ function matchInlineClientCall(
   }
 
   if (root.arguments.length === 1) {
-    if (!isExpression(root.arguments[0])) return null;
+    if (!isRuntimeArgument(root.arguments[0])) return null;
 
     return {
       createImportPath: createImport.factoryFile,
@@ -2214,7 +2216,7 @@ function matchInlineClientCall(
   if (
     root.arguments.length === 2 &&
     createImport.entrypoint.factoryCallbacks === 'partial' &&
-    isExpression(root.arguments[0]) &&
+    isRuntimeArgument(root.arguments[0]) &&
     isExpression(root.arguments[1])
   ) {
     return {

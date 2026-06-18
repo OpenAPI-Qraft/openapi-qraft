@@ -215,6 +215,43 @@ api.pets.getPets.getQueryKey();
     `);
   });
 
+  it('preserves spread callbacks-or-options arguments for named partial wrapper clients', async () => {
+    const fixture = await createFixture();
+    const sourceFile = path.join(fixture, 'src/App.tsx');
+
+    const result = await transformQraftTreeShaking(
+      `
+import { createAPIClient } from './api';
+
+const arrayedOptions = [{ getQueryKey }] as const;
+const api = createAPIClient(...arrayedOptions);
+
+api.pets.getPets.getQueryKey();
+`,
+      sourceFile,
+      {
+        entrypoints: [
+          {
+            kind: 'clientFactory',
+            factory: {
+              exportName: 'createAPIClient',
+              moduleSpecifier: './api',
+              callbacks: 'partial',
+            },
+          },
+        ],
+      }
+    );
+
+    expect(result?.code ?? '').toContain(
+      'const api_pets_getPets = createApiPetsGetPetsClient(...arrayedOptions);'
+    );
+    expect(result?.code ?? '').toContain('api_pets_getPets.getQueryKey();');
+    expect(result?.code ?? '').not.toContain(
+      'createAPIClient(...arrayedOptions)'
+    );
+  });
+
   it('wraps partial generated factory calls with configured React context fallback', async () => {
     const fixture = await createFixture();
     const sourceFile = path.join(fixture, 'src/App.tsx');
@@ -564,6 +601,43 @@ export function App() {
         return callbacksOrOptions && "requestFn" in callbacksOrOptions ? qraftAPIClient(getPets, createApiPetsGetPetsCallbacks(), callbacksOrOptions) : callbacksOrOptions && "queryClient" in callbacksOrOptions ? qraftAPIClient(getPets, createApiPetsGetPetsCallbacks(), callbacksOrOptions) : qraftAPIClient(getPets, createApiPetsGetPetsCallbacks());
       }"
     `);
+  });
+
+  it('preserves spread callbacks-or-options arguments for inline partial wrapper clients', async () => {
+    const fixture = await createFixture();
+    const sourceFile = path.join(fixture, 'src/App.tsx');
+
+    const result = await transformQraftTreeShaking(
+      `
+import { createAPIClient } from './api';
+
+const arrayedOptions = [{ getQueryKey }] as const;
+
+export function App() {
+  return createAPIClient(...arrayedOptions).pets.getPets.getQueryKey();
+}
+`,
+      sourceFile,
+      {
+        entrypoints: [
+          {
+            kind: 'clientFactory',
+            factory: {
+              exportName: 'createAPIClient',
+              moduleSpecifier: './api',
+              callbacks: 'partial',
+            },
+          },
+        ],
+      }
+    );
+
+    expect(result?.code ?? '').toContain(
+      'return createApiPetsGetPetsClient(...arrayedOptions).getQueryKey();'
+    );
+    expect(result?.code ?? '').not.toContain(
+      'createAPIClient(...arrayedOptions)'
+    );
   });
 
   it('uses a React wrapper for inline partial hook callbacks without forcing qraftAPIClient import', async () => {

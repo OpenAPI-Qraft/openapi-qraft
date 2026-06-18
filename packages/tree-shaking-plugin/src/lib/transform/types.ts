@@ -75,11 +75,13 @@ export type ReactContextConfig = {
   importExtension: string;
 };
 
+export type RuntimeArgument = t.Expression | t.SpreadElement;
+
 export type RuntimeInput =
   | { kind: 'none' }
   | { kind: 'context'; context: ReactContextConfig }
-  | { kind: 'optionsExpression'; expression: t.Expression }
-  | { kind: 'callbacksOrOptionsExpression'; expression: t.Expression }
+  | { kind: 'optionsExpression'; expression: RuntimeArgument }
+  | { kind: 'callbacksOrOptionsExpression'; expression: RuntimeArgument }
   | { kind: 'optionsFactoryCall'; target: ImportTarget };
 
 export type GeneratedFactoryEntrypoint = {
@@ -177,10 +179,10 @@ export type ClientBinding = EntrypointKeyCompatibility & {
   localInitPath?: import('@babel/traverse').NodePath<t.VariableDeclarator>;
   mode:
     | { type: 'context' }
-    | { type: 'options'; optionsExpression: t.Expression }
+    | { type: 'options'; optionsExpression: RuntimeArgument }
     | {
         type: 'callbacksOrOptions';
-        callbacksOrOptionsExpression: t.Expression;
+        callbacksOrOptionsExpression: RuntimeArgument;
       }
     | {
         type: 'precreated';
@@ -208,8 +210,8 @@ export type InlineCallbackImportRequest = {
   entrypoint: GeneratedFactoryEntrypoint;
   runtimeInput:
     | { kind: 'none' }
-    | { kind: 'optionsExpression'; expression: t.Expression }
-    | { kind: 'callbacksOrOptionsExpression'; expression: t.Expression };
+    | { kind: 'optionsExpression'; expression: RuntimeArgument }
+    | { kind: 'callbacksOrOptionsExpression'; expression: RuntimeArgument };
   serviceName: string;
   operationName: string;
   callbackName: string;
