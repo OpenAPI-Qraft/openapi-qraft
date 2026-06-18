@@ -332,16 +332,25 @@ function createInlineWrappedClientCall(
 ) {
   const callbacksFunctionName = usage.wrapperCallbacksFunctionName;
   const clientFunctionName = usage.wrapperClientFunctionName;
-  if (
-    currentRuntimeInput.kind !== 'callbacksOrOptionsExpression' ||
-    !currentRuntimeInput.expression ||
-    !callbacksFunctionName ||
-    !clientFunctionName
-  ) {
+  if (currentRuntimeInput.kind !== 'callbacksOrOptionsExpression') {
     return createInlineDirectClientCall(
       usage,
       currentRuntimeInput.expression,
       runtimeLocalName
+    );
+  }
+
+  if (!currentRuntimeInput.expression) {
+    return createInlineDirectClientCall(
+      usage,
+      currentRuntimeInput.expression,
+      runtimeLocalName
+    );
+  }
+
+  if (!callbacksFunctionName || !clientFunctionName) {
+    throw new Error(
+      'Missing generated partial factory wrapper helper names for inline client usage.'
     );
   }
 
@@ -856,8 +865,7 @@ function getWrapperTypeLocalNames(
       apiBasicClientServices: 'APIBasicClientServices',
       apiUtilityClientServices: 'APIUtilityClientServices',
       apiQueryClientMethodsServices: 'APIQueryClientMethodsServices',
-      apiBasicQueryClientMethodsServices:
-        'APIBasicQueryClientMethodsServices',
+      apiBasicQueryClientMethodsServices: 'APIBasicQueryClientMethodsServices',
       apiBasicClientMethodsServices: 'APIBasicClientMethodsServices',
       apiQueryClientHooksServices: 'APIQueryClientHooksServices',
     };
@@ -1363,10 +1371,8 @@ function createOptimizedClientDeclaration(
     const clientFunctionName = usage.wrapperClientFunctionName;
 
     if (!callbacksFunctionName || !clientFunctionName) {
-      return createDirectOptimizedClientDeclaration(
-        usage,
-        callbacks,
-        runtimeLocalNames
+      throw new Error(
+        'Missing generated partial factory wrapper helper names for named client usage.'
       );
     }
 
@@ -1509,7 +1515,8 @@ function insertWrapperHelpers(
   const declarations = dedupeWrapperHelpers(wrapperHelpers).flatMap(
     (wrapperHelper) => [
       createCallbacksFunctionDeclaration(wrapperHelper),
-      createClientFunctionDeclaration(
+      createCallbacksTypeAliasDeclaration(wrapperHelper),
+      ...createClientFunctionDeclarations(
         wrapperHelper,
         wrapperTypeLocalNames,
         runtimeLocalNames
@@ -1534,46 +1541,127 @@ function dedupeWrapperHelpers(wrapperHelpers: WrapperHelperDeclaration[]) {
 function createCallbacksFunctionDeclaration(
   wrapperHelper: WrapperHelperDeclaration
 ) {
+  const callbacksObject = t.objectExpression(
+    wrapperHelper.callbacks.map((callback) =>
+      t.objectProperty(
+        t.identifier(callback.callbackName),
+        t.identifier(callback.callbackLocalName),
+        false,
+        true
+      )
+    )
+  );
+
   return t.functionDeclaration(
     t.identifier(wrapperHelper.callbacksFunctionName),
     [],
     t.blockStatement([
       t.returnStatement(
-        t.objectExpression(
-          wrapperHelper.callbacks.map((callback) =>
-            t.objectProperty(
-              t.identifier(callback.callbackName),
-              t.identifier(callback.callbackLocalName),
-              false,
-              true
-            )
-          )
+        t.tsAsExpression(
+          callbacksObject,
+          t.tsTypeReference(t.identifier('const'))
         )
       ),
     ])
   );
 }
 
-function createClientFunctionDeclaration(
+function createCallbacksTypeAliasDeclaration(
+  wrapperHelper: WrapperHelperDeclaration
+) {
+  return t.tsTypeAliasDeclaration(
+    t.identifier(wrapperHelper.callbacksTypeName),
+    null,
+    t.tsTypeReference(
+      t.identifier('ReturnType'),
+      t.tsTypeParameterInstantiation([
+        t.tsTypeQuery(t.identifier(wrapperHelper.callbacksFunctionName)),
+      ])
+    )
+  );
+}
+
+function createClientFunctionDeclarations(
   wrapperHelper: WrapperHelperDeclaration,
   wrapperTypeLocalNames: WrapperTypeLocalNames,
   runtimeLocalNames: RuntimeLocalNames
 ) {
-  const callbacksOrOptionsIdentifier = t.identifier('callbacksOrOptions');
+  const returnTypes = createWrapperReturnTypes(
+    wrapperHelper,
+    wrapperTypeLocalNames
+  );
+  const [
+    queryClientReturnType,
+    basicQueryClientReturnType,
+    basicClientReturnType,
+    fallbackReturnType,
+  ] = returnTypes;
+
+  if (returnTypes.length !== 4) {
+    throw new Error(
+      'Expected four generated partial factory wrapper return types.'
+    );
+  }
+
+  const optionBackedReturnType = t.tsUnionType([
+    queryClientReturnType,
+    basicQueryClientReturnType,
+    basicClientReturnType,
+  ]);
+  const optionOrNullishReturnType = t.tsUnionType(returnTypes);
+
+  const overloadDeclarations = [
+    createClientFunctionOverloadDeclaration(
+      wrapperHelper,
+      createTypedParameter(
+        'options',
+        wrapperTypeLocalNames.createAPIQueryClientOptions
+      ),
+      queryClientReturnType
+    ),
+    createClientFunctionOverloadDeclaration(
+      wrapperHelper,
+      createTypedParameter(
+        'options',
+        wrapperTypeLocalNames.createAPIBasicQueryClientOptions
+      ),
+      basicQueryClientReturnType
+    ),
+    createClientFunctionOverloadDeclaration(
+      wrapperHelper,
+      createTypedParameter(
+        'options',
+        wrapperTypeLocalNames.createAPIBasicClientOptions
+      ),
+      basicClientReturnType
+    ),
+    createClientFunctionOverloadDeclaration(
+      wrapperHelper,
+      createTypedParameter(
+        'options',
+        wrapperTypeLocalNames.createAPIClientOptions
+      ),
+      optionBackedReturnType
+    ),
+    createClientFunctionOverloadDeclaration(
+      wrapperHelper,
+      createOptionalOptionsParameter(wrapperTypeLocalNames),
+      optionOrNullishReturnType
+    ),
+    createClientFunctionOverloadDeclaration(
+      wrapperHelper,
+      createFallbackParameter(),
+      fallbackReturnType
+    ),
+  ];
+
+  const callbacksOrOptionsIdentifier = createImplementationParameter(
+    wrapperTypeLocalNames
+  );
   const runtimeIdentifier = t.identifier(
     wrapperHelper.runtimeKind === 'api'
       ? runtimeLocalNames.api
       : runtimeLocalNames.react
-  );
-  callbacksOrOptionsIdentifier.typeAnnotation = t.tsTypeAnnotation(
-    t.tsUnionType([
-      t.tsTypeReference(
-        t.identifier(wrapperTypeLocalNames.createAPIClientOptions)
-      ),
-      t.tsTypeLiteral([]),
-      t.tsNullKeyword(),
-      t.tsUndefinedKeyword(),
-    ])
   );
 
   const fallbackArgs: t.Expression[] = [
@@ -1631,72 +1719,156 @@ function createClientFunctionDeclaration(
       ),
     ])
   );
-  declaration.returnType = t.tsTypeAnnotation(
-    createWrapperReturnType(wrapperHelper, wrapperTypeLocalNames)
-  );
+  declaration.returnType = t.tsTypeAnnotation(t.tsUnionType(returnTypes));
 
-  return declaration;
+  return [...overloadDeclarations, declaration];
 }
 
-function createWrapperReturnType(
+function createServiceReturnType(
+  serviceTypeName: string,
+  wrapperHelper: WrapperHelperDeclaration
+) {
+  return t.tsTypeReference(
+    t.identifier(serviceTypeName),
+    t.tsTypeParameterInstantiation([
+      t.tsTypeQuery(t.identifier(wrapperHelper.operationLocalName)),
+      t.tsTypeReference(t.identifier(wrapperHelper.callbacksTypeName)),
+    ])
+  );
+}
+
+function createApiWrapperReturnTypes(
   wrapperHelper: WrapperHelperDeclaration,
   wrapperTypeLocalNames: WrapperTypeLocalNames
 ) {
-  const callbacksReturnType = t.tsTypeReference(
-    t.identifier('ReturnType'),
-    t.tsTypeParameterInstantiation([
-      t.tsTypeQuery(t.identifier(wrapperHelper.callbacksFunctionName)),
-    ])
-  );
-  const operationType = t.tsTypeQuery(
-    t.identifier(wrapperHelper.operationLocalName)
-  );
+  return [
+    createServiceReturnType(
+      wrapperTypeLocalNames.apiQueryClientServices,
+      wrapperHelper
+    ),
+    createServiceReturnType(
+      wrapperTypeLocalNames.apiBasicQueryClientServices,
+      wrapperHelper
+    ),
+    createServiceReturnType(
+      wrapperTypeLocalNames.apiBasicClientServices,
+      wrapperHelper
+    ),
+    createServiceReturnType(
+      wrapperTypeLocalNames.apiUtilityClientServices,
+      wrapperHelper
+    ),
+  ];
+}
 
-  if (wrapperHelper.runtimeKind === 'react') {
-    return t.tsUnionType([
-      t.tsTypeReference(
-        t.identifier(
-          wrapperTypeLocalNames.apiQueryClientMethodsServices ??
-            'APIQueryClientMethodsServices'
-        ),
-        t.tsTypeParameterInstantiation([operationType, callbacksReturnType])
-      ),
-      t.tsTypeReference(
-        t.identifier(
-          wrapperTypeLocalNames.apiQueryClientHooksServices ??
-            'APIQueryClientHooksServices'
-        ),
-        t.tsTypeParameterInstantiation([
-          t.tsTypeQuery(t.identifier(wrapperHelper.operationLocalName)),
-          t.tsTypeReference(
-            t.identifier('ReturnType'),
-            t.tsTypeParameterInstantiation([
-              t.tsTypeQuery(t.identifier(wrapperHelper.callbacksFunctionName)),
-            ])
-          ),
-        ])
-      ),
-    ]);
+function createReactWrapperReturnTypes(
+  wrapperHelper: WrapperHelperDeclaration,
+  wrapperTypeLocalNames: WrapperTypeLocalNames
+) {
+  if (
+    !wrapperTypeLocalNames.apiQueryClientMethodsServices ||
+    !wrapperTypeLocalNames.apiBasicQueryClientMethodsServices ||
+    !wrapperTypeLocalNames.apiBasicClientMethodsServices ||
+    !wrapperTypeLocalNames.apiQueryClientHooksServices
+  ) {
+    throw new Error(
+      'Missing React wrapper service type local names for generated partial factory wrapper.'
+    );
   }
 
-  return t.tsUnionType([
-    t.tsTypeReference(
-      t.identifier(wrapperTypeLocalNames.apiQueryClientServices),
-      t.tsTypeParameterInstantiation([operationType, callbacksReturnType])
+  return [
+    createServiceReturnType(
+      wrapperTypeLocalNames.apiQueryClientMethodsServices,
+      wrapperHelper
     ),
-    t.tsTypeReference(
-      t.identifier(wrapperTypeLocalNames.apiUtilityClientServices),
-      t.tsTypeParameterInstantiation([
-        t.tsTypeQuery(t.identifier(wrapperHelper.operationLocalName)),
-        t.tsTypeReference(
-          t.identifier('ReturnType'),
-          t.tsTypeParameterInstantiation([
-            t.tsTypeQuery(t.identifier(wrapperHelper.callbacksFunctionName)),
-          ])
-        ),
-      ])
+    createServiceReturnType(
+      wrapperTypeLocalNames.apiBasicQueryClientMethodsServices,
+      wrapperHelper
     ),
-  ]);
+    createServiceReturnType(
+      wrapperTypeLocalNames.apiBasicClientMethodsServices,
+      wrapperHelper
+    ),
+    createServiceReturnType(
+      wrapperTypeLocalNames.apiQueryClientHooksServices,
+      wrapperHelper
+    ),
+  ];
+}
+
+function createWrapperReturnTypes(
+  wrapperHelper: WrapperHelperDeclaration,
+  wrapperTypeLocalNames: WrapperTypeLocalNames
+) {
+  return wrapperHelper.runtimeKind === 'react'
+    ? createReactWrapperReturnTypes(wrapperHelper, wrapperTypeLocalNames)
+    : createApiWrapperReturnTypes(wrapperHelper, wrapperTypeLocalNames);
+}
+
+function createTypedParameter(name: string, typeName: string) {
+  const parameter = t.identifier(name);
+  parameter.typeAnnotation = t.tsTypeAnnotation(
+    t.tsTypeReference(t.identifier(typeName))
+  );
+  return parameter;
+}
+
+function createFallbackParameter() {
+  const parameter = t.identifier('callbacksOrOptions');
+  parameter.typeAnnotation = t.tsTypeAnnotation(
+    t.tsUnionType([
+      t.tsTypeLiteral([]),
+      t.tsNullKeyword(),
+      t.tsUndefinedKeyword(),
+    ])
+  );
+  return parameter;
+}
+
+function createOptionalOptionsParameter(
+  wrapperTypeLocalNames: WrapperTypeLocalNames
+) {
+  const parameter = t.identifier('callbacksOrOptions');
+  parameter.typeAnnotation = t.tsTypeAnnotation(
+    t.tsUnionType([
+      t.tsTypeReference(
+        t.identifier(wrapperTypeLocalNames.createAPIClientOptions)
+      ),
+      t.tsNullKeyword(),
+      t.tsUndefinedKeyword(),
+    ])
+  );
+  return parameter;
+}
+
+function createImplementationParameter(
+  wrapperTypeLocalNames: WrapperTypeLocalNames
+) {
+  const parameter = t.identifier('callbacksOrOptions');
+  parameter.typeAnnotation = t.tsTypeAnnotation(
+    t.tsUnionType([
+      t.tsTypeReference(
+        t.identifier(wrapperTypeLocalNames.createAPIClientOptions)
+      ),
+      t.tsTypeLiteral([]),
+      t.tsNullKeyword(),
+      t.tsUndefinedKeyword(),
+    ])
+  );
+  return parameter;
+}
+
+function createClientFunctionOverloadDeclaration(
+  wrapperHelper: WrapperHelperDeclaration,
+  parameter: t.Identifier,
+  returnType: t.TSType
+) {
+  return t.tsDeclareFunction(
+    t.identifier(wrapperHelper.clientFunctionName),
+    null,
+    [parameter],
+    t.tsTypeAnnotation(returnType)
+  );
 }
 
 function getAllBindingNames(ast: t.File) {
