@@ -178,6 +178,7 @@ export type ClientBinding = EntrypointKeyCompatibility & {
   runtimeInput: RuntimeInput;
   localInitPath?: import('@babel/traverse').NodePath<t.VariableDeclarator>;
   mode:
+    | { type: 'none' }
     | { type: 'context' }
     | { type: 'options'; optionsExpression: RuntimeArgument }
     | {

@@ -395,12 +395,19 @@ export async function createTransformState(
 
       const args = variablePath.node.init.arguments;
       if (args.length === 0) {
-        const mode = { type: 'context' } as const;
         const generatedInfo = generatedInfoByImport.get(
           getGeneratedInfoKey(createImportPath, createImport.entrypoint.key)
         );
+        const hasConfiguredReactContext =
+          createImport.entrypoint.kind === 'generatedFactory' &&
+          createImport.entrypoint.reactContext !== null;
+        const mode = hasConfiguredReactContext
+          ? ({ type: 'context' } as const)
+          : ({ type: 'none' } as const);
         const runtimeInput =
-          generatedInfo?.contextName && generatedInfo.contextImportPath
+          hasConfiguredReactContext &&
+          generatedInfo?.contextName &&
+          generatedInfo.contextImportPath
             ? {
                 kind: 'context' as const,
                 context: {

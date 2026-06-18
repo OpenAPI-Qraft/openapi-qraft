@@ -1364,40 +1364,43 @@ export function App() {
       `);
   });
 
-  it('throws when a zero-arg client uses context callbacks without configured reactContext', async () => {
+  it('treats zero-arg generated factory calls without configured reactContext as no-options clients', async () => {
     const fixture = await createFixture();
     const sourceFile = path.join(fixture, 'src/App.tsx');
 
-    await expect(
-      transformQraftTreeShaking(
-        `
+    const result = await transformQraftTreeShaking(
+      `
 import { createAPIClient } from './api';
 
 const api = createAPIClient();
 api.pets.getPets.useQuery();
 `,
-        sourceFile,
-        {
-          entrypoints: [
-            {
-              kind: 'clientFactory',
-              factory: {
-                exportName: 'createAPIClient',
-                moduleSpecifier: './api',
-              },
+      sourceFile,
+      {
+        entrypoints: [
+          {
+            kind: 'clientFactory',
+            factory: {
+              exportName: 'createAPIClient',
+              moduleSpecifier: './api',
             },
-          ],
-        }
-      )
-    ).rejects.toMatchObject({
-      name: 'QraftTreeShakeError',
-      reason: {
-        code: 'context-client-unresolved',
-      },
-    });
+          },
+        ],
+      }
+    );
+
+    expect(result?.code).toMatchInlineSnapshot(`
+      "import { qraftAPIClient } from "@openapi-qraft/react";
+      import { useQuery } from "@openapi-qraft/react/callbacks/useQuery";
+      import { getPets } from "./api/services/PetsService";
+      const api_pets_getPets = qraftAPIClient(getPets, {
+        useQuery
+      });
+      api_pets_getPets.useQuery();"
+    `);
   });
 
-  it('skips zero-arg context callbacks without configured reactContext when diagnostics is off', async () => {
+  it('does not skip zero-arg generated factories without configured reactContext when diagnostics is off', async () => {
     const fixture = await createFixture();
     const sourceFile = path.join(fixture, 'src/App.tsx');
 
@@ -1423,7 +1426,15 @@ api.pets.getPets.useQuery();
       }
     );
 
-    expect(result).toBeNull();
+    expect(result?.code).toMatchInlineSnapshot(`
+      "import { qraftAPIClient } from "@openapi-qraft/react";
+      import { useQuery } from "@openapi-qraft/react/callbacks/useQuery";
+      import { getPets } from "./api/services/PetsService";
+      const api_pets_getPets = qraftAPIClient(getPets, {
+        useQuery
+      });
+      api_pets_getPets.useQuery();"
+    `);
   });
 
   it('rewrites zero-arg context-free callbacks without runtime input', async () => {

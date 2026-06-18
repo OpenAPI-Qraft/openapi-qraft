@@ -1211,8 +1211,9 @@ function insertOptimizedClients(
 ): {
   generatedDeclarations: t.VariableDeclaration[];
 } {
-  const contextUsages = usages.filter(
-    (usage) => usage.client.mode.type === 'context'
+  const implicitRuntimeUsages = usages.filter(
+    (usage) =>
+      usage.client.mode.type === 'context' || usage.client.mode.type === 'none'
   );
   const explicitRuntimeUsages = usages.filter(
     (usage) =>
@@ -1231,15 +1232,18 @@ function insertOptimizedClients(
   );
 
   const insertedDeclarations: t.VariableDeclaration[] = [];
-  const contextUsagesByClient = new Map<ClientBinding, OperationUsage[]>();
-  for (const usage of contextUsages) {
-    const clientUsages = contextUsagesByClient.get(usage.client) ?? [];
+  const implicitRuntimeUsagesByClient = new Map<
+    ClientBinding,
+    OperationUsage[]
+  >();
+  for (const usage of implicitRuntimeUsages) {
+    const clientUsages = implicitRuntimeUsagesByClient.get(usage.client) ?? [];
     clientUsages.push(usage);
-    contextUsagesByClient.set(usage.client, clientUsages);
+    implicitRuntimeUsagesByClient.set(usage.client, clientUsages);
   }
 
-  const topLevelContextDeclarations: t.VariableDeclaration[] = [];
-  for (const [client, clientUsages] of contextUsagesByClient) {
+  const topLevelImplicitRuntimeDeclarations: t.VariableDeclaration[] = [];
+  for (const [client, clientUsages] of implicitRuntimeUsagesByClient) {
     const scopeBuckets = groupContextUsagesByScope(clientUsages);
     const declarations = scopeBuckets.flatMap((bucket) =>
       createOptimizedClientDeclarations(
@@ -1253,7 +1257,9 @@ function insertOptimizedClients(
     const statementPath = client.localInitPath?.parentPath;
     if (statementPath?.isVariableDeclaration()) {
       if (statementPath.parentPath?.isProgram()) {
-        topLevelContextDeclarations.push(...dedupeDeclarations(declarations));
+        topLevelImplicitRuntimeDeclarations.push(
+          ...dedupeDeclarations(declarations)
+        );
       } else {
         statementPath.insertAfter(dedupeDeclarations(declarations));
       }
@@ -1261,7 +1267,7 @@ function insertOptimizedClients(
   }
 
   const topLevelDeclarations = dedupeDeclarations([
-    ...topLevelContextDeclarations,
+    ...topLevelImplicitRuntimeDeclarations,
     ...precreatedDeclarations,
   ]);
 
