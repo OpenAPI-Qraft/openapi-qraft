@@ -1077,7 +1077,9 @@ function resolveWrapperCallbacksTypeNames(
   const reservedNames = new Set([
     ...fileBindingNames,
     ...getAllImportLocalNames(ast),
-    ...wrapperHelpers.map((wrapperHelper) => wrapperHelper.callbacksFunctionName),
+    ...wrapperHelpers.map(
+      (wrapperHelper) => wrapperHelper.callbacksFunctionName
+    ),
     ...wrapperHelpers.map((wrapperHelper) => wrapperHelper.clientFunctionName),
   ]);
 
