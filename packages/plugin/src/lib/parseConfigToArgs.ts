@@ -31,7 +31,7 @@ export function parseConfigToArgs(config: Record<string, unknown>): string[] {
           (el) => el !== null && el !== undefined
         ) as (string | number | boolean)[];
         const joined = primitives.map((el) => el.toString()).join(',');
-        if (joined) {
+        if (joined || (node.length === 0 && prefixKeys.length > 0)) {
           results.push(`${prefixKeys.join(':')}:${joined}`);
         }
         return results;
@@ -124,7 +124,7 @@ export function parseConfigToArgs(config: Record<string, unknown>): string[] {
           }
         } else if (typeof childValue === 'object') {
           const mappingPaths = flattenMapping(childValue, []);
-          if (mappingPaths.length) {
+          if (mappingPaths.length || Object.keys(childValue).length === 0) {
             args.push(`--${key}`, childKey, ...mappingPaths);
           }
         }

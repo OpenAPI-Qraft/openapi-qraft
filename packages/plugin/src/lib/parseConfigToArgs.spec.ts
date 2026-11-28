@@ -162,4 +162,87 @@ describe('configParser', () => {
       '@openapi-qraft/react:UseQueryOperation:../UseQueryOperation',
     ]);
   });
+
+  it('should parse create-api-client-options-fn boolean, shorthand, list, and nested map forms', () => {
+    expect(
+      parseConfigToArgs({
+        'create-api-client-options-fn': true,
+      })
+    ).toEqual(['--create-api-client-options-fn']);
+
+    expect(
+      parseConfigToArgs({
+        'create-api-client-options-fn': false,
+      })
+    ).toEqual(['--create-api-client-options-fn=false']);
+
+    expect(
+      parseConfigToArgs({
+        'create-api-client-options-fn': 'createBrandedOptions',
+      })
+    ).toEqual(['--create-api-client-options-fn', 'createBrandedOptions']);
+
+    expect(
+      parseConfigToArgs({
+        'create-api-client-options-fn': ['createOptionsA', 'createOptionsB'],
+      })
+    ).toEqual([
+      '--create-api-client-options-fn',
+      'createOptionsA',
+      'createOptionsB',
+    ]);
+
+    expect(
+      parseConfigToArgs({
+        'create-api-client-options-fn': {
+          createBrandedOptions: {
+            filename: 'branded-options',
+            brand: ['requestFn', 'baseUrl'],
+          },
+          createSecondOptions: true,
+          createDisabledOptions: false,
+          createEmptyOptions: {},
+          createEmptyBrandOptions: {
+            brand: [],
+          },
+        },
+      })
+    ).toEqual([
+      '--create-api-client-options-fn',
+      'createBrandedOptions',
+      'filename:branded-options',
+      'brand:requestFn,baseUrl',
+      '--create-api-client-options-fn',
+      'createSecondOptions',
+      '--create-api-client-options-fn',
+      'createEmptyOptions',
+      '--create-api-client-options-fn',
+      'createEmptyBrandOptions',
+      'brand:',
+    ]);
+  });
+
+  it('should parse create-api-client-fn with optionsFn', () => {
+    expect(
+      parseConfigToArgs({
+        'create-api-client-fn': {
+          createAPIClient: {
+            filename: 'create-api-client',
+            optionsFn: 'createBrandedOptions',
+          },
+          createPlainClient: {
+            optionsFn: 'none',
+          },
+        },
+      })
+    ).toEqual([
+      '--create-api-client-fn',
+      'createAPIClient',
+      'filename:create-api-client',
+      'optionsFn:createBrandedOptions',
+      '--create-api-client-fn',
+      'createPlainClient',
+      'optionsFn:none',
+    ]);
+  });
 });

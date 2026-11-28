@@ -117,4 +117,5 @@ export type CreateAPIClientFnOptions = {
   callbacks: ['all' | 'none'] | string[];
   filename: [string];
   context?: [string];
+  optionsFn?: string;
 };

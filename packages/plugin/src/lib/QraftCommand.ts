@@ -282,11 +282,12 @@ export class QraftCommand<
           (option) => option.long === longFlag
         );
 
-        // Strip `=false` emitted from Redocly YAML for plain boolean toggles and non-boolean choice options.
+        // Strip `=false` emitted from Redocly YAML for plain boolean toggles, optional variadic options, and non-boolean choice options.
         if (
           matchedOption &&
           !matchedOption.required &&
           (!matchedOption.optional ||
+            matchedOption.variadic ||
             (matchedOption.argChoices !== undefined &&
               !matchedOption.argChoices.includes('false')))
         ) {

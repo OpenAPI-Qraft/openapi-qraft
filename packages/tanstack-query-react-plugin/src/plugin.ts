@@ -1,3 +1,4 @@
+import type { CreateAPIClientFnArg } from './lib/createApiClientOptionsFn.js';
 import type { OverrideImportType } from './ts-factory/OverrideImportType.js';
 import { fileURLToPath } from 'node:url';
 import {
@@ -9,6 +10,13 @@ import { QraftCommandPlugin } from '@openapi-qraft/plugin/lib/QraftCommandPlugin
 import { CommanderError, Option } from 'commander';
 import { generateCode } from './generateCode.js';
 import { applyRootSecurityToServices } from './lib/applyRootSecurityToServices.js';
+import {
+  BARE_CREATE_API_CLIENT_OPTIONS_FN_PRESET,
+  isValidJsIdentifier,
+  normalizeAndValidateClientOptions,
+  parseCreateApiClientOptionsFn,
+  validateOptionsFnSubOptionValues,
+} from './lib/createApiClientOptionsFn.js';
 import { parseOptionSubValues } from './lib/parseOptionSubValues.js';
 import {
   formatResolvedTanStackQueryVersion,
@@ -16,7 +24,6 @@ import {
   resolveTanStackQueryVersion,
 } from './lib/resolveTanStackQueryVersion.js';
 import { getAllAvailableCallbackNames } from './ts-factory/getCallbackNames.js';
-import { CreateAPIClientFnOptions } from './ts-factory/getIndexFactory.js';
 
 export const plugin: QraftCommandPlugin = {
   setupCommand(command: QraftCommand) {
@@ -54,7 +61,7 @@ export const plugin: QraftCommandPlugin = {
         (() => {
           const option = new Option(
             '--create-api-client-fn <functionName> [options...]',
-            'Configure API client creation function. Allows specifying the function name, included services, and callbacks. Can be specified multiple times to generate several different API client functions from a single OpenAPI document.'
+            'Configure API client creation function. Allows specifying the function name, included services, callbacks, context, and optionsFn. Can be specified multiple times to generate several different API client functions from a single OpenAPI document.'
           )
             .argParser(parseCreateApiClientFn)
             .default(createApiClientFnDefault);
@@ -63,6 +70,14 @@ export const plugin: QraftCommandPlugin = {
 
           return option;
         })()
+      )
+      .addOption(
+        new Option(
+          '--create-api-client-options-fn [functionName] [options...]',
+          'Configure branded API client options creation function. Allows specifying the function name, output filename (filename:<name>), and branded properties (brand:<all | requestFn,baseUrl,queryClient>). Can be specified multiple times.'
+        )
+          .argParser(parseCreateApiClientOptionsFn)
+          .preset(BARE_CREATE_API_CLIENT_OPTIONS_FN_PRESET)
       )
       .addOption(
         new Option(
@@ -120,9 +135,13 @@ export const plugin: QraftCommandPlugin = {
           args.tanstackQueryDeprecations ??
           capabilities.deprecatedMethods.size > 0;
 
-        const normalizedCreateApiClientFn = normalizeCreateApiClientFn(
-          args.createApiClientFn
-        );
+        const {
+          createApiClientFn: normalizedCreateApiClientFn,
+          createApiClientOptionsFn: normalizedCreateApiClientOptionsFn,
+        } = normalizeAndValidateClientOptions({
+          createApiClientFn: args.createApiClientFn,
+          createApiClientOptionsFn: args.createApiClientOptionsFn,
+        });
 
         const supportedCallbacks = new Set([
           'all',
@@ -189,6 +208,7 @@ export const plugin: QraftCommandPlugin = {
                 )
               : undefined, // This value is inherited from the `--operation-predefined-parameters` option
             createApiClientFn: normalizedCreateApiClientFn,
+            createApiClientOptionsFn: normalizedCreateApiClientOptionsFn,
           },
         }).then(resolve));
       });
@@ -197,20 +217,6 @@ export const plugin: QraftCommandPlugin = {
 
 function parseBooleanOption(arg: string) {
   return arg?.toLowerCase() !== 'false';
-}
-
-function normalizeCreateApiClientFn(
-  value: CreateAPIClientFnArg[]
-): Array<[functionName: string, value: CreateAPIClientFnOptions]> {
-  return value.map(([functionName, value]) => [
-    functionName,
-    {
-      services: value.services ?? ['all'],
-      callbacks: value.callbacks ?? ['all'],
-      filename: value.filename ?? [functionName],
-      context: value.context,
-    },
-  ]);
 }
 
 function parseCreateApiClientFn(
@@ -224,9 +230,28 @@ function parseCreateApiClientFn(
     previous = [];
   }
 
+  if (!value.includes(':') && !isValidJsIdentifier(value)) {
+    throw new CommanderError(
+      1,
+      'ERR_INVALID_CLIENT_FN_NAME',
+      `Invalid function name '${value}' for --create-api-client-fn. Function name must be a valid JavaScript identifier.`
+    );
+  }
+
+  if (
+    value.startsWith('optionsFn:') &&
+    value.indexOf(':', 'optionsFn:'.length) !== -1
+  ) {
+    throw new CommanderError(
+      1,
+      'ERR_INVALID_SUB_OPTION_VALUE',
+      `Invalid sub-option value '${value}' for --create-api-client-fn.`
+    );
+  }
+
   const nextValue = parseOptionSubValues(
     value,
-    Array.isArray(previous) ? previous : undefined
+    Array.isArray(previous) ? (previous as CreateAPIClientFnArg[]) : undefined
   );
 
   const lastOptionConfig = nextValue.at(-1)?.[1];
@@ -319,6 +344,16 @@ function parseCreateApiClientFn(
         `Invalid context name '${contextName}'. Context name must be a valid JavaScript identifier.`
       );
     }
+  }
+
+  if (
+    'optionsFn' in lastOptionConfig &&
+    Array.isArray(lastOptionConfig.optionsFn)
+  ) {
+    validateOptionsFnSubOptionValues(
+      lastOptionConfig.optionsFn,
+      nextValue.at(-1)?.[0]
+    );
   }
 
   return nextValue;
@@ -454,11 +489,6 @@ function parseOperationParametersType(
 
   return [result, currentPattern];
 }
-
-type CreateAPIClientFnArg = [
-  functionName: string,
-  value: Partial<CreateAPIClientFnOptions>,
-];
 
 const createApiClientFnDefault = [
   [
