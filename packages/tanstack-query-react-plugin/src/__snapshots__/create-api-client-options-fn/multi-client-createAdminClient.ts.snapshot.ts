@@ -10,8 +10,13 @@ import { qraftAPIClient } from "@openapi-qraft/react";
 const defaultCallbacks = {} as const;
 export function createAdminClient<Services extends UnionServiceOperationsDeclaration<Services>>(services: Services, options: CreateAdminOptionsBrandedQueryClientOptions, callbacks: AllCallbacks): APIDefaultQueryClientServices<Services>;
 export function createAdminClient<Services extends UnionServiceOperationsDeclaration<Services>, Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(services: Services, options: CreateAdminOptionsBrandedQueryClientOptions, callbacks: Callbacks): APIQueryClientServices<Services, Callbacks>;
-export function createAdminClient<Services extends UnionServiceOperationsDeclaration<Services>, Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(services: Services, options: CreateAdminOptionsBrandedBasicQueryClientOptions, callbacks: Callbacks): APIBasicQueryClientServices<Services, Callbacks>;
-export function createAdminClient<Services extends UnionServiceOperationsDeclaration<Services>, Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(services: Services, options: CreateAdminOptionsBrandedBasicClientOptions, callbacks: Callbacks): APIBasicClientServices<Services, Callbacks>;
+export function createAdminClient<Services extends UnionServiceOperationsDeclaration<Services>, Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(services: Services, options: CreateAdminOptionsBrandedBasicQueryClientOptions & {
+    requestFn?: never;
+    baseUrl?: never;
+}, callbacks: Callbacks): APIBasicQueryClientServices<Services, Callbacks>;
+export function createAdminClient<Services extends UnionServiceOperationsDeclaration<Services>, Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(services: Services, options: CreateAdminOptionsBrandedBasicClientOptions & {
+    queryClient?: never;
+}, callbacks: Callbacks): APIBasicClientServices<Services, Callbacks>;
 export function createAdminClient<Services extends UnionServiceOperationsDeclaration<Services>, Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(services: Services, callbacks: Callbacks): APIUtilityClientServices<Services, Callbacks>;
 export function createAdminClient<Services extends UnionServiceOperationsDeclaration<Services>, Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(services: Services, callbacksOrOptions: CreateAdminOptionsBrandedQueryClientOptions | CreateAdminOptionsBrandedBasicQueryClientOptions | CreateAdminOptionsBrandedBasicClientOptions | Callbacks, callbacks: Callbacks = defaultCallbacks as Callbacks): APIDefaultQueryClientServices<Services> | APIQueryClientServices<Services, Callbacks> | APIBasicQueryClientServices<Services, Callbacks> | APIBasicClientServices<Services, Callbacks> | APIUtilityClientServices<Services, Callbacks> {
     if (callbacksOrOptions) {

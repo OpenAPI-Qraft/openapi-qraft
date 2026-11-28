@@ -1,5 +1,6 @@
 import type { CreateAPIClientFnOptions } from '../ts-factory/getIndexFactory.js';
 import { CommanderError } from 'commander';
+import { getBrandedClientOptionsTypeNames } from '../ts-factory/getCreateAPIClientOptionsFactory.js';
 import { parseOptionSubValues } from './parseOptionSubValues.js';
 
 export const DEFAULT_API_CLIENT_OPTIONS_FN_NAME = 'createAPIClientOptions';
@@ -49,6 +50,7 @@ const JS_IDENTIFIER_REGEX = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/;
 
 // Strict-mode reserved keywords and literals cannot be used as exported function identifiers.
 const RESERVED_JS_IDENTIFIERS = new Set([
+  'arguments',
   'await',
   'break',
   'case',
@@ -62,6 +64,7 @@ const RESERVED_JS_IDENTIFIERS = new Set([
   'do',
   'else',
   'enum',
+  'eval',
   'export',
   'extends',
   'false',
@@ -218,6 +221,7 @@ export function normalizeAndValidateClientOptions({
 
   validateContextOptionsFnConsistency(normalizedClients);
   validateUniqueGeneratedFilenames(normalizedOptionsFns, normalizedClients);
+  validateUniqueExportedSymbols(normalizedOptionsFns, normalizedClients);
 
   return {
     createApiClientFn: normalizedClients,
@@ -478,6 +482,23 @@ function validateContextOptionsFnConsistency(
   }
 }
 
+const RESERVED_INDEX_EXPORTS = ['services', 'Services'] as const;
+
+function normalizeFilenameKey(filename: string): string {
+  return filename
+    .replace(/\\/g, '/')
+    .replace(/^\.\/+/, '')
+    .toLowerCase();
+}
+
+function isReservedGeneratedFilename(normalizedFilename: string): boolean {
+  return (
+    normalizedFilename === 'index' ||
+    normalizedFilename === 'services' ||
+    normalizedFilename.startsWith('services/')
+  );
+}
+
 function validateUniqueGeneratedFilenames(
   normalizedOptionsFns: CreateAPIClientOptionsFnEntry[],
   normalizedClients: Array<
@@ -485,9 +506,29 @@ function validateUniqueGeneratedFilenames(
   >
 ): void {
   const filenameSources = new Map<string, string>();
+  const useCaseInsensitiveCheck = normalizedOptionsFns.length > 0;
 
-  const registerFilename = (filename: string, sourceDescription: string) => {
-    const existingSource = filenameSources.get(filename);
+  const registerFilename = (
+    filename: string,
+    sourceDescription: string,
+    checkReserved: boolean
+  ) => {
+    const normalizedKey = useCaseInsensitiveCheck
+      ? normalizeFilenameKey(filename)
+      : filename;
+
+    if (
+      checkReserved &&
+      isReservedGeneratedFilename(normalizeFilenameKey(filename))
+    ) {
+      throw new CommanderError(
+        1,
+        'ERR_RESERVED_FILENAME',
+        `Reserved generated filename '${filename}' used by ${sourceDescription}. Filenames 'index', 'services', and paths under 'services/' are reserved.`
+      );
+    }
+
+    const existingSource = filenameSources.get(normalizedKey);
     if (existingSource) {
       throw new CommanderError(
         1,
@@ -495,20 +536,22 @@ function validateUniqueGeneratedFilenames(
         `Duplicate generated filename '${filename}' used by both ${existingSource} and ${sourceDescription}.`
       );
     }
-    filenameSources.set(filename, sourceDescription);
+    filenameSources.set(normalizedKey, sourceDescription);
   };
 
   for (const [functionName, options] of normalizedOptionsFns) {
     registerFilename(
       options.filename,
-      `--create-api-client-options-fn '${functionName}'`
+      `--create-api-client-options-fn '${functionName}'`,
+      true
     );
   }
 
   for (const [functionName, clientOptions] of normalizedClients) {
     registerFilename(
       clientOptions.filename[0],
-      `--create-api-client-fn '${functionName}'`
+      `--create-api-client-fn '${functionName}'`,
+      false
     );
   }
 
@@ -519,6 +562,80 @@ function validateUniqueGeneratedFilenames(
   );
 
   for (const contextName of uniqueContextNames) {
-    registerFilename(contextName, `context '${contextName}'`);
+    registerFilename(contextName, `context '${contextName}'`, false);
+  }
+}
+
+function validateUniqueExportedSymbols(
+  normalizedOptionsFns: CreateAPIClientOptionsFnEntry[],
+  normalizedClients: Array<
+    [functionName: string, value: CreateAPIClientFnOptions]
+  >
+): void {
+  if (normalizedOptionsFns.length === 0) {
+    return;
+  }
+
+  const exportedSymbols = new Map<string, string>();
+
+  for (const reservedExport of RESERVED_INDEX_EXPORTS) {
+    exportedSymbols.set(
+      reservedExport,
+      `reserved index.ts export '${reservedExport}'`
+    );
+  }
+
+  for (const [functionName] of normalizedClients) {
+    if (!exportedSymbols.has(functionName)) {
+      exportedSymbols.set(
+        functionName,
+        `--create-api-client-fn '${functionName}'`
+      );
+    }
+  }
+
+  const uniqueContextNames = new Set(
+    normalizedClients
+      .map(([, clientOptions]) => clientOptions.context?.[0])
+      .filter((contextName): contextName is string => Boolean(contextName))
+  );
+
+  for (const contextName of uniqueContextNames) {
+    if (!exportedSymbols.has(contextName)) {
+      exportedSymbols.set(contextName, `context '${contextName}'`);
+    }
+  }
+
+  const registerSymbol = (symbolName: string, sourceDescription: string) => {
+    const existingSource = exportedSymbols.get(symbolName);
+    if (existingSource) {
+      throw new CommanderError(
+        1,
+        'ERR_DUPLICATE_EXPORT_SYMBOL',
+        `Duplicate exported symbol '${symbolName}' in index.ts used by both ${existingSource} and ${sourceDescription}.`
+      );
+    }
+    exportedSymbols.set(symbolName, sourceDescription);
+  };
+
+  for (const [functionName] of normalizedOptionsFns) {
+    registerSymbol(
+      functionName,
+      `--create-api-client-options-fn '${functionName}'`
+    );
+  }
+
+  for (const [functionName, options] of normalizedOptionsFns) {
+    const { exportedInterfaceNames } = getBrandedClientOptionsTypeNames(
+      functionName,
+      options.brand
+    );
+
+    for (const interfaceName of exportedInterfaceNames) {
+      registerSymbol(
+        interfaceName,
+        `branded type '${interfaceName}' from --create-api-client-options-fn '${functionName}'`
+      );
+    }
   }
 }

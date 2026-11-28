@@ -11,8 +11,13 @@ import * as allCallbacks from "@openapi-qraft/react/callbacks/index";
 import { qraftReactAPIClient } from "@openapi-qraft/react";
 import { services } from "./services/index";
 export function createPublicClient(options: CreatePublicOptionsBrandedQueryClientOptions): APIQueryClientMethodsServices<Services, AllCallbacks>;
-export function createPublicClient(options: CreatePublicOptionsBrandedBasicQueryClientOptions): APIBasicQueryClientMethodsServices<Services, AllCallbacks>;
-export function createPublicClient(options: CreatePublicOptionsBrandedBasicClientOptions): APIBasicClientMethodsServices<Services, AllCallbacks>;
+export function createPublicClient(options: CreatePublicOptionsBrandedBasicQueryClientOptions & {
+    requestFn?: never;
+    baseUrl?: never;
+}): APIBasicQueryClientMethodsServices<Services, AllCallbacks>;
+export function createPublicClient(options: CreatePublicOptionsBrandedBasicClientOptions & {
+    queryClient?: never;
+}): APIBasicClientMethodsServices<Services, AllCallbacks>;
 export function createPublicClient(): APIQueryClientHooksServices<Services, AllCallbacks>;
 export function createPublicClient(options?: CreatePublicOptionsBrandedQueryClientOptions | CreatePublicOptionsBrandedBasicQueryClientOptions | CreatePublicOptionsBrandedBasicClientOptions): APIQueryClientMethodsServices<Services, AllCallbacks> | APIQueryClientHooksServices<Services, AllCallbacks> | APIBasicQueryClientMethodsServices<Services, AllCallbacks> | APIBasicClientMethodsServices<Services, AllCallbacks> {
     if (options) {

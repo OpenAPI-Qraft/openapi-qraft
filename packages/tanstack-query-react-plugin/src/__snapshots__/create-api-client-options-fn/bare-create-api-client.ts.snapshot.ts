@@ -9,8 +9,13 @@ import * as allCallbacks from "@openapi-qraft/react/callbacks/index";
 import { qraftAPIClient } from "@openapi-qraft/react";
 import { services } from "./services/index.js";
 export function createAPIClient(options: CreateAPIClientOptionsBrandedQueryClientOptions): APIDefaultQueryClientServices<Services>;
-export function createAPIClient(options: CreateAPIClientOptionsBrandedBasicQueryClientOptions): APIBasicQueryClientServices<Services, AllCallbacks>;
-export function createAPIClient(options: CreateAPIClientOptionsBrandedBasicClientOptions): APIBasicClientServices<Services, AllCallbacks>;
+export function createAPIClient(options: CreateAPIClientOptionsBrandedBasicQueryClientOptions & {
+    requestFn?: never;
+    baseUrl?: never;
+}): APIBasicQueryClientServices<Services, AllCallbacks>;
+export function createAPIClient(options: CreateAPIClientOptionsBrandedBasicClientOptions & {
+    queryClient?: never;
+}): APIBasicClientServices<Services, AllCallbacks>;
 export function createAPIClient(): APIUtilityClientServices<Services, AllCallbacks>;
 export function createAPIClient(options?: CreateAPIClientOptionsBrandedQueryClientOptions | CreateAPIClientOptionsBrandedBasicQueryClientOptions | CreateAPIClientOptionsBrandedBasicClientOptions): APIDefaultQueryClientServices<Services> | APIBasicQueryClientServices<Services, AllCallbacks> | APIBasicClientServices<Services, AllCallbacks> | APIUtilityClientServices<Services, AllCallbacks> {
     if (options) {

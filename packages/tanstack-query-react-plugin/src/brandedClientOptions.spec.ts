@@ -320,6 +320,24 @@ describe(
         createApiAClient({ requestFn, baseUrl: 'https://unbranded.example.com' });
         // @ts-expect-error unbranded queryClient options are rejected
         createApiAClient({ queryClient });
+
+        const rogueFullFromBasicQuery = {
+          ...createApiAOptions({ queryClient }),
+          requestFn,
+          baseUrl: 'https://rogue.example.com',
+        };
+        // @ts-expect-error non-literal variable mixing branded basicQuery options with unbranded requestFn/baseUrl is rejected
+        createApiAClient(rogueFullFromBasicQuery);
+
+        const rogueFullFromBasic = {
+          ...createApiAOptions({
+            requestFn,
+            baseUrl: 'https://api-a.example.com',
+          }),
+          queryClient,
+        };
+        // @ts-expect-error non-literal variable mixing branded basic options with unbranded queryClient is rejected
+        createApiAClient(rogueFullFromBasic);
       `,
       });
 
@@ -418,6 +436,14 @@ describe(
         void badSpread;
         // @ts-expect-error spreading another API's basic options never resolves to full query/request client
         createPartialClient({ ...otherBaseOptions, queryClient }).files.getFiles.fetchQuery();
+
+        declare const unbrandedFullVar: CreateAPIQueryClientOptions;
+        // @ts-expect-error non-literal CreateAPIQueryClientOptions variable cannot bypass branding via BasicQueryClientOptions overload
+        createPartialClient(unbrandedFullVar);
+
+        const spreadOtherApiVar = { ...otherBaseOptions, queryClient };
+        // @ts-expect-error non-literal variable spreading another API's basic options cannot bypass branding
+        createPartialClient(spreadOtherApiVar);
       `,
       });
 
@@ -482,6 +508,14 @@ describe(
         createQueryOnlyClient({ queryClient });
         // @ts-expect-error unbranded full object literal is rejected when queryClient is branded
         createQueryOnlyClient({ requestFn, baseUrl: 'https://api.example.com', queryClient });
+
+        const unbrandedFullWithRogueQueryClient = {
+          requestFn,
+          baseUrl: 'https://api.example.com',
+          queryClient,
+        };
+        // @ts-expect-error non-literal variable with unbranded queryClient cannot bypass branding via BasicClientOptions overload
+        createQueryOnlyClient(unbrandedFullWithRogueQueryClient);
       `,
       });
 
