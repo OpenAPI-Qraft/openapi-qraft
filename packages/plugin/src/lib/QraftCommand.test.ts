@@ -120,9 +120,15 @@ describe('QraftCommand', () => {
             .preset('.js')
             .choices(['.js', '.ts'])
         )
+        .addOption(
+          new Option(
+            '--create-api-client-options-fn [functionName] [options...]',
+            'Configure API client options function'
+          ).preset('createAPIClientOptions filename:create-api-client-options')
+        )
         .option('--no-blob-from-binary', 'Disable Blob conversion');
 
-    it('keeps optional [bool] =false while stripping plain boolean toggles and choice options via parse({ from: "user" })', () => {
+    it('keeps optional [bool] =false while stripping plain boolean toggles, optional variadic options, and choice options via parse({ from: "user" })', () => {
       const command = createCommand();
 
       command.parse(
@@ -130,6 +136,7 @@ describe('QraftCommand', () => {
           '--service-object-exports=false',
           '--clean=false',
           '--explicit-import-extensions=false',
+          '--create-api-client-options-fn=false',
           '--no-blob-from-binary=false',
         ],
         { from: 'user' }

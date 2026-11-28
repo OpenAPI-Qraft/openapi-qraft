@@ -1,3 +1,4 @@
+import type { CreateAPIClientOptionsFnEntry } from './lib/createApiClientOptionsFn.js';
 import type { OverrideImportType } from './ts-factory/OverrideImportType.js';
 import { URL } from 'node:url';
 import { OpenAPIService } from '@openapi-qraft/plugin/lib/open-api/OpenAPIService';
@@ -30,6 +31,7 @@ interface OutputOptions extends OutputOptionsBase {
   createApiClientFn: Array<
     [functionName: string, value: CreateAPIClientFnOptions]
   >;
+  createApiClientOptionsFn?: CreateAPIClientOptionsFnEntry[];
 }
 
 export const generateCode = async ({
