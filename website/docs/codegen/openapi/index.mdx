@@ -211,6 +211,10 @@ It is possible to use multiple plugins at the same time. For example, `--plugin 
       This enables creating the client **outside of React components**, making hooks static and compatible with React Compiler.
       When the context-based client is created with an options object instead, it exposes method callbacks and operation calls, but not React hooks.
       See [Context-based API Client](./create-api-client-function/context-api-client.mdx) for detailed documentation.
+    - `optionsFn:<functionName|none>` - Wire this client (and its generated React Context, if `context:` is set) to a branded options helper defined via `--create-api-client-options-fn`, or pass `optionsFn:none` to keep accepting unbranded options.
+      When exactly one `--create-api-client-options-fn` helper is configured, it is auto-wired to every client unless `optionsFn:none` is specified.
+      When two or more options helpers are configured, every `--create-api-client-fn` must explicitly specify `optionsFn:<functionName>` or `optionsFn:none`.
+      See [Branded Client Options](./create-api-client-function/branded-client-options.mdx) for detailed documentation.
   - **Examples:**
     - `--create-api-client-fn createAPIClient services:all callbacks:all` - creates the `createAPIClient()` function that
       includes all services and all callbacks by default (_default_ behavior)
@@ -222,12 +226,34 @@ It is possible to use multiple plugins at the same time. For example, `--plugin 
     - `--create-api-client-fn createAPIClient context:APIClientContext callbacks:useQuery,useMutation` - creates
       the `createAPIClient()` function with a generated `APIClientContext` React Context. When called without options,
       the client reads `queryClient`, `requestFn`, and `baseUrl` from the Context
+    - `--create-api-client-fn createPublicClient optionsFn:createPublicOptions --create-api-client-fn createLegacyClient optionsFn:none` - wires
+      `createPublicClient()` to the `createPublicOptions()` branded options helper while keeping `createLegacyClient()` unbranded
 
   ::::tip
   When generating multiple API client functions with different parameters, it might be more convenient to use a configuration file
   instead of command-line parameters. See the [Redocly configuration documentation](../cli/redocly-config.mdx#generating-multiple-api-client-functions)
   for more details on how to configure multiple _create API client functions_ in a YAML file.
   ::::
+
+- **`--create-api-client-options-fn [functionName] [options...]`:** Generate a compile-time branded API client options helper function (with zero runtime overhead) that brands `requestFn`, `baseUrl`, and `queryClient` using module-private TypeScript `unique symbol` types.
+  Can be specified **multiple times** to generate separate branded options helpers for multiple clients or API boundaries. _(optional)_
+  See [Branded Client Options](./create-api-client-function/branded-client-options.mdx) for generated interface names, ESLint `no-restricted-imports` patterns, and TypeScript `declaration: true` (`TS4023`) guidance.
+  - **Shorthands:**
+    - `--create-api-client-options-fn` (bare shorthand) - generates `createAPIClientOptions()` in `create-api-client-options.ts` with `brand:all`.
+    - `--create-api-client-options-fn brand:requestFn,baseUrl` (sub-option-only shorthand) - uses default function name `createAPIClientOptions` and default filename `create-api-client-options` unless `filename:<name>` is also passed.
+    - `--create-api-client-options-fn <functionName>` (named shorthand) - uses `<functionName>`, defaults `filename` to `<functionName>`, and defaults `brand` to `all`.
+  - **Options:**
+    - `filename:<name>` - output filename without `.ts` extension (defaults to `<functionName>` when `functionName` is explicitly provided, or `create-api-client-options` in bare shorthand).
+    - `brand:<all|requestFn,baseUrl,queryClient>` - comma-separated subset of `requestFn`, `baseUrl`, `queryClient`, or `all` _(default: `all`)_. At least one property is required.
+  - **Auto-wiring and multi-client rules:**
+    - With 1 options helper configured, it is automatically wired to every `--create-api-client-fn` (including the implicit default `createAPIClient`) unless a client opts out with `optionsFn:none`.
+    - With 2 or more options helpers configured, every `--create-api-client-fn` must explicitly pass `optionsFn:<functionName>` or `optionsFn:none`.
+    - Generated options helper files can also be targeted by `--override-import-type` using their `filename`.
+  - **Examples:**
+    - `--create-api-client-options-fn` - generates `createAPIClientOptions()` in `create-api-client-options.ts` branding `requestFn`, `baseUrl`, and `queryClient`, and auto-wires it to `createAPIClient()`
+    - `--create-api-client-options-fn createBaseOptions filename:create-base-options brand:requestFn,baseUrl` - generates `createBaseOptions()` in `create-base-options.ts` branding only `requestFn` and `baseUrl`, allowing `{ ...baseOptions, queryClient }` spreads and unbranded `createAPIClient({ queryClient })` calls
+    - `--create-api-client-options-fn createPublicOptions --create-api-client-options-fn createAdminOptions --create-api-client-fn createPublicClient optionsFn:createPublicOptions --create-api-client-fn createAdminClient optionsFn:createAdminOptions --create-api-client-fn createLegacyClient optionsFn:none` - generates two isolated branded options helpers wired to separate clients alongside an unbranded legacy client
+  - In a Redocly configuration file (`x-openapi-qraft`), configure `create-api-client-options-fn` as `true`, `false`, a function name string, or a map of helper configurations. See the [Redocly configuration documentation](../cli/redocly-config.mdx#branded-api-client-options).
 
 - **`--root-security`**: Use root-level OpenAPI `security` as the default for operations that do not define their own `security`. Operation-level `security` overrides it according to OpenAPI semantics. _(optional, disabled by default)_
   - Use this option when your OpenAPI document defines `security` on the top level and you want generated operation schemas to include those security requirements automatically.
