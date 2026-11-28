@@ -286,3 +286,82 @@ function MyComponent() {
 
 For detailed documentation on using Context-based API clients, see the
 [Context-based API Client](../openapi/create-api-client-function/context-api-client.mdx) documentation.
+
+#### Branded API client options {#branded-api-client-options}
+
+You can configure `--create-api-client-options-fn` and `optionsFn` under `x-openapi-qraft` in `redocly.yaml`.
+
+For a single-client shorthand, set `create-api-client-options-fn: true` (bare shorthand generating `createAPIClientOptions` in `create-api-client-options.ts`) or pass a helper name string.
+Another API entry can set `create-api-client-options-fn: false` to override a global default, or an individual client can opt out with `optionsFn: none`:
+
+```yaml
+x-openapi-qraft:
+  plugin:
+    tanstack-query-react: true
+    openapi-typescript: true
+  create-api-client-options-fn: true
+
+apis:
+  main:
+    root: ./openapi.json
+    x-openapi-qraft:
+      output-dir: src/api
+      create-api-client-fn:
+        createAPIClient: true
+        createLegacyClient:
+          optionsFn: none
+
+  unbranded:
+    root: ./legacy-openapi.json
+    x-openapi-qraft:
+      output-dir: src/legacy-api
+      create-api-client-options-fn: false
+```
+
+When defining multiple options helpers, use a YAML map where each key is an options helper function name and every entry under `create-api-client-fn` explicitly sets `optionsFn` to a helper name or `none`:
+
+```yaml
+apis:
+  main:
+    root: ./openapi.json
+    x-openapi-qraft:
+      plugin:
+        tanstack-query-react: true
+        openapi-typescript: true
+      output-dir: src/api
+      create-api-client-options-fn:
+        createPublicOptions:
+          filename: create-public-options
+        createAdminOptions: true
+      create-api-client-fn:
+        createPublicClient:
+          context: PublicAPIClientContext
+          optionsFn: createPublicOptions
+        createAdminClient:
+          services: none
+          callbacks: none
+          optionsFn: createAdminOptions
+        createLegacyClient:
+          optionsFn: none
+```
+
+To brand only a subset of properties (for example, `requestFn` and `baseUrl` so callers can spread `{ ...baseOptions, queryClient }` or call `createAPIClient({ queryClient })` directly), configure `brand` as a list:
+
+```yaml
+apis:
+  main:
+    root: ./openapi.json
+    x-openapi-qraft:
+      output-dir: src/api
+      create-api-client-options-fn:
+        createBaseOptions:
+          filename: create-base-options
+          brand:
+            - requestFn
+            - baseUrl
+      create-api-client-fn:
+        createAPIClient:
+          optionsFn: createBaseOptions
+```
+
+See [Branded Client Options](../openapi/create-api-client-function/branded-client-options.mdx) for generated type details, ESLint `no-restricted-imports` enforcement, and TypeScript `declaration: true` (`TS4023`) guidance.

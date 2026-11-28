@@ -1,0 +1,550 @@
+---
+sidebar_position: 22
+sidebar_label: Branded Client Options 🆕
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+# Branded Client Options
+
+The `--create-api-client-options-fn` option generates a zero-overhead helper function that brands `requestFn`, `baseUrl`, and `queryClient` at compile time using TypeScript `unique symbol` properties.
+When wired to `--create-api-client-fn`, the generated `createAPIClient(...)` function (and React Context, if `context:` is used) only accepts options constructed through that specific helper.
+
+## Why Use Branded Client Options?
+
+In larger applications — especially apps with multiple OpenAPI clients, custom `requestFn` wrappers, or strict architectural boundaries — plain options objects are structurally interchangeable. Without branding, TypeScript allows:
+
+- Passing an unbranded `{ requestFn, baseUrl, queryClient }` literal directly in application components instead of using your centralized client configuration.
+- Accidentally passing options built for API A into API B's client or `<APIClientContext.Provider value={...}>`.
+
+Branded options prevent both mistakes at compile time:
+
+- **Cross-API isolation** — Each `--create-api-client-options-fn` helper creates its own unique brand symbols, so options from one API cannot be passed to another API's client or React Context.
+- **Controlled construction** — Combined with ESLint [`no-restricted-imports`](#enforcing-centralized-construction-with-eslint), you can restrict where options helpers are imported so components can only consume pre-built options or branded types.
+- **Zero runtime overhead** — At runtime, the generated helper compiles to an identity function (`return options;`) with no `Symbol()` allocation or object cloning.
+- **Granular branding** — You can brand all properties (`requestFn`, `baseUrl`, `queryClient`) or only a subset (for example, `brand:requestFn,baseUrl`) so callers can still pass `{ queryClient }` directly or spread base options with a local `queryClient`.
+
+## How Generated Types Work
+
+For an options helper named `<functionName>` (with `<Prefix>` equal to `<functionName>` with its first letter capitalized), Qraft generates:
+
+1.  **Private (non-exported) module-scoped `unique symbol` declarations** for each property included in `brand`:
+    - `<functionName>RequestFnBrand` (when `requestFn` is branded)
+    - `<functionName>BaseUrlBrand` (when `baseUrl` is branded)
+    - `<functionName>QueryClientBrand` (when `queryClient` is branded)
+2.  **Exported branded interfaces** (also re-exported with `export type { ... }` from `index.ts`):
+    - `<Prefix>BrandedQueryClientOptions extends CreateAPIQueryClientOptions` — Always emitted; brands every property listed in `brand`.
+    - `<Prefix>BrandedBasicQueryClientOptions extends CreateAPIBasicQueryClientOptions` — Emitted only when `queryClient` is in `brand`. When `queryClient` is omitted from `brand`, `createAPIClient({ queryClient })` continues to accept plain `CreateAPIBasicQueryClientOptions`.
+    - `<Prefix>BrandedBasicClientOptions extends CreateAPIBasicClientOptions` — Emitted only when `requestFn` or `baseUrl` is in `brand`. When neither is in `brand`, `createAPIClient({ requestFn, baseUrl })` continues to accept plain `CreateAPIBasicClientOptions`.
+3.  **Overloaded helper function** `export function <functionName>(options)` that maps each unbranded input interface to its corresponding branded interface and returns `options` unchanged at runtime.
+
+For example, the bare `--create-api-client-options-fn` flag generates `createAPIClientOptions` in `create-api-client-options.ts`:
+
+```ts title="src/api/create-api-client-options.ts"
+import type {
+  CreateAPIBasicClientOptions,
+  CreateAPIBasicQueryClientOptions,
+  CreateAPIQueryClientOptions,
+} from '@openapi-qraft/react';
+
+declare const createAPIClientOptionsRequestFnBrand: unique symbol;
+declare const createAPIClientOptionsBaseUrlBrand: unique symbol;
+declare const createAPIClientOptionsQueryClientBrand: unique symbol;
+
+export interface CreateAPIClientOptionsBrandedQueryClientOptions
+  extends CreateAPIQueryClientOptions {
+  readonly requestFn: CreateAPIQueryClientOptions['requestFn'] & {
+    readonly [createAPIClientOptionsRequestFnBrand]: true;
+  };
+  readonly baseUrl: CreateAPIQueryClientOptions['baseUrl'] & {
+    readonly [createAPIClientOptionsBaseUrlBrand]: true;
+  };
+  readonly queryClient: CreateAPIQueryClientOptions['queryClient'] & {
+    readonly [createAPIClientOptionsQueryClientBrand]: true;
+  };
+}
+
+export interface CreateAPIClientOptionsBrandedBasicQueryClientOptions
+  extends CreateAPIBasicQueryClientOptions {
+  readonly queryClient: CreateAPIBasicQueryClientOptions['queryClient'] & {
+    readonly [createAPIClientOptionsQueryClientBrand]: true;
+  };
+}
+
+export interface CreateAPIClientOptionsBrandedBasicClientOptions
+  extends CreateAPIBasicClientOptions {
+  readonly requestFn: CreateAPIBasicClientOptions['requestFn'] & {
+    readonly [createAPIClientOptionsRequestFnBrand]: true;
+  };
+  readonly baseUrl: CreateAPIBasicClientOptions['baseUrl'] & {
+    readonly [createAPIClientOptionsBaseUrlBrand]: true;
+  };
+}
+
+export function createAPIClientOptions(
+  options: CreateAPIQueryClientOptions
+): CreateAPIClientOptionsBrandedQueryClientOptions;
+export function createAPIClientOptions(
+  options: CreateAPIBasicQueryClientOptions
+): CreateAPIClientOptionsBrandedBasicQueryClientOptions;
+export function createAPIClientOptions(
+  options: CreateAPIBasicClientOptions
+): CreateAPIClientOptionsBrandedBasicClientOptions;
+export function createAPIClientOptions(
+  options:
+    | CreateAPIQueryClientOptions
+    | CreateAPIBasicQueryClientOptions
+    | CreateAPIBasicClientOptions
+):
+  | CreateAPIClientOptionsBrandedQueryClientOptions
+  | CreateAPIClientOptionsBrandedBasicQueryClientOptions
+  | CreateAPIClientOptionsBrandedBasicClientOptions {
+  return options as
+    | CreateAPIClientOptionsBrandedQueryClientOptions
+    | CreateAPIClientOptionsBrandedBasicQueryClientOptions
+    | CreateAPIClientOptionsBrandedBasicClientOptions;
+}
+```
+
+At the barrel `index.ts`, Qraft exports the helper function alongside its branded interfaces:
+
+```ts title="src/api/index.ts"
+export { createAPIClient } from './create-api-client';
+export { createAPIClientOptions } from './create-api-client-options';
+export type {
+  CreateAPIClientOptionsBrandedBasicClientOptions,
+  CreateAPIClientOptionsBrandedBasicQueryClientOptions,
+  CreateAPIClientOptionsBrandedQueryClientOptions,
+} from './create-api-client-options';
+```
+
+## CLI & Sub-option Reference
+
+### `--create-api-client-options-fn [functionName] [options...]`
+
+Repeatable option that generates one branded options helper module per invocation.
+
+- **Bare shorthand** (`--create-api-client-options-fn`) — Uses function name `createAPIClientOptions`, filename `create-api-client-options.ts`, and `brand:all` (`requestFn`, `baseUrl`, `queryClient`).
+- **Sub-option-only shorthand** (for example, `--create-api-client-options-fn brand:requestFn,baseUrl`) — Uses default function name `createAPIClientOptions` and filename `create-api-client-options.ts` unless `filename:<name>` is also specified.
+- **Named shorthand** (for example, `--create-api-client-options-fn createPublicOptions`) — Uses the specified function name, defaults `filename` to `<functionName>` (`createPublicOptions.ts`), and defaults `brand` to `all`. Note that passing `createAPIClientOptions` explicitly also defaults `filename` to `createAPIClientOptions`, matching `--create-api-client-fn` naming behavior.
+- **Sub-options:**
+  - `filename:<name>` — Custom output filename without `.ts` extension.
+  - `brand:<all | requestFn,baseUrl,queryClient>` — Comma-separated list of properties to brand, or `all` _(default: `all`)_. At least one property is required; duplicate properties are deduplicated.
+
+:::note Validation Rules
+- `functionName` must be a valid, non-reserved JavaScript identifier and cannot be `none` (which is reserved for `optionsFn:none`).
+- Every `--create-api-client-options-fn` helper must have a unique function name, and all generated filenames across options helpers, clients, and contexts must be unique.
+- You can target a generated options helper file with `--override-import-type` using its `filename` (for example, `create-api-client-options` or `create-public-options`).
+:::
+
+### `optionsFn:<functionName | none>` on `--create-api-client-fn`
+
+Controls how each generated client connects to `--create-api-client-options-fn`:
+
+- **1 options helper configured** — Automatically wired to every `--create-api-client-fn` (including the default `createAPIClient` when `--create-api-client-fn` is omitted), unless a client explicitly sets `optionsFn:none`.
+- **2 or more options helpers configured** — Every `--create-api-client-fn` must explicitly specify `optionsFn:<functionName>` or `optionsFn:none`. Omitting `--create-api-client-fn` when multiple options helpers are configured also throws an error because the implicit default `createAPIClient` cannot choose between them.
+- **No-argument calls** — Calling `createAPIClient()` without an options object (for utility key helpers or Context-backed hooks) remains unchanged.
+
+## Configuration Examples
+
+### Single-Client Shorthand and Opting Out
+
+When a single options helper is defined, Qraft automatically wires it to `createAPIClient` (or your custom clients). Any client that should continue accepting unbranded options can opt out with `optionsFn:none`.
+
+<Tabs>
+  <TabItem value="cli" label="CLI" default>
+    Bare shorthand (generates `createAPIClientOptions` in `create-api-client-options.ts` and auto-wires it to `createAPIClient`):
+
+    ```bash npm2yarn
+    npx qraft openapi \
+      --plugin tanstack-query-react \
+      --plugin openapi-typescript \
+      ./openapi.json \
+      --output-dir src/api \
+      --create-api-client-options-fn
+    ```
+
+    Named shorthand alongside a client opting out with `optionsFn:none`:
+
+    ```bash npm2yarn
+    npx qraft openapi \
+      --plugin tanstack-query-react \
+      --plugin openapi-typescript \
+      ./openapi.json \
+      --output-dir src/api \
+      --create-api-client-options-fn createSharedOptions \
+      --create-api-client-fn createAPIClient \
+      --create-api-client-fn createLegacyClient optionsFn:none
+    ```
+  </TabItem>
+  <TabItem value="redocly" label="redocly.yaml">
+    Bare shorthand (`create-api-client-options-fn: true`), plus `false` on another API entry to override a global setting:
+
+    ```yaml title="redocly.yaml"
+    x-openapi-qraft:
+      plugin:
+        tanstack-query-react: true
+        openapi-typescript: true
+      create-api-client-options-fn: true
+
+    apis:
+      main:
+        root: ./openapi.json
+        x-openapi-qraft:
+          output-dir: src/api
+
+      legacy:
+        root: ./legacy-openapi.json
+        x-openapi-qraft:
+          output-dir: src/legacy-api
+          create-api-client-options-fn: false
+    ```
+
+    Named shorthand with one client auto-wired and another opting out via `optionsFn: none`:
+
+    ```yaml title="redocly.yaml"
+    apis:
+      main:
+        root: ./openapi.json
+        x-openapi-qraft:
+          plugin:
+            tanstack-query-react: true
+            openapi-typescript: true
+          output-dir: src/api
+          create-api-client-options-fn: createSharedOptions
+          create-api-client-fn:
+            createAPIClient: true
+            createLegacyClient:
+              optionsFn: none
+    ```
+  </TabItem>
+</Tabs>
+
+Usage in TypeScript:
+
+```tsx title="src/api/client.ts"
+import { requestFn, type CreateAPIQueryClientOptions } from '@openapi-qraft/react';
+import { QueryClient } from '@tanstack/react-query';
+import { createAPIClient, createAPIClientOptions } from './index';
+
+const queryClient = new QueryClient();
+
+const clientOptions = createAPIClientOptions({
+  requestFn,
+  baseUrl: 'https://api.example.com',
+  queryClient,
+});
+
+// ✅ Accepted: options created via createAPIClientOptions
+export const api = createAPIClient(clientOptions);
+
+// ✅ Accepted: no-argument utility client stays unchanged
+export const keysApi = createAPIClient();
+
+declare const unbrandedOptions: CreateAPIQueryClientOptions;
+// ❌ TypeScript error: unbranded options are rejected
+createAPIClient(unbrandedOptions);
+```
+
+### Multi-Client Setup (2+ Options Helpers)
+
+When defining two or more `--create-api-client-options-fn` helpers, every `--create-api-client-fn` entry must explicitly set `optionsFn:<functionName>` or `optionsFn:none`.
+
+<Tabs>
+  <TabItem value="cli" label="CLI" default>
+    ```bash npm2yarn
+    npx qraft openapi \
+      --plugin tanstack-query-react \
+      --plugin openapi-typescript \
+      ./openapi.json \
+      --output-dir src/api \
+      --create-api-client-options-fn createPublicOptions filename:create-public-options \
+      --create-api-client-options-fn createAdminOptions \
+      --create-api-client-fn createPublicClient context:PublicAPIClientContext optionsFn:createPublicOptions \
+      --create-api-client-fn createAdminClient services:none callbacks:none optionsFn:createAdminOptions \
+      --create-api-client-fn createLegacyClient optionsFn:none
+    ```
+  </TabItem>
+  <TabItem value="redocly" label="redocly.yaml">
+    ```yaml title="redocly.yaml"
+    apis:
+      main:
+        root: ./openapi.json
+        x-openapi-qraft:
+          plugin:
+            tanstack-query-react: true
+            openapi-typescript: true
+          output-dir: src/api
+          create-api-client-options-fn:
+            createPublicOptions:
+              filename: create-public-options
+            createAdminOptions: true
+          create-api-client-fn:
+            createPublicClient:
+              context: PublicAPIClientContext
+              optionsFn: createPublicOptions
+            createAdminClient:
+              services: none
+              callbacks: none
+              optionsFn: createAdminOptions
+            createLegacyClient:
+              optionsFn: none
+    ```
+  </TabItem>
+</Tabs>
+
+In this setup:
+
+- `createPublicClient` and `PublicAPIClientContext` require `createPublicOptions(...)`.
+- `createAdminClient` requires `createAdminOptions(...)` and rejects `createPublicOptions(...)`.
+- `createLegacyClient` keeps accepting plain `CreateAPIQueryClientOptions` because it sets `optionsFn:none`.
+
+### Partial `brand` (for Example, `brand:requestFn,baseUrl`)
+
+By default, all three properties (`requestFn`, `baseUrl`, `queryClient`) are branded. If you prefer to brand only the transport layer (`requestFn` and `baseUrl`) while allowing components or SSR helpers to supply any `QueryClient`, use `brand:requestFn,baseUrl`.
+
+<Tabs>
+  <TabItem value="cli" label="CLI" default>
+    ```bash npm2yarn
+    npx qraft openapi \
+      --plugin tanstack-query-react \
+      --plugin openapi-typescript \
+      ./openapi.json \
+      --output-dir src/api \
+      --create-api-client-options-fn createBaseOptions filename:create-base-options brand:requestFn,baseUrl \
+      --create-api-client-fn createAPIClient
+    ```
+
+    You can also omit the function name for the default `createAPIClientOptions` helper:
+
+    ```bash
+    --create-api-client-options-fn brand:requestFn,baseUrl
+    ```
+  </TabItem>
+  <TabItem value="redocly" label="redocly.yaml">
+    ```yaml title="redocly.yaml"
+    apis:
+      main:
+        root: ./openapi.json
+        x-openapi-qraft:
+          plugin:
+            tanstack-query-react: true
+            openapi-typescript: true
+          output-dir: src/api
+          create-api-client-options-fn:
+            createBaseOptions:
+              filename: create-base-options
+              brand:
+                - requestFn
+                - baseUrl
+          create-api-client-fn:
+            createAPIClient:
+              optionsFn: createBaseOptions
+    ```
+  </TabItem>
+</Tabs>
+
+Because `queryClient` is omitted from `brand`:
+
+- `CreateBaseOptionsBrandedBasicClientOptions` brands `requestFn` and `baseUrl`.
+- `CreateBaseOptionsBrandedQueryClientOptions` extends `CreateAPIQueryClientOptions` with branded `requestFn` and `baseUrl`, while keeping `queryClient` unbranded.
+- `CreateBaseOptionsBrandedBasicQueryClientOptions` is not emitted, so `createAPIClient({ queryClient })` continues to accept an unbranded `{ queryClient }`.
+
+```tsx title="src/usage.ts"
+import { requestFn } from '@openapi-qraft/react';
+import { QueryClient } from '@tanstack/react-query';
+import { createAPIClient, createBaseOptions } from './api';
+
+const queryClient = new QueryClient();
+
+// Construct the branded transport options once
+const baseOptions = createBaseOptions({
+  requestFn,
+  baseUrl: 'https://api.example.com',
+});
+
+// ✅ Spread branded baseOptions together with any unbranded queryClient
+export const fullClient = createAPIClient({
+  ...baseOptions,
+  queryClient,
+});
+
+// ✅ Unbranded { queryClient } works directly because queryClient is not branded
+export const cacheClient = createAPIClient({ queryClient });
+
+// ✅ Basic request client works with baseOptions
+export const fetchClient = createAPIClient(baseOptions);
+
+// ✅ No-argument utility client stays unchanged
+export const keysClient = createAPIClient();
+
+// ❌ TypeScript error: unbranded { requestFn, baseUrl } is rejected
+createAPIClient({ requestFn, baseUrl: 'https://api.example.com' });
+
+// ❌ TypeScript error: unbranded full options object is rejected
+createAPIClient({ requestFn, baseUrl: 'https://api.example.com', queryClient });
+```
+
+Similarly, configuring `brand:queryClient` brands `queryClient` in `<Prefix>BrandedQueryClientOptions` and `<Prefix>BrandedBasicQueryClientOptions`, while leaving `createAPIClient({ requestFn, baseUrl })` unbranded (`CreateAPIBasicClientOptions`).
+
+### Using with React Context (`context:`)
+
+When a client uses both `context:` and an `optionsFn`, the generated React Context is typed with the branded options interface:
+
+```ts title="src/api/APIClientContext.ts"
+import type { CreateAPIClientOptionsBrandedQueryClientOptions } from './create-api-client-options';
+import { createContext } from 'react';
+
+export const APIClientContext = createContext<
+  CreateAPIClientOptionsBrandedQueryClientOptions | undefined
+>(undefined);
+```
+
+This ensures `<APIClientContext.Provider value={...}>` rejects unbranded objects and options created for a different API. If multiple `--create-api-client-fn` entries share the same `context:` name, they must resolve to the same `optionsFn`.
+
+## Enforcing Centralized Construction with ESLint (`no-restricted-imports`) {#enforcing-centralized-construction-with-eslint}
+
+TypeScript branding guarantees that clients only accept options returned by `createAPIClientOptions(...)`, and ESLint's `no-restricted-imports` rule ensures that only your designated setup module(s) can import `createAPIClientOptions(...)` to construct them.
+
+The recommended approach restricts the **options helper function name(s)** via `importNames` on both the barrel (`src/api`) and the generated module (`src/api/create-api-client-options`), then disables the rule in the file(s) allowed to construct client options. Because only `importNames` are restricted, the rest of your codebase can still freely import `createAPIClient`, `APIClientContext`, and the exported `CreateAPIClientOptionsBranded*` type interfaces.
+
+<Tabs>
+  <TabItem value="flat" label="Flat Config (eslint.config.js)" default>
+    ```js title="eslint.config.js"
+    export default [
+      {
+        rules: {
+          'no-restricted-imports': [
+            'error',
+            {
+              patterns: [
+                {
+                  group: [
+                    '**/api',
+                    '**/api/index',
+                    '**/api/create-api-client-options',
+                  ],
+                  importNames: ['createAPIClientOptions'],
+                  message:
+                    'Import createAPIClientOptions only in src/api/client.ts or src/providers/APIProvider.tsx.',
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        // Allow centralized options construction in dedicated setup files
+        files: ['src/api/client.ts', 'src/providers/APIProvider.tsx'],
+        rules: {
+          'no-restricted-imports': 'off',
+        },
+      },
+    ];
+    ```
+  </TabItem>
+  <TabItem value="legacy" label="Legacy Config (.eslintrc.json)">
+    ```json title=".eslintrc.json"
+    {
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/api",
+                  "**/api/index",
+                  "**/api/create-api-client-options"
+                ],
+                "importNames": ["createAPIClientOptions"],
+                "message": "Import createAPIClientOptions only in src/api/client.ts or src/providers/APIProvider.tsx."
+              }
+            ]
+          }
+        ]
+      },
+      "overrides": [
+        {
+          "files": ["src/api/client.ts", "src/providers/APIProvider.tsx"],
+          "rules": {
+            "no-restricted-imports": "off"
+          }
+        }
+      ]
+    }
+    ```
+  </TabItem>
+</Tabs>
+
+:::tip Multiple Options Helpers & Type Imports
+- If you generate multiple options helpers (for example, `createPublicOptions` and `createAdminOptions`), include each helper name in `importNames` and each custom `filename` in `group`.
+- If you prefer blocking the entire `**/api/create-api-client-options` file path without listing `importNames`, use `@typescript-eslint/no-restricted-imports` with `allowTypeImports: true` so `import type { CreateAPIClientOptionsBrandedQueryClientOptions }` remains allowed everywhere.
+:::
+
+## TypeScript `declaration: true` Corner Case (`TS4023`)
+
+Because the brand `unique symbol` declarations inside the generated options file are module-private (not exported), TypeScript emits error `TS4023` when `declaration: true` is enabled in `tsconfig.json` and a module **destructures and re-exports** branded fields without explicit type annotations:
+
+```ts title="❌ Triggers TS4023 when declaration: true is enabled"
+import { requestFn } from '@openapi-qraft/react';
+import { createAPIClientOptions } from './api';
+
+// TS4023: Exported variable 'requestFn' / 'baseUrl' has or is using name
+// 'createAPIClientOptionsRequestFnBrand' / 'createAPIClientOptionsBaseUrlBrand'
+// from external module "..." but cannot be named.
+export const { requestFn: apiRequestFn, baseUrl } = createAPIClientOptions({
+  requestFn,
+  baseUrl: 'https://api.example.com',
+});
+```
+
+TypeScript reports `TS4023` ("Exported variable ... has or is using private name ..." / "... has or is using name ... from external module ... but cannot be named") because the inferred type of an exported destructured property expands directly to the intersection containing the private `unique symbol`, which cannot be written into a `.d.ts` file.
+
+Use either of the following two patterns to emit `.d.ts` declarations cleanly:
+
+### Solution 1: Export the Options Object as a Whole
+
+Export the object returned by the options helper directly so TypeScript infers its type using the exported branded interface name (`CreateAPIClientOptionsBrandedBasicClientOptions` or `CreateAPIClientOptionsBrandedQueryClientOptions`):
+
+```ts title="✅ Solution 1: Export the whole options object"
+import { requestFn } from '@openapi-qraft/react';
+import { createAPIClientOptions } from './api';
+
+export const clientOptions = createAPIClientOptions({
+  requestFn,
+  baseUrl: 'https://api.example.com',
+});
+```
+
+### Solution 2: Explicitly Annotate Individual Exported Fields via Indexed Access
+
+If you need to export individual branded fields (for example, `baseUrl` or `requestFn`) separately, annotate each exported variable with an indexed access type on the exported branded interface:
+
+```ts title="✅ Solution 2: Explicit indexed access type annotations"
+import { requestFn } from '@openapi-qraft/react';
+import {
+  createAPIClientOptions,
+  type CreateAPIClientOptionsBrandedBasicClientOptions,
+} from './api';
+
+const options = createAPIClientOptions({
+  requestFn,
+  baseUrl: 'https://api.example.com',
+});
+
+export const apiRequestFn: CreateAPIClientOptionsBrandedBasicClientOptions['requestFn'] =
+  options.requestFn;
+export const baseUrl: CreateAPIClientOptionsBrandedBasicClientOptions['baseUrl'] =
+  options.baseUrl;
+```
+
+For full options objects that include `queryClient`, index into `CreateAPIClientOptionsBrandedQueryClientOptions` (or `<Prefix>BrandedQueryClientOptions` for custom helper names) instead.
+
+## See Also
+
+- [CLI Options](../index.mdx) — All `--plugin tanstack-query-react` options
+- [createAPIClient()](./index.mdx) — Using generated API clients
+- [Context-based API Client](./context-api-client.mdx) — Static hooks with React Context
+- [Redocly Config](../../cli/redocly-config.mdx#branded-api-client-options) — Configuring branded client options in `redocly.yaml`
