@@ -16,8 +16,13 @@ const defaultCallbacks = {
 import { services } from "./services/index.ts";
 export function createAPIClient(options: CreateBaseOptionsBrandedQueryClientOptions, callbacks: AllCallbacks): APIQueryClientMethodsServices<Services, AllCallbacks>;
 export function createAPIClient<Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(options: CreateBaseOptionsBrandedQueryClientOptions, callbacks?: Callbacks): APIQueryClientMethodsServices<Services, Callbacks>;
-export function createAPIClient<Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(options: CreateAPIBasicQueryClientOptions, callbacks?: Callbacks): APIBasicQueryClientMethodsServices<Services, Callbacks>;
-export function createAPIClient<Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(options: CreateBaseOptionsBrandedBasicClientOptions, callbacks?: Callbacks): APIBasicClientMethodsServices<Services, Callbacks>;
+export function createAPIClient<Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(options: CreateAPIBasicQueryClientOptions & {
+    requestFn?: never;
+    baseUrl?: never;
+}, callbacks?: Callbacks): APIBasicQueryClientMethodsServices<Services, Callbacks>;
+export function createAPIClient<Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(options: CreateBaseOptionsBrandedBasicClientOptions & {
+    queryClient?: never;
+}, callbacks?: Callbacks): APIBasicClientMethodsServices<Services, Callbacks>;
 export function createAPIClient<Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(callbacks?: Callbacks): APIQueryClientHooksServices<Services, Callbacks>;
 export function createAPIClient<Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(callbacksOrOptions?: CreateBaseOptionsBrandedQueryClientOptions | CreateAPIBasicQueryClientOptions | CreateBaseOptionsBrandedBasicClientOptions | Callbacks, callbacks: Callbacks = defaultCallbacks as Callbacks): APIQueryClientMethodsServices<Services, AllCallbacks> | APIQueryClientMethodsServices<Services, Callbacks> | APIQueryClientHooksServices<Services, Callbacks> | APIBasicQueryClientMethodsServices<Services, Callbacks> | APIBasicClientMethodsServices<Services, Callbacks> {
     if (callbacksOrOptions) {

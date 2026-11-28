@@ -10,8 +10,13 @@ import { qraftAPIClient } from "@openapi-qraft/react";
 const defaultCallbacks = {} as const;
 export function createQueryOnlyClient<Services extends UnionServiceOperationsDeclaration<Services>>(services: Services, options: CreateQueryOnlyOptionsBrandedQueryClientOptions, callbacks: AllCallbacks): APIDefaultQueryClientServices<Services>;
 export function createQueryOnlyClient<Services extends UnionServiceOperationsDeclaration<Services>, Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(services: Services, options: CreateQueryOnlyOptionsBrandedQueryClientOptions, callbacks: Callbacks): APIQueryClientServices<Services, Callbacks>;
-export function createQueryOnlyClient<Services extends UnionServiceOperationsDeclaration<Services>, Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(services: Services, options: CreateQueryOnlyOptionsBrandedBasicQueryClientOptions, callbacks: Callbacks): APIBasicQueryClientServices<Services, Callbacks>;
-export function createQueryOnlyClient<Services extends UnionServiceOperationsDeclaration<Services>, Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(services: Services, options: CreateAPIBasicClientOptions, callbacks: Callbacks): APIBasicClientServices<Services, Callbacks>;
+export function createQueryOnlyClient<Services extends UnionServiceOperationsDeclaration<Services>, Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(services: Services, options: CreateQueryOnlyOptionsBrandedBasicQueryClientOptions & {
+    requestFn?: never;
+    baseUrl?: never;
+}, callbacks: Callbacks): APIBasicQueryClientServices<Services, Callbacks>;
+export function createQueryOnlyClient<Services extends UnionServiceOperationsDeclaration<Services>, Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(services: Services, options: CreateAPIBasicClientOptions & {
+    queryClient?: never;
+}, callbacks: Callbacks): APIBasicClientServices<Services, Callbacks>;
 export function createQueryOnlyClient<Services extends UnionServiceOperationsDeclaration<Services>, Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(services: Services, callbacks: Callbacks): APIUtilityClientServices<Services, Callbacks>;
 export function createQueryOnlyClient<Services extends UnionServiceOperationsDeclaration<Services>, Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(services: Services, callbacksOrOptions: CreateQueryOnlyOptionsBrandedQueryClientOptions | CreateQueryOnlyOptionsBrandedBasicQueryClientOptions | CreateAPIBasicClientOptions | Callbacks, callbacks: Callbacks = defaultCallbacks as Callbacks): APIDefaultQueryClientServices<Services> | APIQueryClientServices<Services, Callbacks> | APIBasicQueryClientServices<Services, Callbacks> | APIBasicClientServices<Services, Callbacks> | APIUtilityClientServices<Services, Callbacks> {
     if (callbacksOrOptions) {

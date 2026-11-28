@@ -1893,6 +1893,8 @@ describe('TanStack Query React Client Generation', () => {
         'class',
         'default',
         'false',
+        'eval',
+        'arguments',
         'none',
       ]) {
         await expect(
@@ -1902,13 +1904,164 @@ describe('TanStack Query React Client Generation', () => {
         });
       }
 
-      for (const badClientName of ['123badClient', 'create-client', 'class']) {
+      for (const badClientName of [
+        '123badClient',
+        'create-client',
+        'class',
+        'eval',
+        'arguments',
+      ]) {
         await expect(
           runPluginCommand(['--create-api-client-fn', badClientName])
         ).rejects.toMatchObject({
           code: 'ERR_INVALID_CLIENT_FN_NAME',
         });
       }
+    });
+
+    test('throws ERR_DUPLICATE_FILENAME for case-insensitive filename collisions and ERR_RESERVED_FILENAME for reserved options filenames', async () => {
+      // Case-insensitive collision between two options files.
+      await expect(
+        runPluginCommand([
+          '--create-api-client-options-fn',
+          'createFoo',
+          '--create-api-client-options-fn',
+          'CreateFoo',
+          '--create-api-client-fn',
+          'createAPIClient',
+          'optionsFn:none',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_DUPLICATE_FILENAME',
+      });
+
+      // Case-insensitive collision between options filename and client filename.
+      await expect(
+        runPluginCommand([
+          '--create-api-client-options-fn',
+          'createOptionsA',
+          'filename:Create-API-Client',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_DUPLICATE_FILENAME',
+      });
+
+      // Reserved filenames for options helper files (case-insensitive).
+      for (const reservedFilename of [
+        'index',
+        'INDEX',
+        'services',
+        'SERVICES',
+        'services/custom-options',
+        'Services/CustomOptions',
+      ]) {
+        await expect(
+          runPluginCommand([
+            '--create-api-client-options-fn',
+            'createOptionsA',
+            `filename:${reservedFilename}`,
+          ])
+        ).rejects.toMatchObject({
+          code: 'ERR_RESERVED_FILENAME',
+        });
+      }
+    });
+
+    test('throws ERR_DUPLICATE_EXPORT_SYMBOL for index.ts symbol collisions', async () => {
+      // Options function name collides with client function name (distinct filenames).
+      await expect(
+        runPluginCommand([
+          '--create-api-client-options-fn',
+          'createAPIClient',
+          'filename:custom-options-file',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_DUPLICATE_EXPORT_SYMBOL',
+      });
+
+      // Options function name collides with context name (distinct filenames).
+      await expect(
+        runPluginCommand([
+          '--create-api-client-options-fn',
+          'SharedContext',
+          'filename:custom-options-file',
+          '--create-api-client-fn',
+          'createCustomClient',
+          'context:SharedContext',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_DUPLICATE_EXPORT_SYMBOL',
+      });
+
+      // Options function name collides with reserved index.ts exports (services, Services).
+      for (const reservedSymbol of ['services', 'Services']) {
+        await expect(
+          runPluginCommand([
+            '--create-api-client-options-fn',
+            reservedSymbol,
+            'filename:custom-options-file',
+          ])
+        ).rejects.toMatchObject({
+          code: 'ERR_DUPLICATE_EXPORT_SYMBOL',
+        });
+      }
+
+      // Generated branded interface names collide across options helpers differing only by leading case.
+      await expect(
+        runPluginCommand([
+          '--create-api-client-options-fn',
+          'createFoo',
+          'filename:foo-lower',
+          '--create-api-client-options-fn',
+          'CreateFoo',
+          'filename:foo-upper',
+          '--create-api-client-fn',
+          'createAPIClient',
+          'optionsFn:none',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_DUPLICATE_EXPORT_SYMBOL',
+      });
+
+      // Generated branded interface name collides with client function name.
+      await expect(
+        runPluginCommand([
+          '--create-api-client-options-fn',
+          'createFoo',
+          '--create-api-client-fn',
+          'CreateFooBrandedQueryClientOptions',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_DUPLICATE_EXPORT_SYMBOL',
+      });
+
+      // Generated branded interface name collides with context name.
+      await expect(
+        runPluginCommand([
+          '--create-api-client-options-fn',
+          'createFoo',
+          '--create-api-client-fn',
+          'createCustomClient',
+          'context:CreateFooBrandedQueryClientOptions',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_DUPLICATE_EXPORT_SYMBOL',
+      });
+
+      // Generated branded interface name collides with another options function name.
+      await expect(
+        runPluginCommand([
+          '--create-api-client-options-fn',
+          'createFoo',
+          '--create-api-client-options-fn',
+          'CreateFooBrandedQueryClientOptions',
+          '--create-api-client-fn',
+          'createAPIClient',
+          'optionsFn:none',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_DUPLICATE_EXPORT_SYMBOL',
+      });
     });
 
     test('throws sub-option errors for unknown sub-options, invalid filenames, and extra colons', async () => {

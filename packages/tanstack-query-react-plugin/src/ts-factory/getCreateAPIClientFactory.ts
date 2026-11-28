@@ -579,9 +579,9 @@ const getCreateOperationClientFunctionFactory = ({
           undefined,
           factory.createIdentifier('options'),
           undefined,
-          factory.createTypeReferenceNode(
-            factory.createIdentifier(basicQueryClientOptionsTypeName),
-            undefined
+          createOverloadOptionsTypeNode(
+            basicQueryClientOptionsTypeName,
+            optionsFn ? ['requestFn', 'baseUrl'] : undefined
           ),
           undefined
         ),
@@ -680,9 +680,9 @@ const getCreateOperationClientFunctionFactory = ({
           undefined,
           factory.createIdentifier('options'),
           undefined,
-          factory.createTypeReferenceNode(
-            factory.createIdentifier(basicClientOptionsTypeName),
-            undefined
+          createOverloadOptionsTypeNode(
+            basicClientOptionsTypeName,
+            optionsFn ? ['queryClient'] : undefined
           ),
           undefined
         ),
@@ -1177,6 +1177,35 @@ const getCreateOperationClientFunctionFactory = ({
       : null,
   ].filter(nonNullable);
 };
+
+function createOverloadOptionsTypeNode(
+  baseTypeName: string,
+  disallowedProperties?: readonly string[]
+): ts.TypeNode {
+  const factory = ts.factory;
+  const baseTypeNode = factory.createTypeReferenceNode(
+    factory.createIdentifier(baseTypeName),
+    undefined
+  );
+
+  if (!disallowedProperties?.length) {
+    return baseTypeNode;
+  }
+
+  return factory.createIntersectionTypeNode([
+    baseTypeNode,
+    factory.createTypeLiteralNode(
+      disallowedProperties.map((property) =>
+        factory.createPropertySignature(
+          undefined,
+          factory.createIdentifier(property),
+          factory.createToken(ts.SyntaxKind.QuestionToken),
+          factory.createKeywordTypeNode(ts.SyntaxKind.NeverKeyword)
+        )
+      )
+    ),
+  ]);
+}
 
 function nonNullable<T>(value: T | null | undefined): value is T {
   return value !== null && value !== undefined;
