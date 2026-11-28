@@ -1963,4 +1963,276 @@ describe('TanStack Query React Client Generation', () => {
       });
     });
   });
+
+  describe('--create-api-client-options-fn end-to-end codegen', () => {
+    async function runBrandedCodegenCommand(
+      outputDir: string,
+      extraArgs: string[]
+    ) {
+      const { QraftCommand } =
+        await import('@openapi-qraft/plugin/lib/QraftCommand');
+      const { plugin } = await import('./plugin.js');
+      const command = new QraftCommand(undefined, {
+        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+      });
+      plugin.setupCommand(command);
+
+      await command.parseAsync([
+        'dummy-node',
+        'dummy-qraft-bin',
+        openAPIDocumentFixturePath,
+        '--clean',
+        '-o',
+        outputDir,
+        '--openapi-types-import-path',
+        '../../openapi.d.ts',
+        '--filter-services',
+        '/files/**',
+        ...extraArgs,
+      ]);
+    }
+
+    describe('bare --create-api-client-options-fn with --explicit-import-extensions', () => {
+      const outputDir = '/mock-fs/branded-bare';
+
+      beforeAll(async () => {
+        await runBrandedCodegenCommand(outputDir, [
+          '--explicit-import-extensions',
+          '--create-api-client-options-fn',
+        ]);
+      });
+
+      test('create-api-client-options.ts', async () => {
+        await expect(
+          fs.readFileSync(`${outputDir}/create-api-client-options.ts`, 'utf-8')
+        ).toMatchFileSnapshot(
+          './__snapshots__/create-api-client-options-fn/bare-create-api-client-options.ts.snapshot.ts'
+        );
+      });
+
+      test('create-api-client.ts replaces all Qraft option imports with branded types', async () => {
+        const content = fs.readFileSync(
+          `${outputDir}/create-api-client.ts`,
+          'utf-8'
+        );
+        expect(content).not.toMatch(/\bCreateAPIQueryClientOptions\b/);
+        expect(content).not.toMatch(/\bCreateAPIBasicQueryClientOptions\b/);
+        expect(content).not.toMatch(/\bCreateAPIBasicClientOptions\b/);
+        expect(content).not.toMatch(/\bCreateAPIClientOptions\b/);
+
+        await expect(content).toMatchFileSnapshot(
+          './__snapshots__/create-api-client-options-fn/bare-create-api-client.ts.snapshot.ts'
+        );
+      });
+
+      test('index.ts re-exports options helper and branded interfaces', async () => {
+        await expect(
+          fs.readFileSync(`${outputDir}/index.ts`, 'utf-8')
+        ).toMatchFileSnapshot(
+          './__snapshots__/create-api-client-options-fn/bare-index.ts.snapshot.ts'
+        );
+      });
+    });
+
+    describe('partial brand (requestFn,baseUrl) with context, specific callbacks, and .ts extensions', () => {
+      const outputDir = '/mock-fs/branded-partial-context';
+
+      beforeAll(async () => {
+        await runBrandedCodegenCommand(outputDir, [
+          '--explicit-import-extensions',
+          '.ts',
+          '--create-api-client-options-fn',
+          'createBaseOptions',
+          'filename:create-base-options',
+          'brand:requestFn,baseUrl',
+          '--create-api-client-fn',
+          'createAPIClient',
+          'callbacks:useQuery,useMutation',
+          'context:APIClientContext',
+        ]);
+      });
+
+      test('create-base-options.ts', async () => {
+        await expect(
+          fs.readFileSync(`${outputDir}/create-base-options.ts`, 'utf-8')
+        ).toMatchFileSnapshot(
+          './__snapshots__/create-api-client-options-fn/partial-context-create-base-options.ts.snapshot.ts'
+        );
+      });
+
+      test('APIClientContext.ts imports only branded QueryClientOptions', async () => {
+        const content = fs.readFileSync(
+          `${outputDir}/APIClientContext.ts`,
+          'utf-8'
+        );
+        expect(content).not.toContain('@openapi-qraft/react');
+
+        await expect(content).toMatchFileSnapshot(
+          './__snapshots__/create-api-client-options-fn/partial-context-APIClientContext.ts.snapshot.ts'
+        );
+      });
+
+      test('createAPIClient.ts keeps unbranded CreateAPIBasicQueryClientOptions', async () => {
+        const content = fs.readFileSync(
+          `${outputDir}/createAPIClient.ts`,
+          'utf-8'
+        );
+        expect(content).toContain('CreateAPIBasicQueryClientOptions');
+        expect(content).not.toContain('CreateAPIQueryClientOptions');
+        expect(content).not.toContain('CreateAPIBasicClientOptions');
+        expect(content).not.toContain('CreateAPIClientOptions');
+
+        await expect(content).toMatchFileSnapshot(
+          './__snapshots__/create-api-client-options-fn/partial-context-createAPIClient.ts.snapshot.ts'
+        );
+      });
+
+      test('index.ts', async () => {
+        await expect(
+          fs.readFileSync(`${outputDir}/index.ts`, 'utf-8')
+        ).toMatchFileSnapshot(
+          './__snapshots__/create-api-client-options-fn/partial-context-index.ts.snapshot.ts'
+        );
+      });
+    });
+
+    describe('queryClient-only brand with services:none and callbacks:none', () => {
+      const outputDir = '/mock-fs/branded-query-only';
+
+      beforeAll(async () => {
+        await runBrandedCodegenCommand(outputDir, [
+          '--create-api-client-options-fn',
+          'createQueryOnlyOptions',
+          'brand:queryClient',
+          '--create-api-client-fn',
+          'createQueryOnlyClient',
+          'services:none',
+          'callbacks:none',
+        ]);
+      });
+
+      test('createQueryOnlyOptions.ts', async () => {
+        await expect(
+          fs.readFileSync(`${outputDir}/createQueryOnlyOptions.ts`, 'utf-8')
+        ).toMatchFileSnapshot(
+          './__snapshots__/create-api-client-options-fn/query-only-createQueryOnlyOptions.ts.snapshot.ts'
+        );
+      });
+
+      test('createQueryOnlyClient.ts keeps unbranded CreateAPIBasicClientOptions', async () => {
+        const content = fs.readFileSync(
+          `${outputDir}/createQueryOnlyClient.ts`,
+          'utf-8'
+        );
+        expect(content).toContain('CreateAPIBasicClientOptions');
+        expect(content).toContain(
+          'CreateQueryOnlyOptionsBrandedQueryClientOptions'
+        );
+        expect(content).toContain(
+          'CreateQueryOnlyOptionsBrandedBasicQueryClientOptions'
+        );
+        expect(content).not.toContain('CreateAPIQueryClientOptions');
+        expect(content).not.toContain('CreateAPIBasicQueryClientOptions');
+        expect(content).not.toContain('CreateAPIClientOptions');
+
+        await expect(content).toMatchFileSnapshot(
+          './__snapshots__/create-api-client-options-fn/query-only-createQueryOnlyClient.ts.snapshot.ts'
+        );
+      });
+    });
+
+    describe('multi-client with optionsFn:none and --override-import-type', () => {
+      const outputDir = '/mock-fs/branded-multi-client';
+
+      beforeAll(async () => {
+        await runBrandedCodegenCommand(outputDir, [
+          '--create-api-client-options-fn',
+          'createPublicOptions',
+          'filename:create-public-options',
+          '--create-api-client-options-fn',
+          'createAdminOptions',
+          '--create-api-client-fn',
+          'createPublicClient',
+          'optionsFn:createPublicOptions',
+          'context:PublicAPIClientContext',
+          '--create-api-client-fn',
+          'createAdminClient',
+          'optionsFn:createAdminOptions',
+          'services:none',
+          'callbacks:none',
+          '--create-api-client-fn',
+          'createLegacyClient',
+          'optionsFn:none',
+          '--override-import-type',
+          'create-public-options',
+          '@openapi-qraft/react:CreateAPIQueryClientOptions:../type-overrides/create-query-client-options.js',
+          '--override-import-type',
+          'createPublicClient',
+          '@openapi-qraft/react:CreateAPIQueryClientOptions:../type-overrides/unused-option-override.js',
+          '@openapi-qraft/react:APIBasicClientMethodsServices:../type-overrides/custom-services.js',
+        ]);
+      });
+
+      test('create-public-options.ts', async () => {
+        await expect(
+          fs.readFileSync(`${outputDir}/create-public-options.ts`, 'utf-8')
+        ).toMatchFileSnapshot(
+          './__snapshots__/create-api-client-options-fn/multi-client-create-public-options.ts.snapshot.ts'
+        );
+      });
+
+      test('createAdminOptions.ts', async () => {
+        await expect(
+          fs.readFileSync(`${outputDir}/createAdminOptions.ts`, 'utf-8')
+        ).toMatchFileSnapshot(
+          './__snapshots__/create-api-client-options-fn/multi-client-createAdminOptions.ts.snapshot.ts'
+        );
+      });
+
+      test('PublicAPIClientContext.ts', async () => {
+        await expect(
+          fs.readFileSync(`${outputDir}/PublicAPIClientContext.ts`, 'utf-8')
+        ).toMatchFileSnapshot(
+          './__snapshots__/create-api-client-options-fn/multi-client-PublicAPIClientContext.ts.snapshot.ts'
+        );
+      });
+
+      test('createPublicClient.ts skips unused overridden option type and preserves kept overrides', async () => {
+        const content = fs.readFileSync(
+          `${outputDir}/createPublicClient.ts`,
+          'utf-8'
+        );
+        expect(content).not.toContain('unused-option-override.js');
+        expect(content).toContain('custom-services.js');
+
+        await expect(content).toMatchFileSnapshot(
+          './__snapshots__/create-api-client-options-fn/multi-client-createPublicClient.ts.snapshot.ts'
+        );
+      });
+
+      test('createAdminClient.ts', async () => {
+        await expect(
+          fs.readFileSync(`${outputDir}/createAdminClient.ts`, 'utf-8')
+        ).toMatchFileSnapshot(
+          './__snapshots__/create-api-client-options-fn/multi-client-createAdminClient.ts.snapshot.ts'
+        );
+      });
+
+      test('createLegacyClient.ts stays unbranded', async () => {
+        await expect(
+          fs.readFileSync(`${outputDir}/createLegacyClient.ts`, 'utf-8')
+        ).toMatchFileSnapshot(
+          './__snapshots__/create-api-client-options-fn/multi-client-createLegacyClient.ts.snapshot.ts'
+        );
+      });
+
+      test('index.ts exports all clients, context, options helpers, and branded types', async () => {
+        await expect(
+          fs.readFileSync(`${outputDir}/index.ts`, 'utf-8')
+        ).toMatchFileSnapshot(
+          './__snapshots__/create-api-client-options-fn/multi-client-index.ts.snapshot.ts'
+        );
+      });
+    });
+  });
 });

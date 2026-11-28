@@ -1,4 +1,5 @@
 import type { CreateAPIClientOptionsFnEntry } from './lib/createApiClientOptionsFn.js';
+import type { BrandedClientOptionsReference } from './ts-factory/getCreateAPIClientOptionsFactory.js';
 import type { OverrideImportType } from './ts-factory/OverrideImportType.js';
 import { URL } from 'node:url';
 import { OpenAPIService } from '@openapi-qraft/plugin/lib/open-api/OpenAPIService';
@@ -11,6 +12,7 @@ import { Ora } from 'ora';
 import { astToString } from './ts-factory/astToString.js';
 import { getContextFactory } from './ts-factory/getContextFactory.js';
 import { getCreateAPIClientFactory } from './ts-factory/getCreateAPIClientFactory.js';
+import { getCreateAPIClientOptionsFactory } from './ts-factory/getCreateAPIClientOptionsFactory.js';
 import { getCreatePredefinedParametersRequestFnFactory } from './ts-factory/getCreatePredefinedParametersRequestFnFactory.js';
 import {
   CreateAPIClientFnOptions,
@@ -47,6 +49,10 @@ export const generateCode = async ({
   output: OutputOptions;
   overrideImportType: OverrideImportType | undefined;
 }) => {
+  const optionsFnLookup = createOptionsFnLookup(
+    output.createApiClientOptionsFn
+  );
+
   return [
     ...(await generateServices(
       spinner,
@@ -56,8 +62,18 @@ export const generateCode = async ({
       overrideImportType
     )),
     ...(await generateServiceIndex(spinner, services, serviceOptions, output)),
-    ...(await generateContext(spinner, output)),
-    ...(await generateOperationClient(spinner, output, overrideImportType)),
+    ...(await generateCreateAPIClientOptions(
+      spinner,
+      output,
+      overrideImportType
+    )),
+    ...(await generateContext(spinner, output, optionsFnLookup)),
+    ...(await generateOperationClient(
+      spinner,
+      output,
+      overrideImportType,
+      optionsFnLookup
+    )),
     ...(output.operationPredefinedParameters
       ? await generateCreatePredefinedParametersRequestFn(
           spinner,
@@ -173,10 +189,89 @@ const generateServiceIndex = async (
   return serviceIndexFiles;
 };
 
-const generateOperationClient = async (
+const createOptionsFnLookup = (
+  entries: CreateAPIClientOptionsFnEntry[] | undefined
+): Map<string, BrandedClientOptionsReference> => {
+  const lookup = new Map<string, BrandedClientOptionsReference>();
+
+  for (const [functionName, options] of entries ?? []) {
+    lookup.set(functionName, {
+      functionName,
+      filename: options.filename,
+      brand: options.brand,
+    });
+  }
+
+  return lookup;
+};
+
+const resolveOptionsFnReference = (
+  clientFunctionName: string,
+  optionsFnName: string | undefined,
+  lookup: ReadonlyMap<string, BrandedClientOptionsReference>
+): BrandedClientOptionsReference | undefined => {
+  if (optionsFnName === undefined) {
+    return undefined;
+  }
+
+  const optionsFn = lookup.get(optionsFnName);
+  if (!optionsFn) {
+    throw new Error(
+      `Unknown optionsFn '${optionsFnName}' referenced by client '${clientFunctionName}'.`
+    );
+  }
+
+  return optionsFn;
+};
+
+const generateCreateAPIClientOptions = async (
   spinner: Ora,
   output: OutputOptions,
   overrideImportType: OverrideImportType | undefined
+) => {
+  const optionsFiles: GeneratorFile[] = [];
+  const optionsFnEntries = output.createApiClientOptionsFn ?? [];
+
+  if (optionsFnEntries.length === 0) {
+    return optionsFiles;
+  }
+
+  spinner.start('Generating API client options');
+
+  try {
+    for (const [functionName, options] of optionsFnEntries) {
+      const code = astToString(
+        getCreateAPIClientOptionsFactory({
+          functionName,
+          brand: options.brand,
+          explicitImportExtensions: output.explicitImportExtensions,
+          importTypeOverrides: overrideImportType?.[options.filename],
+        })
+      );
+
+      optionsFiles.push({
+        file: new URL(`${options.filename}.ts`, output.dir),
+        code: formatFileHeader(output.fileHeader) + code,
+      });
+    }
+  } catch (error) {
+    spinner.fail(
+      c.redBright('Error occurred during API client options generation')
+    );
+
+    throw error;
+  }
+
+  spinner.succeed(c.green('API client options has been generated'));
+
+  return optionsFiles;
+};
+
+const generateOperationClient = async (
+  spinner: Ora,
+  output: OutputOptions,
+  overrideImportType: OverrideImportType | undefined,
+  optionsFnLookup: ReadonlyMap<string, BrandedClientOptionsReference>
 ) => {
   spinner.start('Generating operation client');
 
@@ -186,6 +281,11 @@ const generateOperationClient = async (
     output.createApiClientFn.map(([functionName, value]) => {
       const fileName = value.filename?.[0] ?? functionName;
       const contextName = value.context?.[0];
+      const optionsFn = resolveOptionsFnReference(
+        functionName,
+        value.optionsFn,
+        optionsFnLookup
+      );
 
       const code = astToString(
         getCreateAPIClientFactory({
@@ -196,6 +296,7 @@ const generateOperationClient = async (
           explicitImportExtensions: output.explicitImportExtensions,
           createAPIClientFnImportTypeOverrides: overrideImportType?.[fileName],
           contextName,
+          optionsFn,
         })
       );
 
@@ -217,22 +318,57 @@ const generateOperationClient = async (
   return operationClientFiles;
 };
 
-const generateContext = async (spinner: Ora, output: OutputOptions) => {
+const generateContext = async (
+  spinner: Ora,
+  output: OutputOptions,
+  optionsFnLookup: ReadonlyMap<string, BrandedClientOptionsReference>
+) => {
   const contextFiles: GeneratorFile[] = [];
+  const contextOptionsByName = new Map<
+    string,
+    BrandedClientOptionsReference | undefined
+  >();
 
-  const contextsToGenerate = output.createApiClientFn
-    .filter(([, value]) => value.context?.[0])
-    .map(([, value]) => value.context![0]);
+  for (const [functionName, value] of output.createApiClientFn) {
+    const contextName = value.context?.[0];
+    if (!contextName) {
+      continue;
+    }
 
-  if (contextsToGenerate.length === 0) {
+    const resolvedOptionsFn = resolveOptionsFnReference(
+      functionName,
+      value.optionsFn,
+      optionsFnLookup
+    );
+
+    if (!contextOptionsByName.has(contextName)) {
+      contextOptionsByName.set(contextName, resolvedOptionsFn);
+      continue;
+    }
+
+    const existingOptionsFn = contextOptionsByName.get(contextName);
+    if (existingOptionsFn?.functionName !== resolvedOptionsFn?.functionName) {
+      throw new Error(
+        `Context '${contextName}' is shared by multiple clients with different optionsFn settings ('${existingOptionsFn?.functionName ?? 'none'}' vs '${resolvedOptionsFn?.functionName ?? 'none'}').`
+      );
+    }
+  }
+
+  if (contextOptionsByName.size === 0) {
     return contextFiles;
   }
 
   spinner.start('Generating context');
 
   try {
-    for (const contextName of contextsToGenerate) {
-      const code = astToString(getContextFactory({ contextName }));
+    for (const [contextName, optionsFn] of contextOptionsByName) {
+      const code = astToString(
+        getContextFactory({
+          contextName,
+          explicitImportExtensions: output.explicitImportExtensions,
+          optionsFn,
+        })
+      );
 
       contextFiles.push({
         file: new URL(`${contextName}.ts`, output.dir),

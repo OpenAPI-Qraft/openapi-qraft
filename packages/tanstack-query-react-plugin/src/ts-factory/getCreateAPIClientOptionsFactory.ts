@@ -13,6 +13,12 @@ export type CreateAPIClientOptionsFactoryOptions = {
     | undefined;
 };
 
+export type BrandedClientOptionsReference = {
+  functionName: string;
+  filename: string;
+  brand: readonly BrandableOptionProperty[];
+};
+
 export type BrandedClientOptionsTypeNames = {
   queryClientOptions: string;
   basicQueryClientOptions: string | undefined;
