@@ -539,12 +539,18 @@ export type ServicesFilteredByCallbacks<
       : never;
 
 type FilterOperation<
-  Op,
+  Operation,
   CallbackList extends OperationCallbackList,
 > = InvokeOperationCallback extends CallbackList
-  ? Pick<Op, NoInfer<Extract<keyof Op, CallbackList | 'schema' | 'types'>>> &
-      OperationInvokeFn<Op>
-  : Pick<Op, NoInfer<Extract<keyof Op, CallbackList | 'schema' | 'types'>>>;
+  ? Pick<
+      Operation,
+      NoInfer<Extract<keyof Operation, CallbackList | 'schema' | 'types'>>
+    > &
+      OperationInvokeFn<Operation>
+  : Pick<
+      Operation,
+      NoInfer<Extract<keyof Operation, CallbackList | 'schema' | 'types'>>
+    >;
 
 type OperationInvokeFn<InvokeFn> = InvokeFn extends (
   ...args: infer Args
