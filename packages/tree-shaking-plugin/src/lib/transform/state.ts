@@ -31,10 +31,16 @@ import {
   getStaticMemberPath,
   getStaticMemberRoot,
   getUsageScopeKey,
+  isCallCallee,
   isExpression,
+  isMutationTarget,
+  isPureArgumentExpression,
   isRuntimeArgument,
+  isSupportedFactoryCallArity,
 } from './ast-utils.js';
 import {
+  callbackNeedsOptions,
+  callbackNeedsReactRuntime,
   callbackNeedsRuntimeContext,
   isSupportedCallbackName,
 } from './callbacks.js';
@@ -62,6 +68,7 @@ type EntrypointUseSignal = {
   key: string;
   bindingNode: t.Node;
   factoryCallbacks?: GeneratedFactoryEntrypoint['factoryCallbacks'];
+  reactContext?: GeneratedFactoryEntrypoint['reactContext'];
 };
 
 /**
@@ -269,6 +276,7 @@ export async function createTransformState(
         key: matched.key,
         bindingNode: specifier.local,
         factoryCallbacks: matched.factoryCallbacks,
+        reactContext: matched.reactContext,
       });
 
       if (resolvedAbs) {
@@ -284,6 +292,7 @@ export async function createTransformState(
           factoryLoadId: resolvedAbs,
           entrypointKey: matched.key,
           entrypoint: matched,
+          bindingNode: specifier.local,
         });
         generatedInfoByImport.set(
           getGeneratedInfoKey(createImportPath, matched.key),
@@ -332,11 +341,30 @@ export async function createTransformState(
     }
   }
 
+  const exportedClientBindingNodes = collectExportedClientBindingNodes(
+    ast,
+    activeProgramScope
+  );
+  const exportedFactoryCallNodes = collectExportedFactoryCallNodes(ast);
+
   const usedEntrypointKeys = collectUsedEntrypointKeys(
     ast,
     factoryImportSignals,
-    precreatedImportSignals
+    precreatedImportSignals,
+    exportedClientBindingNodes,
+    exportedFactoryCallNodes
   );
+
+  reportUsedUnresolvedEntrypoints(
+    diagnostics,
+    generatedMetadata.reasons,
+    usedEntrypointKeys
+  );
+
+  const declarationBailoutReasons: DiagnosticReason[] = [];
+  const priorityBailoutReasons: DiagnosticReason[] = [];
+  const usageBailoutReasons: DiagnosticReason[] = [];
+  const bailedOutClientBindingNodes = new Set<t.Node>();
 
   const clients: ClientBinding[] = [];
   clients.push(
@@ -346,7 +374,11 @@ export async function createTransformState(
       precreatedEntrypoints,
       generatedMetadata.metadataByEntrypointKey,
       traceableModuleAccess,
-      activeProgramScope
+      activeProgramScope,
+      exportedClientBindingNodes,
+      declarationBailoutReasons,
+      bailedOutClientBindingNodes,
+      diagnostics
     ))
   );
   const operationImports = new Map<string, OperationImportInfo>();
@@ -376,25 +408,90 @@ export async function createTransformState(
 
   traverse(ast, {
     VariableDeclarator(variablePath) {
+      const init = variablePath.node.init;
       if (
-        variablePath.parentPath.parentPath?.isExportNamedDeclaration() ||
-        variablePath.parentPath.parentPath?.isExportDefaultDeclaration()
+        !init ||
+        (!t.isCallExpression(init) && !t.isOptionalCallExpression(init))
+      ) {
+        return;
+      }
+      if (!t.isIdentifier(init.callee)) return;
+
+      const createImport = createImports.get(init.callee.name);
+      const factorySignal = factoryImportSignals.get(init.callee.name);
+      const factoryBindingNode =
+        createImport?.bindingNode ?? factorySignal?.bindingNode;
+      if (!factoryBindingNode) return;
+      if (
+        variablePath.scope.getBinding(init.callee.name)?.identifier !==
+        factoryBindingNode
       ) {
         return;
       }
 
-      if (!t.isIdentifier(variablePath.node.id)) return;
-      if (!t.isCallExpression(variablePath.node.init)) return;
-      if (!t.isIdentifier(variablePath.node.init.callee)) return;
+      const entrypointKey = createImport?.entrypointKey ?? factorySignal?.key;
 
-      const createImport = createImports.get(
-        variablePath.node.init.callee.name
+      if (
+        variablePath.parentPath.parentPath?.isExportNamedDeclaration() ||
+        variablePath.parentPath.parentPath?.isExportDefaultDeclaration() ||
+        (t.isIdentifier(variablePath.node.id) &&
+          exportedClientBindingNodes.has(variablePath.node.id))
+      ) {
+        diagnostics.ordinarySkip({
+          layer: 'usage-collection',
+          code: 'exported-client-declaration',
+          message: 'Exported client declarations are skipped.',
+          entrypointKey,
+        });
+        return;
+      }
+
+      if (t.isOptionalCallExpression(init)) {
+        declarationBailoutReasons.push({
+          layer: 'usage-collection',
+          code: 'unsupported-optional-chaining',
+          message:
+            'Optional chaining on Qraft client factory call is not supported for tree-shaking.',
+          entrypointKey,
+        });
+        if (t.isIdentifier(variablePath.node.id)) {
+          bailedOutClientBindingNodes.add(variablePath.node.id);
+        }
+        return;
+      }
+
+      if (!t.isIdentifier(variablePath.node.id)) {
+        declarationBailoutReasons.push({
+          layer: 'usage-collection',
+          code: 'unsupported-destructured-client',
+          message:
+            'Destructuring a Qraft client factory result is not supported for tree-shaking.',
+          entrypointKey,
+        });
+        return;
+      }
+
+      const clientBinding = variablePath.scope.getBinding(
+        variablePath.node.id.name
       );
-      if (!createImport) return;
-      const createImportPath = createImport.factoryFile;
+      if (clientBinding && !clientBinding.constant) {
+        declarationBailoutReasons.push({
+          layer: 'usage-collection',
+          code: 'reassigned-client-binding',
+          message: `Cannot optimize reassigned Qraft client binding "${variablePath.node.id.name}".`,
+          entrypointKey,
+        });
+        bailedOutClientBindingNodes.add(variablePath.node.id);
+        return;
+      }
 
-      const args = variablePath.node.init.arguments;
+      const factoryCallbacks =
+        createImport?.entrypoint.factoryCallbacks ??
+        factorySignal?.factoryCallbacks;
+      const args = init.arguments;
       if (args.length === 0) {
+        if (!createImport) return;
+        const createImportPath = createImport.factoryFile;
         const generatedInfo = generatedInfoByImport.get(
           getGeneratedInfoKey(createImportPath, createImport.entrypoint.key)
         );
@@ -437,17 +534,38 @@ export async function createTransformState(
         return;
       }
 
-      const [firstArg, secondArg] = args;
-      const isOneArgCall = args.length === 1 && isRuntimeArgument(firstArg);
-      const isTwoArgPartialCall =
-        args.length === 2 &&
-        createImport.entrypoint.factoryCallbacks === 'partial' &&
-        isRuntimeArgument(firstArg) &&
-        isExpression(secondArg);
-
-      if (isOneArgCall || isTwoArgPartialCall) {
+      if (args.length === 1) {
+        const firstArg = args[0];
+        if (factoryCallbacks !== 'partial' && t.isSpreadElement(firstArg)) {
+          declarationBailoutReasons.push({
+            layer: 'usage-collection',
+            code: 'unsupported-factory-spread-argument',
+            message:
+              'Spread arguments on non-partial client factory calls are not supported for tree-shaking.',
+            entrypointKey,
+          });
+          bailedOutClientBindingNodes.add(variablePath.node.id);
+          return;
+        }
+        if (
+          !(factoryCallbacks === 'partial'
+            ? isRuntimeArgument(firstArg)
+            : isExpression(firstArg)) ||
+          !isRuntimeArgument(firstArg)
+        ) {
+          declarationBailoutReasons.push({
+            layer: 'usage-collection',
+            code: 'unsupported-factory-arity',
+            message: 'Unsupported client factory call arguments.',
+            entrypointKey,
+          });
+          bailedOutClientBindingNodes.add(variablePath.node.id);
+          return;
+        }
+        if (!createImport) return;
+        const createImportPath = createImport.factoryFile;
         const runtimeInput =
-          createImport.entrypoint.factoryCallbacks === 'partial'
+          factoryCallbacks === 'partial'
             ? {
                 kind: 'callbacksOrOptionsExpression' as const,
                 expression: t.cloneNode(firstArg, true),
@@ -457,7 +575,7 @@ export async function createTransformState(
                 expression: t.cloneNode(firstArg, true),
               };
         const mode =
-          createImport.entrypoint.factoryCallbacks === 'partial'
+          factoryCallbacks === 'partial'
             ? {
                 type: 'callbacksOrOptions' as const,
                 callbacksOrOptionsExpression: t.cloneNode(firstArg, true),
@@ -483,8 +601,105 @@ export async function createTransformState(
           localInitPath: variablePath,
           mode,
         });
+        return;
       }
+
+      if (args.length === 2 && factoryCallbacks === 'partial') {
+        const [firstArg, secondArg] = args;
+        if (!isExpression(firstArg) || !isExpression(secondArg)) {
+          declarationBailoutReasons.push({
+            layer: 'usage-collection',
+            code: 'unsupported-factory-arity',
+            message: 'Unsupported partial client factory call arguments.',
+            entrypointKey,
+          });
+          bailedOutClientBindingNodes.add(variablePath.node.id);
+          return;
+        }
+        if (!isPureArgumentExpression(secondArg)) {
+          declarationBailoutReasons.push({
+            layer: 'usage-collection',
+            code: 'non-pure-factory-argument',
+            message:
+              'Cannot drop non-pure second argument passed to partial client factory.',
+            entrypointKey,
+          });
+          bailedOutClientBindingNodes.add(variablePath.node.id);
+          return;
+        }
+        if (!createImport) return;
+        const createImportPath = createImport.factoryFile;
+        const runtimeInput = {
+          kind: 'callbacksOrOptionsExpression' as const,
+          expression: t.cloneNode(firstArg, true),
+        };
+        const mode = {
+          type: 'callbacksOrOptions' as const,
+          callbacksOrOptionsExpression: t.cloneNode(firstArg, true),
+        };
+        clients.push({
+          name: variablePath.node.id.name,
+          clientSourceKey: getClientSourceKey(
+            createImportPath,
+            createImport.entrypoint.key,
+            mode
+          ),
+          createImportPath,
+          createImportLoadId: createImport.factoryLoadId,
+          entrypointKey: createImport.entrypoint.key,
+          entrypoint: createImport.entrypoint,
+          bindingNode: variablePath.node.id,
+          declarationScope: variablePath.parentPath.scope,
+          runtimeInput,
+          localInitPath: variablePath,
+          mode,
+        });
+        return;
+      }
+
+      if (
+        factoryCallbacks !== 'partial' &&
+        args.some((arg) => t.isSpreadElement(arg))
+      ) {
+        declarationBailoutReasons.push({
+          layer: 'usage-collection',
+          code: 'unsupported-factory-spread-argument',
+          message:
+            'Spread arguments on non-partial client factory calls are not supported for tree-shaking.',
+          entrypointKey,
+        });
+        bailedOutClientBindingNodes.add(variablePath.node.id);
+        return;
+      }
+
+      declarationBailoutReasons.push({
+        layer: 'usage-collection',
+        code: 'unsupported-factory-arity',
+        message: 'Unsupported client factory call arguments.',
+        entrypointKey,
+      });
+      bailedOutClientBindingNodes.add(variablePath.node.id);
     },
+  });
+
+  const validNamedCallNodes = new Set<t.CallExpression>();
+  const validNamedSchemaNodes = new Set<t.MemberExpression>();
+  const validInlineCallNodes = new Set<t.CallExpression>();
+  const validInlineSchemaNodes = new Set<t.MemberExpression>();
+  const clientsWithUntransformedRefs = new Set<ClientBinding>();
+
+  classifyClientReferencesAndInlineCalls({
+    ast,
+    clients,
+    createImports,
+    factoryImportSignals,
+    exportedFactoryCallNodes,
+    validNamedCallNodes,
+    validNamedSchemaNodes,
+    validInlineCallNodes,
+    validInlineSchemaNodes,
+    clientsWithUntransformedRefs,
+    usageBailoutReasons,
   });
 
   const usageMap = new Map<string, OperationUsage>();
@@ -500,6 +715,8 @@ export async function createTransformState(
   const transformedReferenceKeys = new Set<string>();
   const generatedInfoRequests = new Map<string, GeneratedInfoRequest>();
   const localClientNamesByOperation = new Map<string, string>();
+  const usageScopesByOperationKey = new Map<string, Scope[]>();
+  const reservedScopedNamesByDeclarationScope = new Map<Scope, Set<string>>();
 
   for (const client of clients) {
     const key = getGeneratedInfoKey(
@@ -517,10 +734,7 @@ export async function createTransformState(
 
   traverse(ast, {
     CallExpression(callPath) {
-      const inlineMatch = matchInlineClientCall(
-        callPath.node.callee,
-        createImports
-      );
+      const inlineMatch = matchInlineClientCall(callPath, createImports);
       if (inlineMatch) {
         const key = getGeneratedInfoKey(
           inlineMatch.createImportPath,
@@ -538,6 +752,7 @@ export async function createTransformState(
         }
       }
 
+      if (!validNamedCallNodes.has(callPath.node)) return;
       const match = matchClientCall(callPath, clients);
       if (!match) return;
 
@@ -599,45 +814,155 @@ export async function createTransformState(
         match.operationName,
         scopeKey,
       ].join(':');
-      const localClientName =
-        localClientNamesByOperation.get(operationKey) ??
-        (match.client.mode.type === 'precreated'
-          ? createProgramUniqueName(
-              activeProgramScope,
-              composeLocalClientName(
-                match.client.name,
-                match.serviceName,
-                match.operationName
-              ),
-              fileBindingNames,
-              reservedImportLocalNames
-            )
-          : createScopedUniqueName(
-              match.client.declarationScope,
-              composeLocalClientName(
-                match.client.name,
-                match.serviceName,
-                match.operationName
+      const usageScopes = usageScopesByOperationKey.get(operationKey) ?? [];
+      if (!usageScopes.includes(callPath.scope)) {
+        usageScopes.push(callPath.scope);
+        usageScopesByOperationKey.set(operationKey, usageScopes);
+      }
+
+      const shouldReserveDeclarationScopeNames =
+        match.client.mode.type === 'options' ||
+        match.client.mode.type === 'callbacksOrOptions' ||
+        match.client.mode.type === 'none';
+      const reservedScopedNames = shouldReserveDeclarationScopeNames
+        ? (reservedScopedNamesByDeclarationScope.get(
+            match.client.declarationScope
+          ) ?? new Set<string>())
+        : undefined;
+      if (shouldReserveDeclarationScopeNames && reservedScopedNames) {
+        reservedScopedNamesByDeclarationScope.set(
+          match.client.declarationScope,
+          reservedScopedNames
+        );
+      }
+
+      const existingLocalClientName =
+        localClientNamesByOperation.get(operationKey);
+      let localClientName = existingLocalClientName;
+      let existingWrapperHelperNames:
+        | {
+            callbacksFunctionName?: string;
+            clientFunctionName?: string;
+          }
+        | undefined;
+
+      if (localClientName) {
+        for (const existingUsage of usageMap.values()) {
+          if (
+            existingUsage.client === match.client &&
+            existingUsage.serviceName === match.serviceName &&
+            existingUsage.operationName === match.operationName &&
+            existingUsage.scopeKey === scopeKey
+          ) {
+            existingWrapperHelperNames = {
+              callbacksFunctionName: existingUsage.wrapperCallbacksFunctionName,
+              clientFunctionName: existingUsage.wrapperClientFunctionName,
+            };
+            break;
+          }
+        }
+      }
+
+      const baseLocalClientName = composeLocalClientName(
+        match.client.name,
+        match.serviceName,
+        match.operationName
+      );
+
+      if (!localClientName) {
+        localClientName =
+          match.client.mode.type === 'precreated'
+            ? createProgramUniqueName(
+                activeProgramScope,
+                baseLocalClientName,
+                fileBindingNames,
+                reservedImportLocalNames
               )
-            ));
-      localClientNamesByOperation.set(operationKey, localClientName);
+            : createAccessibleScopedUniqueName(
+                match.client.declarationScope,
+                usageScopes,
+                baseLocalClientName,
+                reservedScopedNames
+              );
+        if (reservedScopedNames) {
+          reservedScopedNames.add(localClientName);
+        }
+        localClientNamesByOperation.set(operationKey, localClientName);
+      } else if (
+        match.client.mode.type !== 'precreated' &&
+        usageScopes.some((scope) => Boolean(scope.getBinding(localClientName!)))
+      ) {
+        if (reservedScopedNames) {
+          reservedScopedNames.delete(localClientName);
+        }
+        localClientName = createAccessibleScopedUniqueName(
+          match.client.declarationScope,
+          usageScopes,
+          baseLocalClientName,
+          reservedScopedNames
+        );
+        if (reservedScopedNames) {
+          reservedScopedNames.add(localClientName);
+        }
+        localClientNamesByOperation.set(operationKey, localClientName);
+
+        const reallocatedWrapperStem =
+          match.client.runtimeInput.kind === 'callbacksOrOptionsExpression'
+            ? toPascalCase(localClientName)
+            : null;
+        const reallocatedWrapperCallbacksName = reallocatedWrapperStem
+          ? createScopedUniqueName(
+              match.client.declarationScope,
+              `create${reallocatedWrapperStem}Callbacks`
+            )
+          : undefined;
+        const reallocatedWrapperClientName = reallocatedWrapperStem
+          ? createScopedUniqueName(
+              match.client.declarationScope,
+              `create${reallocatedWrapperStem}Client`
+            )
+          : undefined;
+        existingWrapperHelperNames = {
+          callbacksFunctionName: reallocatedWrapperCallbacksName,
+          clientFunctionName: reallocatedWrapperClientName,
+        };
+
+        for (const existingUsage of usageMap.values()) {
+          if (
+            existingUsage.client === match.client &&
+            existingUsage.serviceName === match.serviceName &&
+            existingUsage.operationName === match.operationName &&
+            existingUsage.scopeKey === scopeKey
+          ) {
+            existingUsage.localClientName = localClientName;
+            existingUsage.wrapperCallbacksFunctionName =
+              reallocatedWrapperCallbacksName;
+            existingUsage.wrapperClientFunctionName =
+              reallocatedWrapperClientName;
+          }
+        }
+      }
 
       const wrapperHelperStem =
         match.client.runtimeInput.kind === 'callbacksOrOptionsExpression'
           ? toPascalCase(localClientName)
           : null;
-      const wrapperCallbacksFunctionName = wrapperHelperStem
-        ? createScopedUniqueName(
-            match.client.declarationScope,
-            `create${wrapperHelperStem}Callbacks`
-          )
-        : undefined;
-      const wrapperClientFunctionName = wrapperHelperStem
-        ? createScopedUniqueName(
-            match.client.declarationScope,
-            `create${wrapperHelperStem}Client`
-          )
-        : undefined;
+      const wrapperCallbacksFunctionName =
+        existingWrapperHelperNames?.callbacksFunctionName ??
+        (wrapperHelperStem
+          ? createScopedUniqueName(
+              match.client.declarationScope,
+              `create${wrapperHelperStem}Callbacks`
+            )
+          : undefined);
+      const wrapperClientFunctionName =
+        existingWrapperHelperNames?.clientFunctionName ??
+        (wrapperHelperStem
+          ? createScopedUniqueName(
+              match.client.declarationScope,
+              `create${wrapperHelperStem}Client`
+            )
+          : undefined);
 
       const key = [
         match.client.clientSourceKey,
@@ -667,9 +992,6 @@ export async function createTransformState(
     MemberExpression(memberPath) {
       registerInlineSchemaRequest(memberPath);
     },
-    OptionalMemberExpression(memberPath) {
-      registerInlineSchemaRequest(memberPath);
-    },
   });
 
   assignScopeLocalClientNames(
@@ -682,7 +1004,8 @@ export async function createTransformState(
 
   traverse(ast, {
     CallExpression(callPath) {
-      const match = matchInlineClientCall(callPath.node.callee, createImports);
+      if (!validInlineCallNodes.has(callPath.node)) return;
+      const match = matchInlineClientCall(callPath, createImports);
       if (!match) return;
 
       const generatedInfo = generatedInfoByImport.get(
@@ -764,14 +1087,12 @@ export async function createTransformState(
     MemberExpression(memberPath) {
       collectSchemaUsage(memberPath);
     },
-    OptionalMemberExpression(memberPath) {
-      collectSchemaUsage(memberPath);
-    },
   });
 
   function registerInlineSchemaRequest(
-    memberPath: NodePath<t.MemberExpression | t.OptionalMemberExpression>
+    memberPath: NodePath<t.MemberExpression>
   ) {
+    if (!validInlineSchemaNodes.has(memberPath.node)) return;
     const match = matchSchemaAccess(memberPath, createImports, clients);
     if (!match || match.kind !== 'inline') return;
 
@@ -791,9 +1112,13 @@ export async function createTransformState(
     }
   }
 
-  function collectSchemaUsage(
-    memberPath: NodePath<t.MemberExpression | t.OptionalMemberExpression>
-  ) {
+  function collectSchemaUsage(memberPath: NodePath<t.MemberExpression>) {
+    if (
+      !validNamedSchemaNodes.has(memberPath.node) &&
+      !validInlineSchemaNodes.has(memberPath.node)
+    ) {
+      return;
+    }
     const match = matchSchemaAccess(memberPath, createImports, clients);
     if (!match) return;
 
@@ -859,6 +1184,88 @@ export async function createTransformState(
     }
   }
 
+  const l3BailedOutClients = new Set<ClientBinding>();
+  for (const client of clients) {
+    if (
+      client.mode.type !== 'options' &&
+      client.mode.type !== 'callbacksOrOptions'
+    ) {
+      continue;
+    }
+
+    const runtimeArg =
+      client.mode.type === 'options'
+        ? client.mode.optionsExpression
+        : client.mode.callbacksOrOptionsExpression;
+    if (isPureArgumentExpression(runtimeArg)) continue;
+
+    const emittedLocalNames = new Set<string>();
+    for (const usage of usageMap.values()) {
+      if (usage.client === client) {
+        emittedLocalNames.add(usage.localClientName);
+      }
+    }
+
+    let schemaCount = 0;
+    for (const schemaUsage of schemaUsageMap.values()) {
+      if (schemaUsage.client === client) {
+        schemaCount += 1;
+      }
+    }
+
+    const hasUntransformedRef = clientsWithUntransformedRefs.has(client);
+    const wouldSplitOrDrop =
+      emittedLocalNames.size >= 2 ||
+      (emittedLocalNames.size >= 1 && hasUntransformedRef) ||
+      (emittedLocalNames.size === 0 && schemaCount > 0 && !hasUntransformedRef);
+
+    if (!wouldSplitOrDrop) continue;
+
+    l3BailedOutClients.add(client);
+    priorityBailoutReasons.push({
+      layer: 'usage-collection',
+      code: 'non-pure-factory-argument',
+      message:
+        'Cannot safely split or drop a client factory call with a non-pure argument expression.',
+      entrypointKey: client.entrypointKey,
+    });
+  }
+
+  if (l3BailedOutClients.size > 0) {
+    for (const [key, usage] of usageMap) {
+      if (l3BailedOutClients.has(usage.client)) {
+        usageMap.delete(key);
+      }
+    }
+    for (const [key, schemaUsage] of schemaUsageMap) {
+      if (schemaUsage.client && l3BailedOutClients.has(schemaUsage.client)) {
+        schemaUsageMap.delete(key);
+      }
+    }
+    for (let index = clients.length - 1; index >= 0; index -= 1) {
+      if (l3BailedOutClients.has(clients[index])) {
+        clients.splice(index, 1);
+      }
+    }
+    transformedReferenceKeys.clear();
+    for (const usage of usageMap.values()) {
+      transformedReferenceKeys.add(usage.client.name);
+    }
+    for (const schemaUsage of schemaUsageMap.values()) {
+      if (schemaUsage.client) {
+        transformedReferenceKeys.add(schemaUsage.client.name);
+      }
+    }
+  }
+
+  for (const reason of [
+    ...declarationBailoutReasons,
+    ...priorityBailoutReasons,
+    ...usageBailoutReasons,
+  ]) {
+    diagnostics.bailout(reason);
+  }
+
   if (
     schemaUsageMap.size > 0 &&
     usageMap.size === 0 &&
@@ -878,12 +1285,6 @@ export async function createTransformState(
     }
   }
 
-  reportUsedUnresolvedEntrypoints(
-    diagnostics,
-    generatedMetadata.reasons,
-    usedEntrypointKeys
-  );
-
   return {
     ast,
     clients,
@@ -900,10 +1301,72 @@ export async function createTransformState(
   };
 }
 
+function collectExportedClientBindingNodes(
+  ast: t.File,
+  programScope: Scope
+): Set<t.Node> {
+  const exportedBindingNodes = new Set<t.Node>();
+
+  for (const node of ast.program.body) {
+    if (t.isExportNamedDeclaration(node)) {
+      if (t.isVariableDeclaration(node.declaration)) {
+        for (const declarator of node.declaration.declarations) {
+          if (t.isIdentifier(declarator.id)) {
+            exportedBindingNodes.add(declarator.id);
+          }
+        }
+      } else if (!node.source) {
+        for (const specifier of node.specifiers) {
+          if (
+            !t.isExportSpecifier(specifier) ||
+            !t.isIdentifier(specifier.local)
+          ) {
+            continue;
+          }
+          const binding = programScope.getBinding(specifier.local.name);
+          if (binding) {
+            exportedBindingNodes.add(binding.identifier);
+          }
+        }
+      }
+      continue;
+    }
+
+    if (
+      t.isExportDefaultDeclaration(node) &&
+      t.isIdentifier(node.declaration)
+    ) {
+      const binding = programScope.getBinding(node.declaration.name);
+      if (binding) {
+        exportedBindingNodes.add(binding.identifier);
+      }
+    }
+  }
+
+  return exportedBindingNodes;
+}
+
+function collectExportedFactoryCallNodes(ast: t.File): Set<t.Node> {
+  const exportedFactoryCallNodes = new Set<t.Node>();
+
+  for (const node of ast.program.body) {
+    if (
+      t.isExportDefaultDeclaration(node) &&
+      t.isCallExpression(node.declaration)
+    ) {
+      exportedFactoryCallNodes.add(node.declaration);
+    }
+  }
+
+  return exportedFactoryCallNodes;
+}
+
 function collectUsedEntrypointKeys(
   ast: t.File,
   factoryImportSignals: Map<string, EntrypointUseSignal>,
-  precreatedImportSignals: Map<string, EntrypointUseSignal>
+  precreatedImportSignals: Map<string, EntrypointUseSignal>,
+  exportedClientBindingNodes: Set<t.Node>,
+  exportedFactoryCallNodes: Set<t.Node>
 ) {
   const usedEntrypointKeys = new Set<string>();
   const localClientSignals = new Map<t.Identifier, EntrypointUseSignal>();
@@ -912,11 +1375,17 @@ function collectUsedEntrypointKeys(
     VariableDeclarator(variablePath) {
       if (
         variablePath.parentPath.parentPath?.isExportNamedDeclaration() ||
-        variablePath.parentPath.parentPath?.isExportDefaultDeclaration()
+        variablePath.parentPath.parentPath?.isExportDefaultDeclaration() ||
+        (t.isIdentifier(variablePath.node.id) &&
+          exportedClientBindingNodes.has(variablePath.node.id))
       ) {
         return;
       }
       if (!t.isIdentifier(variablePath.node.id)) return;
+      const clientBinding = variablePath.scope.getBinding(
+        variablePath.node.id.name
+      );
+      if (clientBinding && !clientBinding.constant) return;
       if (!t.isCallExpression(variablePath.node.init)) return;
       if (!t.isIdentifier(variablePath.node.init.callee)) return;
 
@@ -929,6 +1398,9 @@ function collectUsedEntrypointKeys(
           variablePath.node.init,
           factorySignal.factoryCallbacks
         ) ||
+        (factorySignal.factoryCallbacks === 'partial' &&
+          variablePath.node.init.arguments.length === 2 &&
+          !isPureArgumentExpression(variablePath.node.init.arguments[1])) ||
         !bindingMatches(
           variablePath,
           variablePath.node.init.callee.name,
@@ -954,19 +1426,25 @@ function collectUsedEntrypointKeys(
   return usedEntrypointKeys;
 
   function collectMemberEntrypointUse(
-    memberPath: NodePath<t.MemberExpression | t.OptionalMemberExpression>
+    memberPath: NodePath<t.MemberExpression>
   ) {
     const path = getStaticMemberPath(memberPath.node);
     if (!path) return;
 
     const root = getStaticMemberRoot(memberPath.node);
     if (t.isCallExpression(root) && t.isIdentifier(root.callee)) {
+      if (exportedFactoryCallNodes.has(root)) return;
       if (!isInlineTransformCandidateMemberUse(memberPath, path)) return;
 
       const factorySignal = factoryImportSignals.get(root.callee.name);
       if (
         factorySignal &&
         isSupportedFactoryCallArity(root, factorySignal.factoryCallbacks) &&
+        !(
+          factorySignal.factoryCallbacks === 'partial' &&
+          root.arguments.length === 2 &&
+          !isPureArgumentExpression(root.arguments[1])
+        ) &&
         bindingMatches(memberPath, root.callee.name, factorySignal) &&
         path.length >= 2
       ) {
@@ -979,12 +1457,15 @@ function collectUsedEntrypointKeys(
     if (!clientName || path.length < 3) return;
     if (!isNamedTransformCandidateMemberUse(memberPath, path)) return;
 
-    const clientBinding = memberPath.scope.getBinding(clientName)?.identifier;
+    const binding = memberPath.scope.getBinding(clientName);
+    const clientBinding = binding?.identifier;
     const clientSignal =
       (clientBinding ? localClientSignals.get(clientBinding) : undefined) ??
       precreatedImportSignals.get(clientName);
     if (
       !clientSignal ||
+      exportedClientBindingNodes.has(clientSignal.bindingNode) ||
+      (binding && !binding.constant) ||
       !bindingMatches(memberPath, clientName, clientSignal)
     ) {
       return;
@@ -995,12 +1476,14 @@ function collectUsedEntrypointKeys(
 }
 
 function isInlineTransformCandidateMemberUse(
-  memberPath: NodePath<t.MemberExpression | t.OptionalMemberExpression>,
+  memberPath: NodePath<t.MemberExpression>,
   path: string[]
 ) {
-  if (path.length === 3 && path[2] === 'schema') return true;
+  if (path.length === 3 && path[2] === 'schema') {
+    return !isCallCallee(memberPath) && !isMutationTarget(memberPath);
+  }
 
-  if (!isCallCallee(memberPath)) return false;
+  if (!isRegularCallCallee(memberPath)) return false;
   const callbackName =
     path.length === 2
       ? 'operationInvokeFn'
@@ -1011,29 +1494,15 @@ function isInlineTransformCandidateMemberUse(
   return Boolean(callbackName && isSupportedCallbackName(callbackName));
 }
 
-function isSupportedFactoryCallArity(
-  call: t.CallExpression,
-  factoryCallbacks?: GeneratedFactoryEntrypoint['factoryCallbacks']
-) {
-  if (call.arguments.length === 0) return true;
-  if (call.arguments.length === 1) {
-    return isRuntimeArgument(call.arguments[0]);
-  }
-  return (
-    call.arguments.length === 2 &&
-    factoryCallbacks === 'partial' &&
-    isRuntimeArgument(call.arguments[0]) &&
-    isExpression(call.arguments[1])
-  );
-}
-
 function isNamedTransformCandidateMemberUse(
-  memberPath: NodePath<t.MemberExpression | t.OptionalMemberExpression>,
+  memberPath: NodePath<t.MemberExpression>,
   path: string[]
 ) {
-  if (path.length === 4 && path[3] === 'schema') return true;
+  if (path.length === 4 && path[3] === 'schema') {
+    return !isCallCallee(memberPath) && !isMutationTarget(memberPath);
+  }
 
-  if (!isCallCallee(memberPath)) return false;
+  if (!isRegularCallCallee(memberPath)) return false;
   const callbackName =
     path.length === 3
       ? 'operationInvokeFn'
@@ -1044,13 +1513,475 @@ function isNamedTransformCandidateMemberUse(
   return Boolean(callbackName && isSupportedCallbackName(callbackName));
 }
 
-function isCallCallee(
-  memberPath: NodePath<t.MemberExpression | t.OptionalMemberExpression>
-) {
+function isRegularCallCallee(memberPath: NodePath<t.MemberExpression>) {
   return (
     memberPath.parentPath.isCallExpression() &&
     memberPath.parentPath.node.callee === memberPath.node
   );
+}
+
+function classifyClientReferencesAndInlineCalls({
+  ast,
+  clients,
+  createImports,
+  factoryImportSignals,
+  exportedFactoryCallNodes,
+  validNamedCallNodes,
+  validNamedSchemaNodes,
+  validInlineCallNodes,
+  validInlineSchemaNodes,
+  clientsWithUntransformedRefs,
+  usageBailoutReasons,
+}: {
+  ast: t.File;
+  clients: ClientBinding[];
+  createImports: Map<string, CreateImportEntry>;
+  factoryImportSignals: Map<string, EntrypointUseSignal>;
+  exportedFactoryCallNodes: Set<t.Node>;
+  validNamedCallNodes: Set<t.CallExpression>;
+  validNamedSchemaNodes: Set<t.MemberExpression>;
+  validInlineCallNodes: Set<t.CallExpression>;
+  validInlineSchemaNodes: Set<t.MemberExpression>;
+  clientsWithUntransformedRefs: Set<ClientBinding>;
+  usageBailoutReasons: DiagnosticReason[];
+}) {
+  const clientByBindingNode = new Map(
+    clients.map((client) => [client.bindingNode, client])
+  );
+
+  function walkClientMemberChain(startPath: NodePath) {
+    let current: NodePath = startPath;
+    const segments: string[] = [];
+    let hasOptional = false;
+    let hasComputed = false;
+    let schemaPath: NodePath<t.MemberExpression> | null = null;
+
+    while (
+      current.parentPath &&
+      (current.parentPath.isMemberExpression() ||
+        current.parentPath.isOptionalMemberExpression()) &&
+      current.parentPath.node.object === current.node
+    ) {
+      current = current.parentPath;
+      if (current.isOptionalMemberExpression()) {
+        hasOptional = true;
+      }
+      const memberNode = current.node as
+        | t.MemberExpression
+        | t.OptionalMemberExpression;
+      if (memberNode.computed || !t.isIdentifier(memberNode.property)) {
+        hasComputed = true;
+      } else if (!hasOptional && !hasComputed) {
+        segments.push(memberNode.property.name);
+        if (segments.length === 3 && segments[2] === 'schema') {
+          schemaPath = current as NodePath<t.MemberExpression>;
+          break;
+        }
+      }
+    }
+
+    const isOptionalCall = Boolean(
+      current.parentPath?.isOptionalCallExpression() &&
+      current.parentPath.node.callee === current.node
+    );
+    const isCall = Boolean(
+      current.parentPath?.isCallExpression() &&
+      current.parentPath.node.callee === current.node
+    );
+
+    return {
+      current,
+      segments,
+      hasOptional,
+      hasComputed,
+      schemaPath,
+      isOptionalCall,
+      isCall,
+    };
+  }
+
+  function recordNamedReferenceBailout(
+    client: ClientBinding,
+    code: string,
+    message: string
+  ) {
+    clientsWithUntransformedRefs.add(client);
+    usageBailoutReasons.push({
+      layer: 'usage-collection',
+      code,
+      message,
+      entrypointKey: client.entrypointKey,
+    });
+  }
+
+  function classifyInlineFactoryCall(
+    callPath: NodePath<t.CallExpression | t.OptionalCallExpression>
+  ) {
+    if (!t.isIdentifier(callPath.node.callee)) return;
+    const createImport = createImports.get(callPath.node.callee.name);
+    const factorySignal = factoryImportSignals.get(callPath.node.callee.name);
+    const factoryBindingNode =
+      createImport?.bindingNode ?? factorySignal?.bindingNode;
+    if (!factoryBindingNode) return;
+    if (
+      callPath.scope.getBinding(callPath.node.callee.name)?.identifier !==
+      factoryBindingNode
+    ) {
+      return;
+    }
+
+    if (
+      callPath.parentPath.isVariableDeclarator() &&
+      callPath.parentPath.node.init === callPath.node
+    ) {
+      return;
+    }
+    if (exportedFactoryCallNodes.has(callPath.node)) {
+      return;
+    }
+
+    const entrypointKey = createImport?.entrypointKey ?? factorySignal?.key;
+    const factoryCallbacks =
+      createImport?.entrypoint.factoryCallbacks ??
+      factorySignal?.factoryCallbacks;
+    const reactContext =
+      createImport?.entrypoint.reactContext ?? factorySignal?.reactContext;
+
+    if (callPath.isOptionalCallExpression()) {
+      usageBailoutReasons.push({
+        layer: 'usage-collection',
+        code: 'unsupported-optional-chaining',
+        message:
+          'Optional chaining on Qraft client factory call is not supported for tree-shaking.',
+        entrypointKey,
+      });
+      return;
+    }
+
+    const args = callPath.node.arguments;
+    if (args.length === 1) {
+      if (factoryCallbacks !== 'partial' && t.isSpreadElement(args[0])) {
+        usageBailoutReasons.push({
+          layer: 'usage-collection',
+          code: 'unsupported-factory-spread-argument',
+          message:
+            'Spread arguments on non-partial client factory calls are not supported for tree-shaking.',
+          entrypointKey,
+        });
+        return;
+      }
+      if (
+        !(factoryCallbacks === 'partial'
+          ? isRuntimeArgument(args[0])
+          : isExpression(args[0]))
+      ) {
+        usageBailoutReasons.push({
+          layer: 'usage-collection',
+          code: 'unsupported-factory-arity',
+          message: 'Unsupported client factory call arguments.',
+          entrypointKey,
+        });
+        return;
+      }
+    } else if (args.length === 2 && factoryCallbacks === 'partial') {
+      if (!isExpression(args[0]) || !isExpression(args[1])) {
+        usageBailoutReasons.push({
+          layer: 'usage-collection',
+          code: 'unsupported-factory-arity',
+          message: 'Unsupported partial client factory call arguments.',
+          entrypointKey,
+        });
+        return;
+      }
+      if (!isPureArgumentExpression(args[1])) {
+        usageBailoutReasons.push({
+          layer: 'usage-collection',
+          code: 'non-pure-factory-argument',
+          message:
+            'Cannot drop non-pure second argument passed to partial client factory.',
+          entrypointKey,
+        });
+        return;
+      }
+    } else if (args.length > 0) {
+      if (
+        factoryCallbacks !== 'partial' &&
+        args.some((arg) => t.isSpreadElement(arg))
+      ) {
+        usageBailoutReasons.push({
+          layer: 'usage-collection',
+          code: 'unsupported-factory-spread-argument',
+          message:
+            'Spread arguments on non-partial client factory calls are not supported for tree-shaking.',
+          entrypointKey,
+        });
+        return;
+      }
+      usageBailoutReasons.push({
+        layer: 'usage-collection',
+        code: 'unsupported-factory-arity',
+        message: 'Unsupported client factory call arguments.',
+        entrypointKey,
+      });
+      return;
+    }
+
+    const {
+      current,
+      segments,
+      hasOptional,
+      hasComputed,
+      schemaPath,
+      isOptionalCall,
+      isCall,
+    } = walkClientMemberChain(callPath);
+
+    if (hasOptional || isOptionalCall) {
+      usageBailoutReasons.push({
+        layer: 'usage-collection',
+        code: 'unsupported-optional-chaining',
+        message:
+          'Optional chaining on Qraft client expressions is not supported for tree-shaking.',
+        entrypointKey,
+      });
+      return;
+    }
+
+    if (hasComputed) {
+      usageBailoutReasons.push({
+        layer: 'usage-collection',
+        code: 'unsupported-computed-access',
+        message:
+          'Computed member access on Qraft client expressions is not supported for tree-shaking.',
+        entrypointKey,
+      });
+      return;
+    }
+
+    if (schemaPath !== null) {
+      if (isCall) {
+        usageBailoutReasons.push({
+          layer: 'usage-collection',
+          code: 'unsupported-callback',
+          message: 'Calling `.schema` on a Qraft operation is not supported.',
+          entrypointKey,
+        });
+        return;
+      }
+      if (isMutationTarget(schemaPath)) {
+        usageBailoutReasons.push({
+          layer: 'usage-collection',
+          code: 'unsupported-schema-mutation',
+          message:
+            'Mutating `.schema` on a Qraft operation is not supported for tree-shaking.',
+          entrypointKey,
+        });
+        return;
+      }
+      if (args.some((arg) => !isPureArgumentExpression(arg))) {
+        usageBailoutReasons.push({
+          layer: 'usage-collection',
+          code: 'non-pure-factory-argument',
+          message:
+            'Cannot drop non-pure argument passed to inline client factory `.schema` access.',
+          entrypointKey,
+        });
+        return;
+      }
+      validInlineSchemaNodes.add(schemaPath.node);
+      return;
+    }
+
+    if (isCall) {
+      const callbackName =
+        segments.length === 2
+          ? 'operationInvokeFn'
+          : segments.length === 3
+            ? segments[2]
+            : null;
+      if (!callbackName || !isSupportedCallbackName(callbackName)) {
+        usageBailoutReasons.push({
+          layer: 'usage-collection',
+          code: 'unsupported-callback',
+          message: callbackName
+            ? `Unsupported Qraft callback "${callbackName}".`
+            : 'Unsupported Qraft client call depth.',
+          entrypointKey,
+        });
+        return;
+      }
+
+      if (args.length === 0 && callbackNeedsOptions(callbackName)) {
+        if (reactContext !== null && !callbackNeedsReactRuntime(callbackName)) {
+          usageBailoutReasons.push({
+            layer: 'usage-collection',
+            code: 'context-client-unsupported-callback',
+            message: `Callback "${callbackName}" requires runtime options and cannot be used on a React context client.`,
+            entrypointKey,
+          });
+          return;
+        }
+        usageBailoutReasons.push({
+          layer: 'usage-collection',
+          code: 'unsupported-inline-factory-call',
+          message: `Callback "${callbackName}" cannot be called on a zero-argument inline client factory call.`,
+          entrypointKey,
+        });
+        return;
+      }
+
+      validInlineCallNodes.add(
+        (current.parentPath as NodePath<t.CallExpression>).node
+      );
+      return;
+    }
+
+    if (
+      current.parentPath?.isVariableDeclarator() &&
+      current.parentPath.node.init === current.node &&
+      !t.isIdentifier(current.parentPath.node.id)
+    ) {
+      usageBailoutReasons.push({
+        layer: 'usage-collection',
+        code: 'unsupported-destructured-client',
+        message:
+          'Destructuring a Qraft client or service is not supported for tree-shaking.',
+        entrypointKey,
+      });
+      return;
+    }
+
+    usageBailoutReasons.push({
+      layer: 'usage-collection',
+      code: 'unsupported-client-reference',
+      message:
+        'Direct or aliased Qraft client references cannot be tree-shaken safely.',
+      entrypointKey,
+    });
+  }
+
+  traverse(ast, {
+    Identifier(idPath) {
+      const binding = idPath.scope.getBinding(idPath.node.name);
+      const client = binding
+        ? clientByBindingNode.get(binding.identifier)
+        : undefined;
+      if (!client) return;
+      if (idPath.node === client.bindingNode) return;
+      if (!idPath.isReferencedIdentifier()) return;
+
+      const {
+        current,
+        segments,
+        hasOptional,
+        hasComputed,
+        schemaPath,
+        isOptionalCall,
+        isCall,
+      } = walkClientMemberChain(idPath);
+
+      if (hasOptional || isOptionalCall) {
+        recordNamedReferenceBailout(
+          client,
+          'unsupported-optional-chaining',
+          'Optional chaining on Qraft client expressions is not supported for tree-shaking.'
+        );
+        return;
+      }
+
+      if (hasComputed) {
+        recordNamedReferenceBailout(
+          client,
+          'unsupported-computed-access',
+          'Computed member access on Qraft client expressions is not supported for tree-shaking.'
+        );
+        return;
+      }
+
+      if (schemaPath !== null) {
+        if (isCall) {
+          recordNamedReferenceBailout(
+            client,
+            'unsupported-callback',
+            'Calling `.schema` on a Qraft operation is not supported.'
+          );
+          return;
+        }
+        if (isMutationTarget(schemaPath)) {
+          recordNamedReferenceBailout(
+            client,
+            'unsupported-schema-mutation',
+            'Mutating `.schema` on a Qraft operation is not supported for tree-shaking.'
+          );
+          return;
+        }
+        validNamedSchemaNodes.add(schemaPath.node);
+        return;
+      }
+
+      if (isCall) {
+        const callbackName =
+          segments.length === 2
+            ? 'operationInvokeFn'
+            : segments.length === 3
+              ? segments[2]
+              : null;
+        if (!callbackName || !isSupportedCallbackName(callbackName)) {
+          recordNamedReferenceBailout(
+            client,
+            'unsupported-callback',
+            callbackName
+              ? `Unsupported Qraft callback "${callbackName}".`
+              : 'Unsupported Qraft client call depth.'
+          );
+          return;
+        }
+
+        if (
+          client.mode.type === 'context' &&
+          callbackNeedsOptions(callbackName) &&
+          !callbackNeedsReactRuntime(callbackName)
+        ) {
+          recordNamedReferenceBailout(
+            client,
+            'context-client-unsupported-callback',
+            `Callback "${callbackName}" requires runtime options and cannot be used on a React context client.`
+          );
+          return;
+        }
+
+        validNamedCallNodes.add(
+          (current.parentPath as NodePath<t.CallExpression>).node
+        );
+        return;
+      }
+
+      if (
+        current.parentPath?.isVariableDeclarator() &&
+        current.parentPath.node.init === current.node &&
+        !t.isIdentifier(current.parentPath.node.id)
+      ) {
+        recordNamedReferenceBailout(
+          client,
+          'unsupported-destructured-client',
+          'Destructuring a Qraft client or service is not supported for tree-shaking.'
+        );
+        return;
+      }
+
+      recordNamedReferenceBailout(
+        client,
+        'unsupported-client-reference',
+        'Direct or aliased Qraft client references cannot be tree-shaken safely.'
+      );
+    },
+    CallExpression(callPath) {
+      classifyInlineFactoryCall(callPath);
+    },
+    OptionalCallExpression(callPath) {
+      classifyInlineFactoryCall(callPath);
+    },
+  });
 }
 
 function bindingMatches(
@@ -1164,7 +2095,11 @@ async function findPrecreatedClients(
   configs: PrecreatedClientEntrypoint[],
   metadataByEntrypointKey: Map<string, GeneratedClientMetadata | null>,
   moduleAccess: QraftModuleAccess,
-  programScope: Scope
+  programScope: Scope,
+  exportedClientBindingNodes: Set<t.Node>,
+  declarationBailoutReasons: DiagnosticReason[],
+  bailedOutClientBindingNodes: Set<t.Node>,
+  diagnostics: DiagnosticReporter
 ): Promise<ClientBinding[]> {
   if (configs.length === 0) return [];
   const resolveModule = moduleAccess.resolve;
@@ -1283,6 +2218,28 @@ async function findPrecreatedClients(
       }
       if (!validatedConfig) continue;
 
+      if (exportedClientBindingNodes.has(specifier.local)) {
+        diagnostics.ordinarySkip({
+          layer: 'usage-collection',
+          code: 'exported-client-declaration',
+          message: 'Exported precreated client declarations are skipped.',
+          entrypointKey: validatedConfig.key,
+        });
+        continue;
+      }
+
+      const binding = programScope.getBinding(specifier.local.name);
+      if (binding && !binding.constant) {
+        declarationBailoutReasons.push({
+          layer: 'usage-collection',
+          code: 'reassigned-client-binding',
+          message: `Cannot optimize reassigned Qraft client binding "${specifier.local.name}".`,
+          entrypointKey: validatedConfig.key,
+        });
+        bailedOutClientBindingNodes.add(specifier.local);
+        continue;
+      }
+
       const mode = {
         type: 'precreated',
         optionsImportPath: match.optionsImportPath,
@@ -1372,7 +2329,7 @@ function matchClientCall(
   callbackName: string;
 } | null {
   const callee = callPath.node.callee;
-  if (!t.isMemberExpression(callee) && !t.isOptionalMemberExpression(callee)) {
+  if (!t.isMemberExpression(callee)) {
     return null;
   }
 
@@ -1401,7 +2358,7 @@ function matchClientCall(
 }
 
 function matchSchemaAccess(
-  memberPath: NodePath<t.MemberExpression | t.OptionalMemberExpression>,
+  memberPath: NodePath<t.MemberExpression>,
   createImports: Map<string, CreateImportEntry>,
   clients: ClientBinding[]
 ):
@@ -1420,6 +2377,8 @@ function matchSchemaAccess(
       operationName: string;
     }
   | null {
+  if (isCallCallee(memberPath) || isMutationTarget(memberPath)) return null;
+
   const { node } = memberPath;
   const path = getStaticMemberPath(node);
   if (!path) return null;
@@ -1448,8 +2407,18 @@ function matchSchemaAccess(
 
   const createImport = createImports.get(root.callee.name);
   if (!createImport) return null;
-  if (root.arguments.length > 1) return null;
-  if (root.arguments.length === 1 && !isExpression(root.arguments[0])) {
+  if (
+    memberPath.scope.getBinding(root.callee.name)?.identifier !==
+    createImport.bindingNode
+  ) {
+    return null;
+  }
+  if (
+    !isSupportedFactoryCallArity(root, createImport.entrypoint.factoryCallbacks)
+  ) {
+    return null;
+  }
+  if (root.arguments.some((arg) => !isPureArgumentExpression(arg))) {
     return null;
   }
 
@@ -1464,7 +2433,7 @@ function matchSchemaAccess(
 }
 
 function matchInlineClientCall(
-  callee: t.Expression | t.V8IntrinsicIdentifier,
+  callPath: NodePath<t.CallExpression>,
   createImports: Map<string, CreateImportEntry>
 ): {
   createImportPath: string;
@@ -1475,7 +2444,8 @@ function matchInlineClientCall(
   operationName: string;
   callbackName: string;
 } | null {
-  if (!t.isMemberExpression(callee) && !t.isOptionalMemberExpression(callee)) {
+  const callee = callPath.node.callee;
+  if (!t.isMemberExpression(callee)) {
     return null;
   }
 
@@ -1497,9 +2467,20 @@ function matchInlineClientCall(
 
   const createImport = createImports.get(root.callee.name);
   if (!createImport) return null;
+  if (
+    callPath.scope.getBinding(root.callee.name)?.identifier !==
+    createImport.bindingNode
+  ) {
+    return null;
+  }
+  if (
+    !isSupportedFactoryCallArity(root, createImport.entrypoint.factoryCallbacks)
+  ) {
+    return null;
+  }
 
   if (root.arguments.length === 0) {
-    if (callbackNeedsRuntimeContext(callbackName)) return null;
+    if (callbackNeedsOptions(callbackName)) return null;
     return {
       createImportPath: createImport.factoryFile,
       createImportLoadId: createImport.factoryLoadId,
@@ -1512,13 +2493,14 @@ function matchInlineClientCall(
   }
 
   if (root.arguments.length === 1) {
-    if (!isRuntimeArgument(root.arguments[0])) return null;
-
     return {
       createImportPath: createImport.factoryFile,
       createImportLoadId: createImport.factoryLoadId,
       entrypoint: createImport.entrypoint,
-      optionsExpression: t.cloneNode(root.arguments[0], true),
+      optionsExpression: t.cloneNode(
+        root.arguments[0] as RuntimeArgument,
+        true
+      ),
       serviceName,
       operationName,
       callbackName,
@@ -1528,14 +2510,16 @@ function matchInlineClientCall(
   if (
     root.arguments.length === 2 &&
     createImport.entrypoint.factoryCallbacks === 'partial' &&
-    isRuntimeArgument(root.arguments[0]) &&
-    isExpression(root.arguments[1])
+    isPureArgumentExpression(root.arguments[1])
   ) {
     return {
       createImportPath: createImport.factoryFile,
       createImportLoadId: createImport.factoryLoadId,
       entrypoint: createImport.entrypoint,
-      optionsExpression: t.cloneNode(root.arguments[0], true),
+      optionsExpression: t.cloneNode(
+        root.arguments[0] as RuntimeArgument,
+        true
+      ),
       serviceName,
       operationName,
       callbackName,
@@ -1747,6 +2731,29 @@ function getAllBindingNames(ast: t.File) {
   });
 
   return names;
+}
+
+function createAccessibleScopedUniqueName(
+  declarationScope: Scope,
+  usageScopes: Scope[],
+  baseName: string,
+  reservedNames?: Set<string>
+) {
+  const isOccupied = (name: string) =>
+    Boolean(declarationScope.getBinding(name)) ||
+    declarationScope.hasGlobal(name) ||
+    usageScopes.some((scope) => Boolean(scope.getBinding(name))) ||
+    Boolean(reservedNames?.has(name));
+
+  if (!isOccupied(baseName) && !declarationScope.hasBinding(baseName)) {
+    return baseName;
+  }
+
+  let candidate = declarationScope.generateUidIdentifier(baseName).name;
+  while (isOccupied(candidate)) {
+    candidate = declarationScope.generateUidIdentifier(baseName).name;
+  }
+  return candidate;
 }
 
 function createScopedUniqueName(scope: Scope, baseName: string) {

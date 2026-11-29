@@ -20,12 +20,15 @@ import {
   getStaticMemberPath,
   getStaticMemberRoot,
   getUsageScopeKey,
-  isExpression,
-  isRuntimeArgument,
+  isCallCallee,
+  isMutationTarget,
+  isPureArgumentExpression,
+  isSupportedFactoryCallArity,
 } from './ast-utils.js';
 import {
   callbackNeedsOptions,
   callbackNeedsReactRuntime,
+  isUtilityOperationCallback,
 } from './callbacks.js';
 import { getGeneratedInfoKey } from './generated-info-key.js';
 
@@ -68,12 +71,11 @@ function selectOptimizedClientRuntimeHelper(
 }
 
 function selectWrapperRuntimeHelper(
-  callbacks: readonly { callbackName: string }[],
   generatedInfo: GeneratedClientInfo | null
 ): WrapperRuntimeKind {
   return generatedInfo?.contextName && generatedInfo.contextImportPath
     ? 'react'
-    : selectRuntimeHelper(callbacks);
+    : 'api';
 }
 
 /**
@@ -174,12 +176,21 @@ export function applyTransformMutations(state: TransformState): void {
       react: runtimeLocalNames.react,
     }
   );
+  const transformedClientBindings = new Set<t.Node>([
+    ...usages.map((usage) => usage.client.bindingNode),
+    ...state.schemaUsages.flatMap((usage) =>
+      usage.client ? [usage.client.bindingNode] : []
+    ),
+  ]);
   removeFullyTransformedClients(
     state.ast,
     state.clients,
-    state.transformedReferenceKeys
+    transformedClientBindings
   );
-  removeEmptyCreateImports(state.ast, state.configuredFactoryNames);
+  const createImportBindingNodes = new Set<t.Node>(
+    [...state.createImports.values()].map((entry) => entry.bindingNode)
+  );
+  removeEmptyCreateImports(state.ast, createImportBindingNodes);
 }
 
 function rewriteNamedClientCalls(
@@ -223,9 +234,7 @@ function rewriteNamedClientCalls(
         return;
       }
 
-      const callee = callPath.node.callee as
-        | t.MemberExpression
-        | t.OptionalMemberExpression;
+      const callee = callPath.node.callee as t.MemberExpression;
       callee.object = t.identifier(usage.localClientName);
     },
   });
@@ -259,7 +268,7 @@ function rewriteInlineClientCalls(
 
   traverse(ast, {
     CallExpression(callPath) {
-      const match = matchInlineClientCall(callPath.node.callee, createImports);
+      const match = matchInlineClientCall(callPath, createImports);
       if (!match) return;
 
       const usage = inlineUsagesByMatchKey.get(getInlineUsageMatchKey(match));
@@ -284,9 +293,7 @@ function rewriteInlineClientCalls(
       if (match.callbackName === 'operationInvokeFn') {
         callPath.node.callee = newClientCall;
       } else {
-        const callee = callPath.node.callee as
-          | t.MemberExpression
-          | t.OptionalMemberExpression;
+        const callee = callPath.node.callee as t.MemberExpression;
         callee.object = newClientCall;
       }
     },
@@ -361,10 +368,7 @@ function createInlineWrappedClientCall(
   );
   registerWrapperHelperDeclaration(wrapperHelpers, {
     key: `${callbacksFunctionName}:${clientFunctionName}`,
-    runtimeKind: selectWrapperRuntimeHelper(
-      [{ callbackName: usage.callbackName }],
-      generatedInfo ?? null
-    ),
+    runtimeKind: selectWrapperRuntimeHelper(generatedInfo ?? null),
     callbacksFunctionName,
     callbacksTypeName: createCallbackTypeName(callbacksFunctionName),
     clientFunctionName,
@@ -443,14 +447,9 @@ function rewriteSchemaAccesses(
     MemberExpression(memberPath) {
       rewriteSchemaAccess(memberPath);
     },
-    OptionalMemberExpression(memberPath) {
-      rewriteSchemaAccess(memberPath);
-    },
   });
 
-  function rewriteSchemaAccess(
-    memberPath: NodePath<t.MemberExpression | t.OptionalMemberExpression>
-  ) {
+  function rewriteSchemaAccess(memberPath: NodePath<t.MemberExpression>) {
     const match = matchSchemaAccess(memberPath, createImports, clients);
     if (!match) return;
 
@@ -1414,7 +1413,7 @@ function createOptimizedClientDeclaration(
 
     registerWrapperHelperDeclaration(wrapperHelpers, {
       key: `${callbacksFunctionName}:${clientFunctionName}`,
-      runtimeKind: selectWrapperRuntimeHelper(callbacks, generatedInfo),
+      runtimeKind: selectWrapperRuntimeHelper(generatedInfo),
       callbacksFunctionName,
       callbacksTypeName: createCallbackTypeName(callbacksFunctionName),
       clientFunctionName,
@@ -1646,7 +1645,7 @@ function createClientFunctionDeclarations(
         'options',
         wrapperTypeLocalNames.createAPIQueryClientOptions
       ),
-      queryClientReturnType
+      t.cloneNode(queryClientReturnType, true)
     ),
     createClientFunctionOverloadDeclaration(
       wrapperHelper,
@@ -1654,7 +1653,7 @@ function createClientFunctionDeclarations(
         'options',
         wrapperTypeLocalNames.createAPIBasicQueryClientOptions
       ),
-      basicQueryClientReturnType
+      t.cloneNode(basicQueryClientReturnType, true)
     ),
     createClientFunctionOverloadDeclaration(
       wrapperHelper,
@@ -1662,12 +1661,24 @@ function createClientFunctionDeclarations(
         'options',
         wrapperTypeLocalNames.createAPIBasicClientOptions
       ),
-      basicClientReturnType
+      t.cloneNode(basicClientReturnType, true)
+    ),
+    createClientFunctionOverloadDeclaration(
+      wrapperHelper,
+      createTypedParameter(
+        'options',
+        wrapperTypeLocalNames.createAPIClientOptions
+      ),
+      t.tsUnionType([
+        t.cloneNode(queryClientReturnType, true),
+        t.cloneNode(basicQueryClientReturnType, true),
+        t.cloneNode(basicClientReturnType, true),
+      ])
     ),
     createClientFunctionOverloadDeclaration(
       wrapperHelper,
       createFallbackParameter(),
-      fallbackReturnType
+      t.cloneNode(fallbackReturnType, true)
     ),
   ];
 
@@ -1682,10 +1693,19 @@ function createClientFunctionDeclarations(
 
   const fallbackArgs: t.Expression[] = [
     t.identifier(wrapperHelper.operationLocalName),
-    t.callExpression(t.identifier(wrapperHelper.callbacksFunctionName), []),
   ];
   if (wrapperHelper.runtimeKind === 'react' && wrapperHelper.contextLocalName) {
-    fallbackArgs.push(t.identifier(wrapperHelper.contextLocalName));
+    fallbackArgs.push(
+      t.callExpression(t.identifier(wrapperHelper.callbacksFunctionName), []),
+      t.identifier(wrapperHelper.contextLocalName)
+    );
+  } else {
+    fallbackArgs.push(
+      t.tsAsExpression(
+        t.callExpression(t.identifier(wrapperHelper.callbacksFunctionName), []),
+        t.tsNeverKeyword()
+      )
+    );
   }
 
   const declaration = t.functionDeclaration(
@@ -1693,51 +1713,72 @@ function createClientFunctionDeclarations(
     [callbacksOrOptionsIdentifier],
     t.blockStatement([
       t.returnStatement(
-        t.conditionalExpression(
-          t.logicalExpression(
-            '&&',
-            t.identifier('callbacksOrOptions'),
-            t.binaryExpression(
-              'in',
-              t.stringLiteral('requestFn'),
-              t.identifier('callbacksOrOptions')
-            )
-          ),
-          t.callExpression(runtimeIdentifier, [
-            t.identifier(wrapperHelper.operationLocalName),
-            t.callExpression(
-              t.identifier(wrapperHelper.callbacksFunctionName),
-              []
-            ),
-            t.identifier('callbacksOrOptions'),
-          ]),
+        t.tsAsExpression(
           t.conditionalExpression(
-            t.logicalExpression(
-              '&&',
-              t.identifier('callbacksOrOptions'),
-              t.binaryExpression(
-                'in',
-                t.stringLiteral('queryClient'),
-                t.identifier('callbacksOrOptions')
-              )
-            ),
+            createObjectPropertyCheck('requestFn'),
             t.callExpression(runtimeIdentifier, [
               t.identifier(wrapperHelper.operationLocalName),
               t.callExpression(
                 t.identifier(wrapperHelper.callbacksFunctionName),
                 []
               ),
-              t.identifier('callbacksOrOptions'),
+              t.tsAsExpression(
+                t.identifier('callbacksOrOptions'),
+                t.tsNeverKeyword()
+              ),
             ]),
-            t.callExpression(runtimeIdentifier, fallbackArgs)
-          )
+            t.conditionalExpression(
+              createObjectPropertyCheck('queryClient'),
+              t.callExpression(runtimeIdentifier, [
+                t.identifier(wrapperHelper.operationLocalName),
+                t.callExpression(
+                  t.identifier(wrapperHelper.callbacksFunctionName),
+                  []
+                ),
+                t.tsAsExpression(
+                  t.identifier('callbacksOrOptions'),
+                  t.tsNeverKeyword()
+                ),
+              ]),
+              t.callExpression(runtimeIdentifier, fallbackArgs)
+            )
+          ),
+          t.tsNeverKeyword()
         )
       ),
     ])
   );
-  declaration.returnType = t.tsTypeAnnotation(t.tsUnionType(returnTypes));
+  declaration.returnType = t.tsTypeAnnotation(
+    t.tsUnionType(
+      returnTypes.map((returnType) => t.cloneNode(returnType, true))
+    )
+  );
 
   return [...overloadDeclarations, declaration];
+}
+
+function createObjectPropertyCheck(propertyName: string) {
+  return t.logicalExpression(
+    '&&',
+    t.logicalExpression(
+      '&&',
+      t.binaryExpression(
+        '===',
+        t.unaryExpression('typeof', t.identifier('callbacksOrOptions')),
+        t.stringLiteral('object')
+      ),
+      t.binaryExpression(
+        '!==',
+        t.identifier('callbacksOrOptions'),
+        t.nullLiteral()
+      )
+    ),
+    t.binaryExpression(
+      'in',
+      t.stringLiteral(propertyName),
+      t.identifier('callbacksOrOptions')
+    )
+  );
 }
 
 function createServiceReturnType(
@@ -1757,6 +1798,10 @@ function createApiWrapperReturnTypes(
   wrapperHelper: WrapperHelperDeclaration,
   wrapperTypeLocalNames: WrapperTypeLocalNames
 ) {
+  const hasUtilityCallback = wrapperHelper.callbacks.some((callback) =>
+    isUtilityOperationCallback(callback.callbackName)
+  );
+
   return [
     createServiceReturnType(
       wrapperTypeLocalNames.apiQueryClientServices,
@@ -1770,10 +1815,18 @@ function createApiWrapperReturnTypes(
       wrapperTypeLocalNames.apiBasicClientServices,
       wrapperHelper
     ),
-    createServiceReturnType(
-      wrapperTypeLocalNames.apiUtilityClientServices,
-      wrapperHelper
-    ),
+    hasUtilityCallback
+      ? createServiceReturnType(
+          wrapperTypeLocalNames.apiUtilityClientServices,
+          wrapperHelper
+        )
+      : t.tsTypeReference(
+          t.identifier(wrapperTypeLocalNames.apiUtilityClientServices),
+          t.tsTypeParameterInstantiation([
+            t.tsTypeQuery(t.identifier(wrapperHelper.operationLocalName)),
+            t.tsTypeLiteral([]),
+          ])
+        ),
   ];
 }
 
@@ -1978,10 +2031,10 @@ function dedupeDeclarations(declarations: t.VariableDeclaration[]) {
 function removeFullyTransformedClients(
   ast: t.File,
   clients: ClientBinding[],
-  transformedReferenceKeys: Set<string>
+  transformedClientBindings: Set<t.Node>
 ) {
   for (const client of clients) {
-    if (!transformedReferenceKeys.has(client.name)) continue;
+    if (!transformedClientBindings.has(client.bindingNode)) continue;
     if (hasIdentifierReference(ast, client.name, client.bindingNode)) continue;
 
     if (client.mode.type === 'precreated') {
@@ -2031,7 +2084,8 @@ function hasIdentifierReference(
       if (
         identifierPath.node !== declarationId &&
         identifierPath.node.name === name &&
-        identifierPath.isReferencedIdentifier()
+        identifierPath.isReferencedIdentifier() &&
+        identifierPath.scope.getBinding(name)?.identifier === declarationId
       ) {
         found = true;
       }
@@ -2041,17 +2095,15 @@ function hasIdentifierReference(
   return found;
 }
 
-function removeEmptyCreateImports(ast: t.File, factoryNames: Set<string>) {
+function removeEmptyCreateImports(
+  ast: t.File,
+  createImportBindingNodes: Set<t.Node>
+) {
   traverse(ast, {
     ImportDeclaration(importPath) {
       const remainingSpecifiers = importPath.node.specifiers.filter(
         (specifier) => {
-          if (
-            !t.isImportSpecifier(specifier) ||
-            !t.isIdentifier(specifier.local) ||
-            !t.isIdentifier(specifier.imported) ||
-            !factoryNames.has(specifier.imported.name)
-          ) {
+          if (!createImportBindingNodes.has(specifier.local)) {
             return true;
           }
           return hasIdentifierReference(
@@ -2080,7 +2132,7 @@ function matchClientCall(
   callbackName: string;
 } | null {
   const callee = callPath.node.callee;
-  if (!t.isMemberExpression(callee) && !t.isOptionalMemberExpression(callee)) {
+  if (!t.isMemberExpression(callee)) {
     return null;
   }
 
@@ -2107,7 +2159,7 @@ function matchClientCall(
 }
 
 function matchSchemaAccess(
-  memberPath: NodePath<t.MemberExpression | t.OptionalMemberExpression>,
+  memberPath: NodePath<t.MemberExpression>,
   createImports: Map<string, CreateImportEntry>,
   clients: ClientBinding[]
 ): {
@@ -2115,6 +2167,8 @@ function matchSchemaAccess(
   serviceName: string;
   operationName: string;
 } | null {
+  if (isCallCallee(memberPath) || isMutationTarget(memberPath)) return null;
+
   const path = getStaticMemberPath(memberPath.node);
   if (!path) return null;
 
@@ -2146,8 +2200,18 @@ function matchSchemaAccess(
 
   const createImport = createImports.get(root.callee.name);
   if (!createImport) return null;
-  if (root.arguments.length > 1) return null;
-  if (root.arguments.length === 1 && !isExpression(root.arguments[0])) {
+  if (
+    memberPath.scope.getBinding(root.callee.name)?.identifier !==
+    createImport.bindingNode
+  ) {
+    return null;
+  }
+  if (
+    !isSupportedFactoryCallArity(root, createImport.entrypoint.factoryCallbacks)
+  ) {
+    return null;
+  }
+  if (root.arguments.some((arg) => !isPureArgumentExpression(arg))) {
     return null;
   }
 
@@ -2159,7 +2223,7 @@ function matchSchemaAccess(
 }
 
 function matchInlineClientCall(
-  callee: t.Expression | t.V8IntrinsicIdentifier,
+  callPath: NodePath<t.CallExpression>,
   createImports: Map<string, CreateImportEntry>
 ): {
   createImportPath: string;
@@ -2170,7 +2234,8 @@ function matchInlineClientCall(
   operationName: string;
   callbackName: string;
 } | null {
-  if (!t.isMemberExpression(callee) && !t.isOptionalMemberExpression(callee)) {
+  const callee = callPath.node.callee;
+  if (!t.isMemberExpression(callee)) {
     return null;
   }
 
@@ -2191,6 +2256,17 @@ function matchInlineClientCall(
 
   const createImport = createImports.get(root.callee.name);
   if (!createImport) return null;
+  if (
+    callPath.scope.getBinding(root.callee.name)?.identifier !==
+    createImport.bindingNode
+  ) {
+    return null;
+  }
+  if (
+    !isSupportedFactoryCallArity(root, createImport.entrypoint.factoryCallbacks)
+  ) {
+    return null;
+  }
 
   if (root.arguments.length === 0) {
     if (callbackNeedsOptions(callbackName)) return null;
@@ -2206,13 +2282,14 @@ function matchInlineClientCall(
   }
 
   if (root.arguments.length === 1) {
-    if (!isRuntimeArgument(root.arguments[0])) return null;
-
     return {
       createImportPath: createImport.factoryFile,
       entrypointKey: createImport.entrypointKey,
       factoryCallbacks: createImport.entrypoint.factoryCallbacks,
-      optionsExpression: t.cloneNode(root.arguments[0], true),
+      optionsExpression: t.cloneNode(
+        root.arguments[0] as RuntimeArgument,
+        true
+      ),
       serviceName,
       operationName,
       callbackName,
@@ -2222,14 +2299,16 @@ function matchInlineClientCall(
   if (
     root.arguments.length === 2 &&
     createImport.entrypoint.factoryCallbacks === 'partial' &&
-    isRuntimeArgument(root.arguments[0]) &&
-    isExpression(root.arguments[1])
+    isPureArgumentExpression(root.arguments[1])
   ) {
     return {
       createImportPath: createImport.factoryFile,
       entrypointKey: createImport.entrypointKey,
       factoryCallbacks: createImport.entrypoint.factoryCallbacks,
-      optionsExpression: t.cloneNode(root.arguments[0], true),
+      optionsExpression: t.cloneNode(
+        root.arguments[0] as RuntimeArgument,
+        true
+      ),
       serviceName,
       operationName,
       callbackName,

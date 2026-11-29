@@ -7,10 +7,6 @@ describe('transformQraftTreeShaking explicit options clients', () => {
     const fixture = await createFixture();
     const sourceFile = path.join(fixture, 'src/App.tsx');
 
-    // Synthetic transform-shape coverage: the named `api...invalidateQueries()`
-    // calls would not be valid generated-client calls for a context-based
-    // client. This test only verifies that `void` and `await` prefixes survive
-    // named and inline rewrites.
     const result = await transformQraftTreeShaking(
       `
 import { createAPIClient, APIClientContext } from './api';
@@ -475,8 +471,8 @@ import { createAPIClient, APIClientContext } from './api';
 import { useContext } from 'react';
 
 async function run() {
-  const api = createAPIClient();
   const apiOptions = useContext(APIClientContext);
+  const api = createAPIClient(apiOptions!);
   void api.pets.findPetsByStatus.invalidateQueries();
   await api.pets.findPetsByStatus.invalidateQueries();
   void createAPIClient(apiOptions!).pets.findPetsByStatus.invalidateQueries();
@@ -507,10 +503,10 @@ async function run() {
       import { invalidateQueries } from "@openapi-qraft/react/callbacks/invalidateQueries";
       import { findPetsByStatus } from "./api/services/PetsService";
       async function run() {
+        const apiOptions = useContext(APIClientContext);
         const api_pets_findPetsByStatus = qraftAPIClient(findPetsByStatus, {
           invalidateQueries
-        }, APIClientContext);
-        const apiOptions = useContext(APIClientContext);
+        }, apiOptions!);
         void api_pets_findPetsByStatus.invalidateQueries();
         await api_pets_findPetsByStatus.invalidateQueries();
         void qraftAPIClient(findPetsByStatus, {

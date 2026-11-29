@@ -60,6 +60,23 @@ export function callbackNeedsReactRuntime(callbackName: string): boolean {
   return supportedCallbacks[callbackName].needsReactRuntime;
 }
 
+const utilityOperationCallbacks = new Set<string>([
+  'getQueryKey',
+  'getInfiniteQueryKey',
+  'getMutationKey',
+  'useIsFetching',
+  'useIsMutating',
+  'useMutationState',
+]);
+
 export function callbackNeedsRuntimeContext(callbackName: string): boolean {
   return callbackNeedsOptions(callbackName);
+}
+
+/**
+ * Returns true when the callback belongs to `UtilityOperationCallbacks`
+ * (callbacks available without requestFn or queryClient options).
+ */
+export function isUtilityOperationCallback(callbackName: string): boolean {
+  return utilityOperationCallbacks.has(callbackName);
 }

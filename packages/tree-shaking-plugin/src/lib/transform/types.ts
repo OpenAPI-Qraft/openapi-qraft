@@ -257,6 +257,7 @@ export type CreateImportEntry = GeneratedFactoryEntrypointKeyCompatibility & {
   factoryFile: string;
   factoryLoadId: string;
   entrypoint: GeneratedFactoryEntrypoint;
+  bindingNode: t.Identifier;
 };
 
 export type RuntimeLocalNames = {

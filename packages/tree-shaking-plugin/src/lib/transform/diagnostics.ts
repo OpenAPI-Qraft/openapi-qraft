@@ -24,6 +24,7 @@ export class QraftTreeShakeError extends Error {
 export type DiagnosticReporter = {
   ordinarySkip(reason: DiagnosticReason): null;
   unresolved(reason: DiagnosticReason): null;
+  bailout(reason: DiagnosticReason): null;
 };
 
 export function createDiagnosticReporter(
@@ -31,21 +32,24 @@ export function createDiagnosticReporter(
 ): DiagnosticReporter {
   const diagnostics = normalizeDiagnosticsLevel(options);
 
+  function reportDiagnostic(reason: DiagnosticReason): null {
+    if (diagnostics === 'error') {
+      throw new QraftTreeShakeError(reason);
+    }
+
+    if (diagnostics === 'warn') {
+      console.warn(formatDiagnosticReason(reason));
+    }
+
+    return null;
+  }
+
   return {
     ordinarySkip() {
       return null;
     },
-    unresolved(reason) {
-      if (diagnostics === 'error') {
-        throw new QraftTreeShakeError(reason);
-      }
-
-      if (diagnostics === 'warn') {
-        console.warn(formatDiagnosticReason(reason));
-      }
-
-      return null;
-    },
+    unresolved: reportDiagnostic,
+    bailout: reportDiagnostic,
   };
 }
 

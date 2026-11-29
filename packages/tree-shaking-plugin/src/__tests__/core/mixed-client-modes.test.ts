@@ -59,6 +59,7 @@ export function App() {
 `,
       sourceFile,
       {
+        diagnostics: 'off',
         entrypoints: [
           {
             kind: 'clientFactory',

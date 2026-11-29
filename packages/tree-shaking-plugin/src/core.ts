@@ -121,7 +121,13 @@ export async function transformQraftTreeShaking(
     moduleAccess,
     generatedMetadataCache
   );
-  if (!state.namedUsages.length && !state.inlineUsages.length) return null;
+  if (
+    !state.namedUsages.length &&
+    !state.inlineUsages.length &&
+    !state.schemaUsages.length
+  ) {
+    return null;
+  }
 
   applyTransformMutations(state);
 

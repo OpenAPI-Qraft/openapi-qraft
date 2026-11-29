@@ -890,6 +890,7 @@ console.log(APIClient);
 `,
       sourceFile,
       {
+        diagnostics: 'off',
         entrypoints: [
           {
             kind: 'precreatedClient',

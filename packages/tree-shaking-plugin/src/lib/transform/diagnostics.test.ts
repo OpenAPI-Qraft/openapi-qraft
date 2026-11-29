@@ -139,4 +139,56 @@ describe('tree-shaking diagnostics', () => {
     expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();
   });
+
+  it('throws bailout diagnostics by default and when diagnostics is error', () => {
+    const defaultReporter = createDiagnosticReporter({});
+    const strictReporter = createDiagnosticReporter({ diagnostics: 'error' });
+
+    const reason = {
+      layer: 'usage-collection' as const,
+      code: 'unsupported-optional-chaining',
+      message: 'Optional chaining is not supported.',
+      entrypointKey: 'generatedFactory:createAPIClient:./api',
+    };
+
+    expect(() => defaultReporter.bailout(reason)).toThrow(QraftTreeShakeError);
+    expect(() => strictReporter.bailout(reason)).toThrow(QraftTreeShakeError);
+  });
+
+  it('warns and returns null on bailout when diagnostics is warn', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const reporter = createDiagnosticReporter({ diagnostics: 'warn' });
+
+    expect(
+      reporter.bailout({
+        layer: 'usage-collection',
+        code: 'unsupported-computed-access',
+        message: 'Computed access is not supported.',
+        entrypointKey: 'generatedFactory:createAPIClient:./api',
+      })
+    ).toBeNull();
+
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining(
+        '[openapi-qraft/tree-shaking-plugin] unsupported-computed-access'
+      )
+    );
+    warn.mockRestore();
+  });
+
+  it('stays silent on bailout when diagnostics is off', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const reporter = createDiagnosticReporter({ diagnostics: 'off' });
+
+    expect(
+      reporter.bailout({
+        layer: 'usage-collection',
+        code: 'unsupported-client-reference',
+        message: 'Raw client reference is not supported.',
+      })
+    ).toBeNull();
+
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
 });
