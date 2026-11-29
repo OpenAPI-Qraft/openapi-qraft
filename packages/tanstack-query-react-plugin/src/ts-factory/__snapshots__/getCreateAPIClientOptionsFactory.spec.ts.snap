@@ -1,0 +1,303 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`getCreateAPIClientOptionsFactory > emits a zero-overhead identity function at runtime 1`] = `
+"export function createPublicClientOptions(options) {
+    return options;
+}"
+`;
+
+exports[`getCreateAPIClientOptionsFactory > generates all 3 variants for mixed subsets including queryClient and normalizes brand ordering/duplicates 1`] = `
+"import type { CreateAPIBasicClientOptions, CreateAPIBasicQueryClientOptions, CreateAPIQueryClientOptions } from "@openapi-qraft/react";
+declare const createMixedAOptionsRequestFnBrand: unique symbol;
+declare const createMixedAOptionsQueryClientBrand: unique symbol;
+export interface CreateMixedAOptionsBrandedQueryClientOptions extends CreateAPIQueryClientOptions {
+    readonly requestFn: CreateAPIQueryClientOptions["requestFn"] & {
+        readonly [createMixedAOptionsRequestFnBrand]: true;
+    };
+    readonly queryClient: CreateAPIQueryClientOptions["queryClient"] & {
+        readonly [createMixedAOptionsQueryClientBrand]: true;
+    };
+}
+export interface CreateMixedAOptionsBrandedBasicQueryClientOptions extends CreateAPIBasicQueryClientOptions {
+    readonly queryClient: CreateAPIBasicQueryClientOptions["queryClient"] & {
+        readonly [createMixedAOptionsQueryClientBrand]: true;
+    };
+}
+export interface CreateMixedAOptionsBrandedBasicClientOptions extends CreateAPIBasicClientOptions {
+    readonly requestFn: CreateAPIBasicClientOptions["requestFn"] & {
+        readonly [createMixedAOptionsRequestFnBrand]: true;
+    };
+}
+export function createMixedAOptions(options: CreateAPIQueryClientOptions): CreateMixedAOptionsBrandedQueryClientOptions;
+export function createMixedAOptions(options: CreateAPIBasicQueryClientOptions): CreateMixedAOptionsBrandedBasicQueryClientOptions;
+export function createMixedAOptions(options: CreateAPIBasicClientOptions): CreateMixedAOptionsBrandedBasicClientOptions;
+export function createMixedAOptions(options: CreateAPIQueryClientOptions | CreateAPIBasicQueryClientOptions | CreateAPIBasicClientOptions): CreateMixedAOptionsBrandedQueryClientOptions | CreateMixedAOptionsBrandedBasicQueryClientOptions | CreateMixedAOptionsBrandedBasicClientOptions {
+    return options as CreateMixedAOptionsBrandedQueryClientOptions | CreateMixedAOptionsBrandedBasicQueryClientOptions | CreateMixedAOptionsBrandedBasicClientOptions;
+}
+"
+`;
+
+exports[`getCreateAPIClientOptionsFactory > generates all 3 variants for mixed subsets including queryClient and normalizes brand ordering/duplicates 2`] = `
+"import type { CreateAPIBasicClientOptions, CreateAPIBasicQueryClientOptions, CreateAPIQueryClientOptions } from "@openapi-qraft/react";
+declare const createMixedBOptionsBaseUrlBrand: unique symbol;
+declare const createMixedBOptionsQueryClientBrand: unique symbol;
+export interface CreateMixedBOptionsBrandedQueryClientOptions extends CreateAPIQueryClientOptions {
+    readonly baseUrl: CreateAPIQueryClientOptions["baseUrl"] & {
+        readonly [createMixedBOptionsBaseUrlBrand]: true;
+    };
+    readonly queryClient: CreateAPIQueryClientOptions["queryClient"] & {
+        readonly [createMixedBOptionsQueryClientBrand]: true;
+    };
+}
+export interface CreateMixedBOptionsBrandedBasicQueryClientOptions extends CreateAPIBasicQueryClientOptions {
+    readonly queryClient: CreateAPIBasicQueryClientOptions["queryClient"] & {
+        readonly [createMixedBOptionsQueryClientBrand]: true;
+    };
+}
+export interface CreateMixedBOptionsBrandedBasicClientOptions extends CreateAPIBasicClientOptions {
+    readonly baseUrl: CreateAPIBasicClientOptions["baseUrl"] & {
+        readonly [createMixedBOptionsBaseUrlBrand]: true;
+    };
+}
+export function createMixedBOptions(options: CreateAPIQueryClientOptions): CreateMixedBOptionsBrandedQueryClientOptions;
+export function createMixedBOptions(options: CreateAPIBasicQueryClientOptions): CreateMixedBOptionsBrandedBasicQueryClientOptions;
+export function createMixedBOptions(options: CreateAPIBasicClientOptions): CreateMixedBOptionsBrandedBasicClientOptions;
+export function createMixedBOptions(options: CreateAPIQueryClientOptions | CreateAPIBasicQueryClientOptions | CreateAPIBasicClientOptions): CreateMixedBOptionsBrandedQueryClientOptions | CreateMixedBOptionsBrandedBasicQueryClientOptions | CreateMixedBOptionsBrandedBasicClientOptions {
+    return options as CreateMixedBOptionsBrandedQueryClientOptions | CreateMixedBOptionsBrandedBasicQueryClientOptions | CreateMixedBOptionsBrandedBasicClientOptions;
+}
+"
+`;
+
+exports[`getCreateAPIClientOptionsFactory > generates branded interfaces, private unique symbols, and overloads for all 3 brand properties 1`] = `
+"import type { CreateAPIBasicClientOptions, CreateAPIBasicQueryClientOptions, CreateAPIQueryClientOptions } from "@openapi-qraft/react";
+declare const createPublicClientOptionsRequestFnBrand: unique symbol;
+declare const createPublicClientOptionsBaseUrlBrand: unique symbol;
+declare const createPublicClientOptionsQueryClientBrand: unique symbol;
+export interface CreatePublicClientOptionsBrandedQueryClientOptions extends CreateAPIQueryClientOptions {
+    readonly requestFn: CreateAPIQueryClientOptions["requestFn"] & {
+        readonly [createPublicClientOptionsRequestFnBrand]: true;
+    };
+    readonly baseUrl: CreateAPIQueryClientOptions["baseUrl"] & {
+        readonly [createPublicClientOptionsBaseUrlBrand]: true;
+    };
+    readonly queryClient: CreateAPIQueryClientOptions["queryClient"] & {
+        readonly [createPublicClientOptionsQueryClientBrand]: true;
+    };
+}
+export interface CreatePublicClientOptionsBrandedBasicQueryClientOptions extends CreateAPIBasicQueryClientOptions {
+    readonly queryClient: CreateAPIBasicQueryClientOptions["queryClient"] & {
+        readonly [createPublicClientOptionsQueryClientBrand]: true;
+    };
+}
+export interface CreatePublicClientOptionsBrandedBasicClientOptions extends CreateAPIBasicClientOptions {
+    readonly requestFn: CreateAPIBasicClientOptions["requestFn"] & {
+        readonly [createPublicClientOptionsRequestFnBrand]: true;
+    };
+    readonly baseUrl: CreateAPIBasicClientOptions["baseUrl"] & {
+        readonly [createPublicClientOptionsBaseUrlBrand]: true;
+    };
+}
+export function createPublicClientOptions(options: CreateAPIQueryClientOptions): CreatePublicClientOptionsBrandedQueryClientOptions;
+export function createPublicClientOptions(options: CreateAPIBasicQueryClientOptions): CreatePublicClientOptionsBrandedBasicQueryClientOptions;
+export function createPublicClientOptions(options: CreateAPIBasicClientOptions): CreatePublicClientOptionsBrandedBasicClientOptions;
+export function createPublicClientOptions(options: CreateAPIQueryClientOptions | CreateAPIBasicQueryClientOptions | CreateAPIBasicClientOptions): CreatePublicClientOptionsBrandedQueryClientOptions | CreatePublicClientOptionsBrandedBasicQueryClientOptions | CreatePublicClientOptionsBrandedBasicClientOptions {
+    return options as CreatePublicClientOptionsBrandedQueryClientOptions | CreatePublicClientOptionsBrandedBasicQueryClientOptions | CreatePublicClientOptionsBrandedBasicClientOptions;
+}
+"
+`;
+
+exports[`getCreateAPIClientOptionsFactory > handles single baseUrl brand while keeping requestFn and queryClient unbranded 1`] = `
+"import type { CreateAPIBasicClientOptions, CreateAPIQueryClientOptions } from "@openapi-qraft/react";
+declare const createBaseUrlBrandedOptionsBaseUrlBrand: unique symbol;
+export interface CreateBaseUrlBrandedOptionsBrandedQueryClientOptions extends CreateAPIQueryClientOptions {
+    readonly baseUrl: CreateAPIQueryClientOptions["baseUrl"] & {
+        readonly [createBaseUrlBrandedOptionsBaseUrlBrand]: true;
+    };
+}
+export interface CreateBaseUrlBrandedOptionsBrandedBasicClientOptions extends CreateAPIBasicClientOptions {
+    readonly baseUrl: CreateAPIBasicClientOptions["baseUrl"] & {
+        readonly [createBaseUrlBrandedOptionsBaseUrlBrand]: true;
+    };
+}
+export function createBaseUrlBrandedOptions(options: CreateAPIQueryClientOptions): CreateBaseUrlBrandedOptionsBrandedQueryClientOptions;
+export function createBaseUrlBrandedOptions(options: CreateAPIBasicClientOptions): CreateBaseUrlBrandedOptionsBrandedBasicClientOptions;
+export function createBaseUrlBrandedOptions(options: CreateAPIQueryClientOptions | CreateAPIBasicClientOptions): CreateBaseUrlBrandedOptionsBrandedQueryClientOptions | CreateBaseUrlBrandedOptionsBrandedBasicClientOptions {
+    return options as CreateBaseUrlBrandedOptionsBrandedQueryClientOptions | CreateBaseUrlBrandedOptionsBrandedBasicClientOptions;
+}
+"
+`;
+
+exports[`getCreateAPIClientOptionsFactory > handles single requestFn brand while keeping baseUrl and queryClient unbranded 1`] = `
+"import type { CreateAPIBasicClientOptions, CreateAPIQueryClientOptions } from "@openapi-qraft/react";
+declare const createRequestFnBrandedOptionsRequestFnBrand: unique symbol;
+export interface CreateRequestFnBrandedOptionsBrandedQueryClientOptions extends CreateAPIQueryClientOptions {
+    readonly requestFn: CreateAPIQueryClientOptions["requestFn"] & {
+        readonly [createRequestFnBrandedOptionsRequestFnBrand]: true;
+    };
+}
+export interface CreateRequestFnBrandedOptionsBrandedBasicClientOptions extends CreateAPIBasicClientOptions {
+    readonly requestFn: CreateAPIBasicClientOptions["requestFn"] & {
+        readonly [createRequestFnBrandedOptionsRequestFnBrand]: true;
+    };
+}
+export function createRequestFnBrandedOptions(options: CreateAPIQueryClientOptions): CreateRequestFnBrandedOptionsBrandedQueryClientOptions;
+export function createRequestFnBrandedOptions(options: CreateAPIBasicClientOptions): CreateRequestFnBrandedOptionsBrandedBasicClientOptions;
+export function createRequestFnBrandedOptions(options: CreateAPIQueryClientOptions | CreateAPIBasicClientOptions): CreateRequestFnBrandedOptionsBrandedQueryClientOptions | CreateRequestFnBrandedOptionsBrandedBasicClientOptions {
+    return options as CreateRequestFnBrandedOptionsBrandedQueryClientOptions | CreateRequestFnBrandedOptionsBrandedBasicClientOptions;
+}
+"
+`;
+
+exports[`getCreateAPIClientOptionsFactory > omits BasicClientOptions when only queryClient is branded 1`] = `
+"import type { CreateAPIBasicQueryClientOptions, CreateAPIQueryClientOptions } from "@openapi-qraft/react";
+declare const createQueryOnlyOptionsQueryClientBrand: unique symbol;
+export interface CreateQueryOnlyOptionsBrandedQueryClientOptions extends CreateAPIQueryClientOptions {
+    readonly queryClient: CreateAPIQueryClientOptions["queryClient"] & {
+        readonly [createQueryOnlyOptionsQueryClientBrand]: true;
+    };
+}
+export interface CreateQueryOnlyOptionsBrandedBasicQueryClientOptions extends CreateAPIBasicQueryClientOptions {
+    readonly queryClient: CreateAPIBasicQueryClientOptions["queryClient"] & {
+        readonly [createQueryOnlyOptionsQueryClientBrand]: true;
+    };
+}
+export function createQueryOnlyOptions(options: CreateAPIQueryClientOptions): CreateQueryOnlyOptionsBrandedQueryClientOptions;
+export function createQueryOnlyOptions(options: CreateAPIBasicQueryClientOptions): CreateQueryOnlyOptionsBrandedBasicQueryClientOptions;
+export function createQueryOnlyOptions(options: CreateAPIQueryClientOptions | CreateAPIBasicQueryClientOptions): CreateQueryOnlyOptionsBrandedQueryClientOptions | CreateQueryOnlyOptionsBrandedBasicQueryClientOptions {
+    return options as CreateQueryOnlyOptionsBrandedQueryClientOptions | CreateQueryOnlyOptionsBrandedBasicQueryClientOptions;
+}
+"
+`;
+
+exports[`getCreateAPIClientOptionsFactory > omits BasicQueryClientOptions when queryClient is not branded 1`] = `
+"import type { CreateAPIBasicClientOptions, CreateAPIQueryClientOptions } from "@openapi-qraft/react";
+declare const createPublicClientOptionsRequestFnBrand: unique symbol;
+declare const createPublicClientOptionsBaseUrlBrand: unique symbol;
+export interface CreatePublicClientOptionsBrandedQueryClientOptions extends CreateAPIQueryClientOptions {
+    readonly requestFn: CreateAPIQueryClientOptions["requestFn"] & {
+        readonly [createPublicClientOptionsRequestFnBrand]: true;
+    };
+    readonly baseUrl: CreateAPIQueryClientOptions["baseUrl"] & {
+        readonly [createPublicClientOptionsBaseUrlBrand]: true;
+    };
+}
+export interface CreatePublicClientOptionsBrandedBasicClientOptions extends CreateAPIBasicClientOptions {
+    readonly requestFn: CreateAPIBasicClientOptions["requestFn"] & {
+        readonly [createPublicClientOptionsRequestFnBrand]: true;
+    };
+    readonly baseUrl: CreateAPIBasicClientOptions["baseUrl"] & {
+        readonly [createPublicClientOptionsBaseUrlBrand]: true;
+    };
+}
+export function createPublicClientOptions(options: CreateAPIQueryClientOptions): CreatePublicClientOptionsBrandedQueryClientOptions;
+export function createPublicClientOptions(options: CreateAPIBasicClientOptions): CreatePublicClientOptionsBrandedBasicClientOptions;
+export function createPublicClientOptions(options: CreateAPIQueryClientOptions | CreateAPIBasicClientOptions): CreatePublicClientOptionsBrandedQueryClientOptions | CreatePublicClientOptionsBrandedBasicClientOptions {
+    return options as CreatePublicClientOptionsBrandedQueryClientOptions | CreatePublicClientOptionsBrandedBasicClientOptions;
+}
+"
+`;
+
+exports[`getCreateAPIClientOptionsFactory > respects overrideImportType and explicitImportExtensions 1`] = `
+"import type { CreateAPIBasicClientOptions, CreateAPIBasicQueryClientOptions } from "@openapi-qraft/react";
+import type { CreateAPIQueryClientOptions } from "../type-overrides/create-query-client-options.js";
+declare const createPublicClientOptionsRequestFnBrand: unique symbol;
+declare const createPublicClientOptionsBaseUrlBrand: unique symbol;
+declare const createPublicClientOptionsQueryClientBrand: unique symbol;
+export interface CreatePublicClientOptionsBrandedQueryClientOptions extends CreateAPIQueryClientOptions {
+    readonly requestFn: CreateAPIQueryClientOptions["requestFn"] & {
+        readonly [createPublicClientOptionsRequestFnBrand]: true;
+    };
+    readonly baseUrl: CreateAPIQueryClientOptions["baseUrl"] & {
+        readonly [createPublicClientOptionsBaseUrlBrand]: true;
+    };
+    readonly queryClient: CreateAPIQueryClientOptions["queryClient"] & {
+        readonly [createPublicClientOptionsQueryClientBrand]: true;
+    };
+}
+export interface CreatePublicClientOptionsBrandedBasicQueryClientOptions extends CreateAPIBasicQueryClientOptions {
+    readonly queryClient: CreateAPIBasicQueryClientOptions["queryClient"] & {
+        readonly [createPublicClientOptionsQueryClientBrand]: true;
+    };
+}
+export interface CreatePublicClientOptionsBrandedBasicClientOptions extends CreateAPIBasicClientOptions {
+    readonly requestFn: CreateAPIBasicClientOptions["requestFn"] & {
+        readonly [createPublicClientOptionsRequestFnBrand]: true;
+    };
+    readonly baseUrl: CreateAPIBasicClientOptions["baseUrl"] & {
+        readonly [createPublicClientOptionsBaseUrlBrand]: true;
+    };
+}
+export function createPublicClientOptions(options: CreateAPIQueryClientOptions): CreatePublicClientOptionsBrandedQueryClientOptions;
+export function createPublicClientOptions(options: CreateAPIBasicQueryClientOptions): CreatePublicClientOptionsBrandedBasicQueryClientOptions;
+export function createPublicClientOptions(options: CreateAPIBasicClientOptions): CreatePublicClientOptionsBrandedBasicClientOptions;
+export function createPublicClientOptions(options: CreateAPIQueryClientOptions | CreateAPIBasicQueryClientOptions | CreateAPIBasicClientOptions): CreatePublicClientOptionsBrandedQueryClientOptions | CreatePublicClientOptionsBrandedBasicQueryClientOptions | CreatePublicClientOptionsBrandedBasicClientOptions {
+    return options as CreatePublicClientOptionsBrandedQueryClientOptions | CreatePublicClientOptionsBrandedBasicQueryClientOptions | CreatePublicClientOptionsBrandedBasicClientOptions;
+}
+"
+`;
+
+exports[`getCreateAPIClientOptionsFactory > respects overrideImportType and explicitImportExtensions 2`] = `
+"import type { CreateAPIBasicClientOptions, CreateAPIQueryClientOptions } from "../custom/options.ts";
+declare const createPublicClientOptionsRequestFnBrand: unique symbol;
+declare const createPublicClientOptionsBaseUrlBrand: unique symbol;
+export interface CreatePublicClientOptionsBrandedQueryClientOptions extends CreateAPIQueryClientOptions {
+    readonly requestFn: CreateAPIQueryClientOptions["requestFn"] & {
+        readonly [createPublicClientOptionsRequestFnBrand]: true;
+    };
+    readonly baseUrl: CreateAPIQueryClientOptions["baseUrl"] & {
+        readonly [createPublicClientOptionsBaseUrlBrand]: true;
+    };
+}
+export interface CreatePublicClientOptionsBrandedBasicClientOptions extends CreateAPIBasicClientOptions {
+    readonly requestFn: CreateAPIBasicClientOptions["requestFn"] & {
+        readonly [createPublicClientOptionsRequestFnBrand]: true;
+    };
+    readonly baseUrl: CreateAPIBasicClientOptions["baseUrl"] & {
+        readonly [createPublicClientOptionsBaseUrlBrand]: true;
+    };
+}
+export function createPublicClientOptions(options: CreateAPIQueryClientOptions): CreatePublicClientOptionsBrandedQueryClientOptions;
+export function createPublicClientOptions(options: CreateAPIBasicClientOptions): CreatePublicClientOptionsBrandedBasicClientOptions;
+export function createPublicClientOptions(options: CreateAPIQueryClientOptions | CreateAPIBasicClientOptions): CreatePublicClientOptionsBrandedQueryClientOptions | CreatePublicClientOptionsBrandedBasicClientOptions {
+    return options as CreatePublicClientOptionsBrandedQueryClientOptions | CreatePublicClientOptionsBrandedBasicClientOptions;
+}
+"
+`;
+
+exports[`getCreateAPIClientOptionsFactory > uses distinct prefixes and Branded infix so custom function names never shadow Qraft types 1`] = `
+"import type { CreateAPIBasicClientOptions, CreateAPIBasicQueryClientOptions, CreateAPIQueryClientOptions } from "@openapi-qraft/react";
+declare const createAPIRequestFnBrand: unique symbol;
+declare const createAPIBaseUrlBrand: unique symbol;
+declare const createAPIQueryClientBrand: unique symbol;
+export interface CreateAPIBrandedQueryClientOptions extends CreateAPIQueryClientOptions {
+    readonly requestFn: CreateAPIQueryClientOptions["requestFn"] & {
+        readonly [createAPIRequestFnBrand]: true;
+    };
+    readonly baseUrl: CreateAPIQueryClientOptions["baseUrl"] & {
+        readonly [createAPIBaseUrlBrand]: true;
+    };
+    readonly queryClient: CreateAPIQueryClientOptions["queryClient"] & {
+        readonly [createAPIQueryClientBrand]: true;
+    };
+}
+export interface CreateAPIBrandedBasicQueryClientOptions extends CreateAPIBasicQueryClientOptions {
+    readonly queryClient: CreateAPIBasicQueryClientOptions["queryClient"] & {
+        readonly [createAPIQueryClientBrand]: true;
+    };
+}
+export interface CreateAPIBrandedBasicClientOptions extends CreateAPIBasicClientOptions {
+    readonly requestFn: CreateAPIBasicClientOptions["requestFn"] & {
+        readonly [createAPIRequestFnBrand]: true;
+    };
+    readonly baseUrl: CreateAPIBasicClientOptions["baseUrl"] & {
+        readonly [createAPIBaseUrlBrand]: true;
+    };
+}
+export function createAPI(options: CreateAPIQueryClientOptions): CreateAPIBrandedQueryClientOptions;
+export function createAPI(options: CreateAPIBasicQueryClientOptions): CreateAPIBrandedBasicQueryClientOptions;
+export function createAPI(options: CreateAPIBasicClientOptions): CreateAPIBrandedBasicClientOptions;
+export function createAPI(options: CreateAPIQueryClientOptions | CreateAPIBasicQueryClientOptions | CreateAPIBasicClientOptions): CreateAPIBrandedQueryClientOptions | CreateAPIBrandedBasicQueryClientOptions | CreateAPIBrandedBasicClientOptions {
+    return options as CreateAPIBrandedQueryClientOptions | CreateAPIBrandedBasicQueryClientOptions | CreateAPIBrandedBasicClientOptions;
+}
+"
+`;

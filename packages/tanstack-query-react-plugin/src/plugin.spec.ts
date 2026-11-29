@@ -1,7 +1,9 @@
 import '@qraft/test-utils/vitestFsMock';
+import type { OpenAPISchemaType } from '@openapi-qraft/plugin/lib/open-api/OpenAPISchemaType';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { createFileHeader } from '@qraft/cli-utils';
 import { beforeAll, describe, expect, test } from 'vitest';
 
@@ -2384,6 +2386,210 @@ describe('TanStack Query React Client Generation', () => {
           fs.readFileSync(`${outputDir}/index.ts`, 'utf-8')
         ).toMatchFileSnapshot(
           './__snapshots__/create-api-client-options-fn/multi-client-index.ts.snapshot.ts'
+        );
+      });
+    });
+
+    describe('shared context deduplication and direct generateCode validation', () => {
+      const outputDir = '/mock-fs/branded-shared-context';
+
+      test('deduplicates shared context files and index exports when optionsFn matches', async () => {
+        await runBrandedCodegenCommand(outputDir, [
+          '--explicit-import-extensions',
+          '--create-api-client-options-fn',
+          'createSharedOptions',
+          '--create-api-client-fn',
+          'createClientA',
+          'context:SharedAPIClientContext',
+          '--create-api-client-fn',
+          'createClientB',
+          'context:SharedAPIClientContext',
+          'optionsFn:createSharedOptions',
+        ]);
+
+        const contextContent = fs.readFileSync(
+          `${outputDir}/SharedAPIClientContext.ts`,
+          'utf-8'
+        );
+        expect(contextContent).toContain(
+          'CreateSharedOptionsBrandedQueryClientOptions'
+        );
+        expect(contextContent).not.toContain('@openapi-qraft/react');
+
+        const indexContent = fs.readFileSync(`${outputDir}/index.ts`, 'utf-8');
+        const contextExportLines = indexContent
+          .split('\n')
+          .filter((line) => line.includes('SharedAPIClientContext'));
+        expect(contextExportLines).toHaveLength(1);
+      });
+
+      test('deduplicates shared context and rejects unknown or conflicting optionsFn in direct generateCode calls', async () => {
+        const { getServices } =
+          await import('@openapi-qraft/plugin/lib/open-api/getServices');
+        const { default: ora } = await import('ora');
+        const { generateCode } = await import('./generateCode.js');
+
+        const testSchema: OpenAPISchemaType = {
+          openapi: '3.1.0',
+          info: { title: 'Shared Context Test API', version: '1.0.0' },
+          components: { parameters: undefined },
+          paths: {
+            '/files': {
+              get: {
+                operationId: 'getFiles',
+                responses: {
+                  200: {
+                    description: 'Files list',
+                    content: {
+                      'application/json': { schema: { type: 'string' } },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        };
+        const services = getServices(testSchema);
+
+        const baseParams = {
+          spinner: ora({ isSilent: true }),
+          services,
+          serviceOptions: {
+            openapiTypesImportPath: '../../openapi.js',
+            queryableWriteOperations: false,
+            imperativeQuery: true,
+            deprecatedMethods: new Set<never>(),
+            operationParametersTypeWrapper: undefined,
+            exportServiceObject: true,
+          },
+          overrideImportType: undefined,
+        };
+
+        const sharedResult = await generateCode({
+          ...baseParams,
+          output: {
+            dir: pathToFileURL('/mock-fs/direct-shared/'),
+            clean: false,
+            fileHeader: undefined,
+            servicesDirName: 'services',
+            explicitImportExtensions: '.js',
+            exportSchemaTypes: false,
+            operationPredefinedParameters: undefined,
+            createApiClientFn: [
+              [
+                'createClientA',
+                {
+                  services: ['all'],
+                  callbacks: ['all'],
+                  filename: ['createClientA'],
+                  context: ['SharedContext'],
+                  optionsFn: 'createSharedOptions',
+                },
+              ],
+              [
+                'createClientB',
+                {
+                  services: ['all'],
+                  callbacks: ['all'],
+                  filename: ['createClientB'],
+                  context: ['SharedContext'],
+                  optionsFn: 'createSharedOptions',
+                },
+              ],
+            ],
+            createApiClientOptionsFn: [
+              [
+                'createSharedOptions',
+                {
+                  filename: 'createSharedOptions',
+                  brand: ['requestFn', 'baseUrl', 'queryClient'],
+                },
+              ],
+            ],
+          },
+        });
+
+        const contextFiles = sharedResult.filter(
+          (item): item is { file: URL; code: string } =>
+            'file' in item && item.file.pathname.endsWith('/SharedContext.ts')
+        );
+        expect(contextFiles).toHaveLength(1);
+        expect(contextFiles[0].code).toContain(
+          'CreateSharedOptionsBrandedQueryClientOptions'
+        );
+
+        await expect(
+          generateCode({
+            ...baseParams,
+            output: {
+              dir: pathToFileURL('/mock-fs/direct-unknown/'),
+              clean: false,
+              fileHeader: undefined,
+              servicesDirName: 'services',
+              explicitImportExtensions: '.js',
+              exportSchemaTypes: false,
+              operationPredefinedParameters: undefined,
+              createApiClientFn: [
+                [
+                  'createClientA',
+                  {
+                    services: ['all'],
+                    callbacks: ['all'],
+                    filename: ['createClientA'],
+                    optionsFn: 'missingOptionsFn',
+                  },
+                ],
+              ],
+              createApiClientOptionsFn: [],
+            },
+          })
+        ).rejects.toThrow(/Unknown optionsFn 'missingOptionsFn'/);
+
+        await expect(
+          generateCode({
+            ...baseParams,
+            output: {
+              dir: pathToFileURL('/mock-fs/direct-conflict/'),
+              clean: false,
+              fileHeader: undefined,
+              servicesDirName: 'services',
+              explicitImportExtensions: '.js',
+              exportSchemaTypes: false,
+              operationPredefinedParameters: undefined,
+              createApiClientFn: [
+                [
+                  'createClientA',
+                  {
+                    services: ['all'],
+                    callbacks: ['all'],
+                    filename: ['createClientA'],
+                    context: ['SharedContext'],
+                    optionsFn: 'createSharedOptions',
+                  },
+                ],
+                [
+                  'createClientB',
+                  {
+                    services: ['all'],
+                    callbacks: ['all'],
+                    filename: ['createClientB'],
+                    context: ['SharedContext'],
+                  },
+                ],
+              ],
+              createApiClientOptionsFn: [
+                [
+                  'createSharedOptions',
+                  {
+                    filename: 'createSharedOptions',
+                    brand: ['requestFn', 'baseUrl', 'queryClient'],
+                  },
+                ],
+              ],
+            },
+          })
+        ).rejects.toThrow(
+          /Context 'SharedContext' is shared by multiple clients with different optionsFn settings/
         );
       });
     });
