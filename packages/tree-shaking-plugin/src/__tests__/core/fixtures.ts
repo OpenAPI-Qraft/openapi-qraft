@@ -210,13 +210,13 @@ export function createFixtureModuleAccess(
   };
 }
 
-export async function resolveFixtureModule(
+export function getModuleResolutionCandidates(
   baseDir: string,
-  importPath: string
-) {
-  const base = path.resolve(baseDir, importPath);
+  specifier: string
+): string[] {
+  const base = path.resolve(baseDir, specifier);
   const candidateBases = new Set([base]);
-  const extension = path.extname(importPath);
+  const extension = path.extname(specifier);
   if (
     extension === '.js' ||
     extension === '.jsx' ||
@@ -226,7 +226,7 @@ export async function resolveFixtureModule(
     candidateBases.add(base.slice(0, -extension.length));
   }
 
-  const candidates = [...candidateBases].flatMap((candidateBase) => [
+  return [...candidateBases].flatMap((candidateBase) => [
     candidateBase,
     `${candidateBase}.ts`,
     `${candidateBase}.tsx`,
@@ -241,6 +241,13 @@ export async function resolveFixtureModule(
     path.join(candidateBase, 'index.mts'),
     path.join(candidateBase, 'index.cts'),
   ]);
+}
+
+export async function resolveFixtureModule(
+  baseDir: string,
+  importPath: string
+) {
+  const candidates = getModuleResolutionCandidates(baseDir, importPath);
 
   for (const candidate of candidates) {
     try {

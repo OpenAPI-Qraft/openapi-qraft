@@ -11,14 +11,14 @@ import {
 import { createFixture, transformQraftTreeShaking } from './harness.js';
 
 describe('transformQraftTreeShaking unsupported and safety', () => {
+  type FactoryDiagnosticTestOptions = {
+    callbacks?: 'partial';
+    omitReactContext?: boolean;
+    createModuleAccess?: (fixture: string) => TransformOptions['moduleAccess'];
+  };
+
   async function createFactoryDiagnosticTestContext(
-    extraOptions: {
-      callbacks?: 'partial';
-      omitReactContext?: boolean;
-      createModuleAccess?: (
-        fixture: string
-      ) => TransformOptions['moduleAccess'];
-    } = {}
+    extraOptions: FactoryDiagnosticTestOptions = {}
   ) {
     const fixture = await createFixture();
     const sourceFile = path.join(fixture, 'src/App.tsx');
@@ -52,13 +52,7 @@ describe('transformQraftTreeShaking unsupported and safety', () => {
   async function expectBailoutWithDiagnostics(
     code: string,
     expectedCode: string,
-    extraOptions: {
-      callbacks?: 'partial';
-      omitReactContext?: boolean;
-      createModuleAccess?: (
-        fixture: string
-      ) => TransformOptions['moduleAccess'];
-    } = {}
+    extraOptions: FactoryDiagnosticTestOptions = {}
   ) {
     const { sourceFile, options } =
       await createFactoryDiagnosticTestContext(extraOptions);
@@ -109,14 +103,54 @@ describe('transformQraftTreeShaking unsupported and safety', () => {
     }
   }
 
+  async function expectPartialTransformWithBailout(
+    code: string,
+    expectedCode: string,
+    extraOptions: FactoryDiagnosticTestOptions = {}
+  ) {
+    const { sourceFile, options } =
+      await createFactoryDiagnosticTestContext(extraOptions);
+
+    await expect(
+      transformQraftTreeShaking(code, sourceFile, options)
+    ).rejects.toMatchObject({
+      name: 'QraftTreeShakeError',
+      reason: expect.objectContaining({
+        code: expectedCode,
+      }),
+    });
+
+    let warnedCode: string | undefined;
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const warnResult = await transformQraftTreeShaking(code, sourceFile, {
+        ...options,
+        diagnostics: 'warn',
+      });
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      expect(warnSpy.mock.calls[0]?.[0]).toContain(expectedCode);
+      warnedCode = warnResult?.code;
+    } finally {
+      warnSpy.mockRestore();
+    }
+
+    const offWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const offResult = await transformQraftTreeShaking(code, sourceFile, {
+        ...options,
+        diagnostics: 'off',
+      });
+      expect(offWarnSpy).not.toHaveBeenCalled();
+      expect(warnedCode).toBe(offResult?.code);
+      return offResult?.code;
+    } finally {
+      offWarnSpy.mockRestore();
+    }
+  }
+
   async function expectOrdinarySkip(
     code: string,
-    extraOptions: {
-      omitReactContext?: boolean;
-      createModuleAccess?: (
-        fixture: string
-      ) => TransformOptions['moduleAccess'];
-    } = {}
+    extraOptions: FactoryDiagnosticTestOptions = {}
   ) {
     const { sourceFile, options } =
       await createFactoryDiagnosticTestContext(extraOptions);
@@ -141,9 +175,8 @@ describe('transformQraftTreeShaking unsupported and safety', () => {
     }
   }
   it('routes raw client reference bailout through diagnostics and keeps the original client when suppressed', async () => {
-    const fixture = await createFixture();
-    const sourceFile = path.join(fixture, 'src/App.tsx');
-    const code = `
+    const transformedCode = await expectPartialTransformWithBailout(
+      `
 import { createAPIClient } from './api';
 
 const api = createAPIClient();
@@ -151,114 +184,42 @@ const api = createAPIClient();
 // Unsupported raw client reference keeps the original client binding alive.
 console.log(api);
 api.pets.getPets.useQuery();
-`;
-    const baseOptions = {
-      entrypoints: [
-        {
-          kind: 'clientFactory' as const,
-          factory: {
-            exportName: 'createAPIClient',
-            moduleSpecifier: './api',
-          },
-          reactContext: {
-            exportName: 'APIClientContext',
-          },
-        },
-      ],
-    };
+`,
+      'unsupported-client-reference'
+    );
 
-    await expect(
-      transformQraftTreeShaking(code, sourceFile, baseOptions)
-    ).rejects.toMatchObject({
-      name: 'QraftTreeShakeError',
-      reason: expect.objectContaining({
-        code: 'unsupported-client-reference',
-      }),
-    });
+    expect(transformedCode).toMatchInlineSnapshot(`
+      "import { createAPIClient } from './api';
+      import { qraftReactAPIClient } from "@openapi-qraft/react";
+      import { useQuery } from "@openapi-qraft/react/callbacks/useQuery";
+      import { getPets } from "./api/services/PetsService";
+      import { APIClientContext } from "./api";
+      const api_pets_getPets = qraftReactAPIClient(getPets, {
+        useQuery
+      }, APIClientContext);
+      const api = createAPIClient();
 
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    try {
-      const warnedResult = await transformQraftTreeShaking(code, sourceFile, {
-        ...baseOptions,
-        diagnostics: 'warn',
-      });
-      expect(warnSpy).toHaveBeenCalledTimes(1);
-      expect(warnSpy.mock.calls[0]?.[0]).toContain(
-        'unsupported-client-reference'
-      );
-      expect(warnedResult?.code).toMatchInlineSnapshot(`
-        "import { createAPIClient } from './api';
-        import { qraftReactAPIClient } from "@openapi-qraft/react";
-        import { useQuery } from "@openapi-qraft/react/callbacks/useQuery";
-        import { getPets } from "./api/services/PetsService";
-        import { APIClientContext } from "./api";
-        const api_pets_getPets = qraftReactAPIClient(getPets, {
-          useQuery
-        }, APIClientContext);
-        const api = createAPIClient();
-
-        // Unsupported raw client reference keeps the original client binding alive.
-        console.log(api);
-        api_pets_getPets.useQuery();"
-      `);
-    } finally {
-      warnSpy.mockRestore();
-    }
-
-    const offWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    try {
-      const silentResult = await transformQraftTreeShaking(code, sourceFile, {
-        ...baseOptions,
-        diagnostics: 'off',
-      });
-
-      expect(offWarnSpy).not.toHaveBeenCalled();
-      expect(silentResult?.code).toContain('const api = createAPIClient();');
-      expect(silentResult?.code).toContain('console.log(api);');
-      expect(silentResult?.code).toContain('api_pets_getPets.useQuery();');
-    } finally {
-      offWarnSpy.mockRestore();
-    }
+      // Unsupported raw client reference keeps the original client binding alive.
+      console.log(api);
+      api_pets_getPets.useQuery();"
+    `);
+    expect(transformedCode).toContain('const api = createAPIClient();');
+    expect(transformedCode).toContain('console.log(api);');
+    expect(transformedCode).toContain('api_pets_getPets.useQuery();');
   });
 
   it('skips exported clients', async () => {
-    const fixture = await createFixture();
-    const sourceFile = path.join(fixture, 'src/App.tsx');
-
-    const result = await transformQraftTreeShaking(
-      `
+    await expectOrdinarySkip(`
 import { createAPIClient } from './api';
 
 export const api = createAPIClient();
 
 api.pets.getPets.useQuery();
-`,
-      sourceFile,
-      {
-        entrypoints: [
-          {
-            kind: 'clientFactory',
-            factory: {
-              exportName: 'createAPIClient',
-              moduleSpecifier: './api',
-            },
-            reactContext: {
-              exportName: 'APIClientContext',
-            },
-          },
-        ],
-      }
-    );
-
-    expect(result).toBeNull();
+`);
   });
 
   it('does not report unavailable generated source for exported clients', async () => {
-    const fixture = await createFixture();
-    const sourceFile = path.join(fixture, 'src/App.tsx');
-    const fixtureModuleAccess = createFixtureModuleAccess(fixture);
-
-    const result = await transformQraftTreeShaking(
+    await expectOrdinarySkip(
       `
 import { createAPIClient } from './api';
 
@@ -266,25 +227,14 @@ export const api = createAPIClient();
 
 api.pets.getPets.useQuery();
 `,
-      sourceFile,
       {
-        entrypoints: [
-          {
-            kind: 'clientFactory',
-            factory: {
-              exportName: 'createAPIClient',
-              moduleSpecifier: './api',
-            },
-          },
-        ],
-        moduleAccess: {
-          resolve: fixtureModuleAccess.resolve,
+        omitReactContext: true,
+        createModuleAccess: (fixture) => ({
+          resolve: createFixtureModuleAccess(fixture).resolve,
           load: async () => null,
-        },
+        }),
       }
     );
-
-    expect(result).toBeNull();
   });
 
   it('reports and skips computed member access', async () => {
@@ -558,65 +508,16 @@ export function run() {
   ])(
     'routes zero-arg context client %s bailout through diagnostics without emitting broken qraftAPIClient(..., APIClientContext)',
     async (_label, code) => {
-      const fixture = await createFixture();
-      const sourceFile = path.join(fixture, 'src/App.tsx');
-      const baseOptions = {
-        entrypoints: [
-          {
-            kind: 'clientFactory' as const,
-            factory: {
-              exportName: 'createAPIClient',
-              moduleSpecifier: './api',
-            },
-            reactContext: {
-              exportName: 'APIClientContext',
-            },
-          },
-        ],
-      };
-
-      await expect(
-        transformQraftTreeShaking(code, sourceFile, baseOptions)
-      ).rejects.toMatchObject({
-        name: 'QraftTreeShakeError',
-        reason: expect.objectContaining({
-          code: 'context-client-unsupported-callback',
-        }),
-      });
-
-      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      try {
-        const warnResult = await transformQraftTreeShaking(code, sourceFile, {
-          ...baseOptions,
-          diagnostics: 'warn',
-        });
-        expect(warnResult).toBeNull();
-        expect(warnSpy).toHaveBeenCalledTimes(1);
-        expect(warnSpy.mock.calls[0]?.[0]).toContain(
-          'context-client-unsupported-callback'
-        );
-      } finally {
-        warnSpy.mockRestore();
-      }
-
-      const offSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      try {
-        const offResult = await transformQraftTreeShaking(code, sourceFile, {
-          ...baseOptions,
-          diagnostics: 'off',
-        });
-        expect(offResult).toBeNull();
-        expect(offSpy).not.toHaveBeenCalled();
-      } finally {
-        offSpy.mockRestore();
-      }
+      await expectBailoutWithDiagnostics(
+        code,
+        'context-client-unsupported-callback'
+      );
     }
   );
 
   it('rewrites valid hook callbacks while routing context-unsupported callbacks through diagnostics', async () => {
-    const fixture = await createFixture();
-    const sourceFile = path.join(fixture, 'src/App.tsx');
-    const code = `
+    const transformedCode = await expectPartialTransformWithBailout(
+      `
 import { createAPIClient } from './api';
 
 const api = createAPIClient();
@@ -625,75 +526,26 @@ export function App() {
   api.pets.getPets.useQuery();
   api.pets.getPets.invalidateQueries();
 }
-`;
-    const baseOptions = {
-      entrypoints: [
-        {
-          kind: 'clientFactory' as const,
-          factory: {
-            exportName: 'createAPIClient',
-            moduleSpecifier: './api',
-          },
-          reactContext: {
-            exportName: 'APIClientContext',
-          },
-        },
-      ],
-    };
+`,
+      'context-client-unsupported-callback'
+    );
 
-    await expect(
-      transformQraftTreeShaking(code, sourceFile, baseOptions)
-    ).rejects.toMatchObject({
-      name: 'QraftTreeShakeError',
-      reason: expect.objectContaining({
-        code: 'context-client-unsupported-callback',
-      }),
-    });
-
-    let warnedCode: string | undefined;
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    try {
-      const warnResult = await transformQraftTreeShaking(code, sourceFile, {
-        ...baseOptions,
-        diagnostics: 'warn',
-      });
-      expect(warnSpy).toHaveBeenCalledTimes(1);
-      expect(warnSpy.mock.calls[0]?.[0]).toContain(
-        'context-client-unsupported-callback'
-      );
-      warnedCode = warnResult?.code;
-    } finally {
-      warnSpy.mockRestore();
-    }
-
-    const offWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    try {
-      const result = await transformQraftTreeShaking(code, sourceFile, {
-        ...baseOptions,
-        diagnostics: 'off',
-      });
-
-      expect(offWarnSpy).not.toHaveBeenCalled();
-      expect(warnedCode).toBe(result?.code);
-      expect(result?.code).toMatchInlineSnapshot(`
-        "import { createAPIClient } from './api';
-        import { qraftReactAPIClient } from "@openapi-qraft/react";
-        import { useQuery } from "@openapi-qraft/react/callbacks/useQuery";
-        import { getPets } from "./api/services/PetsService";
-        import { APIClientContext } from "./api";
-        const api_pets_getPets = qraftReactAPIClient(getPets, {
-          useQuery
-        }, APIClientContext);
-        const api = createAPIClient();
-        export function App() {
-          api_pets_getPets.useQuery();
-          api.pets.getPets.invalidateQueries();
-        }"
-      `);
-      expect(result?.code).not.toContain('qraftAPIClient(');
-    } finally {
-      offWarnSpy.mockRestore();
-    }
+    expect(transformedCode).toMatchInlineSnapshot(`
+      "import { createAPIClient } from './api';
+      import { qraftReactAPIClient } from "@openapi-qraft/react";
+      import { useQuery } from "@openapi-qraft/react/callbacks/useQuery";
+      import { getPets } from "./api/services/PetsService";
+      import { APIClientContext } from "./api";
+      const api_pets_getPets = qraftReactAPIClient(getPets, {
+        useQuery
+      }, APIClientContext);
+      const api = createAPIClient();
+      export function App() {
+        api_pets_getPets.useQuery();
+        api.pets.getPets.invalidateQueries();
+      }"
+    `);
+    expect(transformedCode).not.toContain('qraftAPIClient(');
   });
 
   it.each([
@@ -872,55 +724,9 @@ export const schema = createAPIClient(createOptions()).pets.getPets.schema;
   ])(
     'reports and skips non-pure factory arguments on %s',
     async (_label, code) => {
-      const fixture = await createFixture();
-      const sourceFile = path.join(fixture, 'src/App.tsx');
-      const baseOptions = {
-        entrypoints: [
-          {
-            kind: 'clientFactory' as const,
-            factory: {
-              exportName: 'createAPIClient',
-              moduleSpecifier: './api',
-            },
-          },
-        ],
-      };
-
-      await expect(
-        transformQraftTreeShaking(code, sourceFile, baseOptions)
-      ).rejects.toMatchObject({
-        name: 'QraftTreeShakeError',
-        reason: expect.objectContaining({
-          code: 'non-pure-factory-argument',
-        }),
+      await expectBailoutWithDiagnostics(code, 'non-pure-factory-argument', {
+        omitReactContext: true,
       });
-
-      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      try {
-        const warned = await transformQraftTreeShaking(code, sourceFile, {
-          ...baseOptions,
-          diagnostics: 'warn',
-        });
-        expect(warned).toBeNull();
-        expect(warnSpy.mock.calls.length).toBeGreaterThanOrEqual(1);
-        expect(warnSpy.mock.calls[0]?.[0]).toContain(
-          'non-pure-factory-argument'
-        );
-      } finally {
-        warnSpy.mockRestore();
-      }
-
-      const offWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      try {
-        const suppressed = await transformQraftTreeShaking(code, sourceFile, {
-          ...baseOptions,
-          diagnostics: 'off',
-        });
-        expect(suppressed).toBeNull();
-        expect(offWarnSpy).not.toHaveBeenCalled();
-      } finally {
-        offWarnSpy.mockRestore();
-      }
     }
   );
 

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
+import { getModuleResolutionCandidates } from './fixtures.js';
 import { transformQraftTreeShaking } from './harness.js';
 
 const CURRENT_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -154,26 +155,60 @@ type AllCallbacks = typeof allCallbacks;
 type Services = typeof services;
 `;
 
-const TYPED_PARTIAL_API_INDEX_TS = `
+function buildTypedPartialApiIndex({
+  withContext,
+}: {
+  withContext: boolean;
+}): string {
+  const serviceTypes = withContext
+    ? [
+        'APIBasicClientMethodsServices',
+        'APIBasicQueryClientMethodsServices',
+        'APIQueryClientHooksServices',
+        'APIQueryClientMethodsServices',
+      ]
+    : [
+        'APIBasicClientServices',
+        'APIBasicQueryClientServices',
+        'APIQueryClientServices',
+        'APIUtilityClientServices',
+      ];
+  const runtimeFn = withContext ? 'qraftReactAPIClient' : 'qraftAPIClient';
+  const queryServices = withContext
+    ? 'APIQueryClientMethodsServices'
+    : 'APIQueryClientServices';
+  const basicQueryServices = withContext
+    ? 'APIBasicQueryClientMethodsServices'
+    : 'APIBasicQueryClientServices';
+  const basicServices = withContext
+    ? 'APIBasicClientMethodsServices'
+    : 'APIBasicClientServices';
+  const fallbackServices = withContext
+    ? 'APIQueryClientHooksServices'
+    : 'APIUtilityClientServices';
+  const contextImport = withContext
+    ? `import { APIClientContext } from './APIClientContext';\n`
+    : '';
+  const contextReexport = withContext ? `\nexport { APIClientContext };\n` : '';
+  const fallbackExtraArg = withContext ? `,\n    APIClientContext` : '';
+
+  return `
 import type {
-  APIBasicClientServices,
-  APIBasicQueryClientServices,
-  APIQueryClientServices,
-  APIUtilityClientServices,
+${serviceTypes.map((name) => `  ${name},`).join('\n')}
   CreateAPIBasicClientOptions,
   CreateAPIBasicQueryClientOptions,
   CreateAPIClientOptions,
   CreateAPIQueryClientOptions,
 } from '@openapi-qraft/react';
 import type * as allCallbacks from '@openapi-qraft/react/callbacks/index';
-import { qraftAPIClient } from '@openapi-qraft/react';
+import { ${runtimeFn} } from '@openapi-qraft/react';
 import {
   getQueryKey,
   invalidateQueries,
   useQuery,
 } from '@openapi-qraft/react/callbacks/index';
-import { services } from './services/index';
-
+${contextImport}import { services } from './services/index';
+${contextReexport}
 const defaultCallbacks = {
   useQuery,
   getQueryKey,
@@ -185,46 +220,46 @@ export function createAPIClient<
 >(
   options: CreateAPIQueryClientOptions,
   callbacks?: Callbacks
-): APIQueryClientServices<Services, Callbacks>;
+): ${queryServices}<Services, Callbacks>;
 export function createAPIClient<
   Callbacks extends Partial<AllCallbacks> = DefaultCallbacks,
 >(
   options: CreateAPIBasicQueryClientOptions,
   callbacks?: Callbacks
-): APIBasicQueryClientServices<Services, Callbacks>;
+): ${basicQueryServices}<Services, Callbacks>;
 export function createAPIClient<
   Callbacks extends Partial<AllCallbacks> = DefaultCallbacks,
 >(
   options: CreateAPIBasicClientOptions,
   callbacks?: Callbacks
-): APIBasicClientServices<Services, Callbacks>;
+): ${basicServices}<Services, Callbacks>;
 export function createAPIClient<
   Callbacks extends Partial<AllCallbacks> = DefaultCallbacks,
->(callbacks?: Callbacks): APIUtilityClientServices<Services, Callbacks>;
+>(callbacks?: Callbacks): ${fallbackServices}<Services, Callbacks>;
 export function createAPIClient<
   Callbacks extends Partial<AllCallbacks> = DefaultCallbacks,
 >(
   callbacksOrOptions?: CreateAPIClientOptions | Callbacks,
   callbacks: Callbacks = defaultCallbacks as Callbacks
 ):
-  | APIQueryClientServices<Services, Callbacks>
-  | APIBasicQueryClientServices<Services, Callbacks>
-  | APIBasicClientServices<Services, Callbacks>
-  | APIUtilityClientServices<Services, Callbacks> {
+  | ${queryServices}<Services, Callbacks>
+  | ${fallbackServices}<Services, Callbacks>
+  | ${basicQueryServices}<Services, Callbacks>
+  | ${basicServices}<Services, Callbacks> {
   if (
     typeof callbacksOrOptions === 'object' &&
     callbacksOrOptions !== null &&
     ('requestFn' in callbacksOrOptions || 'queryClient' in callbacksOrOptions)
   ) {
-    return qraftAPIClient(
+    return ${runtimeFn}(
       services,
       callbacks,
       callbacksOrOptions as never
     ) as never;
   }
-  return qraftAPIClient(
+  return ${runtimeFn}(
     services,
-    (callbacksOrOptions ?? callbacks) as never
+    (callbacksOrOptions ?? callbacks) as never${fallbackExtraArg}
   ) as never;
 }
 
@@ -232,89 +267,7 @@ type DefaultCallbacks = typeof defaultCallbacks;
 type AllCallbacks = typeof allCallbacks;
 type Services = typeof services;
 `;
-
-const TYPED_PARTIAL_CONTEXT_API_INDEX_TS = `
-import type {
-  APIBasicClientMethodsServices,
-  APIBasicQueryClientMethodsServices,
-  APIQueryClientHooksServices,
-  APIQueryClientMethodsServices,
-  CreateAPIBasicClientOptions,
-  CreateAPIBasicQueryClientOptions,
-  CreateAPIClientOptions,
-  CreateAPIQueryClientOptions,
-} from '@openapi-qraft/react';
-import type * as allCallbacks from '@openapi-qraft/react/callbacks/index';
-import { qraftReactAPIClient } from '@openapi-qraft/react';
-import {
-  getQueryKey,
-  invalidateQueries,
-  useQuery,
-} from '@openapi-qraft/react/callbacks/index';
-import { APIClientContext } from './APIClientContext';
-import { services } from './services/index';
-
-export { APIClientContext };
-
-const defaultCallbacks = {
-  useQuery,
-  getQueryKey,
-  invalidateQueries,
-} as const;
-
-export function createAPIClient<
-  Callbacks extends Partial<AllCallbacks> = DefaultCallbacks,
->(
-  options: CreateAPIQueryClientOptions,
-  callbacks?: Callbacks
-): APIQueryClientMethodsServices<Services, Callbacks>;
-export function createAPIClient<
-  Callbacks extends Partial<AllCallbacks> = DefaultCallbacks,
->(
-  options: CreateAPIBasicQueryClientOptions,
-  callbacks?: Callbacks
-): APIBasicQueryClientMethodsServices<Services, Callbacks>;
-export function createAPIClient<
-  Callbacks extends Partial<AllCallbacks> = DefaultCallbacks,
->(
-  options: CreateAPIBasicClientOptions,
-  callbacks?: Callbacks
-): APIBasicClientMethodsServices<Services, Callbacks>;
-export function createAPIClient<
-  Callbacks extends Partial<AllCallbacks> = DefaultCallbacks,
->(callbacks?: Callbacks): APIQueryClientHooksServices<Services, Callbacks>;
-export function createAPIClient<
-  Callbacks extends Partial<AllCallbacks> = DefaultCallbacks,
->(
-  callbacksOrOptions?: CreateAPIClientOptions | Callbacks,
-  callbacks: Callbacks = defaultCallbacks as Callbacks
-):
-  | APIQueryClientMethodsServices<Services, Callbacks>
-  | APIQueryClientHooksServices<Services, Callbacks>
-  | APIBasicQueryClientMethodsServices<Services, Callbacks>
-  | APIBasicClientMethodsServices<Services, Callbacks> {
-  if (
-    typeof callbacksOrOptions === 'object' &&
-    callbacksOrOptions !== null &&
-    ('requestFn' in callbacksOrOptions || 'queryClient' in callbacksOrOptions)
-  ) {
-    return qraftReactAPIClient(
-      services,
-      callbacks,
-      callbacksOrOptions as never
-    ) as never;
-  }
-  return qraftReactAPIClient(
-    services,
-    (callbacksOrOptions ?? callbacks) as never,
-    APIClientContext
-  ) as never;
 }
-
-type DefaultCallbacks = typeof defaultCallbacks;
-type AllCallbacks = typeof allCallbacks;
-type Services = typeof services;
-`;
 
 const TYPED_PRECREATED_OPTIONS_TS = `
 import type { CreateAPIQueryClientOptions } from '@openapi-qraft/react';
@@ -516,29 +469,12 @@ function createVirtualModuleAccess(files: Map<string, string>) {
         return null;
       }
 
-      const base = path.resolve(path.dirname(importer), specifier);
-      const candidateBases = new Set([base]);
-      const extension = path.extname(specifier);
-      if (
-        extension === '.js' ||
-        extension === '.jsx' ||
-        extension === '.mjs' ||
-        extension === '.cjs'
-      ) {
-        candidateBases.add(base.slice(0, -extension.length));
-      }
-
-      for (const candidateBase of candidateBases) {
-        const candidates = [
-          candidateBase,
-          `${candidateBase}.ts`,
-          `${candidateBase}.tsx`,
-          path.join(candidateBase, 'index.ts'),
-          path.join(candidateBase, 'index.tsx'),
-        ];
-        for (const candidate of candidates) {
-          if (files.has(candidate)) return candidate;
-        }
+      const candidates = getModuleResolutionCandidates(
+        path.dirname(importer),
+        specifier
+      );
+      for (const candidate of candidates) {
+        if (files.has(candidate)) return candidate;
       }
 
       return null;
@@ -738,7 +674,7 @@ export function invalidatePets() {
     const code = await transformAndTypecheck({
       caseName: 'partial-no-context',
       files: {
-        'src/api/index.ts': TYPED_PARTIAL_API_INDEX_TS,
+        'src/api/index.ts': buildTypedPartialApiIndex({ withContext: false }),
         'src/api/services/index.ts': TYPED_SERVICES_INDEX_TS,
         'src/api/services/PetsService.ts': TYPED_PETS_SERVICE_TS,
       },
@@ -798,7 +734,7 @@ export function invalidateWithQueryClient(
       caseName: 'partial-with-context',
       files: {
         'src/api/APIClientContext.ts': TYPED_CONTEXT_TS,
-        'src/api/index.ts': TYPED_PARTIAL_CONTEXT_API_INDEX_TS,
+        'src/api/index.ts': buildTypedPartialApiIndex({ withContext: true }),
         'src/api/services/index.ts': TYPED_SERVICES_INDEX_TS,
         'src/api/services/PetsService.ts': TYPED_PETS_SERVICE_TS,
       },
