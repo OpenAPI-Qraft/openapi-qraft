@@ -131,56 +131,50 @@ export function unwrapTransparentExpression(
 export function isPureArgumentExpression(
   node: t.Node | null | undefined
 ): boolean {
-  if (!node) return false;
+  const unwrapped = unwrapTransparentExpression(node);
+  if (!unwrapped) return false;
 
   if (
-    t.isIdentifier(node) ||
-    t.isThisExpression(node) ||
-    t.isStringLiteral(node) ||
-    t.isNumericLiteral(node) ||
-    t.isBooleanLiteral(node) ||
-    t.isNullLiteral(node) ||
-    t.isBigIntLiteral(node) ||
-    t.isArrowFunctionExpression(node) ||
-    t.isFunctionExpression(node)
+    t.isIdentifier(unwrapped) ||
+    t.isThisExpression(unwrapped) ||
+    t.isStringLiteral(unwrapped) ||
+    t.isNumericLiteral(unwrapped) ||
+    t.isBooleanLiteral(unwrapped) ||
+    t.isNullLiteral(unwrapped) ||
+    t.isBigIntLiteral(unwrapped) ||
+    t.isArrowFunctionExpression(unwrapped) ||
+    t.isFunctionExpression(unwrapped)
   ) {
     return true;
   }
 
-  if (t.isUnaryExpression(node)) {
+  if (t.isUnaryExpression(unwrapped)) {
     return (
-      PURE_UNARY_OPERATORS.has(node.operator) &&
-      isPureArgumentExpression(node.argument)
+      PURE_UNARY_OPERATORS.has(unwrapped.operator) &&
+      isPureArgumentExpression(unwrapped.argument)
     );
   }
 
-  if (t.isTemplateLiteral(node)) {
-    return node.expressions.every((expression) =>
+  if (t.isTemplateLiteral(unwrapped)) {
+    return unwrapped.expressions.every((expression) =>
       isPureArgumentExpression(expression)
     );
   }
 
+  if (t.isSpreadElement(unwrapped)) {
+    return isPureArgumentExpression(unwrapped.argument);
+  }
+
   if (
-    t.isTSNonNullExpression(node) ||
-    t.isTSAsExpression(node) ||
-    t.isTSSatisfiesExpression(node) ||
-    t.isTSTypeAssertion(node) ||
-    t.isParenthesizedExpression(node)
+    t.isMemberExpression(unwrapped) ||
+    t.isOptionalMemberExpression(unwrapped)
   ) {
-    return isPureArgumentExpression(node.expression);
+    if (!isPureArgumentExpression(unwrapped.object)) return false;
+    return !unwrapped.computed || isPureArgumentExpression(unwrapped.property);
   }
 
-  if (t.isSpreadElement(node)) {
-    return isPureArgumentExpression(node.argument);
-  }
-
-  if (t.isMemberExpression(node) || t.isOptionalMemberExpression(node)) {
-    if (!isPureArgumentExpression(node.object)) return false;
-    return !node.computed || isPureArgumentExpression(node.property);
-  }
-
-  if (t.isObjectExpression(node)) {
-    return node.properties.every((property) => {
+  if (t.isObjectExpression(unwrapped)) {
+    return unwrapped.properties.every((property) => {
       if (t.isSpreadElement(property)) {
         return isPureArgumentExpression(property.argument);
       }
@@ -194,8 +188,8 @@ export function isPureArgumentExpression(
     });
   }
 
-  if (t.isArrayExpression(node)) {
-    return node.elements.every(
+  if (t.isArrayExpression(unwrapped)) {
+    return unwrapped.elements.every(
       (element) => element === null || isPureArgumentExpression(element)
     );
   }

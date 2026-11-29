@@ -1,12 +1,9 @@
 import type { GeneratorOptions as BabelGeneratorOptions } from '@babel/generator';
 // eslint-disable-next-line import-x/no-extraneous-dependencies
 import type { SourceMapInput } from '@jridgewell/trace-mapping';
-import type {
-  QraftModuleAccess,
-  QraftModuleAccessOptions,
-  QraftResolver,
-} from './lib/resolvers/common.js';
+import type { QraftModuleAccess } from './lib/resolvers/common.js';
 import type { SourceFilterOptions } from './lib/transform/source-gate.js';
+import type { QraftTreeShakeOptions } from './lib/transform/types.js';
 import * as generateModule from '@babel/generator';
 import { resolveDefaultExport } from './lib/interop/resolve-default-export.js';
 import { normalizeEntrypoints } from './lib/transform/entrypoints.js';
@@ -15,75 +12,24 @@ import { applyTransformMutations } from './lib/transform/mutate.js';
 import { shouldInspectSource } from './lib/transform/source-gate.js';
 import { createTransformState } from './lib/transform/state.js';
 
-export type FilterPattern = string | RegExp | Array<string | RegExp>;
-
-export type FactoryCallbacksShape = 'all' | 'partial' | 'none';
-
-export type ModuleExportTarget = {
-  exportName: string;
-  moduleSpecifier: string;
-  callbacks?: FactoryCallbacksShape;
-};
-
-export type ReactContextTarget = {
-  exportName: string;
-  moduleSpecifier?: string;
-  importExtension?: string;
-};
-
-export type ServicesTarget = {
-  moduleSpecifierBase?: string;
-  directory?: string;
-  fileNamePostfix?: string;
-  importExtension?: string;
-};
-
-export type OptionsFactoryTarget = {
-  exportName: string;
-  moduleSpecifier: string;
-  importExtension?: string;
-};
-
-export type QraftClientFactoryEntrypointConfig = {
-  kind: 'clientFactory';
-  factory: ModuleExportTarget;
-  services?: ServicesTarget;
-  reactContext?: ReactContextTarget;
-};
-
-export type QraftPrecreatedClientEntrypointConfig = {
-  kind: 'precreatedClient';
-  client: ModuleExportTarget;
-  factory: ModuleExportTarget;
-  optionsFactory: OptionsFactoryTarget;
-  services?: ServicesTarget;
-};
-
-export type QraftEntrypointConfig =
-  | QraftClientFactoryEntrypointConfig
-  | QraftPrecreatedClientEntrypointConfig;
-
-export type DiagnosticsLevel = 'error' | 'warn' | 'off';
-
 export type {
   QraftModuleAccess,
   QraftModuleAccessOptions,
   QraftResolver,
 } from './lib/resolvers/common.js';
-
-export type QraftTreeShakeOptions = {
-  entrypoints?: QraftEntrypointConfig[];
-  resolve?: QraftResolver;
-  /**
-   * Advanced source-provider override. Normal bundler integrations provide
-   * this automatically; use it only for virtual modules or custom
-   * filesystems/source providers.
-   */
-  moduleAccess?: QraftModuleAccessOptions;
-  include?: FilterPattern;
-  exclude?: FilterPattern;
-  diagnostics?: DiagnosticsLevel;
-};
+export type {
+  DiagnosticsLevel,
+  FactoryCallbacksShape,
+  FilterPattern,
+  ModuleExportTarget,
+  OptionsFactoryTarget,
+  QraftClientFactoryEntrypointConfig,
+  QraftEntrypointConfig,
+  QraftPrecreatedClientEntrypointConfig,
+  QraftTreeShakeOptions,
+  ReactContextTarget,
+  ServicesTarget,
+} from './lib/transform/types.js';
 
 type GenerateFn = (typeof import('@babel/generator'))['default'];
 type GeneratorOptions = Omit<BabelGeneratorOptions, 'inputSourceMap'> & {

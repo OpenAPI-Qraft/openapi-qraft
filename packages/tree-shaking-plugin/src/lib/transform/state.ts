@@ -10,7 +10,6 @@ import type {
   GeneratedClientInfo,
   GeneratedClientMetadata,
   GeneratedFactoryEntrypoint,
-  GeneratedInfoRequest,
   InlineCallbackImportRequest,
   InlineImportRequest,
   OperationImportInfo,
@@ -21,6 +20,7 @@ import type {
   RuntimeLocalNames,
   SchemaUsage,
   TransformState,
+  WrapperHelperNames,
 } from './types.js';
 import { parse } from '@babel/parser';
 import * as traverseModule from '@babel/traverse';
@@ -42,7 +42,6 @@ import {
 import {
   callbackNeedsOptions,
   callbackNeedsReactRuntime,
-  callbackNeedsRuntimeContext,
   isSupportedCallbackName,
 } from './callbacks.js';
 import { createDiagnosticReporter } from './diagnostics.js';
@@ -168,11 +167,6 @@ export async function createTransformState(
     moduleAccess: traceableModuleAccess,
     cache: generatedMetadataCache,
   });
-  const configuredFactoryNames = new Set(
-    generatedFactoryEntrypoints.map(
-      (entrypoint) => entrypoint.factory.exportName
-    )
-  );
 
   const ast = parse(code, {
     sourceType: 'module',
@@ -711,51 +705,15 @@ export async function createTransformState(
   const inlineImports: InlineImportRequest[] = [];
   const inlineWrapperHelperNamesByOperation = new Map<
     string,
-    {
-      callbacksFunctionName: string;
-      clientFunctionName: string;
-    }
+    WrapperHelperNames
   >();
   const schemaUsageMap = new Map<string, SchemaUsage>();
-  const generatedInfoRequests = new Map<string, GeneratedInfoRequest>();
   const localClientNamesByOperation = new Map<string, string>();
   const usageScopesByOperationKey = new Map<string, Scope[]>();
   const reservedScopedNamesByDeclarationScope = new Map<Scope, Set<string>>();
 
-  for (const client of clients) {
-    const key = getGeneratedInfoKey(
-      client.createImportPath,
-      client.entrypoint.key
-    );
-    if (!generatedInfoRequests.has(key)) {
-      generatedInfoRequests.set(key, {
-        createImportPath: client.createImportPath,
-        createImportLoadId: client.createImportLoadId,
-        entrypoint: client.entrypoint,
-      });
-    }
-  }
-
   traverse(ast, {
     CallExpression(callPath) {
-      const inlineMatch = matchInlineClientCall(callPath, createImports);
-      if (inlineMatch) {
-        const key = getGeneratedInfoKey(
-          inlineMatch.createImportPath,
-          inlineMatch.entrypoint.key
-        );
-        if (!generatedInfoRequests.has(key)) {
-          generatedInfoRequests.set(key, {
-            createImportPath: inlineMatch.createImportPath,
-            createImportLoadId: inlineMatch.createImportLoadId,
-            entrypoint: inlineMatch.entrypoint,
-          });
-        }
-        if (!generatedInfoByImport.has(key)) {
-          generatedInfoByImport.set(key, null);
-        }
-      }
-
       if (!validNamedCallNodes.has(callPath.node)) return;
       const match = matchClientCall(callPath, clients);
       if (!match) return;
@@ -775,7 +733,7 @@ export async function createTransformState(
       if (
         match.client.mode.type === 'context' &&
         match.client.runtimeInput.kind !== 'context' &&
-        callbackNeedsRuntimeContext(match.callbackName)
+        callbackNeedsOptions(match.callbackName)
       ) {
         return skipUnresolvedTransformCandidate(
           diagnostics,
@@ -843,12 +801,7 @@ export async function createTransformState(
       const existingLocalClientName =
         localClientNamesByOperation.get(operationKey);
       let localClientName = existingLocalClientName;
-      let existingWrapperHelperNames:
-        | {
-            callbacksFunctionName?: string;
-            clientFunctionName?: string;
-          }
-        | undefined;
+      let existingWrapperHelperNames: WrapperHelperNames | undefined;
 
       if (localClientName) {
         for (const existingUsage of usageMap.values()) {
@@ -858,10 +811,7 @@ export async function createTransformState(
             existingUsage.operationName === match.operationName &&
             existingUsage.scopeKey === scopeKey
           ) {
-            existingWrapperHelperNames = {
-              callbacksFunctionName: existingUsage.wrapperCallbacksFunctionName,
-              clientFunctionName: existingUsage.wrapperClientFunctionName,
-            };
+            existingWrapperHelperNames = existingUsage.wrapperHelperNames;
             break;
           }
         }
@@ -898,12 +848,10 @@ export async function createTransformState(
       ) {
         if (reservedScopedNames) {
           reservedScopedNames.delete(localClientName);
-          if (existingWrapperHelperNames?.callbacksFunctionName) {
+          if (existingWrapperHelperNames) {
             reservedScopedNames.delete(
               existingWrapperHelperNames.callbacksFunctionName
             );
-          }
-          if (existingWrapperHelperNames?.clientFunctionName) {
             reservedScopedNames.delete(
               existingWrapperHelperNames.clientFunctionName
             );
@@ -924,30 +872,30 @@ export async function createTransformState(
           match.client.runtimeInput.kind === 'callbacksOrOptionsExpression'
             ? toPascalCase(localClientName)
             : null;
-        const reallocatedWrapperCallbacksName = reallocatedWrapperStem
-          ? createScopedUniqueName(
-              match.client.declarationScope,
-              `create${reallocatedWrapperStem}Callbacks`,
-              reservedScopedNames
-            )
-          : undefined;
-        if (reservedScopedNames && reallocatedWrapperCallbacksName) {
-          reservedScopedNames.add(reallocatedWrapperCallbacksName);
+        if (reallocatedWrapperStem) {
+          const reallocatedWrapperCallbacksName = createScopedUniqueName(
+            match.client.declarationScope,
+            `create${reallocatedWrapperStem}Callbacks`,
+            reservedScopedNames
+          );
+          if (reservedScopedNames) {
+            reservedScopedNames.add(reallocatedWrapperCallbacksName);
+          }
+          const reallocatedWrapperClientName = createScopedUniqueName(
+            match.client.declarationScope,
+            `create${reallocatedWrapperStem}Client`,
+            reservedScopedNames
+          );
+          if (reservedScopedNames) {
+            reservedScopedNames.add(reallocatedWrapperClientName);
+          }
+          existingWrapperHelperNames = {
+            callbacksFunctionName: reallocatedWrapperCallbacksName,
+            clientFunctionName: reallocatedWrapperClientName,
+          };
+        } else {
+          existingWrapperHelperNames = undefined;
         }
-        const reallocatedWrapperClientName = reallocatedWrapperStem
-          ? createScopedUniqueName(
-              match.client.declarationScope,
-              `create${reallocatedWrapperStem}Client`,
-              reservedScopedNames
-            )
-          : undefined;
-        if (reservedScopedNames && reallocatedWrapperClientName) {
-          reservedScopedNames.add(reallocatedWrapperClientName);
-        }
-        existingWrapperHelperNames = {
-          callbacksFunctionName: reallocatedWrapperCallbacksName,
-          clientFunctionName: reallocatedWrapperClientName,
-        };
 
         for (const existingUsage of usageMap.values()) {
           if (
@@ -957,49 +905,37 @@ export async function createTransformState(
             existingUsage.scopeKey === scopeKey
           ) {
             existingUsage.localClientName = localClientName;
-            existingUsage.wrapperCallbacksFunctionName =
-              reallocatedWrapperCallbacksName;
-            existingUsage.wrapperClientFunctionName =
-              reallocatedWrapperClientName;
+            existingUsage.wrapperHelperNames = existingWrapperHelperNames;
           }
         }
       }
 
-      const wrapperHelperStem =
+      let wrapperHelperNames = existingWrapperHelperNames;
+      if (
+        !wrapperHelperNames &&
         match.client.runtimeInput.kind === 'callbacksOrOptionsExpression'
-          ? toPascalCase(localClientName)
-          : null;
-      const wrapperCallbacksFunctionName =
-        existingWrapperHelperNames?.callbacksFunctionName ??
-        (wrapperHelperStem
-          ? createScopedUniqueName(
-              match.client.declarationScope,
-              `create${wrapperHelperStem}Callbacks`,
-              reservedScopedNames
-            )
-          : undefined);
-      if (
-        !existingWrapperHelperNames?.callbacksFunctionName &&
-        reservedScopedNames &&
-        wrapperCallbacksFunctionName
       ) {
-        reservedScopedNames.add(wrapperCallbacksFunctionName);
-      }
-      const wrapperClientFunctionName =
-        existingWrapperHelperNames?.clientFunctionName ??
-        (wrapperHelperStem
-          ? createScopedUniqueName(
-              match.client.declarationScope,
-              `create${wrapperHelperStem}Client`,
-              reservedScopedNames
-            )
-          : undefined);
-      if (
-        !existingWrapperHelperNames?.clientFunctionName &&
-        reservedScopedNames &&
-        wrapperClientFunctionName
-      ) {
-        reservedScopedNames.add(wrapperClientFunctionName);
+        const wrapperHelperStem = toPascalCase(localClientName);
+        const callbacksFunctionName = createScopedUniqueName(
+          match.client.declarationScope,
+          `create${wrapperHelperStem}Callbacks`,
+          reservedScopedNames
+        );
+        if (reservedScopedNames) {
+          reservedScopedNames.add(callbacksFunctionName);
+        }
+        const clientFunctionName = createScopedUniqueName(
+          match.client.declarationScope,
+          `create${wrapperHelperStem}Client`,
+          reservedScopedNames
+        );
+        if (reservedScopedNames) {
+          reservedScopedNames.add(clientFunctionName);
+        }
+        wrapperHelperNames = {
+          callbacksFunctionName,
+          clientFunctionName,
+        };
       }
 
       const key = [
@@ -1018,15 +954,11 @@ export async function createTransformState(
         callbackName: match.callbackName,
         callbackLocalName,
         localClientName,
-        wrapperCallbacksFunctionName,
-        wrapperClientFunctionName,
+        wrapperHelperNames,
         operationImport,
         scopeKey,
       };
       usageMap.set(key, usage);
-    },
-    MemberExpression(memberPath) {
-      registerInlineSchemaRequest(memberPath);
     },
   });
 
@@ -1116,37 +1048,14 @@ export async function createTransformState(
         callbackName: match.callbackName,
         callbackLocalName,
         operationImport,
-        wrapperCallbacksFunctionName: wrapperHelperNames?.callbacksFunctionName,
-        wrapperClientFunctionName: wrapperHelperNames?.clientFunctionName,
+        ...(wrapperHelperNames ? { wrapperHelperNames } : {}),
+        kind: 'callback',
       });
     },
     MemberExpression(memberPath) {
       collectSchemaUsage(memberPath);
     },
   });
-
-  function registerInlineSchemaRequest(
-    memberPath: NodePath<t.MemberExpression>
-  ) {
-    if (!validInlineSchemaNodes.has(memberPath.node)) return;
-    const match = matchSchemaAccess(memberPath, createImports, clients);
-    if (!match || match.kind !== 'inline') return;
-
-    const key = getGeneratedInfoKey(
-      match.createImportPath,
-      match.entrypoint.key
-    );
-    if (!generatedInfoRequests.has(key)) {
-      generatedInfoRequests.set(key, {
-        createImportPath: match.createImportPath,
-        createImportLoadId: match.createImportLoadId,
-        entrypoint: match.entrypoint,
-      });
-    }
-    if (!generatedInfoByImport.has(key)) {
-      generatedInfoByImport.set(key, null);
-    }
-  }
 
   function collectSchemaUsage(memberPath: NodePath<t.MemberExpression>) {
     if (
@@ -1315,10 +1224,8 @@ export async function createTransformState(
     inlineUsages: inlineImports,
     schemaUsages: [...schemaUsageMap.values()],
     generatedInfoByImport,
-    generatedInfoRequests,
     runtimeLocalNames,
     createImports,
-    configuredFactoryNames,
   };
 }
 
@@ -2175,7 +2082,7 @@ async function findPrecreatedClients(
         factoryResolvedId: factoryFile
           ? normalizeResolvedId(factoryFile)
           : null,
-        metadata: findPrecreatedMetadata(config, metadataByEntrypointKey),
+        metadata: metadataByEntrypointKey.get(config.key) ?? null,
         optionsImportPath,
       };
     })
@@ -2297,13 +2204,6 @@ async function findPrecreatedClients(
   }
 
   return clients;
-}
-
-function findPrecreatedMetadata(
-  config: PrecreatedClientEntrypoint,
-  metadataByEntrypointKey: Map<string, GeneratedClientMetadata | null>
-) {
-  return metadataByEntrypointKey.get(config.key) ?? null;
 }
 
 async function validatePrecreatedClientConfig(
@@ -2688,13 +2588,7 @@ function getOrCreateInlineWrapperHelperNames({
   fileBindingNames,
   reservedImportLocalNames,
 }: {
-  wrapperHelperNamesByOperation: Map<
-    string,
-    {
-      callbacksFunctionName: string;
-      clientFunctionName: string;
-    }
-  >;
+  wrapperHelperNamesByOperation: Map<string, WrapperHelperNames>;
   createImportPath: string;
   entrypointKey: string;
   serviceName: string;
@@ -2908,13 +2802,11 @@ function emptyTransformState(ast: t.File): TransformState {
     inlineUsages: [],
     schemaUsages: [],
     generatedInfoByImport: new Map(),
-    generatedInfoRequests: new Map(),
     runtimeLocalNames: {
       api: 'qraftAPIClient',
       react: 'qraftReactAPIClient',
     },
     createImports: new Map(),
-    configuredFactoryNames: new Set(),
   };
 }
 

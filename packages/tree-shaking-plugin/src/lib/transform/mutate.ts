@@ -259,10 +259,7 @@ function rewriteInlineClientCalls(
 
     inlineUsagesByMatchKey.set(
       key,
-      existing.wrapperCallbacksFunctionName ||
-        existing.wrapperClientFunctionName
-        ? existing
-        : usage
+      existing.wrapperHelperNames ? existing : usage
     );
   }
 
@@ -339,8 +336,8 @@ function createInlineWrappedClientCall(
   wrapperHelpers: WrapperHelperDeclaration[],
   runtimeLocalName: string
 ) {
-  const callbacksFunctionName = usage.wrapperCallbacksFunctionName;
-  const clientFunctionName = usage.wrapperClientFunctionName;
+  const { callbacksFunctionName, clientFunctionName } =
+    usage.wrapperHelperNames ?? {};
   if (currentRuntimeInput.kind !== 'callbacksOrOptionsExpression') {
     return createInlineDirectClientCall(
       usage,
@@ -379,9 +376,14 @@ function createInlineWrappedClientCall(
         callbackLocalName: usage.callbackLocalName,
       },
     ],
-    contextImportPath: generatedInfo?.contextImportPath ?? null,
-    contextImportName: generatedInfo?.contextName ?? null,
-    contextLocalName: null,
+    context:
+      generatedInfo?.contextImportPath && generatedInfo.contextName
+        ? {
+            importPath: generatedInfo.contextImportPath,
+            importName: generatedInfo.contextName,
+            localName: null,
+          }
+        : null,
   });
 
   return t.callExpression(t.identifier(clientFunctionName), [
@@ -527,13 +529,7 @@ function insertImports(
       needsReactRuntimeImport = true;
     }
   }
-  if (
-    callbackInlineImports.some(
-      (inline) =>
-        !inline.wrapperCallbacksFunctionName ||
-        !inline.wrapperClientFunctionName
-    )
-  ) {
+  if (callbackInlineImports.some((inline) => !inline.wrapperHelperNames)) {
     needsApiRuntimeImport = true;
   }
   for (const wrapperHelper of wrapperHelpers) {
@@ -678,31 +674,19 @@ function insertImports(
   }
 
   for (const wrapperHelper of wrapperHelpers) {
-    const shouldImportContext =
-      wrapperHelper.runtimeKind === 'react' &&
-      wrapperHelper.contextImportPath !== null &&
-      wrapperHelper.contextImportName !== null &&
-      wrapperHelper.contextLocalName !== null;
-
-    if (!shouldImportContext) continue;
     if (
-      wrapperHelper.contextImportPath === null ||
-      wrapperHelper.contextImportName === null ||
-      wrapperHelper.contextLocalName === null
+      wrapperHelper.runtimeKind !== 'react' ||
+      !wrapperHelper.context?.localName
     ) {
       continue;
     }
 
-    const contextImportPath = wrapperHelper.contextImportPath;
-    const contextImportName = wrapperHelper.contextImportName;
-    const contextLocalName = wrapperHelper.contextLocalName;
-
     addNamedImportDeclaration(
       declarations,
       imported,
-      contextImportPath,
-      contextImportName,
-      contextLocalName
+      wrapperHelper.context.importPath,
+      wrapperHelper.context.importName,
+      wrapperHelper.context.localName
     );
   }
 
@@ -1029,16 +1013,16 @@ function resolveWrapperContextLocalNames(
 ) {
   const reactContextWrappers = wrapperHelpers.filter(
     (wrapperHelper) =>
-      wrapperHelper.runtimeKind === 'react' &&
-      wrapperHelper.contextImportPath !== null &&
-      wrapperHelper.contextImportName !== null
+      wrapperHelper.runtimeKind === 'react' && wrapperHelper.context !== null
   );
   if (reactContextWrappers.length === 0) return;
 
   const programScope = getProgramScope(ast);
   if (!programScope) {
     for (const wrapperHelper of reactContextWrappers) {
-      wrapperHelper.contextLocalName = wrapperHelper.contextImportName;
+      if (wrapperHelper.context) {
+        wrapperHelper.context.localName = wrapperHelper.context.importName;
+      }
     }
     return;
   }
@@ -1048,19 +1032,18 @@ function resolveWrapperContextLocalNames(
   const importLocalNames = new Map<string, string>();
 
   for (const wrapperHelper of reactContextWrappers) {
-    const contextImportPath = wrapperHelper.contextImportPath;
-    const contextImportName = wrapperHelper.contextImportName;
-    if (!contextImportPath || !contextImportName) continue;
+    const context = wrapperHelper.context;
+    if (!context) continue;
 
-    wrapperHelper.contextLocalName = getOrCreateImportLocalName({
+    context.localName = getOrCreateImportLocalName({
       ast,
       importLocalNames,
       reservedImportLocalNames,
       fileBindingNames,
       programScope,
-      source: contextImportPath,
-      importedName: contextImportName,
-      preferredLocalName: contextImportName,
+      source: context.importPath,
+      importedName: context.importName,
+      preferredLocalName: context.importName,
       importKind: 'value',
     });
   }
@@ -1243,7 +1226,7 @@ function insertOptimizedClients(
 
   const topLevelImplicitRuntimeDeclarations: t.VariableDeclaration[] = [];
   for (const [client, clientUsages] of implicitRuntimeUsagesByClient) {
-    const scopeBuckets = groupContextUsagesByScope(clientUsages);
+    const scopeBuckets = groupUsagesByScope(clientUsages);
     const declarations = scopeBuckets.flatMap((bucket) =>
       createOptimizedClientDeclarations(
         bucket.usages,
@@ -1351,12 +1334,6 @@ function groupUsagesByScope(usages: OperationUsage[]): ScopeUsageBucket[] {
   }));
 }
 
-function groupContextUsagesByScope(
-  usages: OperationUsage[]
-): ScopeUsageBucket[] {
-  return groupUsagesByScope(usages);
-}
-
 function createOptimizedClientDeclarations(
   declarationsUsages: OperationUsage[],
   callbackUsages: OperationUsage[],
@@ -1402,8 +1379,8 @@ function createOptimizedClientDeclaration(
   runtimeLocalNames: RuntimeLocalNames
 ) {
   if (usage.client.runtimeInput.kind === 'callbacksOrOptionsExpression') {
-    const callbacksFunctionName = usage.wrapperCallbacksFunctionName;
-    const clientFunctionName = usage.wrapperClientFunctionName;
+    const { callbacksFunctionName, clientFunctionName } =
+      usage.wrapperHelperNames ?? {};
 
     if (!callbacksFunctionName || !clientFunctionName) {
       throw new Error(
@@ -1419,9 +1396,14 @@ function createOptimizedClientDeclaration(
       clientFunctionName,
       operationLocalName: usage.operationImport.localName,
       callbacks,
-      contextImportPath: generatedInfo?.contextImportPath ?? null,
-      contextImportName: generatedInfo?.contextName ?? null,
-      contextLocalName: null,
+      context:
+        generatedInfo?.contextImportPath && generatedInfo.contextName
+          ? {
+              importPath: generatedInfo.contextImportPath,
+              importName: generatedInfo.contextName,
+              localName: null,
+            }
+          : null,
     });
 
     return t.variableDeclaration('const', [
@@ -1513,16 +1495,14 @@ function registerWrapperHelperDeclaration(
     existing.runtimeKind = 'react';
   }
 
-  if (!existing.contextImportName && wrapperHelper.contextImportName) {
-    existing.contextImportName = wrapperHelper.contextImportName;
-  }
-
-  if (!existing.contextImportPath && wrapperHelper.contextImportPath) {
-    existing.contextImportPath = wrapperHelper.contextImportPath;
-  }
-
-  if (!existing.contextLocalName && wrapperHelper.contextLocalName) {
-    existing.contextLocalName = wrapperHelper.contextLocalName;
+  if (!existing.context && wrapperHelper.context) {
+    existing.context = { ...wrapperHelper.context };
+  } else if (
+    existing.context &&
+    !existing.context.localName &&
+    wrapperHelper.context?.localName
+  ) {
+    existing.context.localName = wrapperHelper.context.localName;
   }
 
   if (!existing.callbacksTypeName && wrapperHelper.callbacksTypeName) {
@@ -1694,10 +1674,13 @@ function createClientFunctionDeclarations(
   const fallbackArgs: t.Expression[] = [
     t.identifier(wrapperHelper.operationLocalName),
   ];
-  if (wrapperHelper.runtimeKind === 'react' && wrapperHelper.contextLocalName) {
+  if (
+    wrapperHelper.runtimeKind === 'react' &&
+    wrapperHelper.context?.localName
+  ) {
     fallbackArgs.push(
       t.callExpression(t.identifier(wrapperHelper.callbacksFunctionName), []),
-      t.identifier(wrapperHelper.contextLocalName)
+      t.identifier(wrapperHelper.context.localName)
     );
   } else {
     fallbackArgs.push(

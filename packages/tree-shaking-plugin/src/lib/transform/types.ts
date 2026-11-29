@@ -123,6 +123,11 @@ export type DiagnosticReason = {
 export type QraftTreeShakeOptions = {
   entrypoints?: QraftEntrypointConfig[];
   resolve?: QraftResolver;
+  /**
+   * Advanced source-provider override. Normal bundler integrations provide
+   * this automatically; use it only for virtual modules or custom
+   * filesystems/source providers.
+   */
   moduleAccess?: QraftModuleAccessOptions;
   include?: FilterPattern;
   exclude?: FilterPattern;
@@ -193,6 +198,11 @@ export type ClientBinding = EntrypointKeyCompatibility & {
       };
 };
 
+export type WrapperHelperNames = {
+  callbacksFunctionName: string;
+  clientFunctionName: string;
+};
+
 export type OperationUsage = {
   client: ClientBinding;
   serviceName: string;
@@ -200,8 +210,7 @@ export type OperationUsage = {
   callbackName: string;
   callbackLocalName: string;
   localClientName: string;
-  wrapperCallbacksFunctionName?: string;
-  wrapperClientFunctionName?: string;
+  wrapperHelperNames?: WrapperHelperNames;
   operationImport: OperationImportInfo;
   scopeKey: string;
 };
@@ -219,9 +228,8 @@ export type InlineCallbackImportRequest = {
   callbackName: string;
   callbackLocalName: string;
   operationImport: OperationImportInfo;
-  wrapperCallbacksFunctionName?: string;
-  wrapperClientFunctionName?: string;
-  kind?: 'callback';
+  wrapperHelperNames?: WrapperHelperNames;
+  kind: 'callback';
 };
 
 export type InlineSchemaImportRequest = {
@@ -247,12 +255,6 @@ export type SchemaUsage = {
   scopeKey: string;
 };
 
-export type GeneratedInfoRequest = {
-  createImportPath: string;
-  createImportLoadId: string;
-  entrypoint: ClientEntrypoint;
-};
-
 export type CreateImportEntry = GeneratedFactoryEntrypointKeyCompatibility & {
   sourceSpecifier: string;
   factoryFile: string;
@@ -276,9 +278,11 @@ export type WrapperHelperDeclaration = {
   clientFunctionName: string;
   operationLocalName: string;
   callbacks: Array<{ callbackName: string; callbackLocalName: string }>;
-  contextImportPath: string | null;
-  contextImportName: string | null;
-  contextLocalName: string | null;
+  context: {
+    importPath: string;
+    importName: string;
+    localName: string | null;
+  } | null;
 };
 
 export type TransformState = {
@@ -288,8 +292,6 @@ export type TransformState = {
   inlineUsages: InlineImportRequest[];
   schemaUsages: SchemaUsage[];
   generatedInfoByImport: Map<string, GeneratedClientInfo | null>;
-  generatedInfoRequests: Map<string, GeneratedInfoRequest>;
   runtimeLocalNames: RuntimeLocalNames;
   createImports: Map<string, CreateImportEntry>;
-  configuredFactoryNames: Set<string>;
 };
