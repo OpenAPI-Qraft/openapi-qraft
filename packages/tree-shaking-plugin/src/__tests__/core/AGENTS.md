@@ -36,6 +36,9 @@ This directory contains focused tests for `transformQraftTreeShaking`. Keep test
 - `source-maps.test.ts`
   - Use for source-map composition (non-identity shifted `inputSourceMap` with line, column, and `sourcesContent`) and direct source-map generation without `inputSourceMap`.
 
+- `output-typecheck.test.ts`
+  - Use for compact smoke typechecks verifying representative transformed TypeScript outputs against real `@openapi-qraft/react` types via the TypeScript Compiler API (`ts.createProgram`).
+
 - `harness.test.ts`
   - Use for tests of local test infrastructure in `harness.ts` and `fixtures.ts`, not transform behavior.
 
