@@ -164,7 +164,7 @@ function createFixtureResolver(fixtureRoot: string) {
       );
     }
 
-    if (specifier.startsWith('.') || specifier.startsWith('/')) {
+    if (specifier.startsWith('.') || path.isAbsolute(specifier)) {
       return resolveFixtureModule(path.dirname(importer), specifier);
     }
 

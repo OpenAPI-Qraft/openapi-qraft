@@ -584,4 +584,61 @@ async function loadPets() {
       }"
     `);
   });
+
+  it('rewrites useQuery for explicit requestFn and baseUrl options without queryClient', async () => {
+    const fixture = await createFixture();
+    const sourceFile = path.join(fixture, 'src/App.tsx');
+
+    const result = await transformQraftTreeShaking(
+      `
+import { createAPIClient } from './api';
+
+const requestFn = async () => ({ data: undefined, error: undefined });
+const apiOptions = {
+  requestFn,
+  baseUrl: 'https://api.example.com',
+};
+const api = createAPIClient(apiOptions);
+
+export function App() {
+  return api.pets.getPets.useQuery();
+}
+`,
+      sourceFile,
+      {
+        entrypoints: [
+          {
+            kind: 'clientFactory',
+            factory: {
+              exportName: 'createAPIClient',
+              moduleSpecifier: './api',
+            },
+            reactContext: {
+              exportName: 'APIClientContext',
+            },
+          },
+        ],
+      }
+    );
+
+    expect(result?.code).toMatchInlineSnapshot(`
+      "import { qraftAPIClient } from "@openapi-qraft/react";
+      import { useQuery } from "@openapi-qraft/react/callbacks/useQuery";
+      import { getPets } from "./api/services/PetsService";
+      const requestFn = async () => ({
+        data: undefined,
+        error: undefined
+      });
+      const apiOptions = {
+        requestFn,
+        baseUrl: 'https://api.example.com'
+      };
+      const api_pets_getPets = qraftAPIClient(getPets, {
+        useQuery
+      }, apiOptions);
+      export function App() {
+        return api_pets_getPets.useQuery();
+      }"
+    `);
+  });
 });

@@ -138,7 +138,7 @@ export async function transformQraftTreeShaking(
     inputSourceMap,
   } satisfies GeneratorOptions;
 
-  const result = generate(state.ast, generatorOptions);
+  const result = generate(state.ast, generatorOptions, code);
 
   return {
     code: result.code,

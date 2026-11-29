@@ -2309,6 +2309,60 @@ export function App() {
     `);
   });
 
+  it('groups getQueryKey and useQuery on the same context client operation into qraftReactAPIClient', async () => {
+    const fixture = await createFixture();
+    const sourceFile = path.join(fixture, 'src/App.tsx');
+
+    const result = await transformQraftTreeShaking(
+      `
+import { createAPIClient } from './api';
+
+const api = createAPIClient();
+
+export function App() {
+  const queryKey = api.pets.getPets.getQueryKey();
+  const query = api.pets.getPets.useQuery();
+  return { queryKey, query };
+}
+`,
+      sourceFile,
+      {
+        entrypoints: [
+          {
+            kind: 'clientFactory',
+            factory: {
+              exportName: 'createAPIClient',
+              moduleSpecifier: './api',
+            },
+            reactContext: {
+              exportName: 'APIClientContext',
+            },
+          },
+        ],
+      }
+    );
+
+    expect(result?.code).toMatchInlineSnapshot(`
+      "import { qraftReactAPIClient } from "@openapi-qraft/react";
+      import { getQueryKey } from "@openapi-qraft/react/callbacks/getQueryKey";
+      import { getPets } from "./api/services/PetsService";
+      import { useQuery } from "@openapi-qraft/react/callbacks/useQuery";
+      import { APIClientContext } from "./api";
+      const api_pets_getPets = qraftReactAPIClient(getPets, {
+        getQueryKey,
+        useQuery
+      }, APIClientContext);
+      export function App() {
+        const queryKey = api_pets_getPets.getQueryKey();
+        const query = api_pets_getPets.useQuery();
+        return {
+          queryKey,
+          query
+        };
+      }"
+    `);
+  });
+
   it('creates separate optimized clients for multiple operations across services', async () => {
     const fixture = await createFixture();
     const sourceFile = path.join(fixture, 'src/App.tsx');

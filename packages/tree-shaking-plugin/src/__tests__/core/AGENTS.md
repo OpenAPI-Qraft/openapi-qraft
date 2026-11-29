@@ -13,7 +13,7 @@ This directory contains focused tests for `transformQraftTreeShaking`. Keep test
   - Name options objects as `apiOptions`, `queryClientOptions`, or similarly explicit names. Reserve `apiContext` for real React context values from `useContext(...)`.
 
 - `precreated-api-client.test.ts`
-  - Use for `entrypoints` with `kind: 'precreatedClient'` imported from another module, including named/default exports, options module resolution, partial transforms, invalid config skips, namespace/dynamic import skips, and precreated collision safety.
+  - Use for `entrypoints` with `kind: 'precreatedClient'` imported from another module, including named/default exports, options module resolution (including nested feature files such as `src/features/pets/App.tsx`), partial transforms, invalid config skips, namespace/dynamic import skips, and precreated collision safety.
 
 - `mixed-client-modes.test.ts`
   - Use when one source file combines multiple `entrypoints` client modes, such as context `kind: 'clientFactory'`, explicit-options `kind: 'clientFactory'`, and configured `kind: 'precreatedClient'`.
@@ -29,10 +29,12 @@ This directory contains focused tests for `transformQraftTreeShaking`. Keep test
   - Direct imports of the raw production transform are allowed here only when testing legacy resolver/module-access entrypoints.
 
 - `unsupported-and-safety.test.ts`
-  - Use for unsupported syntax and safety behavior: raw client references, exported clients, computed properties, destructuring aliases, optional chains, and other cases where an unsafe rewrite must not happen.
+  - Use for unsupported syntax, safety bailouts, and unified strict diagnostics (`diagnostics: 'error' | 'warn' | 'off'`, default `'error'`):
+    - Verify all transform bailouts on configured Qraft clients via `expectBailoutWithDiagnostics` (`context-client-unsupported-callback`, non-partial spread arguments, non-pure factory arguments on split/partial 2nd arg/schema drop, full/partial optional chains, computed member/callback access, destructured/aliased references, raw client references, reassigned `let` bindings, unsupported callbacks/arity, and `.schema` mutations).
+    - Verify silent `ordinarySkip` cases (exported client declarations, shadowed client/factory bindings, and inner-scope shadowing) stay silent in both `'error'` and `'warn'` modes via `expectOrdinarySkip`.
 
 - `source-maps.test.ts`
-  - Use for source-map composition and traceability checks only.
+  - Use for source-map composition (non-identity shifted `inputSourceMap` with line, column, and `sourcesContent`) and direct source-map generation without `inputSourceMap`.
 
 - `harness.test.ts`
   - Use for tests of local test infrastructure in `harness.ts` and `fixtures.ts`, not transform behavior.

@@ -993,4 +993,64 @@ APIClient.pets.updatePet.isMutating();
       APIClient_pets_updatePet.isMutating();"
     `);
   });
+
+  it('rewrites a precreated client from a nested feature file with relative options import', async () => {
+    const root = await fs.mkdtemp(
+      path.join(os.tmpdir(), 'qraft-tree-shaking-')
+    );
+    await writeFixtureFiles(
+      root,
+      createPrecreatedFixtureFiles(`
+import { createAPIClient } from './api';
+import { createAPIClientOptions } from './client-options';
+
+export const APIClient = createAPIClient(createAPIClientOptions());
+`)
+    );
+    const sourceFile = path.join(root, 'src/features/pets/App.tsx');
+
+    const result = await transformQraftTreeShaking(
+      `
+import { APIClient } from '../../client';
+
+export function App() {
+  return APIClient.pets.getPets.useQuery();
+}
+`,
+      sourceFile,
+      {
+        entrypoints: [
+          {
+            kind: 'precreatedClient',
+            client: {
+              exportName: 'APIClient',
+              moduleSpecifier: '@/client',
+            },
+            factory: {
+              exportName: 'createAPIClient',
+              moduleSpecifier: '@/api',
+            },
+            optionsFactory: {
+              exportName: 'createAPIClientOptions',
+              moduleSpecifier: path.join(root, 'src/client-options'),
+            },
+          },
+        ],
+      }
+    );
+
+    expect(result?.code).toMatchInlineSnapshot(`
+      "import { qraftAPIClient } from "@openapi-qraft/react";
+      import { useQuery } from "@openapi-qraft/react/callbacks/useQuery";
+      import { getPets } from "@/api/services/PetsService";
+      import { createAPIClientOptions } from "../../client-options";
+      const APIClient_pets_getPets = qraftAPIClient(getPets, {
+        useQuery
+      }, createAPIClientOptions());
+      export function App() {
+        return APIClient_pets_getPets.useQuery();
+      }"
+    `);
+    expect(result?.code).not.toContain("from '../../client'");
+  });
 });

@@ -11,9 +11,7 @@ import {
 import { createFixture, transformQraftTreeShaking } from './harness.js';
 
 describe('transformQraftTreeShaking unsupported and safety', () => {
-  async function expectBailoutWithDiagnostics(
-    code: string,
-    expectedCode: string,
+  async function createFactoryDiagnosticTestContext(
     extraOptions: {
       callbacks?: 'partial';
       omitReactContext?: boolean;
@@ -47,6 +45,23 @@ describe('transformQraftTreeShaking unsupported and safety', () => {
       ],
       ...(moduleAccess ? { moduleAccess } : {}),
     };
+
+    return { sourceFile, options };
+  }
+
+  async function expectBailoutWithDiagnostics(
+    code: string,
+    expectedCode: string,
+    extraOptions: {
+      callbacks?: 'partial';
+      omitReactContext?: boolean;
+      createModuleAccess?: (
+        fixture: string
+      ) => TransformOptions['moduleAccess'];
+    } = {}
+  ) {
+    const { sourceFile, options } =
+      await createFactoryDiagnosticTestContext(extraOptions);
 
     await expect(
       transformQraftTreeShaking(code, sourceFile, options)
@@ -91,6 +106,38 @@ describe('transformQraftTreeShaking unsupported and safety', () => {
       expect(offWarnSpy).not.toHaveBeenCalled();
     } finally {
       offWarnSpy.mockRestore();
+    }
+  }
+
+  async function expectOrdinarySkip(
+    code: string,
+    extraOptions: {
+      omitReactContext?: boolean;
+      createModuleAccess?: (
+        fixture: string
+      ) => TransformOptions['moduleAccess'];
+    } = {}
+  ) {
+    const { sourceFile, options } =
+      await createFactoryDiagnosticTestContext(extraOptions);
+
+    const errorModeResult = await transformQraftTreeShaking(
+      code,
+      sourceFile,
+      options
+    );
+    expect(errorModeResult).toBeNull();
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const warnModeResult = await transformQraftTreeShaking(code, sourceFile, {
+        ...options,
+        diagnostics: 'warn',
+      });
+      expect(warnModeResult).toBeNull();
+      expect(warnSpy).not.toHaveBeenCalled();
+    } finally {
+      warnSpy.mockRestore();
     }
   }
   it('routes raw client reference bailout through diagnostics and keeps the original client when suppressed', async () => {
@@ -255,8 +302,9 @@ api.pets['getPets'].useQuery();
     );
   });
 
-  it('reports and skips destructured client aliases', async () => {
-    await expectBailoutWithDiagnostics(
+  it.each([
+    [
+      'destructured service from client',
       `
 import { createAPIClient } from './api';
 
@@ -265,8 +313,30 @@ const { pets } = api;
 
 pets.getPets.useQuery();
 `,
-      'unsupported-destructured-client'
-    );
+    ],
+    [
+      'destructured service from inline factory call',
+      `
+import { createAPIClient } from './api';
+
+const { pets } = createAPIClient();
+
+pets.getPets.useQuery();
+`,
+    ],
+    [
+      'destructured operation from service',
+      `
+import { createAPIClient } from './api';
+
+const api = createAPIClient();
+const { getPets } = api.pets;
+
+getPets.useQuery();
+`,
+    ],
+  ])('reports and skips %s', async (_label, code) => {
+    await expectBailoutWithDiagnostics(code, 'unsupported-destructured-client');
   });
 
   it('reports and skips optional member chains', async () => {
@@ -475,6 +545,16 @@ export function run() {
 }
 `,
     ],
+    [
+      'inline invalidateQueries',
+      `
+import { createAPIClient } from './api';
+
+export function run() {
+  return createAPIClient().pets.getPets.invalidateQueries();
+}
+`,
+    ],
   ])(
     'routes zero-arg context client %s bailout through diagnostics without emitting broken qraftAPIClient(..., APIClientContext)',
     async (_label, code) => {
@@ -639,6 +719,33 @@ declare const args: [any];
 
 export function App() {
   return createAPIClient(...args).pets.getPets.useQuery();
+}
+`,
+    ],
+    [
+      'named multi-arg',
+      `
+import { createAPIClient } from './api';
+
+declare const opts: { queryClient: unknown };
+declare const args: [any];
+const api = createAPIClient(opts, ...args);
+
+export function App() {
+  return api.pets.getPets.useQuery();
+}
+`,
+    ],
+    [
+      'inline multi-arg',
+      `
+import { createAPIClient } from './api';
+
+declare const opts: { queryClient: unknown };
+declare const args: [any];
+
+export function App() {
+  return createAPIClient(opts, ...args).pets.getPets.useQuery();
 }
 `,
     ],
@@ -854,6 +961,26 @@ export function App() {
     }
   );
 
+  it('reports and skips partial factory calls with non-pure first arguments when split across operations', async () => {
+    await expectBailoutWithDiagnostics(
+      `
+import { createAPIClient } from './api';
+
+declare function createOptions(): { queryClient: unknown };
+const api = createAPIClient(createOptions());
+
+export function App() {
+  api.pets.getPets.getQueryKey();
+  api.pets.createPet.useMutation();
+}
+`,
+      'non-pure-factory-argument',
+      {
+        callbacks: 'partial',
+      }
+    );
+  });
+
   it('keeps precreated client optionsFactory calls working across multiple operations', async () => {
     const root = await fs.mkdtemp(
       path.join(os.tmpdir(), 'qraft-tree-shaking-')
@@ -941,27 +1068,13 @@ export default createAPIClient();
   ])(
     'silently skips exported clients declared via %s even when generated source cannot be loaded',
     async (_label, code) => {
-      const fixture = await createFixture();
-      const sourceFile = path.join(fixture, 'src/App.tsx');
-      const fixtureModuleAccess = createFixtureModuleAccess(fixture);
-
-      const result = await transformQraftTreeShaking(code, sourceFile, {
-        entrypoints: [
-          {
-            kind: 'clientFactory',
-            factory: {
-              exportName: 'createAPIClient',
-              moduleSpecifier: './api',
-            },
-          },
-        ],
-        moduleAccess: {
-          resolve: fixtureModuleAccess.resolve,
+      await expectOrdinarySkip(code, {
+        omitReactContext: true,
+        createModuleAccess: (fixture) => ({
+          resolve: createFixtureModuleAccess(fixture).resolve,
           load: async () => null,
-        },
+        }),
       });
-
-      expect(result).toBeNull();
     }
   );
 
@@ -1008,6 +1121,18 @@ export function App() {
 `,
     ],
     [
+      'optional chaining on named factory declaration',
+      `
+import { createAPIClient } from './api';
+
+const api = createAPIClient?.();
+
+export function App() {
+  return api.pets.getPets.useQuery();
+}
+`,
+    ],
+    [
       'optional chaining on inline factory call',
       `
 import { createAPIClient } from './api';
@@ -1031,8 +1156,9 @@ export const schema = api.pets?.getPets.schema;
     await expectBailoutWithDiagnostics(code, 'unsupported-optional-chaining');
   });
 
-  it('reports and skips computed callback access', async () => {
-    await expectBailoutWithDiagnostics(
+  it.each([
+    [
+      'named',
       `
 import { createAPIClient } from './api';
 
@@ -1042,11 +1168,35 @@ export function App() {
   return api.pets.getPets['useQuery']();
 }
 `,
-      'unsupported-computed-access'
-    );
+    ],
+    [
+      'inline',
+      `
+import { createAPIClient } from './api';
+
+export function App() {
+  return createAPIClient().pets.getPets['useQuery']();
+}
+`,
+    ],
+  ])('reports and skips %s computed callback access', async (_label, code) => {
+    await expectBailoutWithDiagnostics(code, 'unsupported-computed-access');
   });
 
   it.each([
+    [
+      'client alias',
+      `
+import { createAPIClient } from './api';
+
+const api = createAPIClient();
+const client = api;
+
+export function App() {
+  return client.pets.getPets.useQuery();
+}
+`,
+    ],
     [
       'service alias',
       `
@@ -1057,6 +1207,19 @@ const pets = api.pets;
 
 export function App() {
   return pets.getPets.useQuery();
+}
+`,
+    ],
+    [
+      'operation alias',
+      `
+import { createAPIClient } from './api';
+
+const api = createAPIClient();
+const getPets = api.pets.getPets;
+
+export function App() {
+  return getPets.useQuery();
 }
 `,
     ],
@@ -1106,6 +1269,14 @@ const api = createAPIClient();
 api.pets.getPets.schema.url = '/v2/pets';
 `,
     ],
+    [
+      'inline sub-property assignment on schema',
+      `
+import { createAPIClient } from './api';
+
+createAPIClient().pets.getPets.schema.url = '/v2/pets';
+`,
+    ],
   ])('reports and skips schema mutations (%s)', async (_label, code) => {
     await expectBailoutWithDiagnostics(code, 'unsupported-schema-mutation');
   });
@@ -1143,10 +1314,7 @@ export const petsUrl = api.pets.getPets.schema.url;
   });
 
   it('silently skips shadowed client parameter bindings without outer factory client', async () => {
-    const fixture = await createFixture();
-    const sourceFile = path.join(fixture, 'src/App.tsx');
-
-    const result = await transformQraftTreeShaking(
+    await expectOrdinarySkip(
       `
 import { createAPIClient } from './api';
 
@@ -1154,21 +1322,23 @@ function f(api: any) {
   return api.pets.getPets.useQuery();
 }
 `,
-      sourceFile,
-      {
-        entrypoints: [
-          {
-            kind: 'clientFactory',
-            factory: {
-              exportName: 'createAPIClient',
-              moduleSpecifier: './api',
-            },
-          },
-        ],
-      }
+      { omitReactContext: true }
     );
+  });
 
-    expect(result).toBeNull();
+  it('silently skips inner-scope shadowed client bindings used inside the shadowing scope', async () => {
+    await expectOrdinarySkip(`
+import { createAPIClient } from './api';
+
+declare const otherClient: any;
+const api = createAPIClient();
+
+export function f() {
+  const api = otherClient;
+  console.log(api);
+  return api.pets.getPets.useQuery();
+}
+`);
   });
 
   it('removes dead outer client and factory import even when an inner scope shadows the client binding name', async () => {
@@ -1224,10 +1394,7 @@ export function App() {
   });
 
   it('silently skips shadowed factory parameter bindings', async () => {
-    const fixture = await createFixture();
-    const sourceFile = path.join(fixture, 'src/App.tsx');
-
-    const result = await transformQraftTreeShaking(
+    await expectOrdinarySkip(
       `
 import { createAPIClient } from './api';
 
@@ -1236,20 +1403,7 @@ function f(createAPIClient: any) {
   return api.pets.getPets.useQuery();
 }
 `,
-      sourceFile,
-      {
-        entrypoints: [
-          {
-            kind: 'clientFactory',
-            factory: {
-              exportName: 'createAPIClient',
-              moduleSpecifier: './api',
-            },
-          },
-        ],
-      }
+      { omitReactContext: true }
     );
-
-    expect(result).toBeNull();
   });
 });
