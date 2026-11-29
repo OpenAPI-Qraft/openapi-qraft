@@ -1124,19 +1124,7 @@ const getCreateOperationClientFunctionFactory = ({
                       factory.createToken(ts.SyntaxKind.QuestionQuestionToken),
                       factory.createIdentifier('callbacks')
                     ),
-                ...(contextName
-                  ? [
-                      brandedTypeNames
-                        ? // Context<T> is invariant in React due to Provider<T>; cast only when branded to keep qraftReactAPIClient assignable.
-                          factory.createAsExpression(
-                            factory.createIdentifier(contextName),
-                            factory.createKeywordTypeNode(
-                              ts.SyntaxKind.NeverKeyword
-                            )
-                          )
-                        : factory.createIdentifier(contextName),
-                    ]
-                  : []),
+                ...(contextName ? [factory.createIdentifier(contextName)] : []),
               ]
             )
           ),
