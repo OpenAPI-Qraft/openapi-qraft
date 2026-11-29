@@ -76,6 +76,10 @@ apis:
           brand:
             - requestFn
             - baseUrl
+        createQueryOnlyBrandedAPIClientOptions:
+          filename: create-query-only-branded-api-client-options
+          brand:
+            - queryClient
       create-api-client-fn:
         createInternalNodeAPIClient:
           filename: create-internal-api-client
@@ -140,6 +144,21 @@ apis:
           services: all
           callbacks: all
           optionsFn: createPartialBrandedAPIClientOptions
+        createQueryOnlyBrandedAPIClient:
+          filename: create-query-only-branded-api-client
+          services: all
+          callbacks: all
+          optionsFn: createQueryOnlyBrandedAPIClientOptions
+        createBrandedAPIClient:
+          filename: create-branded-api-client
+          services: all
+          callbacks: all
+          optionsFn: createBrandedAPIClientOptions
+        createMinimalBrandedAPIClient:
+          filename: create-minimal-branded-api-client
+          services: none
+          callbacks: none
+          optionsFn: createBrandedAPIClientOptions
       operation-parameters-type-wrapper:
         'get /files/**':
           type: 'ParametersWrapper'

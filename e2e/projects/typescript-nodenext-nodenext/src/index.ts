@@ -12,6 +12,10 @@ import {
 } from '@openapi-qraft/react/Unstable_QraftSecureRequestFn';
 import { QueryClient, skipToken } from '@tanstack/react-query';
 import { createAPIClient as createAPIClientMjs } from './api/index.js';
+import {
+  createAPIClient as createBrandedAPIClient,
+  createAPIClientOptions as createBrandedAPIClientOptions,
+} from './branded-api/index.js';
 
 const require = createRequire(import.meta.url);
 const tanstackQueryPkg = require('@tanstack/react-query/package.json') as {
@@ -80,7 +84,55 @@ if (typeof QraftSecureRequestFn !== 'undefined') {
   process.exit(1);
 }
 
+// Verify runtime identity and declaration emit (TS4023/TS4058) for branded options and clients.
+const rawBrandedOptions = {
+  baseUrl: 'https://api.example.com',
+  queryClient: new QueryClient(),
+  requestFn,
+};
+
+export const brandedOptions = createBrandedAPIClientOptions(rawBrandedOptions);
+
+export const brandedBasicOptions = createBrandedAPIClientOptions({
+  baseUrl: 'https://api.example.com',
+  requestFn,
+});
+
+export const brandedBasicQueryOptions = createBrandedAPIClientOptions({
+  queryClient: new QueryClient(),
+});
+
+export const brandedClient = createBrandedAPIClient(brandedOptions);
+
+export function createExportedBrandedOptions() {
+  return createBrandedAPIClientOptions({
+    baseUrl: 'https://api.example.com',
+    queryClient: new QueryClient(),
+    requestFn,
+  });
+}
+
+export function createExportedBrandedClient() {
+  return createBrandedAPIClient(brandedOptions);
+}
+
+if (
+  brandedOptions === rawBrandedOptions &&
+  typeof brandedClient !== 'undefined'
+) {
+  console.log('Branded client options and client verified successfully.');
+} else {
+  console.error('Branded client options verification failed.');
+  process.exit(1);
+}
+
 function useTsCheck() {
+  // @ts-expect-error - branded client rejects unbranded options
+  createBrandedAPIClient({
+    baseUrl: 'https://api.example.com',
+    queryClient: new QueryClient(),
+    requestFn,
+  });
   const client = createAPIClientMjs({
     baseUrl: 'https://api.example.com',
     queryClient: new QueryClient(),
