@@ -68,21 +68,33 @@ apis:
       filter-services:
         - '/files/**'
         - '/approval_policies/{approval_policy_id}'
+      create-api-client-options-fn:
+        createBrandedAPIClientOptions:
+          filename: create-branded-api-client-options
+        createPartialBrandedAPIClientOptions:
+          filename: create-partial-branded-api-client-options
+          brand:
+            - requestFn
+            - baseUrl
       create-api-client-fn:
         createInternalNodeAPIClient:
           filename: create-internal-api-client
           services: all
           callbacks: all
+          optionsFn: none
         createMinimalAPIClient:
           services: none
           callbacks: none
+          optionsFn: none
         createNoCallbacksAPIClient:
           filename: createNoCallbacksAPIClient
           services: all
           callbacks: none
+          optionsFn: none
         createInternalReactAPIClient:
           services: none
           context: InternalReactAPIClientContext
+          optionsFn: none
           callbacks:
             [
               'useQuery',
@@ -97,13 +109,16 @@ apis:
           services: all
           context: InternalReactAPIClientContext
           callbacks: all
+          optionsFn: none
         createNoCallbacksReactAPIClient:
           services: none
           context: InternalReactAPIClientContext
           callbacks: none
+          optionsFn: none
         createEmbeddedReactAPIClient:
           filename: createEmbeddedReactAPIClient
           context: InternalReactAPIClientContext
+          optionsFn: none
           callbacks:
             [
               'useQuery',
@@ -114,6 +129,17 @@ apis:
               'getInfiniteQueryKey',
               'getMutationCache',
             ]
+        createBrandedReactAPIClient:
+          filename: create-branded-react-api-client
+          services: all
+          context: BrandedReactAPIClientContext
+          callbacks: all
+          optionsFn: createBrandedAPIClientOptions
+        createPartialBrandedAPIClient:
+          filename: create-partial-branded-api-client
+          services: all
+          callbacks: all
+          optionsFn: createPartialBrandedAPIClientOptions
       operation-parameters-type-wrapper:
         'get /files/**':
           type: 'ParametersWrapper'
