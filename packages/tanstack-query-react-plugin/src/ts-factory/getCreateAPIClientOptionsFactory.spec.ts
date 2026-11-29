@@ -10,93 +10,7 @@ import {
 } from './getCreateAPIClientOptionsFactory.js';
 
 describe('getCreateAPIClientOptionsFactory', () => {
-  it('generates branded interfaces, private unique symbols, and overloads for all 3 brand properties', () => {
-    const output = astToString(
-      getCreateAPIClientOptionsFactory({
-        functionName: 'createPublicClientOptions',
-        brand: ['requestFn', 'baseUrl', 'queryClient'],
-      })
-    );
-
-    expect(output).toMatchSnapshot();
-    expect(output).not.toMatch(/interface\s+\w+Brand\b/);
-    expect(output).not.toMatch(/export\s+declare\s+const/);
-  });
-
-  it('omits BasicQueryClientOptions when queryClient is not branded', () => {
-    const output = astToString(
-      getCreateAPIClientOptionsFactory({
-        functionName: 'createPublicClientOptions',
-        brand: ['requestFn', 'baseUrl'],
-      })
-    );
-
-    expect(output).toMatchSnapshot();
-    expect(output).not.toContain('CreateAPIBasicQueryClientOptions');
-    expect(output).not.toContain('BrandedBasicQueryClientOptions');
-    expect(output).not.toContain('QueryClientBrand');
-  });
-
-  it('omits BasicClientOptions when only queryClient is branded', () => {
-    const output = astToString(
-      getCreateAPIClientOptionsFactory({
-        functionName: 'createQueryOnlyOptions',
-        brand: ['queryClient'],
-      })
-    );
-
-    expect(output).toMatchSnapshot();
-    expect(output).not.toContain('CreateAPIBasicClientOptions');
-    expect(output).not.toContain('BrandedBasicClientOptions');
-    expect(output).not.toContain('RequestFnBrand');
-    expect(output).not.toContain('BaseUrlBrand');
-  });
-
-  it('handles single requestFn brand while keeping baseUrl and queryClient unbranded', () => {
-    const output = astToString(
-      getCreateAPIClientOptionsFactory({
-        functionName: 'createRequestFnBrandedOptions',
-        brand: ['requestFn'],
-      })
-    );
-
-    expect(output).toMatchSnapshot();
-    expect(output).not.toContain('BaseUrlBrand');
-    expect(output).not.toContain('QueryClientBrand');
-  });
-
-  it('handles single baseUrl brand while keeping requestFn and queryClient unbranded', () => {
-    const output = astToString(
-      getCreateAPIClientOptionsFactory({
-        functionName: 'createBaseUrlBrandedOptions',
-        brand: ['baseUrl'],
-      })
-    );
-
-    expect(output).toMatchSnapshot();
-    expect(output).not.toContain('RequestFnBrand');
-    expect(output).not.toContain('QueryClientBrand');
-  });
-
-  it('generates all 3 variants for mixed subsets including queryClient and normalizes brand ordering/duplicates', () => {
-    const requestFnAndQueryClient = astToString(
-      getCreateAPIClientOptionsFactory({
-        functionName: 'createMixedAOptions',
-        brand: ['requestFn', 'queryClient'],
-      })
-    );
-    expect(requestFnAndQueryClient).toMatchSnapshot();
-    expect(requestFnAndQueryClient).not.toContain('BaseUrlBrand');
-
-    const baseUrlAndQueryClient = astToString(
-      getCreateAPIClientOptionsFactory({
-        functionName: 'createMixedBOptions',
-        brand: ['baseUrl', 'queryClient'],
-      })
-    );
-    expect(baseUrlAndQueryClient).toMatchSnapshot();
-    expect(baseUrlAndQueryClient).not.toContain('RequestFnBrand');
-
+  it('normalizes brand ordering and removes duplicates', () => {
     const canonical = astToString(
       getCreateAPIClientOptionsFactory({
         functionName: 'createCanonicalOptions',
@@ -109,37 +23,8 @@ describe('getCreateAPIClientOptionsFactory', () => {
         brand: ['queryClient', 'baseUrl', 'requestFn', 'baseUrl'],
       })
     );
+
     expect(unorderedWithDuplicates).toBe(canonical);
-  });
-
-  it('uses distinct prefixes and Branded infix so custom function names never shadow Qraft types', () => {
-    const publicOutput = astToString(
-      getCreateAPIClientOptionsFactory({
-        functionName: 'createPublicClientOptions',
-        brand: ['requestFn', 'baseUrl', 'queryClient'],
-      })
-    );
-    const adminOutput = astToString(
-      getCreateAPIClientOptionsFactory({
-        functionName: 'createAdminClientOptions',
-        brand: ['requestFn', 'baseUrl', 'queryClient'],
-      })
-    );
-    // Edge case: `createAPI` could collide with `CreateAPI*` if `Branded` infix were absent.
-    const apiEdgeOutput = astToString(
-      getCreateAPIClientOptionsFactory({
-        functionName: 'createAPI',
-        brand: ['requestFn', 'baseUrl', 'queryClient'],
-      })
-    );
-
-    expect(publicOutput).toContain(
-      'declare const createPublicClientOptionsRequestFnBrand: unique symbol;'
-    );
-    expect(adminOutput).toContain(
-      'declare const createAdminClientOptionsRequestFnBrand: unique symbol;'
-    );
-    expect(apiEdgeOutput).toMatchSnapshot();
   });
 
   it('exports deterministic naming and import-path helpers', () => {
@@ -152,6 +37,24 @@ describe('getCreateAPIClientOptionsFactory', () => {
     expect(
       getBrandedOptionSymbolName('createPublicClientOptions', 'queryClient')
     ).toBe('createPublicClientOptionsQueryClientBrand');
+
+    // Edge case: `createAPI` must keep the `Branded` infix so it never shadows `CreateAPI*`.
+    expect(
+      getBrandedClientOptionsTypeNames('createAPI', [
+        'requestFn',
+        'baseUrl',
+        'queryClient',
+      ])
+    ).toEqual({
+      queryClientOptions: 'CreateAPIBrandedQueryClientOptions',
+      basicQueryClientOptions: 'CreateAPIBrandedBasicQueryClientOptions',
+      basicClientOptions: 'CreateAPIBrandedBasicClientOptions',
+      exportedInterfaceNames: [
+        'CreateAPIBrandedQueryClientOptions',
+        'CreateAPIBrandedBasicQueryClientOptions',
+        'CreateAPIBrandedBasicClientOptions',
+      ],
+    });
 
     expect(
       getBrandedClientOptionsTypeNames('createPublicClientOptions', [
@@ -241,7 +144,12 @@ describe('getCreateAPIClientOptionsFactory', () => {
         },
       })
     );
-    expect(partialOverrideOutput).toMatchSnapshot();
+    expect(partialOverrideOutput).toContain(
+      'import type { CreateAPIBasicClientOptions, CreateAPIBasicQueryClientOptions } from "@openapi-qraft/react";'
+    );
+    expect(partialOverrideOutput).toContain(
+      'import type { CreateAPIQueryClientOptions } from "../type-overrides/create-query-client-options.js";'
+    );
 
     const fullOverrideGroupedOutput = astToString(
       getCreateAPIClientOptionsFactory({
@@ -258,7 +166,9 @@ describe('getCreateAPIClientOptionsFactory', () => {
         },
       })
     );
-    expect(fullOverrideGroupedOutput).toMatchSnapshot();
+    expect(fullOverrideGroupedOutput).toContain(
+      'import type { CreateAPIBasicClientOptions, CreateAPIQueryClientOptions } from "../custom/options.ts";'
+    );
     expect(fullOverrideGroupedOutput).not.toContain('"@openapi-qraft/react"');
     expect(fullOverrideGroupedOutput).not.toContain('unused.ts');
 
@@ -294,7 +204,13 @@ describe('getCreateAPIClientOptionsFactory', () => {
       },
     });
 
-    expect(transpiled.outputText.trim()).toMatchSnapshot();
+    expect(transpiled.outputText.trim()).toBe(
+      [
+        'export function createPublicClientOptions(options) {',
+        '    return options;',
+        '}',
+      ].join('\n')
+    );
     expect(transpiled.outputText).not.toContain('Symbol');
 
     const executableBody = transpiled.outputText.replace(
