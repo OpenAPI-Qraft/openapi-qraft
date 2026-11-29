@@ -168,6 +168,7 @@ type GeneratedFactoryEntrypointKeyCompatibility = Record<
 >;
 
 export type ClientBinding = EntrypointKeyCompatibility & {
+  bindingId: number;
   name: string;
   clientSourceKey: string;
   createImportPath: string;
@@ -288,8 +289,6 @@ export type TransformState = {
   schemaUsages: SchemaUsage[];
   generatedInfoByImport: Map<string, GeneratedClientInfo | null>;
   generatedInfoRequests: Map<string, GeneratedInfoRequest>;
-  transformedReferenceKeys: Set<string>;
-  localClientNamesByOperation: Map<string, string>;
   runtimeLocalNames: RuntimeLocalNames;
   createImports: Map<string, CreateImportEntry>;
   configuredFactoryNames: Set<string>;

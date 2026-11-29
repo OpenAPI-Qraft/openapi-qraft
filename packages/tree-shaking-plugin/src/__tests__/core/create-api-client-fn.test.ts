@@ -2828,4 +2828,57 @@ export function App() {
       }"
     `);
   });
+
+  it('avoids duplicate partial wrapper helper names across colliding client names and reallocation', async () => {
+    const fixture = await createFixture();
+    const sourceFile = path.join(fixture, 'src/App.tsx');
+
+    const result = await transformQraftTreeShaking(
+      `
+import { createAPIClient } from './api';
+
+declare const firstOptions: any;
+declare const secondOptions: any;
+
+const api = createAPIClient(firstOptions);
+const api_ = createAPIClient(secondOptions);
+
+export function App() {
+  const first = api.pets.getPets.useQuery();
+  {
+    const api_pets_getPets = () => 'shadowed';
+    return [
+      first,
+      api_pets_getPets(),
+      api.pets.getPets.getQueryKey(),
+      api_.pets.getPets.fetchQuery(),
+    ];
+  }
+}
+`,
+      sourceFile,
+      {
+        entrypoints: [
+          {
+            kind: 'clientFactory',
+            factory: {
+              exportName: 'createAPIClient',
+              moduleSpecifier: './api',
+              callbacks: 'partial',
+            },
+          },
+        ],
+      }
+    );
+
+    const code = result?.code ?? '';
+    expect(code).toContain('function createApiPetsGetPetsCallbacks()');
+    expect(code).toContain('function _createApiPetsGetPetsCallbacks()');
+    expect(code).toContain(
+      'const _api_pets_getPets = createApiPetsGetPetsClient(firstOptions);'
+    );
+    expect(code).toContain(
+      'const api__pets_getPets = _createApiPetsGetPetsClient(secondOptions);'
+    );
+  });
 });

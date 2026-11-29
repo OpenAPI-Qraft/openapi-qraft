@@ -202,7 +202,7 @@ function rewriteNamedClientCalls(
     usages.map((usage) => [
       [
         usage.client.clientSourceKey,
-        usage.client.name,
+        usage.client.bindingId,
         usage.serviceName,
         usage.operationName,
         usage.callbackName,
@@ -220,7 +220,7 @@ function rewriteNamedClientCalls(
       const usage = usageByKey.get(
         [
           match.client.clientSourceKey,
-          match.client.name,
+          match.client.bindingId,
           match.serviceName,
           match.operationName,
           match.callbackName,
@@ -827,7 +827,7 @@ function addNamedImportDeclaration(
 }
 
 function getRuntimeHelperUsageKey(usage: OperationUsage) {
-  return `${usage.localClientName}:${usage.scopeKey}`;
+  return `${usage.client.bindingId}:${usage.localClientName}:${usage.scopeKey}`;
 }
 
 function getExistingImports(ast: t.File) {
@@ -1317,7 +1317,7 @@ function hasScopeSplitUsage(usages: OperationUsage[]) {
     if (usage.client.mode.type === 'precreated') continue;
     const key = [
       usage.client.clientSourceKey,
-      usage.client.name,
+      usage.client.bindingId,
       usage.serviceName,
       usage.operationName,
     ].join(':');
@@ -2184,7 +2184,7 @@ function matchSchemaAccess(
     if (!client) return null;
 
     return {
-      sourceKey: `${client.clientSourceKey}:${client.name}`,
+      sourceKey: `${client.clientSourceKey}:${client.bindingId}`,
       serviceName,
       operationName,
     };

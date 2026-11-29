@@ -386,11 +386,10 @@ entrypoints: [
 - `resolve` - custom resolver used as a fallback when the bundler cannot resolve a specifier.
 - `moduleAccess.load` - custom source provider for virtual generated modules or non-standard source storage.
 - `include` / `exclude` - filter which files are transformed.
-- `diagnostics` - controls unresolved transform candidates:
-  - `'error'` (default) throws when configured source looks transformable but
-    generated metadata or operation ownership cannot be proven.
-  - `'warn'` prints a warning and skips the candidate.
-  - `'off'` skips unresolved candidates silently.
+- `diagnostics` (`'error' | 'warn' | 'off'`, default `'error'`) - controls reporting for both unresolved configured entrypoints and transform bailouts on configured Qraft clients:
+  - `'error'` (default) throws when a configured entrypoint cannot be resolved or a configured Qraft client usage cannot be safely transformed.
+  - `'warn'` logs a warning via `console.warn` and safely leaves affected usages untransformed.
+  - `'off'` skips unresolved entrypoints and bailout usages silently.
 
 ## Standalone transform
 

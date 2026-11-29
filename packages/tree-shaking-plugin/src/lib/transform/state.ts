@@ -37,6 +37,7 @@ import {
   isPureArgumentExpression,
   isRuntimeArgument,
   isSupportedFactoryCallArity,
+  unwrapTransparentExpression,
 } from './ast-utils.js';
 import {
   callbackNeedsOptions,
@@ -364,7 +365,8 @@ export async function createTransformState(
   const declarationBailoutReasons: DiagnosticReason[] = [];
   const priorityBailoutReasons: DiagnosticReason[] = [];
   const usageBailoutReasons: DiagnosticReason[] = [];
-  const bailedOutClientBindingNodes = new Set<t.Node>();
+  let nextClientBindingId = 1;
+  const allocateClientBindingId = () => nextClientBindingId++;
 
   const clients: ClientBinding[] = [];
   clients.push(
@@ -377,7 +379,7 @@ export async function createTransformState(
       activeProgramScope,
       exportedClientBindingNodes,
       declarationBailoutReasons,
-      bailedOutClientBindingNodes,
+      allocateClientBindingId,
       diagnostics
     ))
   );
@@ -409,21 +411,23 @@ export async function createTransformState(
   traverse(ast, {
     VariableDeclarator(variablePath) {
       const init = variablePath.node.init;
+      const unwrappedInit = unwrapTransparentExpression(init);
       if (
-        !init ||
-        (!t.isCallExpression(init) && !t.isOptionalCallExpression(init))
+        !unwrappedInit ||
+        (!t.isCallExpression(unwrappedInit) &&
+          !t.isOptionalCallExpression(unwrappedInit))
       ) {
         return;
       }
-      if (!t.isIdentifier(init.callee)) return;
+      if (!t.isIdentifier(unwrappedInit.callee)) return;
 
-      const createImport = createImports.get(init.callee.name);
-      const factorySignal = factoryImportSignals.get(init.callee.name);
+      const createImport = createImports.get(unwrappedInit.callee.name);
+      const factorySignal = factoryImportSignals.get(unwrappedInit.callee.name);
       const factoryBindingNode =
         createImport?.bindingNode ?? factorySignal?.bindingNode;
       if (!factoryBindingNode) return;
       if (
-        variablePath.scope.getBinding(init.callee.name)?.identifier !==
+        variablePath.scope.getBinding(unwrappedInit.callee.name)?.identifier !==
         factoryBindingNode
       ) {
         return;
@@ -437,12 +441,20 @@ export async function createTransformState(
         (t.isIdentifier(variablePath.node.id) &&
           exportedClientBindingNodes.has(variablePath.node.id))
       ) {
+        exportedFactoryCallNodes.add(unwrappedInit);
         diagnostics.ordinarySkip({
           layer: 'usage-collection',
           code: 'exported-client-declaration',
           message: 'Exported client declarations are skipped.',
           entrypointKey,
         });
+        return;
+      }
+
+      if (
+        !init ||
+        (!t.isCallExpression(init) && !t.isOptionalCallExpression(init))
+      ) {
         return;
       }
 
@@ -454,9 +466,6 @@ export async function createTransformState(
             'Optional chaining on Qraft client factory call is not supported for tree-shaking.',
           entrypointKey,
         });
-        if (t.isIdentifier(variablePath.node.id)) {
-          bailedOutClientBindingNodes.add(variablePath.node.id);
-        }
         return;
       }
 
@@ -481,7 +490,6 @@ export async function createTransformState(
           message: `Cannot optimize reassigned Qraft client binding "${variablePath.node.id.name}".`,
           entrypointKey,
         });
-        bailedOutClientBindingNodes.add(variablePath.node.id);
         return;
       }
 
@@ -515,6 +523,7 @@ export async function createTransformState(
               }
             : { kind: 'none' as const };
         clients.push({
+          bindingId: allocateClientBindingId(),
           name: variablePath.node.id.name,
           clientSourceKey: getClientSourceKey(
             createImportPath,
@@ -544,7 +553,6 @@ export async function createTransformState(
               'Spread arguments on non-partial client factory calls are not supported for tree-shaking.',
             entrypointKey,
           });
-          bailedOutClientBindingNodes.add(variablePath.node.id);
           return;
         }
         if (
@@ -559,7 +567,6 @@ export async function createTransformState(
             message: 'Unsupported client factory call arguments.',
             entrypointKey,
           });
-          bailedOutClientBindingNodes.add(variablePath.node.id);
           return;
         }
         if (!createImport) return;
@@ -585,6 +592,7 @@ export async function createTransformState(
                 optionsExpression: t.cloneNode(firstArg, true),
               };
         clients.push({
+          bindingId: allocateClientBindingId(),
           name: variablePath.node.id.name,
           clientSourceKey: getClientSourceKey(
             createImportPath,
@@ -613,7 +621,6 @@ export async function createTransformState(
             message: 'Unsupported partial client factory call arguments.',
             entrypointKey,
           });
-          bailedOutClientBindingNodes.add(variablePath.node.id);
           return;
         }
         if (!isPureArgumentExpression(secondArg)) {
@@ -624,7 +631,6 @@ export async function createTransformState(
               'Cannot drop non-pure second argument passed to partial client factory.',
             entrypointKey,
           });
-          bailedOutClientBindingNodes.add(variablePath.node.id);
           return;
         }
         if (!createImport) return;
@@ -638,6 +644,7 @@ export async function createTransformState(
           callbacksOrOptionsExpression: t.cloneNode(firstArg, true),
         };
         clients.push({
+          bindingId: allocateClientBindingId(),
           name: variablePath.node.id.name,
           clientSourceKey: getClientSourceKey(
             createImportPath,
@@ -668,7 +675,6 @@ export async function createTransformState(
             'Spread arguments on non-partial client factory calls are not supported for tree-shaking.',
           entrypointKey,
         });
-        bailedOutClientBindingNodes.add(variablePath.node.id);
         return;
       }
 
@@ -678,7 +684,6 @@ export async function createTransformState(
         message: 'Unsupported client factory call arguments.',
         entrypointKey,
       });
-      bailedOutClientBindingNodes.add(variablePath.node.id);
     },
   });
 
@@ -712,7 +717,6 @@ export async function createTransformState(
     }
   >();
   const schemaUsageMap = new Map<string, SchemaUsage>();
-  const transformedReferenceKeys = new Set<string>();
   const generatedInfoRequests = new Map<string, GeneratedInfoRequest>();
   const localClientNamesByOperation = new Map<string, string>();
   const usageScopesByOperationKey = new Map<string, Scope[]>();
@@ -809,7 +813,7 @@ export async function createTransformState(
 
       const operationKey = [
         match.client.clientSourceKey,
-        match.client.name,
+        match.client.bindingId,
         match.serviceName,
         match.operationName,
         scopeKey,
@@ -894,6 +898,16 @@ export async function createTransformState(
       ) {
         if (reservedScopedNames) {
           reservedScopedNames.delete(localClientName);
+          if (existingWrapperHelperNames?.callbacksFunctionName) {
+            reservedScopedNames.delete(
+              existingWrapperHelperNames.callbacksFunctionName
+            );
+          }
+          if (existingWrapperHelperNames?.clientFunctionName) {
+            reservedScopedNames.delete(
+              existingWrapperHelperNames.clientFunctionName
+            );
+          }
         }
         localClientName = createAccessibleScopedUniqueName(
           match.client.declarationScope,
@@ -913,15 +927,23 @@ export async function createTransformState(
         const reallocatedWrapperCallbacksName = reallocatedWrapperStem
           ? createScopedUniqueName(
               match.client.declarationScope,
-              `create${reallocatedWrapperStem}Callbacks`
+              `create${reallocatedWrapperStem}Callbacks`,
+              reservedScopedNames
             )
           : undefined;
+        if (reservedScopedNames && reallocatedWrapperCallbacksName) {
+          reservedScopedNames.add(reallocatedWrapperCallbacksName);
+        }
         const reallocatedWrapperClientName = reallocatedWrapperStem
           ? createScopedUniqueName(
               match.client.declarationScope,
-              `create${reallocatedWrapperStem}Client`
+              `create${reallocatedWrapperStem}Client`,
+              reservedScopedNames
             )
           : undefined;
+        if (reservedScopedNames && reallocatedWrapperClientName) {
+          reservedScopedNames.add(reallocatedWrapperClientName);
+        }
         existingWrapperHelperNames = {
           callbacksFunctionName: reallocatedWrapperCallbacksName,
           clientFunctionName: reallocatedWrapperClientName,
@@ -952,21 +974,37 @@ export async function createTransformState(
         (wrapperHelperStem
           ? createScopedUniqueName(
               match.client.declarationScope,
-              `create${wrapperHelperStem}Callbacks`
+              `create${wrapperHelperStem}Callbacks`,
+              reservedScopedNames
             )
           : undefined);
+      if (
+        !existingWrapperHelperNames?.callbacksFunctionName &&
+        reservedScopedNames &&
+        wrapperCallbacksFunctionName
+      ) {
+        reservedScopedNames.add(wrapperCallbacksFunctionName);
+      }
       const wrapperClientFunctionName =
         existingWrapperHelperNames?.clientFunctionName ??
         (wrapperHelperStem
           ? createScopedUniqueName(
               match.client.declarationScope,
-              `create${wrapperHelperStem}Client`
+              `create${wrapperHelperStem}Client`,
+              reservedScopedNames
             )
           : undefined);
+      if (
+        !existingWrapperHelperNames?.clientFunctionName &&
+        reservedScopedNames &&
+        wrapperClientFunctionName
+      ) {
+        reservedScopedNames.add(wrapperClientFunctionName);
+      }
 
       const key = [
         match.client.clientSourceKey,
-        match.client.name,
+        match.client.bindingId,
         match.serviceName,
         match.operationName,
         match.callbackName,
@@ -986,8 +1024,6 @@ export async function createTransformState(
         scopeKey,
       };
       usageMap.set(key, usage);
-
-      transformedReferenceKeys.add(match.client.name);
     },
     MemberExpression(memberPath) {
       registerInlineSchemaRequest(memberPath);
@@ -1159,7 +1195,7 @@ export async function createTransformState(
     const scopeKey = getUsageScopeKey(memberPath);
     const sourceKey =
       match.kind === 'named'
-        ? `${match.client.clientSourceKey}:${match.client.name}`
+        ? `${match.client.clientSourceKey}:${match.client.bindingId}`
         : match.createImportPath;
     const key = [
       sourceKey,
@@ -1177,10 +1213,6 @@ export async function createTransformState(
         operationImport,
         scopeKey,
       });
-    }
-
-    if (match.kind === 'named') {
-      transformedReferenceKeys.add(match.client.name);
     }
   }
 
@@ -1247,15 +1279,6 @@ export async function createTransformState(
         clients.splice(index, 1);
       }
     }
-    transformedReferenceKeys.clear();
-    for (const usage of usageMap.values()) {
-      transformedReferenceKeys.add(usage.client.name);
-    }
-    for (const schemaUsage of schemaUsageMap.values()) {
-      if (schemaUsage.client) {
-        transformedReferenceKeys.add(schemaUsage.client.name);
-      }
-    }
   }
 
   for (const reason of [
@@ -1293,8 +1316,6 @@ export async function createTransformState(
     schemaUsages: [...schemaUsageMap.values()],
     generatedInfoByImport,
     generatedInfoRequests,
-    transformedReferenceKeys,
-    localClientNamesByOperation,
     runtimeLocalNames,
     createImports,
     configuredFactoryNames,
@@ -1332,13 +1353,13 @@ function collectExportedClientBindingNodes(
       continue;
     }
 
-    if (
-      t.isExportDefaultDeclaration(node) &&
-      t.isIdentifier(node.declaration)
-    ) {
-      const binding = programScope.getBinding(node.declaration.name);
-      if (binding) {
-        exportedBindingNodes.add(binding.identifier);
+    if (t.isExportDefaultDeclaration(node)) {
+      const unwrapped = unwrapTransparentExpression(node.declaration);
+      if (t.isIdentifier(unwrapped)) {
+        const binding = programScope.getBinding(unwrapped.name);
+        if (binding) {
+          exportedBindingNodes.add(binding.identifier);
+        }
       }
     }
   }
@@ -1350,11 +1371,14 @@ function collectExportedFactoryCallNodes(ast: t.File): Set<t.Node> {
   const exportedFactoryCallNodes = new Set<t.Node>();
 
   for (const node of ast.program.body) {
-    if (
-      t.isExportDefaultDeclaration(node) &&
-      t.isCallExpression(node.declaration)
-    ) {
-      exportedFactoryCallNodes.add(node.declaration);
+    if (t.isExportDefaultDeclaration(node)) {
+      const unwrapped = unwrapTransparentExpression(node.declaration);
+      if (
+        t.isCallExpression(unwrapped) ||
+        t.isOptionalCallExpression(unwrapped)
+      ) {
+        exportedFactoryCallNodes.add(unwrapped);
+      }
     }
   }
 
@@ -2098,7 +2122,7 @@ async function findPrecreatedClients(
   programScope: Scope,
   exportedClientBindingNodes: Set<t.Node>,
   declarationBailoutReasons: DiagnosticReason[],
-  bailedOutClientBindingNodes: Set<t.Node>,
+  allocateClientBindingId: () => number,
   diagnostics: DiagnosticReporter
 ): Promise<ClientBinding[]> {
   if (configs.length === 0) return [];
@@ -2236,7 +2260,6 @@ async function findPrecreatedClients(
           message: `Cannot optimize reassigned Qraft client binding "${specifier.local.name}".`,
           entrypointKey: validatedConfig.key,
         });
-        bailedOutClientBindingNodes.add(specifier.local);
         continue;
       }
 
@@ -2254,6 +2277,7 @@ async function findPrecreatedClients(
       };
 
       clients.push({
+        bindingId: allocateClientBindingId(),
         name: specifier.local.name,
         clientSourceKey: getClientSourceKey(
           factoryFile,
@@ -2745,7 +2769,7 @@ function createAccessibleScopedUniqueName(
     usageScopes.some((scope) => Boolean(scope.getBinding(name))) ||
     Boolean(reservedNames?.has(name));
 
-  if (!isOccupied(baseName) && !declarationScope.hasBinding(baseName)) {
+  if (!isOccupied(baseName)) {
     return baseName;
   }
 
@@ -2756,12 +2780,25 @@ function createAccessibleScopedUniqueName(
   return candidate;
 }
 
-function createScopedUniqueName(scope: Scope, baseName: string) {
-  if (!scope.hasBinding(baseName) && !scope.hasGlobal(baseName)) {
+function createScopedUniqueName(
+  scope: Scope,
+  baseName: string,
+  reservedNames?: Set<string>
+) {
+  const isOccupied = (name: string) =>
+    Boolean(scope.getBinding(name)) ||
+    scope.hasGlobal(name) ||
+    Boolean(reservedNames?.has(name));
+
+  if (!isOccupied(baseName)) {
     return baseName;
   }
 
-  return scope.generateUidIdentifier(baseName).name;
+  let candidate = scope.generateUidIdentifier(baseName).name;
+  while (isOccupied(candidate)) {
+    candidate = scope.generateUidIdentifier(baseName).name;
+  }
+  return candidate;
 }
 
 function getProgramScope(ast: t.File) {
@@ -2872,8 +2909,6 @@ function emptyTransformState(ast: t.File): TransformState {
     schemaUsages: [],
     generatedInfoByImport: new Map(),
     generatedInfoRequests: new Map(),
-    transformedReferenceKeys: new Set(),
-    localClientNamesByOperation: new Map(),
     runtimeLocalNames: {
       api: 'qraftAPIClient',
       react: 'qraftReactAPIClient',
@@ -2898,7 +2933,7 @@ function assignScopeLocalClientNames(
   for (const usage of contextUsages) {
     const operationKey = [
       usage.client.clientSourceKey,
-      usage.client.name,
+      usage.client.bindingId,
       usage.serviceName,
       usage.operationName,
     ].join(':');
@@ -2963,7 +2998,7 @@ function assignScopeLocalClientNames(
         localClientNamesByOperation.set(
           [
             scopeUsage.client.clientSourceKey,
-            scopeUsage.client.name,
+            scopeUsage.client.bindingId,
             scopeUsage.serviceName,
             scopeUsage.operationName,
             scopeUsage.scopeKey,

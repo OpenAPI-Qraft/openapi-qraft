@@ -641,4 +641,127 @@ export function App() {
       }"
     `);
   });
+
+  it('keeps distinct options and declarations for block-scoped shadowed clients in the same function', async () => {
+    const fixture = await createFixture();
+    const sourceFile = path.join(fixture, 'src/App.tsx');
+
+    const result = await transformQraftTreeShaking(
+      `
+import { createAPIClient } from './api';
+
+export function App(firstOptions: any, secondOptions: any) {
+  const api = createAPIClient(firstOptions);
+  const first = api.pets.getPets.useQuery();
+  {
+    const api = createAPIClient(secondOptions);
+    const second = api.pets.getPets.useQuery();
+    return [first, second];
+  }
+}
+`,
+      sourceFile,
+      {
+        entrypoints: [
+          {
+            kind: 'clientFactory',
+            factory: {
+              exportName: 'createAPIClient',
+              moduleSpecifier: './api',
+            },
+            reactContext: {
+              exportName: 'APIClientContext',
+            },
+          },
+        ],
+      }
+    );
+
+    expect(result?.code).toMatchInlineSnapshot(`
+      "import { qraftAPIClient } from "@openapi-qraft/react";
+      import { useQuery } from "@openapi-qraft/react/callbacks/useQuery";
+      import { getPets } from "./api/services/PetsService";
+      export function App(firstOptions: any, secondOptions: any) {
+        const api_pets_getPets = qraftAPIClient(getPets, {
+          useQuery
+        }, firstOptions);
+        const first = api_pets_getPets.useQuery();
+        {
+          const api_pets_getPets = qraftAPIClient(getPets, {
+            useQuery
+          }, secondOptions);
+          const second = api_pets_getPets.useQuery();
+          return [first, second];
+        }
+      }"
+    `);
+  });
+
+  it('splits explicit options containing pure unary expressions and function expressions across operations', async () => {
+    const fixture = await createFixture();
+    const sourceFile = path.join(fixture, 'src/App.tsx');
+
+    const result = await transformQraftTreeShaking(
+      `
+import { createAPIClient } from './api';
+
+const api = createAPIClient({
+  retry: -1,
+  timeout: void 0,
+  requestFn: (schema: any, requestInfo: any) => fetch(requestInfo),
+});
+
+export function App() {
+  const first = api.pets.getPets.useQuery();
+  const second = api.pets.getPetById.useQuery({ path: { petId: 1 } });
+  return [first, second];
+}
+`,
+      sourceFile,
+      {
+        entrypoints: [
+          {
+            kind: 'clientFactory',
+            factory: {
+              exportName: 'createAPIClient',
+              moduleSpecifier: './api',
+            },
+            reactContext: {
+              exportName: 'APIClientContext',
+            },
+          },
+        ],
+      }
+    );
+
+    expect(result?.code).toMatchInlineSnapshot(`
+      "import { qraftAPIClient } from "@openapi-qraft/react";
+      import { useQuery } from "@openapi-qraft/react/callbacks/useQuery";
+      import { getPets } from "./api/services/PetsService";
+      import { getPetById } from "./api/services/PetsService";
+      const api_pets_getPets = qraftAPIClient(getPets, {
+        useQuery
+      }, {
+        retry: -1,
+        timeout: void 0,
+        requestFn: (schema: any, requestInfo: any) => fetch(requestInfo)
+      });
+      const api_pets_getPetById = qraftAPIClient(getPetById, {
+        useQuery
+      }, {
+        retry: -1,
+        timeout: void 0,
+        requestFn: (schema: any, requestInfo: any) => fetch(requestInfo)
+      });
+      export function App() {
+        const first = api_pets_getPets.useQuery();
+        const second = api_pets_getPetById.useQuery({
+          path: {
+            petId: 1
+          }
+        });
+        return [first, second];
+      }"
+    `);
+  });
 });

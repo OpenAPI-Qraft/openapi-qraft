@@ -1406,4 +1406,27 @@ function f(createAPIClient: any) {
       { omitReactContext: true }
     );
   });
+
+  it('silently skips exported clients wrapped in transparent TypeScript or parenthesized expressions', async () => {
+    await expectOrdinarySkip(`
+import { createAPIClient } from './api';
+
+declare const apiOptions: any;
+export const api = createAPIClient(apiOptions) as Record<string, unknown>;
+`);
+
+    await expectOrdinarySkip(`
+import { createAPIClient } from './api';
+
+export default createAPIClient() satisfies object;
+`);
+
+    await expectOrdinarySkip(`
+import { createAPIClient } from './api';
+
+declare const apiOptions: any;
+const api = (createAPIClient(apiOptions) as Record<string, unknown>);
+export { api };
+`);
+  });
 });

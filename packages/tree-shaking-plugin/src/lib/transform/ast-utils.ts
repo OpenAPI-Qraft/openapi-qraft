@@ -88,10 +88,45 @@ export function isSupportedFactoryCallArity(
   );
 }
 
+const PURE_UNARY_OPERATORS = new Set<t.UnaryExpression['operator']>([
+  '-',
+  '+',
+  '!',
+  '~',
+  'void',
+  'typeof',
+]);
+
+/**
+ * Unwraps transparent TypeScript assertion/satisfies and parenthesized wrappers
+ * around an expression node.
+ */
+export function unwrapTransparentExpression(
+  node: t.Node | null | undefined
+): t.Node | null | undefined {
+  let current = node;
+  while (
+    current &&
+    (t.isTSAsExpression(current) ||
+      t.isTSSatisfiesExpression(current) ||
+      t.isTSNonNullExpression(current) ||
+      t.isTSTypeAssertion(current) ||
+      t.isParenthesizedExpression(current))
+  ) {
+    current = current.expression;
+  }
+  return current;
+}
+
 /**
  * Returns true when an AST node is side-effect-free and idempotent enough to
  * duplicate across split calls or drop when unused (e.g. identifiers, literals,
- * member chains, TS assertions, and pure objects/arrays composed of them).
+ * pure unary expressions, function expressions, member chains, TS assertions,
+ * and pure objects/arrays composed of them).
+ *
+ * `MemberExpression` and `OptionalMemberExpression` are treated as pure as a
+ * pragmatic trade-off, assuming property access on client option objects is
+ * side-effect-free.
  */
 export function isPureArgumentExpression(
   node: t.Node | null | undefined
@@ -105,9 +140,18 @@ export function isPureArgumentExpression(
     t.isNumericLiteral(node) ||
     t.isBooleanLiteral(node) ||
     t.isNullLiteral(node) ||
-    t.isBigIntLiteral(node)
+    t.isBigIntLiteral(node) ||
+    t.isArrowFunctionExpression(node) ||
+    t.isFunctionExpression(node)
   ) {
     return true;
+  }
+
+  if (t.isUnaryExpression(node)) {
+    return (
+      PURE_UNARY_OPERATORS.has(node.operator) &&
+      isPureArgumentExpression(node.argument)
+    );
   }
 
   if (t.isTemplateLiteral(node)) {
