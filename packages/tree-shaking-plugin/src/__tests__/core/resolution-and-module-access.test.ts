@@ -8,6 +8,7 @@ import {
   createUserResolverStrategy,
   createUserSourceLoaderStrategy,
 } from '../../lib/resolvers/common.js';
+import { createRollupLikeModuleAccess } from '../../lib/resolvers/rollup-like.js';
 import { createGeneratedMetadataCache } from '../../lib/transform/generated-metadata.js';
 import {
   createFixtureModuleAccess,
@@ -357,32 +358,38 @@ const api = createAPIClient();
       await fs.mkdtemp(path.join(os.tmpdir(), 'qraft-tree-shaking-')),
       'src/App.tsx'
     );
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    await expect(
-      transformQraftTreeShaking(
-        `
+    try {
+      await expect(
+        transformQraftTreeShaking(
+          `
 import { createAPIClient } from './api';
 createAPIClient().pets.getPets.useQuery();
 `,
-        sourceFile,
-        {
-          diagnostics: 'off',
-          entrypoints: [
-            {
-              kind: 'clientFactory',
-              factory: {
-                exportName: 'createAPIClient',
-                moduleSpecifier: './api',
+          sourceFile,
+          {
+            diagnostics: 'off',
+            entrypoints: [
+              {
+                kind: 'clientFactory',
+                factory: {
+                  exportName: 'createAPIClient',
+                  moduleSpecifier: './api',
+                },
               },
+            ],
+            moduleAccess: {
+              resolve: async () => '/virtual/api/index.ts',
+              load: async () => null,
             },
-          ],
-          moduleAccess: {
-            resolve: async () => '/virtual/api/index.ts',
-            load: async () => null,
-          },
-        }
-      )
-    ).resolves.toBeNull();
+          }
+        )
+      ).resolves.toBeNull();
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it('throws by default when a configured precreated transform candidate cannot resolve generated source', async () => {
@@ -436,41 +443,47 @@ APIClient.pets.getPets.useQuery();
       await fs.mkdtemp(path.join(os.tmpdir(), 'qraft-tree-shaking-')),
       'src/App.tsx'
     );
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    await expect(
-      transformQraftTreeShaking(
-        `
+    try {
+      await expect(
+        transformQraftTreeShaking(
+          `
 import { APIClient } from './client';
 APIClient.pets.getPets.useQuery();
 `,
-        sourceFile,
-        {
-          diagnostics: 'off',
-          entrypoints: [
-            {
-              kind: 'precreatedClient',
-              client: {
-                exportName: 'APIClient',
-                moduleSpecifier: './client',
+          sourceFile,
+          {
+            diagnostics: 'off',
+            entrypoints: [
+              {
+                kind: 'precreatedClient',
+                client: {
+                  exportName: 'APIClient',
+                  moduleSpecifier: './client',
+                },
+                factory: {
+                  exportName: 'createAPIClient',
+                  moduleSpecifier: './api',
+                },
+                optionsFactory: {
+                  exportName: 'createAPIClientOptions',
+                  moduleSpecifier: './client-options',
+                },
               },
-              factory: {
-                exportName: 'createAPIClient',
-                moduleSpecifier: './api',
-              },
-              optionsFactory: {
-                exportName: 'createAPIClientOptions',
-                moduleSpecifier: './client-options',
-              },
+            ],
+            moduleAccess: {
+              resolve: async (specifier) =>
+                specifier === './client' ? '/virtual/client.ts' : null,
+              load: async () => null,
             },
-          ],
-          moduleAccess: {
-            resolve: async (specifier) =>
-              specifier === './client' ? '/virtual/client.ts' : null,
-            load: async () => null,
-          },
-        }
-      )
-    ).resolves.toBeNull();
+          }
+        )
+      ).resolves.toBeNull();
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it('warns and skips unresolved transform candidates when diagnostics is warn', async () => {
@@ -572,6 +585,10 @@ export function App() {
   it('optimizes when generated source is available only through exact resolved ids', async () => {
     const sourceFile = '/virtual/src/App.tsx';
     const factoryId = '/virtual/src/api/index.ts?generated#factory';
+    const resolve = vi.fn(async (specifier: string) => {
+      if (specifier === './api') return factoryId;
+      return null;
+    });
     const load = vi.fn(async (id: string) => {
       if (id === factoryId) return PRECREATED_API_INDEX_TS;
       return null;
@@ -581,7 +598,10 @@ export function App() {
       `
 import { createAPIClient } from './api';
 
-const api = createAPIClient({ queryClient: {} });
+const api = createAPIClient({
+  requestFn: async () => new Response(),
+  baseUrl: 'https://api.example.com',
+});
 
 export function App() {
   return api.pets.getPets();
@@ -599,16 +619,7 @@ export function App() {
           },
         ],
         moduleAccess: {
-          resolve: async (specifier, importer) => {
-            if (specifier === './api') return factoryId;
-            if (
-              specifier === './services/index' &&
-              importer === '/virtual/src/api/index.ts'
-            ) {
-              throw new Error('services index should not be resolved');
-            }
-            return null;
-          },
+          resolve,
           load,
         },
       }
@@ -618,16 +629,19 @@ export function App() {
       'import { getPets } from "./api/services/PetsService";'
     );
     expect(result?.code).not.toContain('?generated');
+    expect(resolve).not.toHaveBeenCalledWith(
+      './services/index',
+      expect.anything()
+    );
     expect(load.mock.calls.map(([id]) => id)).toEqual([factoryId]);
   });
 
-  it('resolves a factory module through the fixture resolver when the bundler cannot', async () => {
+  it('falls back to bundler native resolution and fs loading when user moduleAccess misses', async () => {
     const fixture = await createFixture({ apiDirName: 'generated-api' });
     const sourceFile = path.join(fixture, 'src/App.tsx');
+    const factoryFile = path.join(fixture, 'src/generated-api/index.ts');
 
-    await fs.writeFile(
-      sourceFile,
-      `
+    const code = `
 import { createAPIClient } from './generated-api';
 
 const api = createAPIClient();
@@ -635,11 +649,26 @@ const api = createAPIClient();
 export function App() {
   return api.pets.getPets.useQuery();
 }
-`
+`;
+    await fs.writeFile(sourceFile, code);
+
+    const userResolve = vi.fn(async () => null);
+    const nativeResolve = vi.fn(async (specifier: string) =>
+      specifier === './generated-api'
+        ? { id: factoryFile, external: false }
+        : null
+    );
+    const userLoad = vi.fn(async () => null);
+    const readFile = vi.fn((filePath: string, encoding: 'utf8') =>
+      fs.readFile(filePath, encoding)
+    );
+    const moduleAccess = createRollupLikeModuleAccess(
+      { resolve: nativeResolve, fs: { readFile } },
+      { resolve: userResolve, load: userLoad }
     );
 
-    const result = await transformQraftTreeShaking(
-      await fs.readFile(sourceFile, 'utf8'),
+    const result = await transformQraftTreeShakingImpl(
+      code,
       sourceFile,
       {
         entrypoints: [
@@ -654,9 +683,19 @@ export function App() {
             },
           },
         ],
-      }
+      },
+      moduleAccess,
+      undefined,
+      createGeneratedMetadataCache(),
+      {}
     );
 
+    expect(userResolve).toHaveBeenCalledWith('./generated-api', sourceFile);
+    expect(nativeResolve).toHaveBeenCalledWith('./generated-api', sourceFile, {
+      skipSelf: true,
+    });
+    expect(userLoad).toHaveBeenCalledWith(factoryFile);
+    expect(readFile).toHaveBeenCalledWith(factoryFile, 'utf8');
     expect(result?.code).toMatchInlineSnapshot(`
       "import { qraftReactAPIClient } from "@openapi-qraft/react";
       import { useQuery } from "@openapi-qraft/react/callbacks/useQuery";
@@ -676,6 +715,7 @@ export function App() {
     const sourceFile = path.join(fixture, 'src/App.tsx');
     const fixtureResolver = createFixtureModuleAccess(fixture).resolve;
     const readFileSpy = vi.spyOn(fs, 'readFile');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const load = vi.fn(async () => null);
 
     try {
@@ -712,9 +752,11 @@ export function App() {
       );
 
       expect(result).toBeNull();
+      expect(warn).not.toHaveBeenCalled();
       expect(load).toHaveBeenCalledWith(path.join(fixture, 'src/api/index.ts'));
       expect(readFileSpy).not.toHaveBeenCalled();
     } finally {
+      warn.mockRestore();
       readFileSpy.mockRestore();
     }
   });
@@ -794,32 +836,38 @@ api.pets.getPets.useQuery();
   it('skips an unresolved configured factory import specifier when diagnostics is off', async () => {
     const fixture = await createFixture();
     const sourceFile = path.join(fixture, 'src/App.tsx');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    await expect(
-      transformQraftTreeShaking(
-        `
+    try {
+      await expect(
+        transformQraftTreeShaking(
+          `
 import { createAPIClient } from 'unresolvable-module';
 
 const api = createAPIClient();
 
 api.pets.getPets.useQuery();
 `,
-        sourceFile,
-        {
-          diagnostics: 'off',
-          entrypoints: [
-            {
-              kind: 'clientFactory',
-              factory: {
-                exportName: 'createAPIClient',
-                moduleSpecifier: 'unresolvable-module',
+          sourceFile,
+          {
+            diagnostics: 'off',
+            entrypoints: [
+              {
+                kind: 'clientFactory',
+                factory: {
+                  exportName: 'createAPIClient',
+                  moduleSpecifier: 'unresolvable-module',
+                },
               },
-            },
-          ],
-          resolve: () => null,
-        }
-      )
-    ).resolves.toBeNull();
+            ],
+            resolve: () => null,
+          }
+        )
+      ).resolves.toBeNull();
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it('does not report unrelated unresolved same-named precreated imports', async () => {

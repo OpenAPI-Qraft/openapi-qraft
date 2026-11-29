@@ -39,7 +39,38 @@ export const APIClient = createAPIClient(createAPIClientOptions());
     });
     const sourceFile = path.join(root, 'src/App.tsx');
 
-    const result = await transformQraftTreeShaking(
+    const options = {
+      diagnostics: 'off' as const,
+      entrypoints: [
+        {
+          kind: 'clientFactory' as const,
+          factory: {
+            exportName: 'createAPIClient',
+            moduleSpecifier: './context-api',
+          },
+          reactContext: {
+            exportName: 'ContextAPIClientContext',
+          },
+        },
+        {
+          kind: 'precreatedClient' as const,
+          client: {
+            exportName: 'APIClient',
+            moduleSpecifier: './precreated-client',
+          },
+          factory: {
+            exportName: 'createAPIClient',
+            moduleSpecifier: './precreated-api',
+          },
+          optionsFactory: {
+            exportName: 'createAPIClientOptions',
+            moduleSpecifier: './precreated-client-options',
+          },
+        },
+      ],
+    };
+
+    const contextLeaksResult = await transformQraftTreeShaking(
       `
 import { createAPIClient } from './context-api';
 import { APIClient } from './precreated-client';
@@ -53,46 +84,15 @@ export function App() {
 
   useEffect(() => {
     APIClient.pets.getPets.invalidateQueries();
-    console.log(APIClient);
   }, []);
 }
 `,
       sourceFile,
-      {
-        diagnostics: 'off',
-        entrypoints: [
-          {
-            kind: 'clientFactory',
-            factory: {
-              exportName: 'createAPIClient',
-              moduleSpecifier: './context-api',
-            },
-            reactContext: {
-              exportName: 'ContextAPIClientContext',
-            },
-          },
-          {
-            kind: 'precreatedClient',
-            client: {
-              exportName: 'APIClient',
-              moduleSpecifier: './precreated-client',
-            },
-            factory: {
-              exportName: 'createAPIClient',
-              moduleSpecifier: './precreated-api',
-            },
-            optionsFactory: {
-              exportName: 'createAPIClientOptions',
-              moduleSpecifier: './precreated-client-options',
-            },
-          },
-        ],
-      }
+      options
     );
 
-    expect(result?.code).toMatchInlineSnapshot(`
+    expect(contextLeaksResult?.code).toMatchInlineSnapshot(`
       "import { createAPIClient } from './context-api';
-      import { APIClient } from './precreated-client';
       import { useEffect } from 'react';
       import { qraftAPIClient } from "@openapi-qraft/react";
       import { qraftReactAPIClient } from "@openapi-qraft/react";
@@ -112,6 +112,52 @@ export function App() {
       export function App() {
         api_pets_getPets.useQuery();
         console.log(api);
+        useEffect(() => {
+          APIClient_pets_getPets.invalidateQueries();
+        }, []);
+      }"
+    `);
+
+    const precreatedLeaksResult = await transformQraftTreeShaking(
+      `
+import { createAPIClient } from './context-api';
+import { APIClient } from './precreated-client';
+import { useEffect } from 'react';
+
+const api = createAPIClient();
+
+export function App() {
+  api.pets.getPets.useQuery();
+
+  useEffect(() => {
+    APIClient.pets.getPets.invalidateQueries();
+    console.log(APIClient);
+  }, []);
+}
+`,
+      sourceFile,
+      options
+    );
+
+    expect(precreatedLeaksResult?.code).toMatchInlineSnapshot(`
+      "import { APIClient } from './precreated-client';
+      import { useEffect } from 'react';
+      import { qraftAPIClient } from "@openapi-qraft/react";
+      import { qraftReactAPIClient } from "@openapi-qraft/react";
+      import { useQuery } from "@openapi-qraft/react/callbacks/useQuery";
+      import { getPets } from "./context-api/services/PetsService";
+      import { ContextAPIClientContext } from "./context-api";
+      import { invalidateQueries } from "@openapi-qraft/react/callbacks/invalidateQueries";
+      import { getPets as _getPets } from "./precreated-api/services/PetsService";
+      import { createAPIClientOptions } from "./precreated-client-options";
+      const api_pets_getPets = qraftReactAPIClient(getPets, {
+        useQuery
+      }, ContextAPIClientContext);
+      const APIClient_pets_getPets = qraftAPIClient(_getPets, {
+        invalidateQueries
+      }, createAPIClientOptions());
+      export function App() {
+        api_pets_getPets.useQuery();
         useEffect(() => {
           APIClient_pets_getPets.invalidateQueries();
           console.log(APIClient);
@@ -328,7 +374,7 @@ import { createAPIClient } from './context-api';
 import { APIClient } from './precreated-client';
 
 const api = createAPIClient();
-const apiOptions = { requestFn: () => undefined };
+const apiOptions = { queryClient: {} };
 
 api.pets.getPets.getQueryKey();
 createAPIClient(apiOptions).pets.findPetsByStatus.invalidateQueries();
@@ -381,7 +427,7 @@ APIClient.stores.getStores.getQueryKey();
         getQueryKey
       }, createAPIClientOptions());
       const apiOptions = {
-        requestFn: () => undefined
+        queryClient: {}
       };
       api_pets_getPets.getQueryKey();
       qraftAPIClient(findPetsByStatus, {
@@ -637,11 +683,15 @@ export const APIClient = createAPIClient(createAPIClientOptions());
     const result = await transformQraftTreeShaking(
       `
 import { createAPIClient } from './context-api';
+import { createAPIClient as createExplicitAPIClient } from './precreated-api';
 import { APIClient } from './precreated-client';
 
 const contextApi = createAPIClient();
-const explicitOptions = { requestFn: async () => new Response() };
-const explicitApi = createAPIClient(explicitOptions);
+const explicitOptions = {
+  requestFn: async () => new Response(),
+  baseUrl: 'https://api.example.com',
+};
+const explicitApi = createExplicitAPIClient(explicitOptions);
 
 export function App() {
   contextApi.pets.getPets.useQuery();
@@ -660,6 +710,13 @@ export function App() {
             },
             reactContext: {
               exportName: 'ContextAPIClientContext',
+            },
+          },
+          {
+            kind: 'clientFactory',
+            factory: {
+              exportName: 'createAPIClient',
+              moduleSpecifier: './precreated-api',
             },
           },
           {
@@ -687,7 +744,7 @@ export function App() {
       import { useQuery } from "@openapi-qraft/react/callbacks/useQuery";
       import { getPets } from "./context-api/services/PetsService";
       import { ContextAPIClientContext } from "./context-api";
-      import { findPetsByStatus } from "./context-api/services/PetsService";
+      import { findPetsByStatus } from "./precreated-api/services/PetsService";
       import { getStores } from "./precreated-api/services/StoresService";
       import { createAPIClientOptions } from "./precreated-client-options";
       const contextApi_pets_getPets = qraftReactAPIClient(getPets, {
@@ -697,7 +754,8 @@ export function App() {
         useQuery
       }, createAPIClientOptions());
       const explicitOptions = {
-        requestFn: async () => new Response()
+        requestFn: async () => new Response(),
+        baseUrl: 'https://api.example.com'
       };
       const explicitApi_pets_findPetsByStatus = qraftAPIClient(findPetsByStatus, {
         useQuery

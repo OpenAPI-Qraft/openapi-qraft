@@ -35,6 +35,9 @@ export function App() {
               exportName: 'createAPIClient',
               moduleSpecifier: './api',
             },
+            reactContext: {
+              exportName: 'APIClientContext',
+            },
           },
         ],
       }
@@ -102,7 +105,7 @@ export function App() {
       `);
   });
 
-  it('rewrites schema access for generic factories when services.moduleSpecifierBase is configured', async () => {
+  it('rewrites schema access for factories without a static services import when services.moduleSpecifierBase is configured', async () => {
     const root = await fs.mkdtemp(
       path.join(os.tmpdir(), 'qraft-tree-shaking-')
     );
@@ -110,25 +113,28 @@ export function App() {
       'src/api/createAPIClient.ts': `
 import { qraftAPIClient } from '@openapi-qraft/react';
 
-export function createAPIClient(services) {
-  return qraftAPIClient(services, {});
+declare const runtimeServices: Record<string, never>;
+
+export function createAPIClient() {
+  return qraftAPIClient(runtimeServices, {});
 }
 `,
       'src/api/services/PetsService.ts': PETS_SERVICE_TS,
     });
     const sourceFile = path.join(root, 'src/App.tsx');
 
+    // `services.moduleSpecifierBase` enables operation/schema rewrites without a
+    // static `services` import in the factory module (factories accepting
+    // services as call-site arguments are not a supported clientFactory contract).
     const result = await transformQraftTreeShaking(
       `
 import { createAPIClient } from './api/createAPIClient';
-import { getPets } from './api/services/PetsService';
 
-const api = createAPIClient({ pets: { getPets } });
+const api = createAPIClient();
 api.pets.getPets.schema;
 `,
       sourceFile,
       {
-        diagnostics: 'off',
         entrypoints: [
           {
             kind: 'clientFactory',
@@ -145,9 +151,8 @@ api.pets.getPets.schema;
     );
 
     expect(result?.code).toMatchInlineSnapshot(`
-      "import { getPets } from './api/services/PetsService';
-      import { getPets as _getPets } from "./api/services/PetsService";
-      _getPets.schema;"
+      "import { getPets } from "./api/services/PetsService";
+      getPets.schema;"
     `);
   });
 

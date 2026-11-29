@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createFixture, transformQraftTreeShaking } from './harness.js';
 
 describe('transformQraftTreeShaking explicit options clients', () => {
-  it('splits explicit options clients across sibling callback scopes', async () => {
+  it('splits context client across sibling components while aliasing explicit options client in onMutate', async () => {
     const fixture = await createFixture();
     const sourceFile = path.join(fixture, 'src/App.tsx');
 
@@ -467,16 +467,16 @@ function PetUpdateForm({ petId }: { petId: number }) {
 
     const result = await transformQraftTreeShaking(
       `
-import { createAPIClient, APIClientContext } from './api';
-import { useContext } from 'react';
+import { createAPIClient } from './api';
+
+const apiOptions = { queryClient: {} };
 
 async function run() {
-  const apiOptions = useContext(APIClientContext);
-  const api = createAPIClient(apiOptions!);
+  const api = createAPIClient(apiOptions);
   void api.pets.findPetsByStatus.invalidateQueries();
   await api.pets.findPetsByStatus.invalidateQueries();
-  void createAPIClient(apiOptions!).pets.findPetsByStatus.invalidateQueries();
-  await createAPIClient(apiOptions!).pets.findPetsByStatus.invalidateQueries();
+  void createAPIClient(apiOptions).pets.findPetsByStatus.invalidateQueries();
+  await createAPIClient(apiOptions).pets.findPetsByStatus.invalidateQueries();
 }
 `,
       sourceFile,
@@ -497,24 +497,24 @@ async function run() {
     );
 
     expect(result?.code).toMatchInlineSnapshot(`
-      "import { APIClientContext } from './api';
-      import { useContext } from 'react';
-      import { qraftAPIClient } from "@openapi-qraft/react";
+      "import { qraftAPIClient } from "@openapi-qraft/react";
       import { invalidateQueries } from "@openapi-qraft/react/callbacks/invalidateQueries";
       import { findPetsByStatus } from "./api/services/PetsService";
+      const apiOptions = {
+        queryClient: {}
+      };
       async function run() {
-        const apiOptions = useContext(APIClientContext);
         const api_pets_findPetsByStatus = qraftAPIClient(findPetsByStatus, {
           invalidateQueries
-        }, apiOptions!);
+        }, apiOptions);
         void api_pets_findPetsByStatus.invalidateQueries();
         await api_pets_findPetsByStatus.invalidateQueries();
         void qraftAPIClient(findPetsByStatus, {
           invalidateQueries
-        }, apiOptions!).invalidateQueries();
+        }, apiOptions).invalidateQueries();
         await qraftAPIClient(findPetsByStatus, {
           invalidateQueries
-        }, apiOptions!).invalidateQueries();
+        }, apiOptions).invalidateQueries();
       }"
     `);
   });

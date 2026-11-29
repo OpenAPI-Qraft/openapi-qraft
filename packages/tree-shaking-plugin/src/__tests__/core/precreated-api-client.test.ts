@@ -498,8 +498,8 @@ APIClient.pets.getPets.useQuery();
       createPrecreatedFixtureFiles('', {
         'src/barrel/index.ts': `
 export { createBarrelPrecreatedAPIClient } from '../generated-api';
-export { BarrelClient } from '../barrel-client';
 export { createOptions } from '../barrel-options';
+export { BarrelClient } from '../barrel-client';
 `,
         'src/generated-api.ts': `
 import { qraftAPIClient } from '@openapi-qraft/react';
@@ -513,7 +513,8 @@ export function createBarrelPrecreatedAPIClient(options?: { queryClient: unknown
 }
 `,
         'src/barrel-client.ts': `
-import { createBarrelPrecreatedAPIClient, createOptions } from './barrel';
+import { createBarrelPrecreatedAPIClient } from './generated-api';
+import { createOptions } from './barrel-options';
 
 export const BarrelClient = createBarrelPrecreatedAPIClient(createOptions());
 `,
@@ -663,7 +664,7 @@ APIClient.pets.getPets.useQuery();
             },
             optionsFactory: {
               exportName: 'createAPIClientOptions',
-              moduleSpecifier: './client',
+              moduleSpecifier: './client-options',
             },
           },
         ],
@@ -799,7 +800,7 @@ APIClient.pets.getPets.useQuery();
             },
             optionsFactory: {
               exportName: 'createAPIClientOptions',
-              moduleSpecifier: './client',
+              moduleSpecifier: './client-options',
             },
           },
         ],
@@ -817,7 +818,9 @@ APIClient.pets.getPets.useQuery();
       root,
       createPrecreatedFixtureFiles(`
 import { createAPIClient } from './api';
-export const APIClient = createAPIClient({});
+import { createAPIClientOptions } from './client-options';
+
+export const APIClient = createAPIClient(createAPIClientOptions());
 `)
     );
     const sourceFile = path.join(root, 'src/App.tsx');
@@ -835,7 +838,7 @@ export const APIClient = createAPIClient({});
           },
           optionsFactory: {
             exportName: 'createAPIClientOptions',
-            moduleSpecifier: './client',
+            moduleSpecifier: './client-options',
           },
         },
       ],

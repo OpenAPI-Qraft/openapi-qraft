@@ -324,7 +324,7 @@ export function App() {
     `);
   });
 
-  it('uses React context fallback for non-hook callbacks that require options', async () => {
+  it('wraps partial generated factory options calls for non-hook callbacks when reactContext is configured', async () => {
     const fixture = await createFixture();
     const sourceFile = path.join(fixture, 'src/App.tsx');
 
@@ -332,8 +332,8 @@ export function App() {
       `
 import { createAPIClient } from './api';
 
-const callbacksOrOptions = { getQueryData };
-const api = createAPIClient(callbacksOrOptions);
+const queryClientOptions = { queryClient: {} };
+const api = createAPIClient(queryClientOptions);
 
 api.pets.getPets.getQueryData();
 `,
@@ -366,16 +366,16 @@ api.pets.getPets.getQueryData();
       import { type APIBasicClientMethodsServices } from "@openapi-qraft/react";
       import { type APIQueryClientHooksServices } from "@openapi-qraft/react";
       import { APIClientContext } from "./api";
-      import { getQueryData as _getQueryData } from "@openapi-qraft/react/callbacks/getQueryData";
+      import { getQueryData } from "@openapi-qraft/react/callbacks/getQueryData";
       import { getPets } from "./api/services/PetsService";
-      const callbacksOrOptions = {
-        getQueryData
+      const queryClientOptions = {
+        queryClient: {}
       };
-      const api_pets_getPets = createApiPetsGetPetsClient(callbacksOrOptions);
+      const api_pets_getPets = createApiPetsGetPetsClient(queryClientOptions);
       api_pets_getPets.getQueryData();
       function createApiPetsGetPetsCallbacks() {
         return {
-          getQueryData: _getQueryData
+          getQueryData
         } as const;
       }
       type CreateApiPetsGetPetsCallbacks = ReturnType<typeof createApiPetsGetPetsCallbacks>;
@@ -1397,7 +1397,10 @@ export function App() {
 import { createAPIClient } from './api';
 
 const api = createAPIClient();
-api.pets.getPets.useQuery();
+
+export function App() {
+  return api.pets.getPets.useIsFetching();
+}
 `,
       sourceFile,
       {
@@ -1415,49 +1418,14 @@ api.pets.getPets.useQuery();
 
     expect(result?.code).toMatchInlineSnapshot(`
       "import { qraftAPIClient } from "@openapi-qraft/react";
-      import { useQuery } from "@openapi-qraft/react/callbacks/useQuery";
+      import { useIsFetching } from "@openapi-qraft/react/callbacks/useIsFetching";
       import { getPets } from "./api/services/PetsService";
       const api_pets_getPets = qraftAPIClient(getPets, {
-        useQuery
+        useIsFetching
       });
-      api_pets_getPets.useQuery();"
-    `);
-  });
-
-  it('does not skip zero-arg generated factories without configured reactContext when diagnostics is off', async () => {
-    const fixture = await createFixture();
-    const sourceFile = path.join(fixture, 'src/App.tsx');
-
-    const result = await transformQraftTreeShaking(
-      `
-import { createAPIClient } from './api';
-
-const api = createAPIClient();
-api.pets.getPets.useQuery();
-`,
-      sourceFile,
-      {
-        diagnostics: 'off',
-        entrypoints: [
-          {
-            kind: 'clientFactory',
-            factory: {
-              exportName: 'createAPIClient',
-              moduleSpecifier: './api',
-            },
-          },
-        ],
-      }
-    );
-
-    expect(result?.code).toMatchInlineSnapshot(`
-      "import { qraftAPIClient } from "@openapi-qraft/react";
-      import { useQuery } from "@openapi-qraft/react/callbacks/useQuery";
-      import { getPets } from "./api/services/PetsService";
-      const api_pets_getPets = qraftAPIClient(getPets, {
-        useQuery
-      });
-      api_pets_getPets.useQuery();"
+      export function App() {
+        return api_pets_getPets.useIsFetching();
+      }"
     `);
   });
 
@@ -1740,7 +1708,7 @@ export function App() {
       `);
   });
 
-  it('supports a custom context name from the generated factory import', async () => {
+  it('imports a configured custom reactContext export name from the factory module when reactContext.moduleSpecifier is omitted', async () => {
     const fixture = await createFixture({
       contextName: 'MyAPIContext',
       contextModule: './MyAPIContext',
@@ -1788,22 +1756,34 @@ export function App() {
     `);
   });
 
-  it('infers an aliased generated context from the qraftReactAPIClient third argument', async () => {
+  it('uses configured reactContext exportName instead of inferring an internal alias from qraftReactAPIClient', async () => {
     const fixture = await createFixture();
     const sourceFile = path.join(fixture, 'src/App.tsx');
 
     await writeFixtureFiles(fixture, {
       ...getContextFixtureFiles('APIClientContext', './APIClientContext', true),
       'src/api/index.ts': `
+import * as allCallbacks from '@openapi-qraft/react/callbacks/index';
 import { qraftReactAPIClient } from '@openapi-qraft/react';
-import { useQuery } from '@openapi-qraft/react/callbacks/index';
 import { APIClientContext as InternalContext } from './APIClientContext';
 import { services } from './services/index';
 
-const defaultCallbacks = { useQuery } as const;
+export { APIClientContext } from './APIClientContext';
 
-export function createAPIClient(callbacks = defaultCallbacks) {
-  return qraftReactAPIClient(services, callbacks, InternalContext);
+export function createAPIClient(options?: {
+  baseUrl?: string;
+  queryClient?: unknown;
+  requestFn?: (...args: unknown[]) => Promise<unknown>;
+}) {
+  if (options) {
+    if ('requestFn' in options) {
+      return qraftReactAPIClient(services, allCallbacks, options);
+    }
+    if ('queryClient' in options) {
+      return qraftReactAPIClient(services, allCallbacks, options);
+    }
+  }
+  return qraftReactAPIClient(services, allCallbacks, InternalContext);
 }
 `,
     });
@@ -1828,7 +1808,7 @@ export function App() {
               moduleSpecifier: './api',
             },
             reactContext: {
-              exportName: 'InternalContext',
+              exportName: 'APIClientContext',
             },
           },
         ],
@@ -1839,10 +1819,10 @@ export function App() {
       "import { qraftReactAPIClient } from "@openapi-qraft/react";
       import { useQuery } from "@openapi-qraft/react/callbacks/useQuery";
       import { getPets } from "./api/services/PetsService";
-      import { InternalContext } from "./api";
+      import { APIClientContext } from "./api";
       const api_pets_getPets = qraftReactAPIClient(getPets, {
         useQuery
-      }, InternalContext);
+      }, APIClientContext);
       export function App() {
         return api_pets_getPets.useQuery();
       }"

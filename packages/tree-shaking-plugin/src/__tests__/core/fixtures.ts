@@ -6,21 +6,24 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 export const PRECREATED_API_INDEX_TS = `
+import * as allCallbacks from '@openapi-qraft/react/callbacks/index';
 import { qraftAPIClient } from '@openapi-qraft/react';
-import {
-  operationInvokeFn,
-  useQuery,
-} from '@openapi-qraft/react/callbacks/index';
 import { services } from './services/index';
 
-const defaultCallbacks = { operationInvokeFn, useQuery } as const;
-
 export function createAPIClient(options?: {
-  baseUrl: string;
-  queryClient: unknown;
-  requestFn: (...args: unknown[]) => Promise<unknown>;
+  baseUrl?: string;
+  queryClient?: unknown;
+  requestFn?: (...args: unknown[]) => Promise<unknown>;
 }) {
-  return qraftAPIClient(services, defaultCallbacks, options);
+  if (options) {
+    if ('requestFn' in options) {
+      return qraftAPIClient(services, allCallbacks, options);
+    }
+    if ('queryClient' in options) {
+      return qraftAPIClient(services, allCallbacks, options);
+    }
+  }
+  return qraftAPIClient(services, allCallbacks);
 }
 `;
 
@@ -75,7 +78,7 @@ export function getContextFixtureFiles(
   const apiRoot = `src/${apiDirName}`;
 
   return {
-    [`${apiRoot}/index.ts`]: `${importContext ? `import { ${contextName} } from '${contextModule}';\n` : ''}${contextApiIndexTsBody(contextName)}`,
+    [`${apiRoot}/index.ts`]: `${importContext ? `import { ${contextName} } from '${contextModule}';\nexport { ${contextName} };\n` : ''}${contextApiIndexTsBody(contextName)}`,
     [`${apiRoot}/${contextName}.ts`]: `\nexport const ${contextName} = {};\n`,
     [`${apiRoot}/services/index.ts`]: SERVICES_INDEX_TS,
     [`${apiRoot}/services/PetsService.ts`]: PETS_SERVICE_TS,
@@ -85,17 +88,39 @@ export function getContextFixtureFiles(
 
 export function contextApiIndexTsBody(contextName: string) {
   return `
+import * as allCallbacks from '@openapi-qraft/react/callbacks/index';
 import { qraftReactAPIClient } from '@openapi-qraft/react';
-import { useQuery } from '@openapi-qraft/react/callbacks/index';
 import { services } from './services/index';
 
-const defaultCallbacks = { useQuery } as const;
-
-export function createAPIClient(callbacks = defaultCallbacks) {
-  return qraftReactAPIClient(services, callbacks, ${contextName});
+export function createAPIClient(options?: {
+  baseUrl?: string;
+  queryClient?: unknown;
+  requestFn?: (...args: unknown[]) => Promise<unknown>;
+}) {
+  if (options) {
+    if ('requestFn' in options) {
+      return qraftReactAPIClient(services, allCallbacks, options);
+    }
+    if ('queryClient' in options) {
+      return qraftReactAPIClient(services, allCallbacks, options);
+    }
+  }
+  return qraftReactAPIClient(services, allCallbacks, ${contextName});
 }
-export function createExtraAPIClient(callbacks = defaultCallbacks) {
-  return qraftReactAPIClient(services, callbacks, ${contextName});
+export function createExtraAPIClient(options?: {
+  baseUrl?: string;
+  queryClient?: unknown;
+  requestFn?: (...args: unknown[]) => Promise<unknown>;
+}) {
+  if (options) {
+    if ('requestFn' in options) {
+      return qraftReactAPIClient(services, allCallbacks, options);
+    }
+    if ('queryClient' in options) {
+      return qraftReactAPIClient(services, allCallbacks, options);
+    }
+  }
+  return qraftReactAPIClient(services, allCallbacks, ${contextName});
 }
 `;
 }
