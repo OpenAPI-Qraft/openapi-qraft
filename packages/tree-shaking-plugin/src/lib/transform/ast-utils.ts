@@ -1,5 +1,4 @@
 import type { NodePath } from '@babel/traverse';
-import type { FactoryCallbacksShape } from './types.js';
 import * as t from '@babel/types';
 
 export function findExportReexport(ast: t.File, exportName: string) {
@@ -66,26 +65,13 @@ export function isCallCallee(
   );
 }
 
-/**
- * Returns true when a factory call has a supported argument count and argument kinds.
- */
-export function isSupportedFactoryCallArity(
-  call: t.CallExpression,
-  factoryCallbacks?: FactoryCallbacksShape
-): boolean {
-  const args = call.arguments;
-  if (args.length === 0) return true;
-  if (args.length === 1) {
-    return factoryCallbacks === 'partial'
-      ? isRuntimeArgument(args[0])
-      : isExpression(args[0]);
-  }
-  return (
-    args.length === 2 &&
-    factoryCallbacks === 'partial' &&
-    isExpression(args[0]) &&
-    isExpression(args[1])
-  );
+export function getImportKindForSpecifier(
+  declaration: t.ImportDeclaration,
+  specifier: t.ImportSpecifier
+): 'value' | 'type' {
+  return declaration.importKind === 'type' || specifier.importKind === 'type'
+    ? 'type'
+    : 'value';
 }
 
 const PURE_UNARY_OPERATORS = new Set<t.UnaryExpression['operator']>([

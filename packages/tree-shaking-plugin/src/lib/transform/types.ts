@@ -203,6 +203,13 @@ export type WrapperHelperNames = {
   clientFunctionName: string;
 };
 
+export type OperationGroupRecord = {
+  localClientName: string;
+  wrapperHelperNames?: WrapperHelperNames;
+  usageScopes: Scope[];
+  usages: OperationUsage[];
+};
+
 export type OperationUsage = {
   client: ClientBinding;
   serviceName: string;

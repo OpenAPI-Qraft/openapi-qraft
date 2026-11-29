@@ -1,5 +1,6 @@
-import type { NodePath, Scope } from '@babel/traverse';
+import type { Scope } from '@babel/traverse';
 import type { QraftModuleAccess } from '../resolvers/common.js';
+import type { EntrypointUseSignal } from './classify.js';
 import type { DiagnosticReporter } from './diagnostics.js';
 import type { GeneratedMetadataCache } from './generated-metadata.js';
 import type {
@@ -12,11 +13,11 @@ import type {
   GeneratedFactoryEntrypoint,
   InlineCallbackImportRequest,
   InlineImportRequest,
+  OperationGroupRecord,
   OperationImportInfo,
   OperationUsage,
   PrecreatedClientEntrypoint,
   QraftTreeShakeOptions,
-  RuntimeArgument,
   RuntimeLocalNames,
   SchemaUsage,
   TransformState,
@@ -28,22 +29,17 @@ import * as t from '@babel/types';
 import { resolveDefaultExport } from '../interop/resolve-default-export.js';
 import { createTraceableQraftModuleAccess } from '../resolvers/common.js';
 import {
-  getStaticMemberPath,
-  getStaticMemberRoot,
   getUsageScopeKey,
-  isCallCallee,
-  isExpression,
-  isMutationTarget,
   isPureArgumentExpression,
-  isRuntimeArgument,
-  isSupportedFactoryCallArity,
   unwrapTransparentExpression,
 } from './ast-utils.js';
+import { callbackNeedsOptions } from './callbacks.js';
 import {
-  callbackNeedsOptions,
-  callbackNeedsReactRuntime,
-  isSupportedCallbackName,
-} from './callbacks.js';
+  classifyClientReferencesAndInlineCalls,
+  collectExportedClientBindingNodes,
+  collectExportedFactoryCallNodes,
+  collectUsedEntrypointKeys,
+} from './classify.js';
 import { createDiagnosticReporter } from './diagnostics.js';
 import { normalizeEntrypoints } from './entrypoints.js';
 import {
@@ -52,6 +48,27 @@ import {
 } from './exported-declarations.js';
 import { getGeneratedInfoKey } from './generated-info-key.js';
 import { inspectGeneratedEntrypoints } from './generated-metadata.js';
+import {
+  getInlineWrapperOperationKey,
+  getOperationGroupKey,
+  getOperationUsageKey,
+  getSchemaUsageKey,
+  matchClientCall,
+  matchInlineClientCall,
+  matchSchemaAccess,
+  validateFactoryCallArguments,
+} from './matchers.js';
+import {
+  assignScopeLocalClientNames,
+  composeLocalClientName,
+  createAccessibleScopedUniqueName,
+  createProgramUniqueName,
+  createScopedUniqueName,
+  getAllBindingNames,
+  getOrCreateProgramImportLocalName,
+  getProgramScope,
+  toPascalCase,
+} from './naming.js';
 import {
   applyConfiguredImportExtension,
   composeServiceOperationImportPath,
@@ -63,13 +80,6 @@ const traverse =
   resolveDefaultExport<(typeof import('@babel/traverse'))['default']>(
     traverseModule
   );
-
-type EntrypointUseSignal = {
-  key: string;
-  bindingNode: t.Node;
-  factoryCallbacks?: GeneratedFactoryEntrypoint['factoryCallbacks'];
-  reactContext?: GeneratedFactoryEntrypoint['reactContext'];
-};
 
 /**
  * Parse the source, resolve the configured clients, and collect everything the
@@ -152,7 +162,6 @@ export async function createTransformState(
   generatedMetadataCache?: GeneratedMetadataCache
 ): Promise<TransformState> {
   const traceableModuleAccess = createTraceableQraftModuleAccess(moduleAccess);
-  const resolveModule = traceableModuleAccess.resolve;
   const entrypoints = normalizeEntrypoints(options);
   const generatedFactoryEntrypoints = entrypoints.filter(
     (entrypoint) => entrypoint.kind === 'generatedFactory'
@@ -173,12 +182,214 @@ export async function createTransformState(
     plugins: ['jsx', 'typescript'],
   });
   const fileBindingNames = getAllBindingNames(ast);
-  const programScope = getProgramScope(ast);
-  if (!programScope) {
+  const activeProgramScope = getProgramScope(ast);
+  if (!activeProgramScope) {
     return emptyTransformState(ast);
   }
-  const activeProgramScope = programScope;
 
+  const {
+    createImports,
+    factoryImportSignals,
+    precreatedImportSignals,
+    generatedInfoByImport,
+  } = await collectImportedEntrypoints({
+    ast,
+    importerId: id,
+    entrypoints,
+    generatedFactoryEntrypoints,
+    precreatedEntrypoints,
+    metadataByEntrypointKey: generatedMetadata.metadataByEntrypointKey,
+    moduleAccess: traceableModuleAccess,
+  });
+
+  const exportedClientBindingNodes = collectExportedClientBindingNodes(
+    ast,
+    activeProgramScope
+  );
+  const exportedFactoryCallNodes = collectExportedFactoryCallNodes(ast);
+  const usedEntrypointKeys = collectUsedEntrypointKeys(
+    ast,
+    factoryImportSignals,
+    precreatedImportSignals,
+    exportedClientBindingNodes,
+    exportedFactoryCallNodes
+  );
+  reportUsedUnresolvedEntrypoints(
+    diagnostics,
+    generatedMetadata.reasons,
+    usedEntrypointKeys
+  );
+
+  const declarationBailoutReasons: DiagnosticReason[] = [];
+  const priorityBailoutReasons: DiagnosticReason[] = [];
+  const usageBailoutReasons: DiagnosticReason[] = [];
+  let nextClientBindingId = 1;
+  const allocateClientBindingId = () => nextClientBindingId++;
+
+  const clients: ClientBinding[] = [
+    ...(await findPrecreatedClients(
+      ast,
+      id,
+      precreatedEntrypoints,
+      generatedMetadata.metadataByEntrypointKey,
+      traceableModuleAccess,
+      activeProgramScope,
+      exportedClientBindingNodes,
+      declarationBailoutReasons,
+      allocateClientBindingId,
+      diagnostics
+    )),
+  ];
+
+  const operationImports = new Map<string, OperationImportInfo>();
+  const importLocalNames = new Map<string, string>();
+  const reservedImportLocalNames = new Set<string>();
+  const runtimeLocalNames: RuntimeLocalNames = {
+    react: getOrCreateProgramImportLocalName(
+      activeProgramScope,
+      importLocalNames,
+      reservedImportLocalNames,
+      '@openapi-qraft/react:qraftReactAPIClient',
+      'qraftReactAPIClient',
+      fileBindingNames
+    ),
+    api: getOrCreateProgramImportLocalName(
+      activeProgramScope,
+      importLocalNames,
+      reservedImportLocalNames,
+      '@openapi-qraft/react:qraftAPIClient',
+      'qraftAPIClient',
+      fileBindingNames
+    ),
+  };
+
+  discoverLocalFactoryClients({
+    ast,
+    createImports,
+    factoryImportSignals,
+    generatedInfoByImport,
+    exportedClientBindingNodes,
+    exportedFactoryCallNodes,
+    clients,
+    declarationBailoutReasons,
+    allocateClientBindingId,
+    diagnostics,
+  });
+
+  const validNamedCallNodes = new Set<t.CallExpression>();
+  const validNamedSchemaNodes = new Set<t.MemberExpression>();
+  const validInlineCallNodes = new Set<t.CallExpression>();
+  const validInlineSchemaNodes = new Set<t.MemberExpression>();
+  const clientsWithUntransformedRefs = new Set<ClientBinding>();
+
+  classifyClientReferencesAndInlineCalls({
+    ast,
+    clients,
+    createImports,
+    factoryImportSignals,
+    exportedFactoryCallNodes,
+    validNamedCallNodes,
+    validNamedSchemaNodes,
+    validInlineCallNodes,
+    validInlineSchemaNodes,
+    clientsWithUntransformedRefs,
+    usageBailoutReasons,
+  });
+
+  const usageMap = collectNamedUsages({
+    ast,
+    clients,
+    validNamedCallNodes,
+    generatedInfoByImport,
+    activeProgramScope,
+    fileBindingNames,
+    importLocalNames,
+    reservedImportLocalNames,
+    operationImports,
+    diagnostics,
+  });
+
+  const { inlineImports, schemaUsageMap } = collectInlineAndSchemaUsages({
+    ast,
+    clients,
+    createImports,
+    validInlineCallNodes,
+    validNamedSchemaNodes,
+    validInlineSchemaNodes,
+    generatedInfoByImport,
+    activeProgramScope,
+    fileBindingNames,
+    importLocalNames,
+    reservedImportLocalNames,
+    operationImports,
+    diagnostics,
+  });
+
+  applyPurityBailouts({
+    clients,
+    usageMap,
+    schemaUsageMap,
+    clientsWithUntransformedRefs,
+    priorityBailoutReasons,
+  });
+
+  for (const reason of [
+    ...declarationBailoutReasons,
+    ...priorityBailoutReasons,
+    ...usageBailoutReasons,
+  ]) {
+    diagnostics.bailout(reason);
+  }
+
+  if (
+    schemaUsageMap.size > 0 &&
+    usageMap.size === 0 &&
+    inlineImports.length === 0
+  ) {
+    const firstSchemaUsage = schemaUsageMap.values().next().value;
+    if (firstSchemaUsage) {
+      inlineImports.push({
+        createImportPath: firstSchemaUsage.sourceKey,
+        serviceName: firstSchemaUsage.serviceName,
+        operationName: firstSchemaUsage.operationName,
+        callbackName: 'schema',
+        callbackLocalName: 'schema',
+        operationImport: firstSchemaUsage.operationImport,
+        kind: 'schema',
+      });
+    }
+  }
+
+  return {
+    ast,
+    clients,
+    namedUsages: [...usageMap.values()],
+    inlineUsages: inlineImports,
+    schemaUsages: [...schemaUsageMap.values()],
+    generatedInfoByImport,
+    runtimeLocalNames,
+    createImports,
+  };
+}
+
+async function collectImportedEntrypoints({
+  ast,
+  importerId,
+  entrypoints,
+  generatedFactoryEntrypoints,
+  precreatedEntrypoints,
+  metadataByEntrypointKey,
+  moduleAccess,
+}: {
+  ast: t.File;
+  importerId: string;
+  entrypoints: ClientEntrypoint[];
+  generatedFactoryEntrypoints: GeneratedFactoryEntrypoint[];
+  precreatedEntrypoints: PrecreatedClientEntrypoint[];
+  metadataByEntrypointKey: Map<string, GeneratedClientMetadata | null>;
+  moduleAccess: QraftModuleAccess;
+}) {
+  const resolveModule = moduleAccess.resolve;
   const factoryResolvedIds = new Map<
     GeneratedFactoryEntrypoint,
     string | null
@@ -186,7 +397,7 @@ export async function createTransformState(
   for (const entrypoint of generatedFactoryEntrypoints) {
     const resolved = await resolveFactoryModule(
       entrypoint.factory.moduleSpecifier,
-      id,
+      importerId,
       resolveModule
     );
     factoryResolvedIds.set(
@@ -194,6 +405,7 @@ export async function createTransformState(
       resolved ? normalizeResolvedId(resolved) : null
     );
   }
+
   const precreatedClientResolvedIds = new Map<
     PrecreatedClientEntrypoint,
     string | null
@@ -203,7 +415,7 @@ export async function createTransformState(
       precreated,
       await resolveFactoryModule(
         precreated.client.moduleSpecifier,
-        id,
+        importerId,
         resolveModule
       )
     );
@@ -215,8 +427,8 @@ export async function createTransformState(
   const generatedInfoByImport = new Map<string, GeneratedClientInfo | null>();
   seedGeneratedInfoByImport(
     generatedInfoByImport,
-    generatedMetadata.metadataByEntrypointKey,
-    id,
+    metadataByEntrypointKey,
+    importerId,
     entrypoints,
     factoryResolvedIds
   );
@@ -242,7 +454,7 @@ export async function createTransformState(
       if (matchingEntrypoints.length === 0) continue;
 
       if (resolvedAbs === undefined) {
-        resolvedAbs = (await resolveModule(source, id)) ?? null;
+        resolvedAbs = (await resolveModule(source, importerId)) ?? null;
         resolvedId = resolvedAbs ? normalizeResolvedId(resolvedAbs) : null;
       }
       const matchedBySource = matchingEntrypoints.find((entrypoint) =>
@@ -260,9 +472,9 @@ export async function createTransformState(
           importLoadId: resolvedAbs,
           importResolvedId: resolvedId ?? normalizeResolvedId(resolvedAbs),
           candidates: matchingEntrypoints,
-          metadataByEntrypointKey: generatedMetadata.metadataByEntrypointKey,
+          metadataByEntrypointKey,
           factoryResolvedIds,
-          moduleAccess: traceableModuleAccess,
+          moduleAccess,
         });
       }
       if (!matched) continue;
@@ -277,9 +489,9 @@ export async function createTransformState(
       if (resolvedAbs) {
         const createImportPath = resolvedId ?? normalizeResolvedId(resolvedAbs);
         const generatedInfo = generatedInfoByEntrypoint(
-          generatedMetadata.metadataByEntrypointKey,
+          metadataByEntrypointKey,
           matched.key,
-          id
+          importerId
         );
         createImports.set(specifier.local.name, {
           sourceSpecifier: source,
@@ -313,7 +525,7 @@ export async function createTransformState(
           : specifier.imported.value;
       const importResolvedId =
         resolvedId === undefined
-          ? normalizeOptionalResolvedId(await resolveModule(source, id))
+          ? normalizeOptionalResolvedId(await resolveModule(source, importerId))
           : resolvedId;
 
       for (const precreated of precreatedEntrypoints) {
@@ -325,8 +537,9 @@ export async function createTransformState(
             precreatedClientResolvedIds.get(precreated) ?? null,
             importResolvedId
           )
-        )
+        ) {
           continue;
+        }
 
         precreatedImportSignals.set(specifier.local.name, {
           key: precreated.key,
@@ -336,72 +549,37 @@ export async function createTransformState(
     }
   }
 
-  const exportedClientBindingNodes = collectExportedClientBindingNodes(
-    ast,
-    activeProgramScope
-  );
-  const exportedFactoryCallNodes = collectExportedFactoryCallNodes(ast);
-
-  const usedEntrypointKeys = collectUsedEntrypointKeys(
-    ast,
+  return {
+    createImports,
     factoryImportSignals,
     precreatedImportSignals,
-    exportedClientBindingNodes,
-    exportedFactoryCallNodes
-  );
+    generatedInfoByImport,
+  };
+}
 
-  reportUsedUnresolvedEntrypoints(
-    diagnostics,
-    generatedMetadata.reasons,
-    usedEntrypointKeys
-  );
-
-  const declarationBailoutReasons: DiagnosticReason[] = [];
-  const priorityBailoutReasons: DiagnosticReason[] = [];
-  const usageBailoutReasons: DiagnosticReason[] = [];
-  let nextClientBindingId = 1;
-  const allocateClientBindingId = () => nextClientBindingId++;
-
-  const clients: ClientBinding[] = [];
-  clients.push(
-    ...(await findPrecreatedClients(
-      ast,
-      id,
-      precreatedEntrypoints,
-      generatedMetadata.metadataByEntrypointKey,
-      traceableModuleAccess,
-      activeProgramScope,
-      exportedClientBindingNodes,
-      declarationBailoutReasons,
-      allocateClientBindingId,
-      diagnostics
-    ))
-  );
-  const operationImports = new Map<string, OperationImportInfo>();
-  const importLocalNames = new Map<string, string>();
-  const reservedImportLocalNames = new Set<string>();
-
-  const reactRuntimeImportLocalName = getOrCreateProgramImportLocalName(
-    activeProgramScope,
-    importLocalNames,
-    reservedImportLocalNames,
-    '@openapi-qraft/react:qraftReactAPIClient',
-    'qraftReactAPIClient',
-    fileBindingNames
-  );
-  const apiRuntimeImportLocalName = getOrCreateProgramImportLocalName(
-    activeProgramScope,
-    importLocalNames,
-    reservedImportLocalNames,
-    '@openapi-qraft/react:qraftAPIClient',
-    'qraftAPIClient',
-    fileBindingNames
-  );
-  const runtimeLocalNames = {
-    api: apiRuntimeImportLocalName,
-    react: reactRuntimeImportLocalName,
-  } satisfies RuntimeLocalNames;
-
+function discoverLocalFactoryClients({
+  ast,
+  createImports,
+  factoryImportSignals,
+  generatedInfoByImport,
+  exportedClientBindingNodes,
+  exportedFactoryCallNodes,
+  clients,
+  declarationBailoutReasons,
+  allocateClientBindingId,
+  diagnostics,
+}: {
+  ast: t.File;
+  createImports: Map<string, CreateImportEntry>;
+  factoryImportSignals: Map<string, EntrypointUseSignal>;
+  generatedInfoByImport: Map<string, GeneratedClientInfo | null>;
+  exportedClientBindingNodes: Set<t.Node>;
+  exportedFactoryCallNodes: Set<t.Node>;
+  clients: ClientBinding[];
+  declarationBailoutReasons: DiagnosticReason[];
+  allocateClientBindingId: () => number;
+  diagnostics: DiagnosticReporter;
+}) {
   traverse(ast, {
     VariableDeclarator(variablePath) {
       const init = variablePath.node.init;
@@ -490,10 +668,19 @@ export async function createTransformState(
       const factoryCallbacks =
         createImport?.entrypoint.factoryCallbacks ??
         factorySignal?.factoryCallbacks;
-      const args = init.arguments;
-      if (args.length === 0) {
-        if (!createImport) return;
-        const createImportPath = createImport.factoryFile;
+      const validation = validateFactoryCallArguments(
+        init,
+        factoryCallbacks,
+        entrypointKey
+      );
+      if (!validation.ok) {
+        declarationBailoutReasons.push(validation.reason);
+        return;
+      }
+      if (!createImport) return;
+
+      const createImportPath = createImport.factoryFile;
+      if (validation.argKind === 'none') {
         const generatedInfo = generatedInfoByImport.get(
           getGeneratedInfoKey(createImportPath, createImport.entrypoint.key)
         );
@@ -537,179 +724,106 @@ export async function createTransformState(
         return;
       }
 
-      if (args.length === 1) {
-        const firstArg = args[0];
-        if (factoryCallbacks !== 'partial' && t.isSpreadElement(firstArg)) {
-          declarationBailoutReasons.push({
-            layer: 'usage-collection',
-            code: 'unsupported-factory-spread-argument',
-            message:
-              'Spread arguments on non-partial client factory calls are not supported for tree-shaking.',
-            entrypointKey,
-          });
-          return;
-        }
-        if (
-          !(factoryCallbacks === 'partial'
-            ? isRuntimeArgument(firstArg)
-            : isExpression(firstArg)) ||
-          !isRuntimeArgument(firstArg)
-        ) {
-          declarationBailoutReasons.push({
-            layer: 'usage-collection',
-            code: 'unsupported-factory-arity',
-            message: 'Unsupported client factory call arguments.',
-            entrypointKey,
-          });
-          return;
-        }
-        if (!createImport) return;
-        const createImportPath = createImport.factoryFile;
-        const runtimeInput =
-          factoryCallbacks === 'partial'
-            ? {
-                kind: 'callbacksOrOptionsExpression' as const,
-                expression: t.cloneNode(firstArg, true),
-              }
-            : {
-                kind: 'optionsExpression' as const,
-                expression: t.cloneNode(firstArg, true),
-              };
-        const mode =
-          factoryCallbacks === 'partial'
-            ? {
-                type: 'callbacksOrOptions' as const,
-                callbacksOrOptionsExpression: t.cloneNode(firstArg, true),
-              }
-            : {
-                type: 'options' as const,
-                optionsExpression: t.cloneNode(firstArg, true),
-              };
-        clients.push({
-          bindingId: allocateClientBindingId(),
-          name: variablePath.node.id.name,
-          clientSourceKey: getClientSourceKey(
-            createImportPath,
-            createImport.entrypoint.key,
-            mode
-          ),
+      const clonedExpression = t.cloneNode(validation.expression, true);
+      const runtimeInput =
+        factoryCallbacks === 'partial'
+          ? {
+              kind: 'callbacksOrOptionsExpression' as const,
+              expression: clonedExpression,
+            }
+          : {
+              kind: 'optionsExpression' as const,
+              expression: clonedExpression,
+            };
+      const mode =
+        factoryCallbacks === 'partial'
+          ? {
+              type: 'callbacksOrOptions' as const,
+              callbacksOrOptionsExpression: t.cloneNode(
+                validation.expression,
+                true
+              ),
+            }
+          : {
+              type: 'options' as const,
+              optionsExpression: t.cloneNode(validation.expression, true),
+            };
+      clients.push({
+        bindingId: allocateClientBindingId(),
+        name: variablePath.node.id.name,
+        clientSourceKey: getClientSourceKey(
           createImportPath,
-          createImportLoadId: createImport.factoryLoadId,
-          entrypointKey: createImport.entrypoint.key,
-          entrypoint: createImport.entrypoint,
-          bindingNode: variablePath.node.id,
-          declarationScope: variablePath.parentPath.scope,
-          runtimeInput,
-          localInitPath: variablePath,
-          mode,
-        });
-        return;
-      }
-
-      if (args.length === 2 && factoryCallbacks === 'partial') {
-        const [firstArg, secondArg] = args;
-        if (!isExpression(firstArg) || !isExpression(secondArg)) {
-          declarationBailoutReasons.push({
-            layer: 'usage-collection',
-            code: 'unsupported-factory-arity',
-            message: 'Unsupported partial client factory call arguments.',
-            entrypointKey,
-          });
-          return;
-        }
-        if (!isPureArgumentExpression(secondArg)) {
-          declarationBailoutReasons.push({
-            layer: 'usage-collection',
-            code: 'non-pure-factory-argument',
-            message:
-              'Cannot drop non-pure second argument passed to partial client factory.',
-            entrypointKey,
-          });
-          return;
-        }
-        if (!createImport) return;
-        const createImportPath = createImport.factoryFile;
-        const runtimeInput = {
-          kind: 'callbacksOrOptionsExpression' as const,
-          expression: t.cloneNode(firstArg, true),
-        };
-        const mode = {
-          type: 'callbacksOrOptions' as const,
-          callbacksOrOptionsExpression: t.cloneNode(firstArg, true),
-        };
-        clients.push({
-          bindingId: allocateClientBindingId(),
-          name: variablePath.node.id.name,
-          clientSourceKey: getClientSourceKey(
-            createImportPath,
-            createImport.entrypoint.key,
-            mode
-          ),
-          createImportPath,
-          createImportLoadId: createImport.factoryLoadId,
-          entrypointKey: createImport.entrypoint.key,
-          entrypoint: createImport.entrypoint,
-          bindingNode: variablePath.node.id,
-          declarationScope: variablePath.parentPath.scope,
-          runtimeInput,
-          localInitPath: variablePath,
-          mode,
-        });
-        return;
-      }
-
-      if (
-        factoryCallbacks !== 'partial' &&
-        args.some((arg) => t.isSpreadElement(arg))
-      ) {
-        declarationBailoutReasons.push({
-          layer: 'usage-collection',
-          code: 'unsupported-factory-spread-argument',
-          message:
-            'Spread arguments on non-partial client factory calls are not supported for tree-shaking.',
-          entrypointKey,
-        });
-        return;
-      }
-
-      declarationBailoutReasons.push({
-        layer: 'usage-collection',
-        code: 'unsupported-factory-arity',
-        message: 'Unsupported client factory call arguments.',
-        entrypointKey,
+          createImport.entrypoint.key,
+          mode
+        ),
+        createImportPath,
+        createImportLoadId: createImport.factoryLoadId,
+        entrypointKey: createImport.entrypoint.key,
+        entrypoint: createImport.entrypoint,
+        bindingNode: variablePath.node.id,
+        declarationScope: variablePath.parentPath.scope,
+        runtimeInput,
+        localInitPath: variablePath,
+        mode,
       });
     },
   });
+}
 
-  const validNamedCallNodes = new Set<t.CallExpression>();
-  const validNamedSchemaNodes = new Set<t.MemberExpression>();
-  const validInlineCallNodes = new Set<t.CallExpression>();
-  const validInlineSchemaNodes = new Set<t.MemberExpression>();
-  const clientsWithUntransformedRefs = new Set<ClientBinding>();
+function allocateScopedWrapperHelperNames(
+  declarationScope: Scope,
+  localClientName: string,
+  reservedScopedNames: Set<string> | undefined
+): WrapperHelperNames {
+  const wrapperHelperStem = toPascalCase(localClientName);
+  const callbacksFunctionName = createScopedUniqueName(
+    declarationScope,
+    `create${wrapperHelperStem}Callbacks`,
+    reservedScopedNames
+  );
+  if (reservedScopedNames) {
+    reservedScopedNames.add(callbacksFunctionName);
+  }
+  const clientFunctionName = createScopedUniqueName(
+    declarationScope,
+    `create${wrapperHelperStem}Client`,
+    reservedScopedNames
+  );
+  if (reservedScopedNames) {
+    reservedScopedNames.add(clientFunctionName);
+  }
 
-  classifyClientReferencesAndInlineCalls({
-    ast,
-    clients,
-    createImports,
-    factoryImportSignals,
-    exportedFactoryCallNodes,
-    validNamedCallNodes,
-    validNamedSchemaNodes,
-    validInlineCallNodes,
-    validInlineSchemaNodes,
-    clientsWithUntransformedRefs,
-    usageBailoutReasons,
-  });
+  return {
+    callbacksFunctionName,
+    clientFunctionName,
+  };
+}
 
+function collectNamedUsages({
+  ast,
+  clients,
+  validNamedCallNodes,
+  generatedInfoByImport,
+  activeProgramScope,
+  fileBindingNames,
+  importLocalNames,
+  reservedImportLocalNames,
+  operationImports,
+  diagnostics,
+}: {
+  ast: t.File;
+  clients: ClientBinding[];
+  validNamedCallNodes: Set<t.CallExpression>;
+  generatedInfoByImport: Map<string, GeneratedClientInfo | null>;
+  activeProgramScope: Scope;
+  fileBindingNames: Set<string>;
+  importLocalNames: Map<string, string>;
+  reservedImportLocalNames: Set<string>;
+  operationImports: Map<string, OperationImportInfo>;
+  diagnostics: DiagnosticReporter;
+}) {
   const usageMap = new Map<string, OperationUsage>();
-  const inlineImports: InlineImportRequest[] = [];
-  const inlineWrapperHelperNamesByOperation = new Map<
-    string,
-    WrapperHelperNames
-  >();
-  const schemaUsageMap = new Map<string, SchemaUsage>();
-  const localClientNamesByOperation = new Map<string, string>();
-  const usageScopesByOperationKey = new Map<string, Scope[]>();
+  const operationGroups = new Map<string, OperationGroupRecord>();
   const reservedScopedNamesByDeclarationScope = new Map<Scope, Set<string>>();
 
   traverse(ast, {
@@ -724,12 +838,13 @@ export async function createTransformState(
           match.client.entrypoint.key
         )
       );
-      if (!generatedInfo)
+      if (!generatedInfo) {
         return skipOrdinaryTransformCandidate(
           diagnostics,
           'generated-client-unresolved',
           'Generated client was not resolved.'
         );
+      }
       if (
         match.client.mode.type === 'context' &&
         match.client.runtimeInput.kind !== 'context' &&
@@ -751,12 +866,13 @@ export async function createTransformState(
         reservedImportLocalNames,
         operationImports
       );
-      if (!operationImport)
+      if (!operationImport) {
         return skipUnresolvedTransformCandidate(
           diagnostics,
           'operation-import-unresolved',
           'Operation import was not resolved.'
         );
+      }
 
       const callbackLocalName = getOrCreateProgramImportLocalName(
         activeProgramScope,
@@ -768,19 +884,12 @@ export async function createTransformState(
       );
 
       const scopeKey = getUsageScopeKey(callPath);
-
-      const operationKey = [
-        match.client.clientSourceKey,
-        match.client.bindingId,
+      const operationKey = getOperationGroupKey(
+        match.client,
         match.serviceName,
         match.operationName,
-        scopeKey,
-      ].join(':');
-      const usageScopes = usageScopesByOperationKey.get(operationKey) ?? [];
-      if (!usageScopes.includes(callPath.scope)) {
-        usageScopes.push(callPath.scope);
-        usageScopesByOperationKey.set(operationKey, usageScopes);
-      }
+        scopeKey
+      );
 
       const shouldReserveDeclarationScopeNames =
         match.client.mode.type === 'options' ||
@@ -798,33 +907,18 @@ export async function createTransformState(
         );
       }
 
-      const existingLocalClientName =
-        localClientNamesByOperation.get(operationKey);
-      let localClientName = existingLocalClientName;
-      let existingWrapperHelperNames: WrapperHelperNames | undefined;
-
-      if (localClientName) {
-        for (const existingUsage of usageMap.values()) {
-          if (
-            existingUsage.client === match.client &&
-            existingUsage.serviceName === match.serviceName &&
-            existingUsage.operationName === match.operationName &&
-            existingUsage.scopeKey === scopeKey
-          ) {
-            existingWrapperHelperNames = existingUsage.wrapperHelperNames;
-            break;
-          }
-        }
-      }
-
       const baseLocalClientName = composeLocalClientName(
         match.client.name,
         match.serviceName,
         match.operationName
       );
+      const isPartialWrapperClient =
+        match.client.runtimeInput.kind === 'callbacksOrOptionsExpression';
 
-      if (!localClientName) {
-        localClientName =
+      let group = operationGroups.get(operationKey);
+      if (!group) {
+        const usageScopes = [callPath.scope];
+        const localClientName =
           match.client.mode.type === 'precreated'
             ? createProgramUniqueName(
                 activeProgramScope,
@@ -841,124 +935,95 @@ export async function createTransformState(
         if (reservedScopedNames) {
           reservedScopedNames.add(localClientName);
         }
-        localClientNamesByOperation.set(operationKey, localClientName);
-      } else if (
-        match.client.mode.type !== 'precreated' &&
-        usageScopes.some((scope) => Boolean(scope.getBinding(localClientName!)))
-      ) {
-        if (reservedScopedNames) {
-          reservedScopedNames.delete(localClientName);
-          if (existingWrapperHelperNames) {
-            reservedScopedNames.delete(
-              existingWrapperHelperNames.callbacksFunctionName
-            );
-            reservedScopedNames.delete(
-              existingWrapperHelperNames.clientFunctionName
-            );
-          }
-        }
-        localClientName = createAccessibleScopedUniqueName(
-          match.client.declarationScope,
+        const wrapperHelperNames = isPartialWrapperClient
+          ? allocateScopedWrapperHelperNames(
+              match.client.declarationScope,
+              localClientName,
+              reservedScopedNames
+            )
+          : undefined;
+        group = {
+          localClientName,
+          ...(wrapperHelperNames ? { wrapperHelperNames } : {}),
           usageScopes,
-          baseLocalClientName,
-          reservedScopedNames
-        );
-        if (reservedScopedNames) {
-          reservedScopedNames.add(localClientName);
-        }
-        localClientNamesByOperation.set(operationKey, localClientName);
-
-        const reallocatedWrapperStem =
-          match.client.runtimeInput.kind === 'callbacksOrOptionsExpression'
-            ? toPascalCase(localClientName)
-            : null;
-        if (reallocatedWrapperStem) {
-          const reallocatedWrapperCallbacksName = createScopedUniqueName(
-            match.client.declarationScope,
-            `create${reallocatedWrapperStem}Callbacks`,
-            reservedScopedNames
-          );
-          if (reservedScopedNames) {
-            reservedScopedNames.add(reallocatedWrapperCallbacksName);
-          }
-          const reallocatedWrapperClientName = createScopedUniqueName(
-            match.client.declarationScope,
-            `create${reallocatedWrapperStem}Client`,
-            reservedScopedNames
-          );
-          if (reservedScopedNames) {
-            reservedScopedNames.add(reallocatedWrapperClientName);
-          }
-          existingWrapperHelperNames = {
-            callbacksFunctionName: reallocatedWrapperCallbacksName,
-            clientFunctionName: reallocatedWrapperClientName,
-          };
-        } else {
-          existingWrapperHelperNames = undefined;
-        }
-
-        for (const existingUsage of usageMap.values()) {
-          if (
-            existingUsage.client === match.client &&
-            existingUsage.serviceName === match.serviceName &&
-            existingUsage.operationName === match.operationName &&
-            existingUsage.scopeKey === scopeKey
-          ) {
-            existingUsage.localClientName = localClientName;
-            existingUsage.wrapperHelperNames = existingWrapperHelperNames;
-          }
-        }
-      }
-
-      let wrapperHelperNames = existingWrapperHelperNames;
-      if (
-        !wrapperHelperNames &&
-        match.client.runtimeInput.kind === 'callbacksOrOptionsExpression'
-      ) {
-        const wrapperHelperStem = toPascalCase(localClientName);
-        const callbacksFunctionName = createScopedUniqueName(
-          match.client.declarationScope,
-          `create${wrapperHelperStem}Callbacks`,
-          reservedScopedNames
-        );
-        if (reservedScopedNames) {
-          reservedScopedNames.add(callbacksFunctionName);
-        }
-        const clientFunctionName = createScopedUniqueName(
-          match.client.declarationScope,
-          `create${wrapperHelperStem}Client`,
-          reservedScopedNames
-        );
-        if (reservedScopedNames) {
-          reservedScopedNames.add(clientFunctionName);
-        }
-        wrapperHelperNames = {
-          callbacksFunctionName,
-          clientFunctionName,
+          usages: [],
         };
+        operationGroups.set(operationKey, group);
+      } else {
+        if (!group.usageScopes.includes(callPath.scope)) {
+          group.usageScopes.push(callPath.scope);
+        }
+
+        if (
+          match.client.mode.type !== 'precreated' &&
+          group.usageScopes.some((scope) =>
+            Boolean(scope.getBinding(group!.localClientName))
+          )
+        ) {
+          if (reservedScopedNames) {
+            reservedScopedNames.delete(group.localClientName);
+            if (group.wrapperHelperNames) {
+              reservedScopedNames.delete(
+                group.wrapperHelperNames.callbacksFunctionName
+              );
+              reservedScopedNames.delete(
+                group.wrapperHelperNames.clientFunctionName
+              );
+            }
+          }
+
+          const localClientName = createAccessibleScopedUniqueName(
+            match.client.declarationScope,
+            group.usageScopes,
+            baseLocalClientName,
+            reservedScopedNames
+          );
+          if (reservedScopedNames) {
+            reservedScopedNames.add(localClientName);
+          }
+
+          const wrapperHelperNames = isPartialWrapperClient
+            ? allocateScopedWrapperHelperNames(
+                match.client.declarationScope,
+                localClientName,
+                reservedScopedNames
+              )
+            : undefined;
+
+          group.localClientName = localClientName;
+          group.wrapperHelperNames = wrapperHelperNames;
+
+          for (const existingUsage of group.usages) {
+            existingUsage.localClientName = localClientName;
+            existingUsage.wrapperHelperNames = wrapperHelperNames;
+          }
+        }
       }
 
-      const key = [
-        match.client.clientSourceKey,
-        match.client.bindingId,
+      const usageKey = getOperationUsageKey(
+        match.client,
         match.serviceName,
         match.operationName,
         match.callbackName,
-        scopeKey,
-      ].join(':');
-
-      const usage = usageMap.get(key) ?? {
-        client: match.client,
-        serviceName: match.serviceName,
-        operationName: match.operationName,
-        callbackName: match.callbackName,
-        callbackLocalName,
-        localClientName,
-        wrapperHelperNames,
-        operationImport,
-        scopeKey,
-      };
-      usageMap.set(key, usage);
+        scopeKey
+      );
+      if (!usageMap.has(usageKey)) {
+        const usage: OperationUsage = {
+          client: match.client,
+          serviceName: match.serviceName,
+          operationName: match.operationName,
+          callbackName: match.callbackName,
+          callbackLocalName,
+          localClientName: group.localClientName,
+          ...(group.wrapperHelperNames
+            ? { wrapperHelperNames: group.wrapperHelperNames }
+            : {}),
+          operationImport,
+          scopeKey,
+        };
+        usageMap.set(usageKey, usage);
+        group.usages.push(usage);
+      }
     },
   });
 
@@ -967,8 +1032,47 @@ export async function createTransformState(
     activeProgramScope,
     fileBindingNames,
     reservedImportLocalNames,
-    localClientNamesByOperation
+    operationGroups
   );
+
+  return usageMap;
+}
+
+function collectInlineAndSchemaUsages({
+  ast,
+  clients,
+  createImports,
+  validInlineCallNodes,
+  validNamedSchemaNodes,
+  validInlineSchemaNodes,
+  generatedInfoByImport,
+  activeProgramScope,
+  fileBindingNames,
+  importLocalNames,
+  reservedImportLocalNames,
+  operationImports,
+  diagnostics,
+}: {
+  ast: t.File;
+  clients: ClientBinding[];
+  createImports: Map<string, CreateImportEntry>;
+  validInlineCallNodes: Set<t.CallExpression>;
+  validNamedSchemaNodes: Set<t.MemberExpression>;
+  validInlineSchemaNodes: Set<t.MemberExpression>;
+  generatedInfoByImport: Map<string, GeneratedClientInfo | null>;
+  activeProgramScope: Scope;
+  fileBindingNames: Set<string>;
+  importLocalNames: Map<string, string>;
+  reservedImportLocalNames: Set<string>;
+  operationImports: Map<string, OperationImportInfo>;
+  diagnostics: DiagnosticReporter;
+}) {
+  const inlineImports: InlineImportRequest[] = [];
+  const inlineWrapperHelperNamesByOperation = new Map<
+    string,
+    WrapperHelperNames
+  >();
+  const schemaUsageMap = new Map<string, SchemaUsage>();
 
   traverse(ast, {
     CallExpression(callPath) {
@@ -979,12 +1083,13 @@ export async function createTransformState(
       const generatedInfo = generatedInfoByImport.get(
         getGeneratedInfoKey(match.createImportPath, match.entrypoint.key)
       );
-      if (!generatedInfo)
+      if (!generatedInfo) {
         return skipOrdinaryTransformCandidate(
           diagnostics,
           'generated-inline-client-unresolved',
           'Generated inline client was not resolved.'
         );
+      }
 
       const operationImport = resolveOperationImport(
         generatedInfo,
@@ -995,12 +1100,13 @@ export async function createTransformState(
         reservedImportLocalNames,
         operationImports
       );
-      if (!operationImport)
+      if (!operationImport) {
         return skipUnresolvedTransformCandidate(
           diagnostics,
           'inline-operation-import-unresolved',
           'Inline operation import was not resolved.'
         );
+      }
 
       const callbackLocalName = getOrCreateProgramImportLocalName(
         activeProgramScope,
@@ -1036,7 +1142,7 @@ export async function createTransformState(
               fileBindingNames,
               reservedImportLocalNames,
             })
-          : null;
+          : undefined;
 
       inlineImports.push({
         createImportPath: match.createImportPath,
@@ -1053,78 +1159,88 @@ export async function createTransformState(
       });
     },
     MemberExpression(memberPath) {
-      collectSchemaUsage(memberPath);
+      if (
+        !validNamedSchemaNodes.has(memberPath.node) &&
+        !validInlineSchemaNodes.has(memberPath.node)
+      ) {
+        return;
+      }
+      const match = matchSchemaAccess(memberPath, createImports, clients);
+      if (!match) return;
+
+      const generatedInfo =
+        match.kind === 'named'
+          ? generatedInfoByImport.get(
+              getGeneratedInfoKey(
+                match.client.createImportPath,
+                match.client.entrypoint.key
+              )
+            )
+          : generatedInfoByImport.get(
+              getGeneratedInfoKey(match.createImportPath, match.entrypoint.key)
+            );
+      if (!generatedInfo) {
+        return skipOrdinaryTransformCandidate(
+          diagnostics,
+          'generated-client-unresolved',
+          'Generated client was not resolved.'
+        );
+      }
+
+      const operationImport = resolveOperationImport(
+        generatedInfo,
+        match.serviceName,
+        match.operationName,
+        activeProgramScope,
+        fileBindingNames,
+        reservedImportLocalNames,
+        operationImports
+      );
+      if (!operationImport) {
+        return skipUnresolvedTransformCandidate(
+          diagnostics,
+          'operation-import-unresolved',
+          'Operation import was not resolved.'
+        );
+      }
+
+      const scopeKey = getUsageScopeKey(memberPath);
+      const key = getSchemaUsageKey(
+        match.sourceKey,
+        match.serviceName,
+        match.operationName,
+        scopeKey
+      );
+
+      if (!schemaUsageMap.has(key)) {
+        schemaUsageMap.set(key, {
+          client: match.kind === 'named' ? match.client : null,
+          sourceKey: match.sourceKey,
+          serviceName: match.serviceName,
+          operationName: match.operationName,
+          operationImport,
+          scopeKey,
+        });
+      }
     },
   });
 
-  function collectSchemaUsage(memberPath: NodePath<t.MemberExpression>) {
-    if (
-      !validNamedSchemaNodes.has(memberPath.node) &&
-      !validInlineSchemaNodes.has(memberPath.node)
-    ) {
-      return;
-    }
-    const match = matchSchemaAccess(memberPath, createImports, clients);
-    if (!match) return;
+  return { inlineImports, schemaUsageMap };
+}
 
-    const generatedInfo =
-      match.kind === 'named'
-        ? generatedInfoByImport.get(
-            getGeneratedInfoKey(
-              match.client.createImportPath,
-              match.client.entrypoint.key
-            )
-          )
-        : generatedInfoByImport.get(
-            getGeneratedInfoKey(match.createImportPath, match.entrypoint.key)
-          );
-    if (!generatedInfo)
-      return skipOrdinaryTransformCandidate(
-        diagnostics,
-        'generated-client-unresolved',
-        'Generated client was not resolved.'
-      );
-
-    const operationImport = resolveOperationImport(
-      generatedInfo,
-      match.serviceName,
-      match.operationName,
-      activeProgramScope,
-      fileBindingNames,
-      reservedImportLocalNames,
-      operationImports
-    );
-    if (!operationImport)
-      return skipUnresolvedTransformCandidate(
-        diagnostics,
-        'operation-import-unresolved',
-        'Operation import was not resolved.'
-      );
-
-    const scopeKey = getUsageScopeKey(memberPath);
-    const sourceKey =
-      match.kind === 'named'
-        ? `${match.client.clientSourceKey}:${match.client.bindingId}`
-        : match.createImportPath;
-    const key = [
-      sourceKey,
-      match.serviceName,
-      match.operationName,
-      scopeKey,
-    ].join(':');
-
-    if (!schemaUsageMap.has(key)) {
-      schemaUsageMap.set(key, {
-        client: match.kind === 'named' ? match.client : null,
-        sourceKey,
-        serviceName: match.serviceName,
-        operationName: match.operationName,
-        operationImport,
-        scopeKey,
-      });
-    }
-  }
-
+function applyPurityBailouts({
+  clients,
+  usageMap,
+  schemaUsageMap,
+  clientsWithUntransformedRefs,
+  priorityBailoutReasons,
+}: {
+  clients: ClientBinding[];
+  usageMap: Map<string, OperationUsage>;
+  schemaUsageMap: Map<string, SchemaUsage>;
+  clientsWithUntransformedRefs: Set<ClientBinding>;
+  priorityBailoutReasons: DiagnosticReason[];
+}) {
   const l3BailedOutClients = new Set<ClientBinding>();
   for (const client of clients) {
     if (
@@ -1189,738 +1305,6 @@ export async function createTransformState(
       }
     }
   }
-
-  for (const reason of [
-    ...declarationBailoutReasons,
-    ...priorityBailoutReasons,
-    ...usageBailoutReasons,
-  ]) {
-    diagnostics.bailout(reason);
-  }
-
-  if (
-    schemaUsageMap.size > 0 &&
-    usageMap.size === 0 &&
-    inlineImports.length === 0
-  ) {
-    const firstSchemaUsage = schemaUsageMap.values().next().value;
-    if (firstSchemaUsage) {
-      inlineImports.push({
-        createImportPath: firstSchemaUsage.sourceKey,
-        serviceName: firstSchemaUsage.serviceName,
-        operationName: firstSchemaUsage.operationName,
-        callbackName: 'schema',
-        callbackLocalName: 'schema',
-        operationImport: firstSchemaUsage.operationImport,
-        kind: 'schema',
-      });
-    }
-  }
-
-  return {
-    ast,
-    clients,
-    namedUsages: [...usageMap.values()],
-    inlineUsages: inlineImports,
-    schemaUsages: [...schemaUsageMap.values()],
-    generatedInfoByImport,
-    runtimeLocalNames,
-    createImports,
-  };
-}
-
-function collectExportedClientBindingNodes(
-  ast: t.File,
-  programScope: Scope
-): Set<t.Node> {
-  const exportedBindingNodes = new Set<t.Node>();
-
-  for (const node of ast.program.body) {
-    if (t.isExportNamedDeclaration(node)) {
-      if (t.isVariableDeclaration(node.declaration)) {
-        for (const declarator of node.declaration.declarations) {
-          if (t.isIdentifier(declarator.id)) {
-            exportedBindingNodes.add(declarator.id);
-          }
-        }
-      } else if (!node.source) {
-        for (const specifier of node.specifiers) {
-          if (
-            !t.isExportSpecifier(specifier) ||
-            !t.isIdentifier(specifier.local)
-          ) {
-            continue;
-          }
-          const binding = programScope.getBinding(specifier.local.name);
-          if (binding) {
-            exportedBindingNodes.add(binding.identifier);
-          }
-        }
-      }
-      continue;
-    }
-
-    if (t.isExportDefaultDeclaration(node)) {
-      const unwrapped = unwrapTransparentExpression(node.declaration);
-      if (t.isIdentifier(unwrapped)) {
-        const binding = programScope.getBinding(unwrapped.name);
-        if (binding) {
-          exportedBindingNodes.add(binding.identifier);
-        }
-      }
-    }
-  }
-
-  return exportedBindingNodes;
-}
-
-function collectExportedFactoryCallNodes(ast: t.File): Set<t.Node> {
-  const exportedFactoryCallNodes = new Set<t.Node>();
-
-  for (const node of ast.program.body) {
-    if (t.isExportDefaultDeclaration(node)) {
-      const unwrapped = unwrapTransparentExpression(node.declaration);
-      if (
-        t.isCallExpression(unwrapped) ||
-        t.isOptionalCallExpression(unwrapped)
-      ) {
-        exportedFactoryCallNodes.add(unwrapped);
-      }
-    }
-  }
-
-  return exportedFactoryCallNodes;
-}
-
-function collectUsedEntrypointKeys(
-  ast: t.File,
-  factoryImportSignals: Map<string, EntrypointUseSignal>,
-  precreatedImportSignals: Map<string, EntrypointUseSignal>,
-  exportedClientBindingNodes: Set<t.Node>,
-  exportedFactoryCallNodes: Set<t.Node>
-) {
-  const usedEntrypointKeys = new Set<string>();
-  const localClientSignals = new Map<t.Identifier, EntrypointUseSignal>();
-
-  traverse(ast, {
-    VariableDeclarator(variablePath) {
-      if (
-        variablePath.parentPath.parentPath?.isExportNamedDeclaration() ||
-        variablePath.parentPath.parentPath?.isExportDefaultDeclaration() ||
-        (t.isIdentifier(variablePath.node.id) &&
-          exportedClientBindingNodes.has(variablePath.node.id))
-      ) {
-        return;
-      }
-      if (!t.isIdentifier(variablePath.node.id)) return;
-      const clientBinding = variablePath.scope.getBinding(
-        variablePath.node.id.name
-      );
-      if (clientBinding && !clientBinding.constant) return;
-      if (!t.isCallExpression(variablePath.node.init)) return;
-      if (!t.isIdentifier(variablePath.node.init.callee)) return;
-
-      const factorySignal = factoryImportSignals.get(
-        variablePath.node.init.callee.name
-      );
-      if (
-        !factorySignal ||
-        !isSupportedFactoryCallArity(
-          variablePath.node.init,
-          factorySignal.factoryCallbacks
-        ) ||
-        (factorySignal.factoryCallbacks === 'partial' &&
-          variablePath.node.init.arguments.length === 2 &&
-          !isPureArgumentExpression(variablePath.node.init.arguments[1])) ||
-        !bindingMatches(
-          variablePath,
-          variablePath.node.init.callee.name,
-          factorySignal
-        )
-      ) {
-        return;
-      }
-
-      localClientSignals.set(variablePath.node.id, {
-        key: factorySignal.key,
-        bindingNode: variablePath.node.id,
-      });
-    },
-  });
-
-  traverse(ast, {
-    MemberExpression(memberPath) {
-      collectMemberEntrypointUse(memberPath);
-    },
-  });
-
-  return usedEntrypointKeys;
-
-  function collectMemberEntrypointUse(
-    memberPath: NodePath<t.MemberExpression>
-  ) {
-    const path = getStaticMemberPath(memberPath.node);
-    if (!path) return;
-
-    const root = getStaticMemberRoot(memberPath.node);
-    if (t.isCallExpression(root) && t.isIdentifier(root.callee)) {
-      if (exportedFactoryCallNodes.has(root)) return;
-      if (!isInlineTransformCandidateMemberUse(memberPath, path)) return;
-
-      const factorySignal = factoryImportSignals.get(root.callee.name);
-      if (
-        factorySignal &&
-        isSupportedFactoryCallArity(root, factorySignal.factoryCallbacks) &&
-        !(
-          factorySignal.factoryCallbacks === 'partial' &&
-          root.arguments.length === 2 &&
-          !isPureArgumentExpression(root.arguments[1])
-        ) &&
-        bindingMatches(memberPath, root.callee.name, factorySignal) &&
-        path.length >= 2
-      ) {
-        usedEntrypointKeys.add(factorySignal.key);
-      }
-      return;
-    }
-
-    const clientName = path[0];
-    if (!clientName || path.length < 3) return;
-    if (!isNamedTransformCandidateMemberUse(memberPath, path)) return;
-
-    const binding = memberPath.scope.getBinding(clientName);
-    const clientBinding = binding?.identifier;
-    const clientSignal =
-      (clientBinding ? localClientSignals.get(clientBinding) : undefined) ??
-      precreatedImportSignals.get(clientName);
-    if (
-      !clientSignal ||
-      exportedClientBindingNodes.has(clientSignal.bindingNode) ||
-      (binding && !binding.constant) ||
-      !bindingMatches(memberPath, clientName, clientSignal)
-    ) {
-      return;
-    }
-
-    usedEntrypointKeys.add(clientSignal.key);
-  }
-}
-
-function isInlineTransformCandidateMemberUse(
-  memberPath: NodePath<t.MemberExpression>,
-  path: string[]
-) {
-  if (path.length === 3 && path[2] === 'schema') {
-    return !isCallCallee(memberPath) && !isMutationTarget(memberPath);
-  }
-
-  if (!isRegularCallCallee(memberPath)) return false;
-  const callbackName =
-    path.length === 2
-      ? 'operationInvokeFn'
-      : path.length === 3
-        ? path[2]
-        : null;
-
-  return Boolean(callbackName && isSupportedCallbackName(callbackName));
-}
-
-function isNamedTransformCandidateMemberUse(
-  memberPath: NodePath<t.MemberExpression>,
-  path: string[]
-) {
-  if (path.length === 4 && path[3] === 'schema') {
-    return !isCallCallee(memberPath) && !isMutationTarget(memberPath);
-  }
-
-  if (!isRegularCallCallee(memberPath)) return false;
-  const callbackName =
-    path.length === 3
-      ? 'operationInvokeFn'
-      : path.length === 4
-        ? path[3]
-        : null;
-
-  return Boolean(callbackName && isSupportedCallbackName(callbackName));
-}
-
-function isRegularCallCallee(memberPath: NodePath<t.MemberExpression>) {
-  return (
-    memberPath.parentPath.isCallExpression() &&
-    memberPath.parentPath.node.callee === memberPath.node
-  );
-}
-
-function classifyClientReferencesAndInlineCalls({
-  ast,
-  clients,
-  createImports,
-  factoryImportSignals,
-  exportedFactoryCallNodes,
-  validNamedCallNodes,
-  validNamedSchemaNodes,
-  validInlineCallNodes,
-  validInlineSchemaNodes,
-  clientsWithUntransformedRefs,
-  usageBailoutReasons,
-}: {
-  ast: t.File;
-  clients: ClientBinding[];
-  createImports: Map<string, CreateImportEntry>;
-  factoryImportSignals: Map<string, EntrypointUseSignal>;
-  exportedFactoryCallNodes: Set<t.Node>;
-  validNamedCallNodes: Set<t.CallExpression>;
-  validNamedSchemaNodes: Set<t.MemberExpression>;
-  validInlineCallNodes: Set<t.CallExpression>;
-  validInlineSchemaNodes: Set<t.MemberExpression>;
-  clientsWithUntransformedRefs: Set<ClientBinding>;
-  usageBailoutReasons: DiagnosticReason[];
-}) {
-  const clientByBindingNode = new Map(
-    clients.map((client) => [client.bindingNode, client])
-  );
-
-  function walkClientMemberChain(startPath: NodePath) {
-    let current: NodePath = startPath;
-    const segments: string[] = [];
-    let hasOptional = false;
-    let hasComputed = false;
-    let schemaPath: NodePath<t.MemberExpression> | null = null;
-
-    while (
-      current.parentPath &&
-      (current.parentPath.isMemberExpression() ||
-        current.parentPath.isOptionalMemberExpression()) &&
-      current.parentPath.node.object === current.node
-    ) {
-      current = current.parentPath;
-      if (current.isOptionalMemberExpression()) {
-        hasOptional = true;
-      }
-      const memberNode = current.node as
-        | t.MemberExpression
-        | t.OptionalMemberExpression;
-      if (memberNode.computed || !t.isIdentifier(memberNode.property)) {
-        hasComputed = true;
-      } else if (!hasOptional && !hasComputed) {
-        segments.push(memberNode.property.name);
-        if (segments.length === 3 && segments[2] === 'schema') {
-          schemaPath = current as NodePath<t.MemberExpression>;
-          break;
-        }
-      }
-    }
-
-    const isOptionalCall = Boolean(
-      current.parentPath?.isOptionalCallExpression() &&
-      current.parentPath.node.callee === current.node
-    );
-    const isCall = Boolean(
-      current.parentPath?.isCallExpression() &&
-      current.parentPath.node.callee === current.node
-    );
-
-    return {
-      current,
-      segments,
-      hasOptional,
-      hasComputed,
-      schemaPath,
-      isOptionalCall,
-      isCall,
-    };
-  }
-
-  function recordNamedReferenceBailout(
-    client: ClientBinding,
-    code: string,
-    message: string
-  ) {
-    clientsWithUntransformedRefs.add(client);
-    usageBailoutReasons.push({
-      layer: 'usage-collection',
-      code,
-      message,
-      entrypointKey: client.entrypointKey,
-    });
-  }
-
-  function classifyInlineFactoryCall(
-    callPath: NodePath<t.CallExpression | t.OptionalCallExpression>
-  ) {
-    if (!t.isIdentifier(callPath.node.callee)) return;
-    const createImport = createImports.get(callPath.node.callee.name);
-    const factorySignal = factoryImportSignals.get(callPath.node.callee.name);
-    const factoryBindingNode =
-      createImport?.bindingNode ?? factorySignal?.bindingNode;
-    if (!factoryBindingNode) return;
-    if (
-      callPath.scope.getBinding(callPath.node.callee.name)?.identifier !==
-      factoryBindingNode
-    ) {
-      return;
-    }
-
-    if (
-      callPath.parentPath.isVariableDeclarator() &&
-      callPath.parentPath.node.init === callPath.node
-    ) {
-      return;
-    }
-    if (exportedFactoryCallNodes.has(callPath.node)) {
-      return;
-    }
-
-    const entrypointKey = createImport?.entrypointKey ?? factorySignal?.key;
-    const factoryCallbacks =
-      createImport?.entrypoint.factoryCallbacks ??
-      factorySignal?.factoryCallbacks;
-    const reactContext =
-      createImport?.entrypoint.reactContext ?? factorySignal?.reactContext;
-
-    if (callPath.isOptionalCallExpression()) {
-      usageBailoutReasons.push({
-        layer: 'usage-collection',
-        code: 'unsupported-optional-chaining',
-        message:
-          'Optional chaining on Qraft client factory call is not supported for tree-shaking.',
-        entrypointKey,
-      });
-      return;
-    }
-
-    const args = callPath.node.arguments;
-    if (args.length === 1) {
-      if (factoryCallbacks !== 'partial' && t.isSpreadElement(args[0])) {
-        usageBailoutReasons.push({
-          layer: 'usage-collection',
-          code: 'unsupported-factory-spread-argument',
-          message:
-            'Spread arguments on non-partial client factory calls are not supported for tree-shaking.',
-          entrypointKey,
-        });
-        return;
-      }
-      if (
-        !(factoryCallbacks === 'partial'
-          ? isRuntimeArgument(args[0])
-          : isExpression(args[0]))
-      ) {
-        usageBailoutReasons.push({
-          layer: 'usage-collection',
-          code: 'unsupported-factory-arity',
-          message: 'Unsupported client factory call arguments.',
-          entrypointKey,
-        });
-        return;
-      }
-    } else if (args.length === 2 && factoryCallbacks === 'partial') {
-      if (!isExpression(args[0]) || !isExpression(args[1])) {
-        usageBailoutReasons.push({
-          layer: 'usage-collection',
-          code: 'unsupported-factory-arity',
-          message: 'Unsupported partial client factory call arguments.',
-          entrypointKey,
-        });
-        return;
-      }
-      if (!isPureArgumentExpression(args[1])) {
-        usageBailoutReasons.push({
-          layer: 'usage-collection',
-          code: 'non-pure-factory-argument',
-          message:
-            'Cannot drop non-pure second argument passed to partial client factory.',
-          entrypointKey,
-        });
-        return;
-      }
-    } else if (args.length > 0) {
-      if (
-        factoryCallbacks !== 'partial' &&
-        args.some((arg) => t.isSpreadElement(arg))
-      ) {
-        usageBailoutReasons.push({
-          layer: 'usage-collection',
-          code: 'unsupported-factory-spread-argument',
-          message:
-            'Spread arguments on non-partial client factory calls are not supported for tree-shaking.',
-          entrypointKey,
-        });
-        return;
-      }
-      usageBailoutReasons.push({
-        layer: 'usage-collection',
-        code: 'unsupported-factory-arity',
-        message: 'Unsupported client factory call arguments.',
-        entrypointKey,
-      });
-      return;
-    }
-
-    const {
-      current,
-      segments,
-      hasOptional,
-      hasComputed,
-      schemaPath,
-      isOptionalCall,
-      isCall,
-    } = walkClientMemberChain(callPath);
-
-    if (hasOptional || isOptionalCall) {
-      usageBailoutReasons.push({
-        layer: 'usage-collection',
-        code: 'unsupported-optional-chaining',
-        message:
-          'Optional chaining on Qraft client expressions is not supported for tree-shaking.',
-        entrypointKey,
-      });
-      return;
-    }
-
-    if (hasComputed) {
-      usageBailoutReasons.push({
-        layer: 'usage-collection',
-        code: 'unsupported-computed-access',
-        message:
-          'Computed member access on Qraft client expressions is not supported for tree-shaking.',
-        entrypointKey,
-      });
-      return;
-    }
-
-    if (schemaPath !== null) {
-      if (isCall) {
-        usageBailoutReasons.push({
-          layer: 'usage-collection',
-          code: 'unsupported-callback',
-          message: 'Calling `.schema` on a Qraft operation is not supported.',
-          entrypointKey,
-        });
-        return;
-      }
-      if (isMutationTarget(schemaPath)) {
-        usageBailoutReasons.push({
-          layer: 'usage-collection',
-          code: 'unsupported-schema-mutation',
-          message:
-            'Mutating `.schema` on a Qraft operation is not supported for tree-shaking.',
-          entrypointKey,
-        });
-        return;
-      }
-      if (args.some((arg) => !isPureArgumentExpression(arg))) {
-        usageBailoutReasons.push({
-          layer: 'usage-collection',
-          code: 'non-pure-factory-argument',
-          message:
-            'Cannot drop non-pure argument passed to inline client factory `.schema` access.',
-          entrypointKey,
-        });
-        return;
-      }
-      validInlineSchemaNodes.add(schemaPath.node);
-      return;
-    }
-
-    if (isCall) {
-      const callbackName =
-        segments.length === 2
-          ? 'operationInvokeFn'
-          : segments.length === 3
-            ? segments[2]
-            : null;
-      if (!callbackName || !isSupportedCallbackName(callbackName)) {
-        usageBailoutReasons.push({
-          layer: 'usage-collection',
-          code: 'unsupported-callback',
-          message: callbackName
-            ? `Unsupported Qraft callback "${callbackName}".`
-            : 'Unsupported Qraft client call depth.',
-          entrypointKey,
-        });
-        return;
-      }
-
-      if (args.length === 0 && callbackNeedsOptions(callbackName)) {
-        if (reactContext !== null && !callbackNeedsReactRuntime(callbackName)) {
-          usageBailoutReasons.push({
-            layer: 'usage-collection',
-            code: 'context-client-unsupported-callback',
-            message: `Callback "${callbackName}" requires runtime options and cannot be used on a React context client.`,
-            entrypointKey,
-          });
-          return;
-        }
-        usageBailoutReasons.push({
-          layer: 'usage-collection',
-          code: 'unsupported-inline-factory-call',
-          message: `Callback "${callbackName}" cannot be called on a zero-argument inline client factory call.`,
-          entrypointKey,
-        });
-        return;
-      }
-
-      validInlineCallNodes.add(
-        (current.parentPath as NodePath<t.CallExpression>).node
-      );
-      return;
-    }
-
-    if (
-      current.parentPath?.isVariableDeclarator() &&
-      current.parentPath.node.init === current.node &&
-      !t.isIdentifier(current.parentPath.node.id)
-    ) {
-      usageBailoutReasons.push({
-        layer: 'usage-collection',
-        code: 'unsupported-destructured-client',
-        message:
-          'Destructuring a Qraft client or service is not supported for tree-shaking.',
-        entrypointKey,
-      });
-      return;
-    }
-
-    usageBailoutReasons.push({
-      layer: 'usage-collection',
-      code: 'unsupported-client-reference',
-      message:
-        'Direct or aliased Qraft client references cannot be tree-shaken safely.',
-      entrypointKey,
-    });
-  }
-
-  traverse(ast, {
-    Identifier(idPath) {
-      const binding = idPath.scope.getBinding(idPath.node.name);
-      const client = binding
-        ? clientByBindingNode.get(binding.identifier)
-        : undefined;
-      if (!client) return;
-      if (idPath.node === client.bindingNode) return;
-      if (!idPath.isReferencedIdentifier()) return;
-
-      const {
-        current,
-        segments,
-        hasOptional,
-        hasComputed,
-        schemaPath,
-        isOptionalCall,
-        isCall,
-      } = walkClientMemberChain(idPath);
-
-      if (hasOptional || isOptionalCall) {
-        recordNamedReferenceBailout(
-          client,
-          'unsupported-optional-chaining',
-          'Optional chaining on Qraft client expressions is not supported for tree-shaking.'
-        );
-        return;
-      }
-
-      if (hasComputed) {
-        recordNamedReferenceBailout(
-          client,
-          'unsupported-computed-access',
-          'Computed member access on Qraft client expressions is not supported for tree-shaking.'
-        );
-        return;
-      }
-
-      if (schemaPath !== null) {
-        if (isCall) {
-          recordNamedReferenceBailout(
-            client,
-            'unsupported-callback',
-            'Calling `.schema` on a Qraft operation is not supported.'
-          );
-          return;
-        }
-        if (isMutationTarget(schemaPath)) {
-          recordNamedReferenceBailout(
-            client,
-            'unsupported-schema-mutation',
-            'Mutating `.schema` on a Qraft operation is not supported for tree-shaking.'
-          );
-          return;
-        }
-        validNamedSchemaNodes.add(schemaPath.node);
-        return;
-      }
-
-      if (isCall) {
-        const callbackName =
-          segments.length === 2
-            ? 'operationInvokeFn'
-            : segments.length === 3
-              ? segments[2]
-              : null;
-        if (!callbackName || !isSupportedCallbackName(callbackName)) {
-          recordNamedReferenceBailout(
-            client,
-            'unsupported-callback',
-            callbackName
-              ? `Unsupported Qraft callback "${callbackName}".`
-              : 'Unsupported Qraft client call depth.'
-          );
-          return;
-        }
-
-        if (
-          client.mode.type === 'context' &&
-          callbackNeedsOptions(callbackName) &&
-          !callbackNeedsReactRuntime(callbackName)
-        ) {
-          recordNamedReferenceBailout(
-            client,
-            'context-client-unsupported-callback',
-            `Callback "${callbackName}" requires runtime options and cannot be used on a React context client.`
-          );
-          return;
-        }
-
-        validNamedCallNodes.add(
-          (current.parentPath as NodePath<t.CallExpression>).node
-        );
-        return;
-      }
-
-      if (
-        current.parentPath?.isVariableDeclarator() &&
-        current.parentPath.node.init === current.node &&
-        !t.isIdentifier(current.parentPath.node.id)
-      ) {
-        recordNamedReferenceBailout(
-          client,
-          'unsupported-destructured-client',
-          'Destructuring a Qraft client or service is not supported for tree-shaking.'
-        );
-        return;
-      }
-
-      recordNamedReferenceBailout(
-        client,
-        'unsupported-client-reference',
-        'Direct or aliased Qraft client references cannot be tree-shaken safely.'
-      );
-    },
-    CallExpression(callPath) {
-      classifyInlineFactoryCall(callPath);
-    },
-    OptionalCallExpression(callPath) {
-      classifyInlineFactoryCall(callPath);
-    },
-  });
-}
-
-function bindingMatches(
-  path: NodePath,
-  name: string,
-  signal: EntrypointUseSignal
-) {
-  return path.scope.getBinding(name)?.identifier === signal.bindingNode;
 }
 
 function reportUsedUnresolvedEntrypoints(
@@ -2243,216 +1627,6 @@ async function validatePrecreatedClientConfig(
   return config;
 }
 
-function matchClientCall(
-  callPath: NodePath<t.CallExpression>,
-  clients: ClientBinding[]
-): {
-  client: ClientBinding;
-  serviceName: string;
-  operationName: string;
-  callbackName: string;
-} | null {
-  const callee = callPath.node.callee;
-  if (!t.isMemberExpression(callee)) {
-    return null;
-  }
-
-  const path = getStaticMemberPath(callee);
-  if (!path) return null;
-
-  const [clientName, serviceName, operationName, callbackName] =
-    path.length === 3
-      ? [path[0], path[1], path[2], 'operationInvokeFn']
-      : path.length === 4
-        ? path
-        : [];
-
-  if (!clientName || !serviceName || !operationName || !callbackName)
-    return null;
-  if (!isSupportedCallbackName(callbackName)) return null;
-
-  const binding = callPath.scope.getBinding(clientName);
-  const client = clients.find((item) => {
-    if (item.name !== clientName) return false;
-    return binding?.identifier === item.bindingNode;
-  });
-  if (!client) return null;
-
-  return { client, serviceName, operationName, callbackName };
-}
-
-function matchSchemaAccess(
-  memberPath: NodePath<t.MemberExpression>,
-  createImports: Map<string, CreateImportEntry>,
-  clients: ClientBinding[]
-):
-  | {
-      kind: 'named';
-      client: ClientBinding;
-      serviceName: string;
-      operationName: string;
-    }
-  | {
-      kind: 'inline';
-      createImportPath: string;
-      createImportLoadId: string;
-      entrypoint: GeneratedFactoryEntrypoint;
-      serviceName: string;
-      operationName: string;
-    }
-  | null {
-  if (isCallCallee(memberPath) || isMutationTarget(memberPath)) return null;
-
-  const { node } = memberPath;
-  const path = getStaticMemberPath(node);
-  if (!path) return null;
-
-  if (path.length === 4) {
-    const [clientName, serviceName, operationName, propertyName] = path;
-    if (propertyName !== 'schema') return null;
-
-    const binding = memberPath.scope.getBinding(clientName);
-    const client = clients.find((item) => {
-      if (item.name !== clientName) return false;
-      return binding?.identifier === item.bindingNode;
-    });
-    if (!client) return null;
-
-    return { kind: 'named', client, serviceName, operationName };
-  }
-
-  if (path.length !== 3) return null;
-  const [serviceName, operationName, propertyName] = path;
-  if (propertyName !== 'schema') return null;
-
-  const root = getStaticMemberRoot(node);
-  if (!t.isCallExpression(root)) return null;
-  if (!t.isIdentifier(root.callee)) return null;
-
-  const createImport = createImports.get(root.callee.name);
-  if (!createImport) return null;
-  if (
-    memberPath.scope.getBinding(root.callee.name)?.identifier !==
-    createImport.bindingNode
-  ) {
-    return null;
-  }
-  if (
-    !isSupportedFactoryCallArity(root, createImport.entrypoint.factoryCallbacks)
-  ) {
-    return null;
-  }
-  if (root.arguments.some((arg) => !isPureArgumentExpression(arg))) {
-    return null;
-  }
-
-  return {
-    kind: 'inline',
-    createImportPath: createImport.factoryFile,
-    createImportLoadId: createImport.factoryLoadId,
-    entrypoint: createImport.entrypoint,
-    serviceName,
-    operationName,
-  };
-}
-
-function matchInlineClientCall(
-  callPath: NodePath<t.CallExpression>,
-  createImports: Map<string, CreateImportEntry>
-): {
-  createImportPath: string;
-  createImportLoadId: string;
-  entrypoint: GeneratedFactoryEntrypoint;
-  optionsExpression: RuntimeArgument | null;
-  serviceName: string;
-  operationName: string;
-  callbackName: string;
-} | null {
-  const callee = callPath.node.callee;
-  if (!t.isMemberExpression(callee)) {
-    return null;
-  }
-
-  const path = getStaticMemberPath(callee);
-  if (!path) return null;
-
-  const [serviceName, operationName, callbackName] =
-    path.length === 2
-      ? [path[0], path[1], 'operationInvokeFn']
-      : path.length === 3
-        ? path
-        : [];
-  if (!serviceName || !operationName || !callbackName) return null;
-  if (!isSupportedCallbackName(callbackName)) return null;
-
-  const root = getStaticMemberRoot(callee);
-  if (!t.isCallExpression(root)) return null;
-  if (!t.isIdentifier(root.callee)) return null;
-
-  const createImport = createImports.get(root.callee.name);
-  if (!createImport) return null;
-  if (
-    callPath.scope.getBinding(root.callee.name)?.identifier !==
-    createImport.bindingNode
-  ) {
-    return null;
-  }
-  if (
-    !isSupportedFactoryCallArity(root, createImport.entrypoint.factoryCallbacks)
-  ) {
-    return null;
-  }
-
-  if (root.arguments.length === 0) {
-    if (callbackNeedsOptions(callbackName)) return null;
-    return {
-      createImportPath: createImport.factoryFile,
-      createImportLoadId: createImport.factoryLoadId,
-      entrypoint: createImport.entrypoint,
-      optionsExpression: null,
-      serviceName,
-      operationName,
-      callbackName,
-    };
-  }
-
-  if (root.arguments.length === 1) {
-    return {
-      createImportPath: createImport.factoryFile,
-      createImportLoadId: createImport.factoryLoadId,
-      entrypoint: createImport.entrypoint,
-      optionsExpression: t.cloneNode(
-        root.arguments[0] as RuntimeArgument,
-        true
-      ),
-      serviceName,
-      operationName,
-      callbackName,
-    };
-  }
-
-  if (
-    root.arguments.length === 2 &&
-    createImport.entrypoint.factoryCallbacks === 'partial' &&
-    isPureArgumentExpression(root.arguments[1])
-  ) {
-    return {
-      createImportPath: createImport.factoryFile,
-      createImportLoadId: createImport.factoryLoadId,
-      entrypoint: createImport.entrypoint,
-      optionsExpression: t.cloneNode(
-        root.arguments[0] as RuntimeArgument,
-        true
-      ),
-      serviceName,
-      operationName,
-      callbackName,
-    };
-  }
-
-  return null;
-}
-
 function resolveOperationImport(
   generatedInfo: GeneratedClientInfo,
   serviceName: string,
@@ -2570,14 +1744,6 @@ function serviceNameToFileBase(serviceName: string, fileNamePostfix: string) {
   return `${serviceName[0]?.toUpperCase() ?? ''}${serviceName.slice(1)}${fileNamePostfix}`;
 }
 
-function composeLocalClientName(
-  clientName: string,
-  serviceName: string,
-  operationName: string
-) {
-  return `${clientName}_${serviceName}_${operationName}`;
-}
-
 function getOrCreateInlineWrapperHelperNames({
   wrapperHelperNamesByOperation,
   createImportPath,
@@ -2596,13 +1762,13 @@ function getOrCreateInlineWrapperHelperNames({
   programScope: Scope;
   fileBindingNames: Set<string>;
   reservedImportLocalNames: Set<string>;
-}) {
-  const key = [
+}): WrapperHelperNames {
+  const key = getInlineWrapperOperationKey(
     createImportPath,
     entrypointKey,
     serviceName,
-    operationName,
-  ].join(':');
+    operationName
+  );
   const existing = wrapperHelperNamesByOperation.get(key);
   if (existing) return existing;
 
@@ -2627,139 +1793,6 @@ function getOrCreateInlineWrapperHelperNames({
   reservedImportLocalNames.add(next.clientFunctionName);
   wrapperHelperNamesByOperation.set(key, next);
   return next;
-}
-
-function toPascalCase(value: string) {
-  return value
-    .split(/[_\W]+/)
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join('');
-}
-
-function getAllBindingNames(ast: t.File) {
-  const names = new Set<string>();
-
-  traverse(ast, {
-    Scopable(path) {
-      for (const name of Object.keys(path.scope.bindings)) {
-        names.add(name);
-      }
-    },
-  });
-
-  return names;
-}
-
-function createAccessibleScopedUniqueName(
-  declarationScope: Scope,
-  usageScopes: Scope[],
-  baseName: string,
-  reservedNames?: Set<string>
-) {
-  const isOccupied = (name: string) =>
-    Boolean(declarationScope.getBinding(name)) ||
-    declarationScope.hasGlobal(name) ||
-    usageScopes.some((scope) => Boolean(scope.getBinding(name))) ||
-    Boolean(reservedNames?.has(name));
-
-  if (!isOccupied(baseName)) {
-    return baseName;
-  }
-
-  let candidate = declarationScope.generateUidIdentifier(baseName).name;
-  while (isOccupied(candidate)) {
-    candidate = declarationScope.generateUidIdentifier(baseName).name;
-  }
-  return candidate;
-}
-
-function createScopedUniqueName(
-  scope: Scope,
-  baseName: string,
-  reservedNames?: Set<string>
-) {
-  const isOccupied = (name: string) =>
-    Boolean(scope.getBinding(name)) ||
-    scope.hasGlobal(name) ||
-    Boolean(reservedNames?.has(name));
-
-  if (!isOccupied(baseName)) {
-    return baseName;
-  }
-
-  let candidate = scope.generateUidIdentifier(baseName).name;
-  while (isOccupied(candidate)) {
-    candidate = scope.generateUidIdentifier(baseName).name;
-  }
-  return candidate;
-}
-
-function getProgramScope(ast: t.File) {
-  let programScope: Scope | null = null;
-
-  traverse(ast, {
-    Program(path) {
-      programScope = path.scope;
-      path.stop();
-    },
-  });
-
-  return programScope;
-}
-
-function getOrCreateProgramImportLocalName(
-  programScope: Scope,
-  importLocalNames: Map<string, string>,
-  reservedImportLocalNames: Set<string>,
-  key: string,
-  preferredLocalName: string,
-  fileBindingNames: Set<string>
-) {
-  const existing = importLocalNames.get(key);
-  if (existing) return existing;
-
-  const localName = createProgramUniqueName(
-    programScope,
-    preferredLocalName,
-    fileBindingNames,
-    reservedImportLocalNames
-  );
-
-  importLocalNames.set(key, localName);
-  reservedImportLocalNames.add(localName);
-  return localName;
-}
-
-function createProgramUniqueName(
-  programScope: Scope,
-  baseName: string,
-  fileBindingNames: Set<string>,
-  reservedImportLocalNames: Set<string>
-) {
-  if (
-    !fileBindingNames.has(baseName) &&
-    !reservedImportLocalNames.has(baseName) &&
-    !programScope.hasBinding(baseName) &&
-    !programScope.hasGlobal(baseName)
-  ) {
-    return baseName;
-  }
-
-  if (
-    (fileBindingNames.has(baseName) ||
-      reservedImportLocalNames.has(baseName)) &&
-    !programScope.hasBinding(baseName) &&
-    !programScope.hasGlobal(baseName)
-  ) {
-    programScope.addGlobal(t.identifier(baseName));
-  }
-
-  let candidate = programScope.generateUidIdentifier(baseName).name;
-  while (reservedImportLocalNames.has(candidate)) {
-    candidate = programScope.generateUidIdentifier(baseName).name;
-  }
-  return candidate;
 }
 
 function getClientSourceKey(
@@ -2808,111 +1841,4 @@ function emptyTransformState(ast: t.File): TransformState {
     },
     createImports: new Map(),
   };
-}
-
-function assignScopeLocalClientNames(
-  usages: OperationUsage[],
-  programScope: Scope,
-  fileBindingNames: Set<string>,
-  reservedImportLocalNames: Set<string>,
-  localClientNamesByOperation: Map<string, string>
-) {
-  const contextUsages = usages.filter(
-    (usage) => usage.client.mode.type === 'context'
-  );
-  const usagesByOperation = new Map<string, Map<string, OperationUsage[]>>();
-
-  for (const usage of contextUsages) {
-    const operationKey = [
-      usage.client.clientSourceKey,
-      usage.client.bindingId,
-      usage.serviceName,
-      usage.operationName,
-    ].join(':');
-    const scopeUsagesByOperation =
-      usagesByOperation.get(operationKey) ?? new Map();
-    const scopeUsages = scopeUsagesByOperation.get(usage.scopeKey) ?? [];
-    scopeUsages.push(usage);
-    scopeUsagesByOperation.set(usage.scopeKey, scopeUsages);
-    usagesByOperation.set(operationKey, scopeUsagesByOperation);
-  }
-
-  for (const scopeUsagesByOperation of usagesByOperation.values()) {
-    if (scopeUsagesByOperation.size <= 1) continue;
-
-    const scopeEntries = [...scopeUsagesByOperation.entries()].map(
-      ([scopeKey, scopeUsages]) => ({
-        scopeKey,
-        scopeUsages,
-        scopeRange: parseScopeKey(scopeKey),
-      })
-    );
-
-    const rootEntries = scopeEntries.filter(
-      (entry) =>
-        !scopeEntries.some(
-          (candidate) =>
-            candidate.scopeKey !== entry.scopeKey &&
-            scopeContains(candidate.scopeRange, entry.scopeRange)
-        )
-    );
-
-    if (rootEntries.length <= 1) continue;
-
-    for (const entry of scopeEntries) {
-      if (rootEntries.includes(entry)) continue;
-      const rootParent = rootEntries.find((root) =>
-        scopeContains(root.scopeRange, entry.scopeRange)
-      );
-      if (rootParent) {
-        rootParent.scopeUsages.push(...entry.scopeUsages);
-      }
-    }
-
-    for (const scopeEntry of rootEntries) {
-      const usage = scopeEntry.scopeUsages[0];
-      if (!usage) continue;
-
-      const localClientName = createProgramUniqueName(
-        programScope,
-        composeLocalClientName(
-          usage.client.name,
-          usage.serviceName,
-          usage.operationName
-        ),
-        fileBindingNames,
-        reservedImportLocalNames
-      );
-      reservedImportLocalNames.add(localClientName);
-
-      for (const scopeUsage of scopeEntry.scopeUsages) {
-        scopeUsage.localClientName = localClientName;
-        localClientNamesByOperation.set(
-          [
-            scopeUsage.client.clientSourceKey,
-            scopeUsage.client.bindingId,
-            scopeUsage.serviceName,
-            scopeUsage.operationName,
-            scopeUsage.scopeKey,
-          ].join(':'),
-          localClientName
-        );
-      }
-    }
-  }
-}
-
-function parseScopeKey(scopeKey: string) {
-  const [, startText = '-1', endText = '-1'] = scopeKey.split(':', 3);
-  return {
-    start: Number(startText),
-    end: Number(endText),
-  };
-}
-
-function scopeContains(
-  outer: { start: number; end: number },
-  inner: { start: number; end: number }
-) {
-  return outer.start < inner.start && outer.end > inner.end;
 }
