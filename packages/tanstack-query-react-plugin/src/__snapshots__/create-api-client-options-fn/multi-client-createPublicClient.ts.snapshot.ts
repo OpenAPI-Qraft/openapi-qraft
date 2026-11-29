@@ -26,7 +26,7 @@ export function createPublicClient(options?: CreatePublicOptionsBrandedQueryClie
         if ("queryClient" in options)
             return qraftReactAPIClient(services, allCallbacks, options);
     }
-    return qraftReactAPIClient(services, allCallbacks, PublicAPIClientContext as never);
+    return qraftReactAPIClient(services, allCallbacks, PublicAPIClientContext);
 }
 type AllCallbacks = typeof allCallbacks;
 type Services = typeof services;

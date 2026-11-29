@@ -64,10 +64,11 @@ export function qraftReactAPIClient<
 export function qraftReactAPIClient<
   Services extends UnionServiceOperationsDeclaration<Services>,
   Callbacks extends PartialServiceMethods,
+  Options extends CreateAPIQueryClientOptions = CreateAPIQueryClientOptions,
 >(
   services: Services,
   callbacks: Callbacks,
-  options: Context<CreateAPIQueryClientOptions | undefined>
+  options: Context<Options | undefined>
 ): APIQueryClientHooksServices<Services, Callbacks>;
 
 /**
@@ -169,12 +170,11 @@ export function qraftReactAPIClient<
 export function qraftReactAPIClient<
   Services extends UnionServiceOperationsDeclaration<Services>,
   Callbacks extends PartialServiceMethods,
+  Options extends CreateAPIQueryClientOptions = CreateAPIQueryClientOptions,
 >(
   services: Services,
   callbacks: Callbacks,
-  options?:
-    | CreateAPIClientOptions
-    | Context<CreateAPIQueryClientOptions | undefined>
+  options?: CreateAPIClientOptions | Context<Options | undefined>
 ):
   | APIQueryClientMethodsServices<Services, Callbacks>
   | APIBasicQueryClientMethodsServices<Services, Callbacks>
@@ -189,10 +189,10 @@ export function qraftReactAPIClient<
   return qraftAPIClient(services, callbacks, options as never) as never;
 }
 
-function wrapHookCallbacks<Callbacks extends PartialServiceMethods>(
-  callbacks: Callbacks,
-  context: Context<CreateAPIQueryClientOptions | undefined>
-): Callbacks {
+function wrapHookCallbacks<
+  Callbacks extends PartialServiceMethods,
+  Options extends CreateAPIQueryClientOptions,
+>(callbacks: Callbacks, context: Context<Options | undefined>): Callbacks {
   return Object.fromEntries(
     Object.entries(callbacks).map(([callbackName, callback]) => {
       if (!callbackName.startsWith('use')) return [callbackName, callback];
@@ -205,8 +205,10 @@ function wrapHookCallbacks<Callbacks extends PartialServiceMethods>(
   ) as Callbacks;
 }
 
-function wrapHookCallbackWithUseContext(
-  context: Context<CreateAPIQueryClientOptions | undefined>,
+function wrapHookCallbackWithUseContext<
+  Options extends CreateAPIQueryClientOptions,
+>(
+  context: Context<Options | undefined>,
   callback: (
     options: CreateAPIClientOptions,
     schema: OperationSchema,
