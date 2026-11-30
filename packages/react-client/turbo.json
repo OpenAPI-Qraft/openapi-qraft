@@ -10,6 +10,16 @@
       "cache": true,
       "dependsOn": ["build"],
       "outputs": ["coverage/**"]
+    },
+    "codegen": {
+      "cache": true,
+      "dependsOn": ["^build"],
+      "outputs": [
+        "src/tests/fixtures/api/**/*.ts",
+        "src/tests/fixtures/files-api/**/*.ts",
+        "src/tests/fixtures/queryable-write-operations-api/**/*.ts"
+      ],
+      "inputs": ["redocly.yaml", "package.json"]
     }
   }
 }
