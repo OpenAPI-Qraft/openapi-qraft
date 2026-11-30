@@ -46,7 +46,7 @@ await Promise.all([
     - `parameters?: PartialParameters<TParams>` — Filter by partial operation parameters (`path`, `query`, `header`, and `body` when generated with `--queryable-write-operations`). When `exact: true` is set, full parameters are required.
     - `queryKey?: ServiceOperationQueryKey` — Filter by a typed regular `QueryKey` (for example from [`getQueryKey(...)`](../query-client/getQueryKey.mdx) or `queryOptions(...).queryKey`). Mutually exclusive with `parameters`.
     - `exact?: boolean` — Match the `queryKey` exactly.
-    - `predicate?: (query: Query<TData, OperationError<TError>, TData, ServiceOperationQueryKey>) => boolean` — Strictly typed predicate where `query.state.data` is typed as `TData` and `query.queryKey[1]` is typed as the operation's parameters.
+    - `predicate?: (query: Query<TData, OperationError<TError>, TData, ServiceOperationQueryKey>) => boolean` — Strictly typed predicate where `query.state.data` is typed as `TData | undefined` and `query.queryKey[1]` is typed as the operation's parameters.
     - Standard TanStack Query filter options: `type` (`'all' | 'active' | 'inactive'`), `stale`, `fetchStatus`, and `refetchType` (for `invalidateQueries`).
 
 ## Returns
@@ -98,7 +98,7 @@ A TanStack Query filter object `{ queryKey: [{ ...schema, infinite: false }, Par
     ```
   </TabItem>
   <TabItem value="predicate" label="Typed predicate">
-    `predicate` receives a strictly typed TanStack `Query` object whose `state.data` is `TData` and whose `queryKey` contains the operation's typed parameters:
+    `predicate` receives a strictly typed TanStack `Query` object whose `state.data` is `TData | undefined` and whose `queryKey` contains the operation's typed parameters:
 
     ```ts
     await queryClient.invalidateQueries(
