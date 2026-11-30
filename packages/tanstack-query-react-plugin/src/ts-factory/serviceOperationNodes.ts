@@ -8,6 +8,7 @@ import { createServiceOperationGetQueryDataNodes } from './service-operation.gen
 import { createServiceOperationGetQueryStateNodes } from './service-operation.generated/ServiceOperationGetQueryState.js';
 import { createServiceOperationImperativeInfiniteQueryNodes } from './service-operation.generated/ServiceOperationImperativeInfiniteQuery.js';
 import { createServiceOperationImperativeQueryNodes } from './service-operation.generated/ServiceOperationImperativeQuery.js';
+import { createServiceOperationInfiniteQueryFilterNodes } from './service-operation.generated/ServiceOperationInfiniteQueryFilter.js';
 import { createServiceOperationInfiniteQueryOptionsNodes } from './service-operation.generated/ServiceOperationInfiniteQueryOptions.js';
 import { createServiceOperationInvalidateQueriesNodes } from './service-operation.generated/ServiceOperationInvalidateQueries.js';
 import { createServiceOperationIsFetchingQueriesNodes } from './service-operation.generated/ServiceOperationIsFetchingQueries.js';
@@ -52,6 +53,7 @@ export const createServicesQueryOperationNodes = ({
   ...createServiceOperationQueryOptionsNodes(),
   ...createServiceOperationInfiniteQueryOptionsNodes(),
   ...createServiceOperationQueryFilterNodes(),
+  ...createServiceOperationInfiniteQueryFilterNodes(),
 
   // React hooks
   ...createServiceOperationUseQueryNodes(),

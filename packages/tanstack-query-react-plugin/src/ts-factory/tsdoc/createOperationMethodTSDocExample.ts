@@ -3,6 +3,7 @@ import { createOperationCommonTSDoc } from '../../lib/createOperationCommonTSDoc
 import { DeprecatedTanStackQueryMethod } from '../../lib/resolveTanStackQueryVersion.js';
 import { ServiceFactoryOptions } from '../getServiceFactory.js';
 import { createGetMutationCacheOperationTSDocExample } from './createGetMutationCacheOperationTSDocExample.js';
+import { createInfiniteQueryFilterOperationTSDocExample } from './createInfiniteQueryFilterOperationTSDocExample.js';
 import { createInfiniteQueryOperationTSDocExample } from './createInfiniteQueryOperationTSDocExample.js';
 import { createInfiniteQueryOptionsOperationTSDocExample } from './createInfiniteQueryOptionsOperationTSDocExample.js';
 import { createMutationFilterOperationTSDocExample } from './createMutationFilterOperationTSDocExample.js';
@@ -100,6 +101,12 @@ export const createOperationMethodTSDocExample = (
       );
     case 'queryFilter':
       return createQueryFilterOperationTSDocExample(
+        operation,
+        serviceVariableName,
+        options
+      );
+    case 'infiniteQueryFilter':
+      return createInfiniteQueryFilterOperationTSDocExample(
         operation,
         serviceVariableName,
         options

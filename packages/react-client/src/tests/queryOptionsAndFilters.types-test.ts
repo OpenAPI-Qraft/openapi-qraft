@@ -2,9 +2,6 @@ import type { CreateAPIQueryClientOptions } from '@openapi-qraft/react';
 import type {
   OperationError,
   OperationInfiniteData,
-  QraftServiceOperationsToken,
-  ServiceOperationMutation,
-  ServiceOperationQuery,
 } from '@openapi-qraft/tanstack-query-react-types';
 import {
   qraftAPIClient,
@@ -27,418 +24,615 @@ import {
 } from '@tanstack/react-query';
 import { createContext } from 'react';
 import { expectTypeOf } from 'vitest';
+import { createAPIClient, services } from './fixtures/api/index.js';
+import {
+  createAllCallbacksReactAPIClient,
+  createInternalNodeAPIClient,
+  InternalReactAPIClientContext,
+} from './fixtures/files-api/index.js';
+import { createAPIClient as createQueryableWriteAPIClient } from './fixtures/queryable-write-operations-api/index.js';
 
 /* eslint-disable @typescript-eslint/no-unused-expressions */
 
-type GetItemSchema = {
-  readonly method: 'get';
-  readonly url: '/items/{id}';
-};
-type GetItemParams = {
-  path: { id: string };
-  query?: { expand?: boolean };
-};
-type GetItemData = {
-  id: string;
-  name: string;
-};
-type GetItemError = {
-  message: string;
-};
-
-type ListItemsSchema = {
-  readonly method: 'get';
-  readonly url: '/items';
-};
-type ListItemsParams = {
-  query?: { cursor?: string; limit?: number };
-};
-type ListItemsData = {
-  items: Array<{ id: string; name: string }>;
-  nextCursor?: string;
-};
-type ListItemsError = {
-  message: string;
-};
-
-type UpdateItemSchema = {
-  readonly method: 'patch';
-  readonly url: '/items/{id}';
-};
-type UpdateItemParams = {
-  path: { id: string };
-};
-type UpdateItemBody = {
-  name: string;
-};
-type UpdateItemData = {
-  id: string;
-  name: string;
-};
-type UpdateItemError = {
-  message: string;
-};
-
-const services = {
-  items: {
-    getItem: {
-      schema: {
-        method: 'get',
-        url: '/items/{id}',
-      } as const,
-    } as {
-      schema: GetItemSchema;
-      [QraftServiceOperationsToken]: ServiceOperationQuery<
-        GetItemSchema,
-        GetItemData,
-        GetItemParams,
-        GetItemError
-      >;
-    },
-    listItems: {
-      schema: {
-        method: 'get',
-        url: '/items',
-      } as const,
-    } as {
-      schema: ListItemsSchema;
-      [QraftServiceOperationsToken]: ServiceOperationQuery<
-        ListItemsSchema,
-        ListItemsData,
-        ListItemsParams,
-        ListItemsError
-      >;
-    },
-    updateItem: {
-      schema: {
-        method: 'patch',
-        url: '/items/{id}',
-      } as const,
-    } as {
-      schema: UpdateItemSchema;
-      [QraftServiceOperationsToken]: ServiceOperationMutation<
-        UpdateItemSchema,
-        UpdateItemBody,
-        UpdateItemData,
-        UpdateItemParams,
-        UpdateItemError
-      >;
-    },
-  },
-};
-
 const queryClient = new QueryClient();
-const baseUrl = 'https://api.example.com';
+const baseUrl = 'https://api.sandbox.monite.com/v1';
 
-const fullClient = qraftAPIClient(services, callbacks, {
+const fullClient = createAPIClient({
   requestFn,
   baseUrl,
   queryClient,
 });
 
+const policyParams = {
+  path: { approval_policy_id: 'policy-1' },
+  header: { 'x-monite-version': '2023-06-04' },
+} as const;
+
+const filesParams = {
+  query: { id__in: ['1', '2'] },
+  header: { 'x-monite-version': '2023-06-04' },
+} as const;
+
+type GetPolicyData =
+  typeof fullClient.approvalPolicies.getApprovalPoliciesId.types.data;
+type GetPolicyError =
+  typeof fullClient.approvalPolicies.getApprovalPoliciesId.types.error;
+
+type GetFilesData = typeof fullClient.files.getFiles.types.data;
+type GetFilesParams = typeof fullClient.files.getFiles.types.parameters;
+
+type FindAllFilesData = typeof fullClient.files.findAll.types.data;
+type FindAllFilesParams = typeof fullClient.files.findAll.types.parameters;
+
+type PatchPolicyData =
+  typeof fullClient.approvalPolicies.patchApprovalPoliciesId.types.data;
+type PatchPolicyError =
+  typeof fullClient.approvalPolicies.patchApprovalPoliciesId.types.error;
+type PatchPolicyBody =
+  typeof fullClient.approvalPolicies.patchApprovalPoliciesId.types.body;
+
+type PostDocsData =
+  typeof fullClient.entities.postEntitiesIdDocuments.types.data;
+type PostDocsError =
+  typeof fullClient.entities.postEntitiesIdDocuments.types.error;
+
 // ============================================================================
-// 1. DataTag inference on getQueryKey, getInfiniteQueryKey, queryOptions, infiniteQueryOptions
+// 1. DataTag inference on real generated getQueryKey, getInfiniteQueryKey,
+//    queryOptions, infiniteQueryOptions, getQueriesData, setQueriesData
 // ============================================================================
 
-const itemKey = fullClient.items.getItem.getQueryKey({ path: { id: '1' } });
-const cachedItemFromKey = queryClient.getQueryData(itemKey);
-expectTypeOf(cachedItemFromKey).toEqualTypeOf<GetItemData | undefined>();
+const policyKey =
+  fullClient.approvalPolicies.getApprovalPoliciesId.getQueryKey(policyParams);
+const cachedPolicyFromKey = queryClient.getQueryData(policyKey);
+expectTypeOf(cachedPolicyFromKey).toEqualTypeOf<GetPolicyData | undefined>();
 
-const updatedItemFromKey = queryClient.setQueryData(itemKey, (prev) => {
-  expectTypeOf(prev).toEqualTypeOf<GetItemData | undefined>();
+const updatedPolicyFromKey = queryClient.setQueryData(policyKey, (prev) => {
+  expectTypeOf(prev).toEqualTypeOf<GetPolicyData | undefined>();
   return prev;
 });
-expectTypeOf(updatedItemFromKey).toEqualTypeOf<GetItemData | undefined>();
+expectTypeOf(updatedPolicyFromKey).toEqualTypeOf<GetPolicyData | undefined>();
 
-const itemOpts = fullClient.items.getItem.queryOptions({ path: { id: '1' } });
-const cachedItemFromOpts = queryClient.getQueryData(itemOpts.queryKey);
-expectTypeOf(cachedItemFromOpts).toEqualTypeOf<GetItemData | undefined>();
+const policyOpts =
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams);
+const cachedPolicyFromOpts = queryClient.getQueryData(policyOpts.queryKey);
+expectTypeOf(cachedPolicyFromOpts).toEqualTypeOf<GetPolicyData | undefined>();
 
-const listInfiniteKey = fullClient.items.listItems.getInfiniteQueryKey();
-const cachedInfiniteFromKey = queryClient.getQueryData(listInfiniteKey);
+const filesInfiniteKey =
+  fullClient.files.getFiles.getInfiniteQueryKey(filesParams);
+const cachedInfiniteFromKey = queryClient.getQueryData(filesInfiniteKey);
 expectTypeOf(cachedInfiniteFromKey).toEqualTypeOf<
-  OperationInfiniteData<ListItemsData, ListItemsParams> | undefined
+  OperationInfiniteData<GetFilesData, GetFilesParams> | undefined
 >();
 
-const listInfiniteOpts = fullClient.items.listItems.infiniteQueryOptions(
-  undefined,
+const filesInfiniteOpts = fullClient.files.getFiles.infiniteQueryOptions(
+  filesParams,
   {
-    initialPageParam: { query: { cursor: '0' } },
+    initialPageParam: { query: { page: '1' } },
     getNextPageParam: (lastPage) =>
-      lastPage.nextCursor
-        ? { query: { cursor: lastPage.nextCursor } }
+      lastPage.query?.page
+        ? { query: { page: String(Number(lastPage.query.page) + 1) } }
         : undefined,
   }
 );
 const cachedInfiniteFromOpts = queryClient.getQueryData(
-  listInfiniteOpts.queryKey
+  filesInfiniteOpts.queryKey
 );
 expectTypeOf(cachedInfiniteFromOpts).toEqualTypeOf<
-  OperationInfiniteData<ListItemsData, ListItemsParams> | undefined
+  OperationInfiniteData<GetFilesData, GetFilesParams> | undefined
 >();
+
+const findAllInfiniteKey = fullClient.files.findAll.getInfiniteQueryKey();
+expectTypeOf(queryClient.getQueryData(findAllInfiniteKey)).toEqualTypeOf<
+  OperationInfiniteData<FindAllFilesData, FindAllFilesParams> | undefined
+>();
+
+// DataTag on getQueriesData & setQueriesData returned keys
+const regularQueriesData = fullClient.files.getFiles.getQueriesData({
+  parameters: filesParams,
+});
+for (const [taggedKey, data] of regularQueriesData) {
+  expectTypeOf(data).toEqualTypeOf<GetFilesData | undefined>();
+  expectTypeOf(queryClient.getQueryData(taggedKey)).toEqualTypeOf<
+    GetFilesData | undefined
+  >();
+}
+
+const infiniteQueriesData = fullClient.files.getFiles.getQueriesData({
+  infinite: true,
+  parameters: filesParams,
+});
+for (const [taggedInfiniteKey, data] of infiniteQueriesData) {
+  expectTypeOf(data).toEqualTypeOf<
+    OperationInfiniteData<GetFilesData, GetFilesParams> | undefined
+  >();
+  expectTypeOf(queryClient.getQueryData(taggedInfiniteKey)).toEqualTypeOf<
+    OperationInfiniteData<GetFilesData, GetFilesParams> | undefined
+  >();
+}
+
+const setRegularQueriesResult = fullClient.files.getFiles.setQueriesData(
+  { parameters: filesParams },
+  (prev) => prev
+);
+for (const [taggedKey] of setRegularQueriesResult) {
+  expectTypeOf(queryClient.getQueryData(taggedKey)).toEqualTypeOf<
+    GetFilesData | undefined
+  >();
+}
+
+const setInfiniteQueriesResult = fullClient.files.getFiles.setQueriesData(
+  { infinite: true, parameters: filesParams },
+  (prev) => prev
+);
+for (const [taggedInfiniteKey] of setInfiniteQueriesResult) {
+  expectTypeOf(queryClient.getQueryData(taggedInfiniteKey)).toEqualTypeOf<
+    OperationInfiniteData<GetFilesData, GetFilesParams> | undefined
+  >();
+}
 
 // ============================================================================
 // 2. queryOptions overloads: defined initialData vs undefined vs skipToken
 // ============================================================================
 
 const regularQuery = useQuery(
-  fullClient.items.getItem.queryOptions({ path: { id: '1' } })
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams)
 );
-expectTypeOf(regularQuery.data).toEqualTypeOf<GetItemData | undefined>();
+expectTypeOf(regularQuery.data).toEqualTypeOf<GetPolicyData | undefined>();
 expectTypeOf(
   regularQuery.error
-).toEqualTypeOf<OperationError<GetItemError> | null>();
+).toEqualTypeOf<OperationError<GetPolicyError> | null>();
+
+// Required parameters cannot be omitted
+// @ts-expect-error - path and header parameters are required for getApprovalPoliciesId
+fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions();
+
+// All-optional parameters can be omitted
+const optionalParamsQuery = useQuery(fullClient.files.findAll.queryOptions());
+expectTypeOf(optionalParamsQuery.data).toEqualTypeOf<
+  FindAllFilesData | undefined
+>();
 
 const definedQuery = useQuery(
-  fullClient.items.getItem.queryOptions(
-    { path: { id: '1' } },
-    { initialData: { id: '1', name: 'Initial' } }
-  )
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
+    initialData: {
+      path: { approval_policy_id: 'policy-1' },
+      header: { 'x-monite-version': '2023-06-04' },
+    },
+  })
 );
-expectTypeOf(definedQuery.data).toEqualTypeOf<GetItemData>();
+expectTypeOf(definedQuery.data).toEqualTypeOf<GetPolicyData>();
 
 const selectedQuery = useQuery(
-  fullClient.items.getItem.queryOptions(
-    { path: { id: '1' } },
-    { select: (item) => item.name }
-  )
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
+    select: (policy) => policy.path?.approval_policy_id ?? 'none',
+  })
 );
 expectTypeOf(selectedQuery.data).toEqualTypeOf<string | undefined>();
 
 const definedSelectedQuery = useQuery(
-  fullClient.items.getItem.queryOptions(
-    { path: { id: '1' } },
-    {
-      initialData: { id: '1', name: 'Initial' },
-      select: (item) => item.name.length,
-    }
-  )
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
+    initialData: { path: { approval_policy_id: 'policy-1' } },
+    select: (policy) => policy.path?.approval_policy_id?.length ?? 0,
+  })
 );
 expectTypeOf(definedSelectedQuery.data).toEqualTypeOf<number>();
 
 const suspenseQuery = useSuspenseQuery(
-  fullClient.items.getItem.queryOptions({ path: { id: '1' } })
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams)
 );
-expectTypeOf(suspenseQuery.data).toEqualTypeOf<GetItemData>();
+expectTypeOf(suspenseQuery.data).toEqualTypeOf<GetPolicyData>();
 
 const combinedQueries = useQueries({
   queries: [
-    fullClient.items.getItem.queryOptions({ path: { id: '1' } }),
-    fullClient.items.listItems.queryOptions(),
+    fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(
+      policyParams
+    ),
+    fullClient.files.findAll.queryOptions(),
   ],
 });
-expectTypeOf(combinedQueries[0].data).toEqualTypeOf<GetItemData | undefined>();
+expectTypeOf(combinedQueries[0].data).toEqualTypeOf<
+  GetPolicyData | undefined
+>();
 expectTypeOf(combinedQueries[1].data).toEqualTypeOf<
-  ListItemsData | undefined
+  FindAllFilesData | undefined
 >();
 
 // skipToken accepted by useQuery, rejected by useSuspenseQuery
-const skippedQueryOpts = fullClient.items.getItem.queryOptions(skipToken);
+const skippedQueryOpts =
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(skipToken);
 const skippedQuery = useQuery(skippedQueryOpts);
-expectTypeOf(skippedQuery.data).toEqualTypeOf<GetItemData | undefined>();
+expectTypeOf(skippedQuery.data).toEqualTypeOf<GetPolicyData | undefined>();
 
 // @ts-expect-error - skipToken queryOptions cannot be passed to useSuspenseQuery
 useSuspenseQuery(skippedQueryOpts);
 
-const maybeId: string | undefined = undefined;
-const conditionalQueryOpts = fullClient.items.getItem.queryOptions(
-  maybeId ? { path: { id: maybeId } } : skipToken
-);
+const maybePolicyId: string | undefined = undefined;
+const conditionalQueryOpts =
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(
+    maybePolicyId
+      ? {
+          path: { approval_policy_id: maybePolicyId },
+          header: { 'x-monite-version': '2023-06-04' },
+        }
+      : skipToken
+  );
 const conditionalQuery = useQuery(conditionalQueryOpts);
-expectTypeOf(conditionalQuery.data).toEqualTypeOf<GetItemData | undefined>();
+expectTypeOf(conditionalQuery.data).toEqualTypeOf<GetPolicyData | undefined>();
 
 // @ts-expect-error - conditional skipToken queryOptions cannot be passed to useSuspenseQuery
 useSuspenseQuery(conditionalQueryOpts);
 
 // Mutually exclusive queryFn vs requestFn / baseUrl
 // @ts-expect-error - queryFn and requestFn are mutually exclusive
-fullClient.items.getItem.queryOptions(
-  { path: { id: '1' } },
-  {
-    queryFn: async () => ({ id: '1', name: 'custom' }),
-    requestFn,
-  }
-);
+fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
+  queryFn: async () => ({ path: { approval_policy_id: '1' } }),
+  requestFn,
+});
 
 // @ts-expect-error - queryFn and baseUrl are mutually exclusive
-fullClient.items.getItem.queryOptions(
-  { path: { id: '1' } },
-  {
-    queryFn: async () => ({ id: '1', name: 'custom' }),
-    baseUrl,
-  }
-);
+fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
+  queryFn: async () => ({ path: { approval_policy_id: '1' } }),
+  baseUrl,
+});
 
 // ============================================================================
 // 3. infiniteQueryOptions overloads: defined initialData vs undefined vs skipToken
 // ============================================================================
 
-const regularInfinite = useInfiniteQuery(listInfiniteOpts);
+const regularInfinite = useInfiniteQuery(filesInfiniteOpts);
 expectTypeOf(regularInfinite.data).toEqualTypeOf<
-  OperationInfiniteData<ListItemsData, ListItemsParams> | undefined
+  OperationInfiniteData<GetFilesData, GetFilesParams> | undefined
 >();
 
 const definedInfinite = useInfiniteQuery(
-  fullClient.items.listItems.infiniteQueryOptions(undefined, {
-    initialPageParam: { query: { cursor: '0' } },
+  fullClient.files.getFiles.infiniteQueryOptions(filesParams, {
+    initialPageParam: { query: { page: '1' } },
     getNextPageParam: () => undefined,
     initialData: {
-      pages: [{ items: [{ id: '1', name: 'Init' }] }],
-      pageParams: [{ query: { cursor: '0' } }],
+      pages: [{ query: { id__in: ['1', '2'], page: '1' } }],
+      pageParams: [{ query: { page: '1' } }],
     },
   })
 );
 expectTypeOf(definedInfinite.data).toEqualTypeOf<
-  OperationInfiniteData<ListItemsData, ListItemsParams>
+  OperationInfiniteData<GetFilesData, GetFilesParams>
 >();
 
-const suspenseInfinite = useSuspenseInfiniteQuery(listInfiniteOpts);
+const suspenseInfinite = useSuspenseInfiniteQuery(filesInfiniteOpts);
 expectTypeOf(suspenseInfinite.data).toEqualTypeOf<
-  OperationInfiniteData<ListItemsData, ListItemsParams>
+  OperationInfiniteData<GetFilesData, GetFilesParams>
 >();
 
-const skippedInfiniteOpts = fullClient.items.listItems.infiniteQueryOptions(
+const skippedInfiniteOpts = fullClient.files.getFiles.infiniteQueryOptions(
   skipToken,
   {
-    initialPageParam: { query: { cursor: '0' } },
+    initialPageParam: { query: { page: '1' } },
     getNextPageParam: () => undefined,
   }
 );
 const skippedInfinite = useInfiniteQuery(skippedInfiniteOpts);
 expectTypeOf(skippedInfinite.data).toEqualTypeOf<
-  OperationInfiniteData<ListItemsData, ListItemsParams> | undefined
+  OperationInfiniteData<GetFilesData, GetFilesParams> | undefined
 >();
 
 // @ts-expect-error - skipToken infiniteQueryOptions cannot be passed to useSuspenseInfiniteQuery
 useSuspenseInfiniteQuery(skippedInfiniteOpts);
 
+const findAllInfinite = useInfiniteQuery(
+  fullClient.files.findAll.infiniteQueryOptions(undefined, {
+    initialPageParam: {},
+    getNextPageParam: () => undefined,
+  })
+);
+expectTypeOf(findAllInfinite.data).toEqualTypeOf<
+  OperationInfiniteData<FindAllFilesData, FindAllFilesParams> | undefined
+>();
+
 // ============================================================================
 // 4. mutationOptions overloads: predefined parameters vs dynamic variables
 // ============================================================================
 
-const boundMutation = useMutation(
-  fullClient.items.updateItem.mutationOptions({ path: { id: '1' } })
+const boundPatchMutation = useMutation(
+  fullClient.approvalPolicies.patchApprovalPoliciesId.mutationOptions(
+    policyParams
+  )
 );
-boundMutation.mutate({ name: 'New Name' });
-expectTypeOf(boundMutation.data).toEqualTypeOf<UpdateItemData | undefined>();
+boundPatchMutation.mutate({ name: 'New Policy', description: 'Updated' });
+expectTypeOf(boundPatchMutation.data).toEqualTypeOf<
+  PatchPolicyData | undefined
+>();
 expectTypeOf(
-  boundMutation.error
-).toEqualTypeOf<OperationError<UpdateItemError> | null>();
+  boundPatchMutation.error
+).toEqualTypeOf<OperationError<PatchPolicyError> | null>();
 
-const dynamicMutation = useMutation(
-  fullClient.items.updateItem.mutationOptions()
+const dynamicPatchMutation = useMutation(
+  fullClient.approvalPolicies.patchApprovalPoliciesId.mutationOptions()
 );
-dynamicMutation.mutate({
-  path: { id: '1' },
-  body: { name: 'Dynamic Name' },
+dynamicPatchMutation.mutate({
+  path: { approval_policy_id: 'policy-1' },
+  header: { 'x-monite-version': '2023-06-04' },
+  body: { name: 'Dynamic Policy', description: 'Dynamic' },
 });
-expectTypeOf(dynamicMutation.data).toEqualTypeOf<UpdateItemData | undefined>();
+expectTypeOf(dynamicPatchMutation.data).toEqualTypeOf<
+  PatchPolicyData | undefined
+>();
+
+const boundDocsMutation = useMutation(
+  fullClient.entities.postEntitiesIdDocuments.mutationOptions({
+    path: { entity_id: 'entity-1' },
+  })
+);
+boundDocsMutation.mutate({ verification_document_front: 'front.png' });
+expectTypeOf(boundDocsMutation.data).toEqualTypeOf<PostDocsData | undefined>();
+expectTypeOf(
+  boundDocsMutation.error
+).toEqualTypeOf<OperationError<PostDocsError> | null>();
+
+const boundDeleteFilesMutation = useMutation(
+  fullClient.files.deleteFiles.mutationOptions({ query: { all: true } })
+);
+boundDeleteFilesMutation.mutate();
 
 // @ts-expect-error - mutationFn and requestFn are mutually exclusive
-fullClient.items.updateItem.mutationOptions(
-  { path: { id: '1' } },
+fullClient.approvalPolicies.patchApprovalPoliciesId.mutationOptions(
+  policyParams,
   {
-    mutationFn: async (body: UpdateItemBody) => ({ id: '1', name: body.name }),
+    mutationFn: async (body: PatchPolicyBody) => ({
+      id: 'policy-1',
+      name: body.name ?? '',
+      description: body.description ?? '',
+    }),
     requestFn,
   }
 );
 
 // @ts-expect-error - mutationFn and baseUrl are mutually exclusive
-fullClient.items.updateItem.mutationOptions(
-  { path: { id: '1' } },
+fullClient.approvalPolicies.patchApprovalPoliciesId.mutationOptions(
+  policyParams,
   {
-    mutationFn: async (body: UpdateItemBody) => ({ id: '1', name: body.name }),
+    mutationFn: async (body: PatchPolicyBody) => ({
+      id: 'policy-1',
+      name: body.name ?? '',
+      description: body.description ?? '',
+    }),
     baseUrl,
   }
 );
 
 // ============================================================================
-// 5. queryFilter and mutationFilter assignability to TanStack Query methods
+// 5. Strict queryFilter (infinite: false), infiniteQueryFilter (infinite: true),
+//    and mutationFilter assignability & negative checks
 // ============================================================================
 
-void queryClient.invalidateQueries(fullClient.items.getItem.queryFilter());
+// queryFilter — strictly regular queries
 void queryClient.invalidateQueries(
-  fullClient.items.listItems.queryFilter({
-    infinite: true,
-    parameters: { query: { limit: 10 } },
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryFilter()
+);
+void queryClient.invalidateQueries(
+  fullClient.files.getFiles.queryFilter({
+    parameters: { query: { id__in: ['1'] } },
+    predicate: (query) => {
+      expectTypeOf(query.state.data).toEqualTypeOf<GetFilesData | undefined>();
+      return true;
+    },
   })
 );
 void queryClient.cancelQueries(
-  fullClient.items.getItem.queryFilter({
-    queryKey: itemKey,
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryFilter({
+    queryKey: policyKey,
     exact: true,
   })
 );
-queryClient.removeQueries(fullClient.items.getItem.queryFilter());
-void queryClient.resetQueries(fullClient.items.getItem.queryFilter());
-void queryClient.refetchQueries(fullClient.items.getItem.queryFilter());
-queryClient.isFetching(fullClient.items.getItem.queryFilter());
-useIsFetching(fullClient.items.getItem.queryFilter());
+queryClient.removeQueries(
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryFilter()
+);
+void queryClient.resetQueries(
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryFilter()
+);
+void queryClient.refetchQueries(
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryFilter()
+);
+queryClient.isFetching(
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryFilter()
+);
+useIsFetching(fullClient.approvalPolicies.getApprovalPoliciesId.queryFilter());
 
-queryClient.isMutating(fullClient.items.updateItem.mutationFilter());
+// Reject infinite flag and infinite queryKey on queryFilter
+// @ts-expect-error - queryFilter rejects infinite: false
+fullClient.files.getFiles.queryFilter({ infinite: false });
+// @ts-expect-error - queryFilter rejects infinite: true
+fullClient.files.getFiles.queryFilter({ infinite: true });
+fullClient.files.getFiles.queryFilter({
+  // @ts-expect-error - queryFilter rejects infinite query keys
+  queryKey: filesInfiniteKey,
+});
+
+// infiniteQueryFilter — strictly infinite queries
+void queryClient.invalidateQueries(
+  fullClient.files.getFiles.infiniteQueryFilter()
+);
+void queryClient.invalidateQueries(
+  fullClient.files.getFiles.infiniteQueryFilter({
+    parameters: { query: { id__in: ['1'] } },
+    predicate: (query) => {
+      expectTypeOf(query.state.data).toEqualTypeOf<
+        OperationInfiniteData<GetFilesData, GetFilesParams> | undefined
+      >();
+      return true;
+    },
+  })
+);
+void queryClient.cancelQueries(
+  fullClient.files.getFiles.infiniteQueryFilter({
+    queryKey: filesInfiniteKey,
+    exact: true,
+  })
+);
+queryClient.removeQueries(fullClient.files.getFiles.infiniteQueryFilter());
+void queryClient.resetQueries(fullClient.files.getFiles.infiniteQueryFilter());
+void queryClient.refetchQueries(
+  fullClient.files.getFiles.infiniteQueryFilter()
+);
+queryClient.isFetching(fullClient.files.getFiles.infiniteQueryFilter());
+useIsFetching(fullClient.files.getFiles.infiniteQueryFilter());
+
+// Reject infinite flag and regular queryKey on infiniteQueryFilter
+// @ts-expect-error - infiniteQueryFilter rejects infinite: true
+fullClient.files.getFiles.infiniteQueryFilter({ infinite: true });
+// @ts-expect-error - infiniteQueryFilter rejects infinite: false
+fullClient.files.getFiles.infiniteQueryFilter({ infinite: false });
+fullClient.files.getFiles.infiniteQueryFilter({
+  // @ts-expect-error - infiniteQueryFilter rejects regular query keys
+  queryKey: fullClient.files.getFiles.getQueryKey(filesParams),
+});
+
+// mutationFilter
+queryClient.isMutating(
+  fullClient.approvalPolicies.patchApprovalPoliciesId.mutationFilter()
+);
 useIsMutating(
-  fullClient.items.updateItem.mutationFilter({
-    parameters: { path: { id: '1' } },
+  fullClient.approvalPolicies.patchApprovalPoliciesId.mutationFilter({
+    parameters: { path: { approval_policy_id: 'policy-1' } },
   })
 );
 useMutationState({
-  filters: fullClient.items.updateItem.mutationFilter(),
+  filters: fullClient.approvalPolicies.patchApprovalPoliciesId.mutationFilter(),
 });
 queryClient
   .getMutationCache()
-  .findAll(fullClient.items.updateItem.mutationFilter());
+  .findAll(
+    fullClient.approvalPolicies.patchApprovalPoliciesId.mutationFilter()
+  );
 
 // Operation kind separation
 // @ts-expect-error - query operations do not expose mutationOptions
-fullClient.items.getItem.mutationOptions;
+fullClient.approvalPolicies.getApprovalPoliciesId.mutationOptions;
 // @ts-expect-error - query operations do not expose mutationFilter
-fullClient.items.getItem.mutationFilter;
+fullClient.approvalPolicies.getApprovalPoliciesId.mutationFilter;
 // @ts-expect-error - mutation operations do not expose queryOptions
-fullClient.items.updateItem.queryOptions;
+fullClient.approvalPolicies.patchApprovalPoliciesId.queryOptions;
 // @ts-expect-error - mutation operations do not expose infiniteQueryOptions
-fullClient.items.updateItem.infiniteQueryOptions;
+fullClient.approvalPolicies.patchApprovalPoliciesId.infiniteQueryOptions;
 // @ts-expect-error - mutation operations do not expose queryFilter
-fullClient.items.updateItem.queryFilter;
+fullClient.approvalPolicies.patchApprovalPoliciesId.queryFilter;
+// @ts-expect-error - mutation operations do not expose infiniteQueryFilter
+fullClient.approvalPolicies.patchApprovalPoliciesId.infiniteQueryFilter;
 
 // ============================================================================
-// 6. Client-tier availability matrix (Section 7 of design-spec.md)
+// 6. Queryable write operations (fixtures/queryable-write-operations-api)
 // ============================================================================
 
-// qraftAPIClient — CreateAPIBasicClientOptions ({ requestFn, baseUrl })
-const basicClient = qraftAPIClient(services, callbacks, {
+const queryableWriteClient = createQueryableWriteAPIClient({
+  requestFn,
+  baseUrl,
+  queryClient,
+});
+
+const writeQueryOpts =
+  queryableWriteClient.approvalPolicies.patchApprovalPoliciesId.queryOptions({
+    path: { approval_policy_id: 'policy-1' },
+    header: { 'x-monite-version': '2023-06-04' },
+    body: { name: 'Search Policy' },
+  });
+expectTypeOf(queryClient.getQueryData(writeQueryOpts.queryKey)).toEqualTypeOf<
+  PatchPolicyData | undefined
+>();
+void queryClient.invalidateQueries(
+  queryableWriteClient.approvalPolicies.patchApprovalPoliciesId.queryFilter({
+    parameters: { body: { name: 'Search Policy' } },
+  })
+);
+void queryClient.invalidateQueries(
+  queryableWriteClient.approvalPolicies.patchApprovalPoliciesId.infiniteQueryFilter(
+    {
+      parameters: { body: { name: 'Search Policy' } },
+    }
+  )
+);
+queryableWriteClient.approvalPolicies.patchApprovalPoliciesId.queryFilter({
+  // @ts-expect-error - queryFilter on queryable write operation rejects infinite flag
+  infinite: false,
+});
+queryableWriteClient.approvalPolicies.patchApprovalPoliciesId.infiniteQueryFilter(
+  {
+    // @ts-expect-error - infiniteQueryFilter on queryable write operation rejects infinite flag
+    infinite: true,
+  }
+);
+queryClient.isMutating(
+  queryableWriteClient.approvalPolicies.patchApprovalPoliciesId.mutationFilter()
+);
+
+// ============================================================================
+// 7. Client-tier availability matrix (Section 7 of design-spec.md)
+//    tested with real generated services & generated client factories
+// ============================================================================
+
+// qraftAPIClient / generated createAPIClient — Basic ({ requestFn, baseUrl })
+const basicClient = createAPIClient({
   requestFn,
   baseUrl,
 });
-basicClient.items.getItem.queryOptions({ path: { id: '1' } });
-basicClient.items.listItems.infiniteQueryOptions(undefined, {
-  initialPageParam: { query: { cursor: '0' } },
+basicClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams);
+basicClient.files.getFiles.infiniteQueryOptions(filesParams, {
+  initialPageParam: { query: { page: '1' } },
   getNextPageParam: () => undefined,
 });
-basicClient.items.updateItem.mutationOptions({ path: { id: '1' } });
-basicClient.items.getItem.queryFilter();
-basicClient.items.updateItem.mutationFilter();
+basicClient.approvalPolicies.patchApprovalPoliciesId.mutationOptions(
+  policyParams
+);
+basicClient.approvalPolicies.getApprovalPoliciesId.queryFilter();
+basicClient.files.getFiles.infiniteQueryFilter();
+basicClient.approvalPolicies.patchApprovalPoliciesId.mutationFilter();
 
-// qraftAPIClient — CreateAPIBasicQueryClientOptions ({ queryClient })
-const basicQueryClient = qraftAPIClient(services, callbacks, { queryClient });
-basicQueryClient.items.getItem.queryFilter();
-basicQueryClient.items.updateItem.mutationFilter();
+// qraftAPIClient / generated createAPIClient — BasicQuery ({ queryClient })
+const basicQueryClient = createAPIClient({ queryClient });
+basicQueryClient.approvalPolicies.getApprovalPoliciesId.queryFilter();
+basicQueryClient.files.getFiles.infiniteQueryFilter();
+basicQueryClient.approvalPolicies.patchApprovalPoliciesId.mutationFilter();
 // @ts-expect-error - basic query client lacks requestFn/baseUrl for queryOptions
-basicQueryClient.items.getItem.queryOptions;
+basicQueryClient.approvalPolicies.getApprovalPoliciesId.queryOptions;
 // @ts-expect-error - basic query client lacks requestFn/baseUrl for infiniteQueryOptions
-basicQueryClient.items.listItems.infiniteQueryOptions;
+basicQueryClient.files.getFiles.infiniteQueryOptions;
 // @ts-expect-error - basic query client lacks requestFn/baseUrl for mutationOptions
-basicQueryClient.items.updateItem.mutationOptions;
+basicQueryClient.approvalPolicies.patchApprovalPoliciesId.mutationOptions;
 
-// qraftAPIClient — Utility client (no options)
-const utilityClient = qraftAPIClient(services, callbacks);
-utilityClient.items.getItem.queryFilter();
-utilityClient.items.updateItem.mutationFilter();
+// qraftAPIClient / generated createAPIClient — Utility client (no options)
+const utilityClient = createAPIClient();
+utilityClient.approvalPolicies.getApprovalPoliciesId.queryFilter();
+utilityClient.files.getFiles.infiniteQueryFilter();
+utilityClient.approvalPolicies.patchApprovalPoliciesId.mutationFilter();
 // @ts-expect-error - utility client lacks requestFn/baseUrl for queryOptions
-utilityClient.items.getItem.queryOptions;
+utilityClient.approvalPolicies.getApprovalPoliciesId.queryOptions;
 // @ts-expect-error - utility client lacks requestFn/baseUrl for infiniteQueryOptions
-utilityClient.items.listItems.infiniteQueryOptions;
+utilityClient.files.getFiles.infiniteQueryOptions;
 // @ts-expect-error - utility client lacks requestFn/baseUrl for mutationOptions
-utilityClient.items.updateItem.mutationOptions;
+utilityClient.approvalPolicies.patchApprovalPoliciesId.mutationOptions;
+
+// qraftAPIClient direct utility client with explicit subset of filter callbacks
+const directUtilityClient = qraftAPIClient(services, {
+  queryFilter: callbacks.queryFilter,
+  infiniteQueryFilter: callbacks.infiniteQueryFilter,
+  mutationFilter: callbacks.mutationFilter,
+});
+directUtilityClient.files.getFiles.queryFilter();
+directUtilityClient.files.getFiles.infiniteQueryFilter();
+directUtilityClient.files.deleteFiles.mutationFilter();
+
+// Generated files-api node client (createInternalNodeAPIClient)
+const internalNodeClient = createInternalNodeAPIClient({
+  requestFn,
+  baseUrl,
+});
+internalNodeClient.approvalPolicies.getApprovalPoliciesId.queryOptions({
+  path: { approval_policy_id: 'policy-1' },
+  header: {
+    'x-monite-version': '2023-06-04',
+    'x-monite-entity-id': 'entity-1',
+  },
+});
+internalNodeClient.approvalPolicies.getApprovalPoliciesId.queryFilter();
+internalNodeClient.approvalPolicies.getApprovalPoliciesId.infiniteQueryFilter();
 
 // qraftReactAPIClient — Full ({ requestFn, baseUrl, queryClient })
 const fullReactClient = qraftReactAPIClient(services, callbacks, {
@@ -446,41 +640,52 @@ const fullReactClient = qraftReactAPIClient(services, callbacks, {
   baseUrl,
   queryClient,
 });
-fullReactClient.items.getItem.queryOptions({ path: { id: '1' } });
-fullReactClient.items.listItems.infiniteQueryOptions(undefined, {
-  initialPageParam: { query: { cursor: '0' } },
+fullReactClient.approvalPolicies.getApprovalPoliciesId.queryOptions(
+  policyParams
+);
+fullReactClient.files.getFiles.infiniteQueryOptions(filesParams, {
+  initialPageParam: { query: { page: '1' } },
   getNextPageParam: () => undefined,
 });
-fullReactClient.items.updateItem.mutationOptions({ path: { id: '1' } });
-fullReactClient.items.getItem.queryFilter();
-fullReactClient.items.updateItem.mutationFilter();
+fullReactClient.approvalPolicies.patchApprovalPoliciesId.mutationOptions(
+  policyParams
+);
+fullReactClient.approvalPolicies.getApprovalPoliciesId.queryFilter();
+fullReactClient.files.getFiles.infiniteQueryFilter();
+fullReactClient.approvalPolicies.patchApprovalPoliciesId.mutationFilter();
 
 // qraftReactAPIClient — Basic ({ requestFn, baseUrl })
 const basicReactClient = qraftReactAPIClient(services, callbacks, {
   requestFn,
   baseUrl,
 });
-basicReactClient.items.getItem.queryOptions({ path: { id: '1' } });
-basicReactClient.items.listItems.infiniteQueryOptions(undefined, {
-  initialPageParam: { query: { cursor: '0' } },
+basicReactClient.approvalPolicies.getApprovalPoliciesId.queryOptions(
+  policyParams
+);
+basicReactClient.files.getFiles.infiniteQueryOptions(filesParams, {
+  initialPageParam: { query: { page: '1' } },
   getNextPageParam: () => undefined,
 });
-basicReactClient.items.updateItem.mutationOptions({ path: { id: '1' } });
-basicReactClient.items.getItem.queryFilter();
-basicReactClient.items.updateItem.mutationFilter();
+basicReactClient.approvalPolicies.patchApprovalPoliciesId.mutationOptions(
+  policyParams
+);
+basicReactClient.approvalPolicies.getApprovalPoliciesId.queryFilter();
+basicReactClient.files.getFiles.infiniteQueryFilter();
+basicReactClient.approvalPolicies.patchApprovalPoliciesId.mutationFilter();
 
 // qraftReactAPIClient — BasicQuery ({ queryClient })
 const basicQueryReactClient = qraftReactAPIClient(services, callbacks, {
   queryClient,
 });
-basicQueryReactClient.items.getItem.queryFilter();
-basicQueryReactClient.items.updateItem.mutationFilter();
+basicQueryReactClient.approvalPolicies.getApprovalPoliciesId.queryFilter();
+basicQueryReactClient.files.getFiles.infiniteQueryFilter();
+basicQueryReactClient.approvalPolicies.patchApprovalPoliciesId.mutationFilter();
 // @ts-expect-error - basic query react client lacks requestFn/baseUrl for queryOptions
-basicQueryReactClient.items.getItem.queryOptions;
+basicQueryReactClient.approvalPolicies.getApprovalPoliciesId.queryOptions;
 // @ts-expect-error - basic query react client lacks requestFn/baseUrl for infiniteQueryOptions
-basicQueryReactClient.items.listItems.infiniteQueryOptions;
+basicQueryReactClient.files.getFiles.infiniteQueryOptions;
 // @ts-expect-error - basic query react client lacks requestFn/baseUrl for mutationOptions
-basicQueryReactClient.items.updateItem.mutationOptions;
+basicQueryReactClient.approvalPolicies.patchApprovalPoliciesId.mutationOptions;
 
 // qraftReactAPIClient — Context (React Context hooks client)
 const ReactClientContext = createContext<
@@ -491,22 +696,33 @@ const contextReactClient = qraftReactAPIClient(
   callbacks,
   ReactClientContext
 );
-contextReactClient.items.getItem.queryFilter();
-contextReactClient.items.updateItem.mutationFilter();
+contextReactClient.approvalPolicies.getApprovalPoliciesId.queryFilter();
+contextReactClient.files.getFiles.infiniteQueryFilter();
+contextReactClient.approvalPolicies.patchApprovalPoliciesId.mutationFilter();
 // @ts-expect-error - context hooks client cannot expose non-hook queryOptions
-contextReactClient.items.getItem.queryOptions;
+contextReactClient.approvalPolicies.getApprovalPoliciesId.queryOptions;
 // @ts-expect-error - context hooks client cannot expose non-hook infiniteQueryOptions
-contextReactClient.items.listItems.infiniteQueryOptions;
+contextReactClient.files.getFiles.infiniteQueryOptions;
 // @ts-expect-error - context hooks client cannot expose non-hook mutationOptions
-contextReactClient.items.updateItem.mutationOptions;
+contextReactClient.approvalPolicies.patchApprovalPoliciesId.mutationOptions;
+
+// Generated files-api React client (Context tier via createAllCallbacksReactAPIClient)
+const generatedReactContextClient = createAllCallbacksReactAPIClient();
+generatedReactContextClient.approvalPolicies.getApprovalPoliciesId.queryFilter();
+generatedReactContextClient.approvalPolicies.getApprovalPoliciesId.infiniteQueryFilter();
+generatedReactContextClient.approvalPolicies.patchApprovalPoliciesId.mutationFilter();
+// @ts-expect-error - generated context hooks client cannot expose non-hook queryOptions
+generatedReactContextClient.approvalPolicies.getApprovalPoliciesId.queryOptions;
+void InternalReactAPIClientContext;
 
 // qraftReactAPIClient — Utility client (no options)
 const utilityReactClient = qraftReactAPIClient(services, callbacks);
-utilityReactClient.items.getItem.queryFilter();
-utilityReactClient.items.updateItem.mutationFilter();
+utilityReactClient.approvalPolicies.getApprovalPoliciesId.queryFilter();
+utilityReactClient.files.getFiles.infiniteQueryFilter();
+utilityReactClient.approvalPolicies.patchApprovalPoliciesId.mutationFilter();
 // @ts-expect-error - utility react client lacks requestFn/baseUrl for queryOptions
-utilityReactClient.items.getItem.queryOptions;
+utilityReactClient.approvalPolicies.getApprovalPoliciesId.queryOptions;
 // @ts-expect-error - utility react client lacks requestFn/baseUrl for infiniteQueryOptions
-utilityReactClient.items.listItems.infiniteQueryOptions;
+utilityReactClient.files.getFiles.infiniteQueryOptions;
 // @ts-expect-error - utility react client lacks requestFn/baseUrl for mutationOptions
-utilityReactClient.items.updateItem.mutationOptions;
+utilityReactClient.approvalPolicies.patchApprovalPoliciesId.mutationOptions;

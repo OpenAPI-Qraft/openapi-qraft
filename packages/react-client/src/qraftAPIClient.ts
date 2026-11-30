@@ -243,6 +243,7 @@ export function qraftAPIClient<
         callbackName !== 'infiniteQueryOptions' &&
         callbackName !== 'mutationOptions' &&
         callbackName !== 'queryFilter' &&
+        callbackName !== 'infiniteQueryFilter' &&
         callbackName !== 'mutationFilter' &&
         callbackName !== 'useInfiniteQuery' &&
         callbackName !== 'useQueries' &&
@@ -454,6 +455,7 @@ export type UtilityOperationCallbacks = Extract<
   | 'getInfiniteQueryKey'
   | 'getMutationKey'
   | 'queryFilter'
+  | 'infiniteQueryFilter'
   | 'mutationFilter'
   | QueryOperationStateHookCallbacks
   | MutationOperationStateHookCallbacks

@@ -342,5 +342,6 @@ type KeyOperationCallbacks = Extract<
   | 'getInfiniteQueryKey'
   | 'getMutationKey'
   | 'queryFilter'
+  | 'infiniteQueryFilter'
   | 'mutationFilter'
 >;

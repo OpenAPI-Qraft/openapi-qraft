@@ -4,7 +4,7 @@
  */
 
 import type { paths } from "../../openapi.d.ts";
-import type { DeepReadonly, InvalidateQueryFilters, IsFetchingQueryFilters, IsMutatingMutationFilters, MutationFiltersByMutationKey, MutationFiltersByParameters, MutationVariables, OperationInfiniteData, PartialParameters, QueryFiltersByParameters, QueryFiltersByQueryKey, QueryFnOptionsByParameters, QueryFnOptionsByQueryKey, RequestFnResponse, ServiceOperationEnsureInfiniteQueryDataOptions, ServiceOperationEnsureQueryDataOptions, ServiceOperationFetchInfiniteQueryOptions, ServiceOperationFetchQueryOptions, ServiceOperationInfiniteQueryKey, ServiceOperationInfiniteQueryOptionsDefinedInput, ServiceOperationInfiniteQueryOptionsUndefinedInput, ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput, ServiceOperationMutationCacheBase, ServiceOperationMutationFilterResult, ServiceOperationMutationFnOptions, ServiceOperationMutationKey, ServiceOperationMutationOptionsInput, ServiceOperationQueryFilterResult, ServiceOperationQueryKey, ServiceOperationQueryOptionsDefinedInput, ServiceOperationQueryOptionsUndefinedInput, ServiceOperationQueryOptionsUnusedSkipTokenInput, ServiceOperationTaggedInfiniteQueryKey, ServiceOperationTaggedQueryKey, ServiceOperationUseInfiniteQueryDefinedOptions, ServiceOperationUseInfiniteQueryUndefinedOptions, ServiceOperationUseMutationOptions, ServiceOperationUseQueryDefinedOptions, ServiceOperationUseQueryUndefinedOptions, ServiceOperationUseSuspenseInfiniteQueryOptions, UseQueryOptionsForUseQueries, UseQueryOptionsForUseSuspenseQuery, QraftServiceOperationsToken } from "@openapi-qraft/tanstack-query-react-types";
+import type { DeepReadonly, InvalidateQueryFilters, IsFetchingQueryFilters, IsMutatingMutationFilters, MutationFiltersByMutationKey, MutationFiltersByParameters, MutationVariables, OperationInfiniteData, PartialParameters, QueryFiltersByParameters, QueryFiltersByQueryKey, QueryFnOptionsByParameters, QueryFnOptionsByQueryKey, RequestFnResponse, ServiceOperationEnsureInfiniteQueryDataOptions, ServiceOperationEnsureQueryDataOptions, ServiceOperationFetchInfiniteQueryOptions, ServiceOperationFetchQueryOptions, ServiceOperationInfiniteQueryFilterInput, ServiceOperationInfiniteQueryKey, ServiceOperationInfiniteQueryOptionsDefinedInput, ServiceOperationInfiniteQueryOptionsUndefinedInput, ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput, ServiceOperationMutationCacheBase, ServiceOperationMutationFilterResult, ServiceOperationMutationFnOptions, ServiceOperationMutationKey, ServiceOperationMutationOptionsInput, ServiceOperationQueryFilterResult, ServiceOperationQueryKey, ServiceOperationQueryOptionsDefinedInput, ServiceOperationQueryOptionsUndefinedInput, ServiceOperationQueryOptionsUnusedSkipTokenInput, ServiceOperationRegularQueryFilterInput, ServiceOperationTaggedInfiniteQueryKey, ServiceOperationTaggedQueryKey, ServiceOperationUseInfiniteQueryDefinedOptions, ServiceOperationUseInfiniteQueryUndefinedOptions, ServiceOperationUseMutationOptions, ServiceOperationUseQueryDefinedOptions, ServiceOperationUseQueryUndefinedOptions, ServiceOperationUseSuspenseInfiniteQueryOptions, UseQueryOptionsForUseQueries, UseQueryOptionsForUseSuspenseQuery, QraftServiceOperationsToken } from "@openapi-qraft/tanstack-query-react-types";
 import type { CancelOptions, DefinedInitialDataInfiniteOptions, DefinedInitialDataOptions, DefinedUseInfiniteQueryResult, DefinedUseQueryResult, InvalidateOptions, Mutation, MutationState, QueryFunction, QueryState, RefetchOptions, ResetOptions, SetDataOptions, SkipToken, UndefinedInitialDataInfiniteOptions, UndefinedInitialDataOptions, UnusedSkipTokenInfiniteOptions, UnusedSkipTokenOptions, Updater, UseMutationOptions, UseMutationResult, UseQueryResult, UseSuspenseInfiniteQueryResult } from "@tanstack/react-query";
 import type { ServiceOperationImperativeInfiniteQueryOptions, ServiceOperationImperativeQueryOptions } from "@openapi-qraft/tanstack-query-react-types/imperative-query";
 import type { OperationError } from "../../type-overrides/operation-error.js";
@@ -31,7 +31,7 @@ export interface ApprovalPoliciesService {
          *
          * @summary Get an approval policy by ID
          * @description Retrieve a specific approval policy.
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryOptions|`queryOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryOptions|`queryOptions(...)` documentation}
          * @example Query options with parameters
          * ```ts
          * const options = qraft.approvalPolicies.getApprovalPoliciesId.queryOptions({
@@ -56,7 +56,7 @@ export interface ApprovalPoliciesService {
          *
          * @summary Get an approval policy by ID
          * @description Retrieve a specific approval policy.
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryOptions|`queryOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryOptions|`queryOptions(...)` documentation}
          * @example Query options with parameters
          * ```ts
          * const options = qraft.approvalPolicies.getApprovalPoliciesId.queryOptions({
@@ -81,7 +81,7 @@ export interface ApprovalPoliciesService {
          *
          * @summary Get an approval policy by ID
          * @description Retrieve a specific approval policy.
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryOptions|`queryOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryOptions|`queryOptions(...)` documentation}
          * @example Query options with parameters
          * ```ts
          * const options = qraft.approvalPolicies.getApprovalPoliciesId.queryOptions({
@@ -106,7 +106,7 @@ export interface ApprovalPoliciesService {
          *
          * @summary Get an approval policy by ID
          * @description Retrieve a specific approval policy.
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
          *
          * @example Infinite query options
          * ```ts
@@ -137,7 +137,7 @@ export interface ApprovalPoliciesService {
          *
          * @summary Get an approval policy by ID
          * @description Retrieve a specific approval policy.
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
          *
          * @example Infinite query options
          * ```ts
@@ -167,7 +167,7 @@ export interface ApprovalPoliciesService {
          *
          * @summary Get an approval policy by ID
          * @description Retrieve a specific approval policy.
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
          *
          * @example Infinite query options
          * ```ts
@@ -193,19 +193,18 @@ export interface ApprovalPoliciesService {
             queryKey: ServiceOperationTaggedInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>>;
         };
         /**
-         * Creates type-safe TanStack Query filters (`queryKey` and filter options) for matching queries of this operation in `queryClient` methods or hooks.
+         * Creates type-safe TanStack Query filters (`queryKey` and filter options) for matching regular queries of this operation in `queryClient` methods or hooks.
          *
          * @summary Get an approval policy by ID
          * @description Retrieve a specific approval policy.
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryFilter|`queryFilter(...)` documentation}
-         * @example Match all queries (both regular and infinite) for this operation
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryFilter|`queryFilter(...)` documentation}
+         * @example Match all regular queries for this operation
          * ```ts
          * await queryClient.invalidateQueries(qraft.approvalPolicies.getApprovalPoliciesId.queryFilter());
          * ```
          * @example Match regular queries with specific parameters
          * ```ts
          * await queryClient.invalidateQueries(qraft.approvalPolicies.getApprovalPoliciesId.queryFilter({
-         *     infinite: false,
          *     parameters: {
          *         header: {
          *             "x-monite-version": "2023-06-04"
@@ -220,7 +219,35 @@ export interface ApprovalPoliciesService {
          * }));
          * ```
          */
-        queryFilter<TInfinite extends boolean = false>(filters?: InvalidateQueryFilters<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>> | QueryFiltersByParameters<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>> | QueryFiltersByQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>>): ServiceOperationQueryFilterResult<GetApprovalPoliciesIdSchema, TInfinite, GetApprovalPoliciesIdParameters>;
+        queryFilter(filters?: ServiceOperationRegularQueryFilterInput<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>>): ServiceOperationQueryFilterResult<GetApprovalPoliciesIdSchema, false, GetApprovalPoliciesIdParameters>;
+        /**
+         * Creates type-safe TanStack Query filters (`queryKey` and filter options) for matching infinite queries of this operation in `queryClient` methods or hooks.
+         *
+         * @summary Get an approval policy by ID
+         * @description Retrieve a specific approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryFilter|`infiniteQueryFilter(...)` documentation}
+         * @example Match all infinite queries for this operation
+         * ```ts
+         * await queryClient.invalidateQueries(qraft.approvalPolicies.getApprovalPoliciesId.infiniteQueryFilter());
+         * ```
+         * @example Match infinite queries with specific parameters
+         * ```ts
+         * await queryClient.invalidateQueries(qraft.approvalPolicies.getApprovalPoliciesId.infiniteQueryFilter({
+         *     parameters: {
+         *         header: {
+         *             "x-monite-version": "2023-06-04"
+         *         },
+         *         path: {
+         *             approval_policy_id: approvalPolicyId
+         *         },
+         *         query: {
+         *             items_order: itemsOrder
+         *         }
+         *     }
+         * }));
+         * ```
+         */
+        infiniteQueryFilter(filters?: ServiceOperationInfiniteQueryFilterInput<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>>): ServiceOperationQueryFilterResult<GetApprovalPoliciesIdSchema, true, GetApprovalPoliciesIdParameters>;
         /**
          * @summary Get an approval policy by ID
          * @description Retrieve a specific approval policy.
@@ -898,7 +925,7 @@ export interface ApprovalPoliciesService {
          *
          * @summary Delete an approval policy
          * @description Delete an existing approval policy.
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/mutationOptions|`mutationOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/mutationOptions|`mutationOptions(...)` documentation}
          * @example Mutation options with predefined parameters, e.g., for updating
          * ```ts
          * const options = qraft.approvalPolicies.deleteApprovalPoliciesId.mutationOptions({
@@ -941,7 +968,7 @@ export interface ApprovalPoliciesService {
          *
          * @summary Delete an approval policy
          * @description Delete an existing approval policy.
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/mutationOptions|`mutationOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/mutationOptions|`mutationOptions(...)` documentation}
          * @example Mutation options with predefined parameters, e.g., for updating
          * ```ts
          * const options = qraft.approvalPolicies.deleteApprovalPoliciesId.mutationOptions({
@@ -984,7 +1011,7 @@ export interface ApprovalPoliciesService {
          *
          * @summary Delete an approval policy
          * @description Delete an existing approval policy.
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/mutationFilter|`mutationFilter(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/mutationFilter|`mutationFilter(...)` documentation}
          * @example Match all mutations for this operation
          * ```ts
          * const count = queryClient.isMutating(qraft.approvalPolicies.deleteApprovalPoliciesId.mutationFilter());
@@ -1223,7 +1250,7 @@ export interface ApprovalPoliciesService {
          *
          * @summary Update an approval policy
          * @description Update an existing approval policy.
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/mutationOptions|`mutationOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/mutationOptions|`mutationOptions(...)` documentation}
          * @example Mutation options with predefined parameters, e.g., for updating
          * ```ts
          * const options = qraft.approvalPolicies.patchApprovalPoliciesId.mutationOptions({
@@ -1266,7 +1293,7 @@ export interface ApprovalPoliciesService {
          *
          * @summary Update an approval policy
          * @description Update an existing approval policy.
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/mutationOptions|`mutationOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/mutationOptions|`mutationOptions(...)` documentation}
          * @example Mutation options with predefined parameters, e.g., for updating
          * ```ts
          * const options = qraft.approvalPolicies.patchApprovalPoliciesId.mutationOptions({
@@ -1309,7 +1336,7 @@ export interface ApprovalPoliciesService {
          *
          * @summary Update an approval policy
          * @description Update an existing approval policy.
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/mutationFilter|`mutationFilter(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/mutationFilter|`mutationFilter(...)` documentation}
          * @example Match all mutations for this operation
          * ```ts
          * const count = queryClient.isMutating(qraft.approvalPolicies.patchApprovalPoliciesId.mutationFilter());

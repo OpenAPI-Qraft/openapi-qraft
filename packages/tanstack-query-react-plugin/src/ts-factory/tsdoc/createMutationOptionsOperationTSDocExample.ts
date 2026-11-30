@@ -15,7 +15,7 @@ export function createMutationOptionsOperationTSDocExample(
     'Creates type-safe TanStack Query mutation options (`mutationKey` and `mutationFn`) for use with `useMutation`.',
     '',
     ...createOperationCommonTSDoc(operation),
-    '@see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/mutationOptions|`mutationOptions(...)` documentation}',
+    '@see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/mutationOptions|`mutationOptions(...)` documentation}',
     '@example Mutation options with predefined parameters, e.g., for updating',
     '```ts',
     ...(

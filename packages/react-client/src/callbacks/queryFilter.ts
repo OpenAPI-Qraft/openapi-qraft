@@ -18,6 +18,13 @@ export function queryFilter(
       DefaultError
     >['queryFilter']
   >
-): ServiceOperationQueryFilterResult<OperationSchema, boolean, unknown> {
-  return composeQueryFilters(schema, args[0] as never) as never;
+): ServiceOperationQueryFilterResult<OperationSchema, false, unknown> {
+  const filters = args[0];
+
+  return composeQueryFilters(
+    schema,
+    (filters && 'queryKey' in filters
+      ? filters
+      : { ...filters, infinite: false }) as never
+  ) as never;
 }

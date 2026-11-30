@@ -4,8 +4,9 @@ import { getAllAvailableCallbackNames } from './getCallbackNames.js';
 import { getCreateAPIClientFactory } from './getCreateAPIClientFactory.js';
 
 describe('getCreateAPIClientFactory', () => {
-  it('exposes queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, and mutationFilter in available callback names regardless of imperativeQuery', () => {
+  it('exposes queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, infiniteQueryFilter, and mutationFilter in available callback names regardless of imperativeQuery', () => {
     const newCallbacks = [
+      'infiniteQueryFilter',
       'infiniteQueryOptions',
       'mutationFilter',
       'mutationOptions',
@@ -31,6 +32,7 @@ describe('getCreateAPIClientFactory', () => {
           'infiniteQueryOptions',
           'mutationOptions',
           'queryFilter',
+          'infiniteQueryFilter',
           'mutationFilter',
         ],
         defaultClientServices: ['all'],
@@ -41,7 +43,7 @@ describe('getCreateAPIClientFactory', () => {
     );
 
     expect(code).toContain(
-      'import { queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, mutationFilter } from "@openapi-qraft/react/callbacks/index";'
+      'import { queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, infiniteQueryFilter, mutationFilter } from "@openapi-qraft/react/callbacks/index";'
     );
     expect(code).toContain(
       [
@@ -50,6 +52,7 @@ describe('getCreateAPIClientFactory', () => {
         '    infiniteQueryOptions,',
         '    mutationOptions,',
         '    queryFilter,',
+        '    infiniteQueryFilter,',
         '    mutationFilter',
         '} as const;',
       ].join('\n')

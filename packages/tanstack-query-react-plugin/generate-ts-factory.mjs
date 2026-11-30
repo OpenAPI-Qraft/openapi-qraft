@@ -12,6 +12,7 @@ const serviceOperationFiles = [
   'service-operation/ServiceOperationGetQueriesData.ts',
   'service-operation/ServiceOperationGetQueryData.ts',
   'service-operation/ServiceOperationGetQueryState.ts',
+  'service-operation/ServiceOperationInfiniteQueryFilter.ts',
   'service-operation/ServiceOperationInfiniteQueryOptions.ts',
   'service-operation/ServiceOperationInvalidateQueries.ts',
   'service-operation/ServiceOperationIsFetchingQueries.ts',

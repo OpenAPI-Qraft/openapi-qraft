@@ -370,7 +370,10 @@ describe('TanStack Query React Client Generation', () => {
         'infiniteQueryOptions<TPageParam extends PostFilesQueryParameters'
       );
       expect(postFilesSection).toContain(
-        'queryFilter<TInfinite extends boolean = false>('
+        'queryFilter(filters?: ServiceOperationRegularQueryFilterInput<'
+      );
+      expect(postFilesSection).toContain(
+        'infiniteQueryFilter(filters?: ServiceOperationInfiniteQueryFilterInput<'
       );
       expect(postFilesSection).toContain(
         'ServiceOperationTaggedQueryKey<PostFilesSchema, PostFilesQueryParameters'
@@ -408,7 +411,10 @@ describe('TanStack Query React Client Generation', () => {
         'infiniteQueryOptions<TPageParam extends PatchApprovalPoliciesIdQueryParameters'
       );
       expect(patchPolicySection).toContain(
-        'queryFilter<TInfinite extends boolean = false>('
+        'queryFilter(filters?: ServiceOperationRegularQueryFilterInput<'
+      );
+      expect(patchPolicySection).toContain(
+        'infiniteQueryFilter(filters?: ServiceOperationInfiniteQueryFilterInput<'
       );
       expect(patchPolicySection).toContain(
         'mutationOptions<TVariables extends PatchApprovalPoliciesIdBody'
@@ -616,7 +622,7 @@ describe('TanStack Query React Client Generation', () => {
         'callbacks:queryOptions,mutationOptions,queryFilter',
         '--create-api-client-fn',
         'createFullOptionsClient',
-        'callbacks:queryOptions,infiniteQueryOptions,mutationOptions,queryFilter,mutationFilter',
+        'callbacks:queryOptions,infiniteQueryOptions,mutationOptions,queryFilter,infiniteQueryFilter,mutationFilter',
       ]);
 
       const subsetClient = fs.readFileSync(
@@ -641,7 +647,7 @@ describe('TanStack Query React Client Generation', () => {
         'utf-8'
       );
       expect(fullClient).toContain(
-        'import { queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, mutationFilter } from "@openapi-qraft/react/callbacks/index";'
+        'import { queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, infiniteQueryFilter, mutationFilter } from "@openapi-qraft/react/callbacks/index";'
       );
       expect(fullClient).toContain(
         [
@@ -650,6 +656,7 @@ describe('TanStack Query React Client Generation', () => {
           '    infiniteQueryOptions,',
           '    mutationOptions,',
           '    queryFilter,',
+          '    infiniteQueryFilter,',
           '    mutationFilter',
           '} as const;',
         ].join('\n')

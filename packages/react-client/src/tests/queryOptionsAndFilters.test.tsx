@@ -1,16 +1,18 @@
 import type { CreateAPIQueryClientOptions } from '@openapi-qraft/react';
 import type {
   OperationSchema,
-  QraftServiceOperationsToken,
   RequestFnInfo,
   RequestFnResponse,
-  ServiceOperationMutation,
-  ServiceOperationQuery,
 } from '@openapi-qraft/tanstack-query-react-types';
 import type { ReactNode } from 'react';
-import { qraftAPIClient, qraftReactAPIClient } from '@openapi-qraft/react';
+import {
+  qraftAPIClient,
+  qraftReactAPIClient,
+  requestFn,
+} from '@openapi-qraft/react';
 import * as allCallbacks from '@openapi-qraft/react/callbacks/index';
 import {
+  infiniteQueryFilter,
   infiniteQueryOptions,
   mutationFilter,
   mutationOptions,
@@ -41,107 +43,14 @@ import {
 } from '@testing-library/react';
 import React, { createContext, Suspense } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { createAPIClient, services } from './fixtures/api/index.js';
+import { createAllCallbacksReactAPIClient } from './fixtures/files-api/index.js';
+import { createAPIClient as createQueryableWriteAPIClient } from './fixtures/queryable-write-operations-api/index.js';
+import { filesFindAllResponsePayloadFixtures } from './msw/handlers.js';
 
-type GetItemSchema = {
-  readonly method: 'get';
-  readonly url: '/items/{id}';
-};
-type GetItemParams = {
-  path: { id: string };
-  query?: { expand?: boolean };
-};
-type GetItemData = {
-  id: string;
-  name: string;
-  baseUrl?: string;
-  expanded?: boolean;
-};
-type GetItemError = {
-  message: string;
-};
+const DEFAULT_BASE_URL = 'https://api.sandbox.monite.com/v1';
 
-type ListItemsSchema = {
-  readonly method: 'get';
-  readonly url: '/items';
-};
-type ListItemsParams = {
-  query?: { cursor?: string; limit?: number };
-};
-type ListItemsData = {
-  items: Array<{ id: string; name: string }>;
-  nextCursor?: string;
-  baseUrl?: string;
-};
-type ListItemsError = {
-  message: string;
-};
-
-type UpdateItemSchema = {
-  readonly method: 'patch';
-  readonly url: '/items/{id}';
-};
-type UpdateItemParams = {
-  path: { id: string };
-};
-type UpdateItemBody = {
-  name: string;
-};
-type UpdateItemData = {
-  id: string;
-  name: string;
-  baseUrl?: string;
-};
-type UpdateItemError = {
-  message: string;
-};
-
-const testServices = {
-  items: {
-    getItem: {
-      schema: {
-        method: 'get',
-        url: '/items/{id}',
-      } as const,
-    } as {
-      schema: GetItemSchema;
-      [QraftServiceOperationsToken]: ServiceOperationQuery<
-        GetItemSchema,
-        GetItemData,
-        GetItemParams,
-        GetItemError
-      >;
-    },
-    listItems: {
-      schema: {
-        method: 'get',
-        url: '/items',
-      } as const,
-    } as {
-      schema: ListItemsSchema;
-      [QraftServiceOperationsToken]: ServiceOperationQuery<
-        ListItemsSchema,
-        ListItemsData,
-        ListItemsParams,
-        ListItemsError
-      >;
-    },
-    updateItem: {
-      schema: {
-        method: 'patch',
-        url: '/items/{id}',
-      } as const,
-    } as {
-      schema: UpdateItemSchema;
-      [QraftServiceOperationsToken]: ServiceOperationMutation<
-        UpdateItemSchema,
-        UpdateItemBody,
-        UpdateItemData,
-        UpdateItemParams,
-        UpdateItemError
-      >;
-    },
-  },
-};
+const DEFAULT_HEADER = { 'x-monite-version': '2023-06-04' } as const;
 
 function createDeferred<T>() {
   let resolve!: (value: T | PromiseLike<T>) => void;
@@ -151,65 +60,6 @@ function createDeferred<T>() {
     reject = rej;
   });
   return { promise, resolve, reject };
-}
-
-function createMockRequestFn() {
-  return vi.fn(
-    async (
-      schema: OperationSchema,
-      requestInfo: RequestFnInfo
-    ): Promise<RequestFnResponse<any, any>> => {
-      const params = (requestInfo.parameters ?? {}) as {
-        path?: { id?: string };
-        query?: { cursor?: string; limit?: number; expand?: boolean };
-      };
-
-      if (schema.url === '/items/{id}' && schema.method === 'get') {
-        return {
-          data: {
-            id: params.path?.id ?? 'unknown',
-            name: `Item ${params.path?.id ?? 'unknown'}`,
-            baseUrl: requestInfo.baseUrl,
-            expanded: params.query?.expand,
-          },
-          response: new Response(null, { status: 200 }),
-        };
-      }
-
-      if (schema.url === '/items' && schema.method === 'get') {
-        const cursor = params.query?.cursor ?? '0';
-        const pageIndex = Number(cursor);
-        const limit = params.query?.limit ?? 2;
-        const items = Array.from({ length: limit }, (_, idx) => {
-          const itemId = String(pageIndex * limit + idx + 1);
-          return { id: itemId, name: `Item ${itemId}` };
-        });
-
-        return {
-          data: {
-            items,
-            nextCursor: pageIndex < 2 ? String(pageIndex + 1) : undefined,
-            baseUrl: requestInfo.baseUrl,
-          },
-          response: new Response(null, { status: 200 }),
-        };
-      }
-
-      if (schema.url === '/items/{id}' && schema.method === 'patch') {
-        const body = requestInfo.body as UpdateItemBody;
-        return {
-          data: {
-            id: params.path?.id ?? 'unknown',
-            name: body.name,
-            baseUrl: requestInfo.baseUrl,
-          },
-          response: new Response(null, { status: 200 }),
-        };
-      }
-
-      throw new Error(`Unhandled schema: ${schema.method} ${schema.url}`);
-    }
-  );
 }
 
 function createQueryClient() {
@@ -237,78 +87,90 @@ function TestWrapper({
   );
 }
 
-const DEFAULT_BASE_URL = 'https://api.example.com';
-
 function createTestClient(
-  mockRequestFn = createMockRequestFn(),
+  customRequestFn: CreateAPIQueryClientOptions['requestFn'] = requestFn,
   queryClient = createQueryClient()
 ) {
-  const api = qraftAPIClient(testServices, allCallbacks, {
-    requestFn: mockRequestFn,
+  const api = createAPIClient({
+    requestFn: customRequestFn,
     baseUrl: DEFAULT_BASE_URL,
     queryClient,
   });
 
-  return { api, mockRequestFn, queryClient };
+  return { api, queryClient };
 }
 
-function ItemView({
+function ApprovalPolicyView({
   api,
-  id,
+  policyId,
 }: {
   api: ReturnType<typeof createTestClient>['api'];
-  id: string;
+  policyId: string;
 }) {
   const { data, isPending } = useQuery(
-    api.items.getItem.queryOptions({ path: { id } })
+    api.approvalPolicies.getApprovalPoliciesId.queryOptions({
+      path: { approval_policy_id: policyId },
+      header: DEFAULT_HEADER,
+    })
   );
 
   if (isPending) {
     return <div>Loading...</div>;
   }
 
-  return <div data-testid="item-name">{data?.name}</div>;
+  return (
+    <div data-testid="policy-id">{data?.path?.approval_policy_id ?? ''}</div>
+  );
 }
 
-function SuspenseItemView({
+function SuspenseApprovalPolicyView({
   api,
-  id,
+  policyId,
 }: {
   api: ReturnType<typeof createTestClient>['api'];
-  id: string;
+  policyId: string;
 }) {
   const { data } = useSuspenseQuery(
-    api.items.getItem.queryOptions({ path: { id } })
+    api.approvalPolicies.getApprovalPoliciesId.queryOptions({
+      path: { approval_policy_id: policyId },
+      header: DEFAULT_HEADER,
+    })
   );
 
-  return <div data-testid="suspense-item-name">{data.name}</div>;
+  return (
+    <div data-testid="suspense-policy-id">
+      {data.path?.approval_policy_id ?? ''}
+    </div>
+  );
 }
 
-function SuspenseInfiniteItemsView({
+function SuspenseInfiniteFilesView({
   api,
 }: {
   api: ReturnType<typeof createTestClient>['api'];
 }) {
   const { data, fetchNextPage, hasNextPage } = useSuspenseInfiniteQuery(
-    api.items.listItems.infiniteQueryOptions(
-      { query: { limit: 2 } },
+    api.files.getFiles.infiniteQueryOptions(
       {
-        initialPageParam: { query: { cursor: '0' } },
-        getNextPageParam: (lastPage) =>
-          lastPage.nextCursor
-            ? { query: { cursor: lastPage.nextCursor } }
-            : undefined,
+        query: { id__in: ['1', '2'] },
+        header: DEFAULT_HEADER,
+      },
+      {
+        initialPageParam: { query: { page: '1' } },
+        getNextPageParam: (lastPage) => {
+          const currentPage = Number(lastPage.query?.page ?? '1');
+          return currentPage < 2
+            ? { query: { page: String(currentPage + 1) } }
+            : undefined;
+        },
       }
     )
   );
 
   return (
     <div>
-      <div data-testid="infinite-items">
-        {data.pages
-          .flatMap((page) => page.items)
-          .map((item) => item.name)
-          .join(',')}
+      <div data-testid="infinite-pages">
+        {data.pages.map((page) => page.query?.page ?? '').join(',')}
       </div>
       {hasNextPage ? (
         <button type="button" onClick={() => void fetchNextPage()}>
@@ -319,18 +181,21 @@ function SuspenseInfiniteItemsView({
   );
 }
 
-describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, mutationFilter', () => {
+describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, infiniteQueryFilter, mutationFilter', () => {
   describe('queryOptions with React Query hooks', () => {
     it('fetches data via useQuery and caches under getQueryKey', async () => {
       const { api, queryClient } = createTestClient();
 
+      const params = {
+        path: { approval_policy_id: 'policy-42' },
+        header: DEFAULT_HEADER,
+        query: { items_order: ['asc'] as const },
+      };
+
       const { result } = renderHook(
         () =>
           useQuery(
-            api.items.getItem.queryOptions({
-              path: { id: '42' },
-              query: { expand: true },
-            })
+            api.approvalPolicies.getApprovalPoliciesId.queryOptions(params)
           ),
         {
           wrapper: ({ children }) => (
@@ -344,16 +209,13 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, muta
       });
 
       expect(result.current.data).toEqual({
-        id: '42',
-        name: 'Item 42',
-        baseUrl: DEFAULT_BASE_URL,
-        expanded: true,
+        path: { approval_policy_id: 'policy-42' },
+        header: { 'x-monite-version': '2023-06-04' },
+        query: { items_order: 'asc' },
       });
 
-      const key = api.items.getItem.getQueryKey({
-        path: { id: '42' },
-        query: { expand: true },
-      });
+      const key =
+        api.approvalPolicies.getApprovalPoliciesId.getQueryKey(params);
       expect(queryClient.getQueryData(key)).toEqual(result.current.data);
     });
 
@@ -362,66 +224,20 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, muta
 
       render(
         <TestWrapper queryClient={queryClient}>
-          <ItemView api={api} id="7" />
+          <ApprovalPolicyView api={api} policyId="policy-7" />
         </TestWrapper>
       );
 
       await waitFor(() => {
-        expect(screen.getByTestId('item-name').textContent).toBe('Item 7');
+        expect(screen.getByTestId('policy-id').textContent).toBe('policy-7');
       });
     });
 
-    it('supports select and initialData options', async () => {
+    it('supports all-optional parameters without passing arguments', async () => {
       const { api, queryClient } = createTestClient();
 
       const { result } = renderHook(
-        () =>
-          useQuery(
-            api.items.getItem.queryOptions(
-              { path: { id: '5' } },
-              {
-                initialData: { id: '5', name: 'Initial 5' },
-                select: (item) => item.name.toUpperCase(),
-              }
-            )
-          ),
-        {
-          wrapper: ({ children }) => (
-            <TestWrapper queryClient={queryClient}>{children}</TestWrapper>
-          ),
-        }
-      );
-
-      expect(result.current.data).toBe('INITIAL 5');
-
-      await waitFor(() => {
-        expect(result.current.data).toBe('ITEM 5');
-      });
-    });
-
-    it('supports skipToken without executing requestFn', () => {
-      const { api, mockRequestFn, queryClient } = createTestClient();
-
-      const opts = api.items.getItem.queryOptions(skipToken);
-      expect(opts.queryFn).toBe(skipToken);
-
-      const { result } = renderHook(() => useQuery(opts), {
-        wrapper: ({ children }) => (
-          <TestWrapper queryClient={queryClient}>{children}</TestWrapper>
-        ),
-      });
-
-      expect(result.current.fetchStatus).toBe('idle');
-      expect(result.current.status).toBe('pending');
-      expect(mockRequestFn).not.toHaveBeenCalled();
-    });
-
-    it('accepts queryKey as the first argument', async () => {
-      const { api, queryClient } = createTestClient();
-      const queryKey = api.items.getItem.getQueryKey({ path: { id: '99' } });
-
-      const { result } = renderHook(
-        () => useQuery(api.items.getItem.queryOptions(queryKey)),
+        () => useQuery(api.files.findAll.queryOptions()),
         {
           wrapper: ({ children }) => (
             <TestWrapper queryClient={queryClient}>{children}</TestWrapper>
@@ -433,7 +249,89 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, muta
         expect(result.current.isSuccess).toBe(true);
       });
 
-      expect(result.current.data?.id).toBe('99');
+      expect(result.current.data).toEqual(filesFindAllResponsePayloadFixtures);
+      expect(queryClient.getQueryData(api.files.findAll.getQueryKey())).toEqual(
+        filesFindAllResponsePayloadFixtures
+      );
+    });
+
+    it('supports select and initialData options', async () => {
+      const { api, queryClient } = createTestClient();
+
+      const { result } = renderHook(
+        () =>
+          useQuery(
+            api.approvalPolicies.getApprovalPoliciesId.queryOptions(
+              {
+                path: { approval_policy_id: 'policy-5' },
+                header: DEFAULT_HEADER,
+              },
+              {
+                initialData: {
+                  path: { approval_policy_id: 'initial-policy-5' },
+                },
+                select: (policy) =>
+                  (policy.path?.approval_policy_id ?? '').toUpperCase(),
+              }
+            )
+          ),
+        {
+          wrapper: ({ children }) => (
+            <TestWrapper queryClient={queryClient}>{children}</TestWrapper>
+          ),
+        }
+      );
+
+      expect(result.current.data).toBe('INITIAL-POLICY-5');
+
+      await waitFor(() => {
+        expect(result.current.data).toBe('POLICY-5');
+      });
+    });
+
+    it('supports skipToken without executing requestFn', () => {
+      const spyRequestFn = vi.fn(requestFn);
+      const { api, queryClient } = createTestClient(spyRequestFn);
+
+      const opts =
+        api.approvalPolicies.getApprovalPoliciesId.queryOptions(skipToken);
+      expect(opts.queryFn).toBe(skipToken);
+
+      const { result } = renderHook(() => useQuery(opts), {
+        wrapper: ({ children }) => (
+          <TestWrapper queryClient={queryClient}>{children}</TestWrapper>
+        ),
+      });
+
+      expect(result.current.fetchStatus).toBe('idle');
+      expect(result.current.status).toBe('pending');
+      expect(spyRequestFn).not.toHaveBeenCalled();
+    });
+
+    it('accepts queryKey as the first argument', async () => {
+      const { api, queryClient } = createTestClient();
+      const queryKey = api.approvalPolicies.getApprovalPoliciesId.getQueryKey({
+        path: { approval_policy_id: 'policy-99' },
+        header: DEFAULT_HEADER,
+      });
+
+      const { result } = renderHook(
+        () =>
+          useQuery(
+            api.approvalPolicies.getApprovalPoliciesId.queryOptions(queryKey)
+          ),
+        {
+          wrapper: ({ children }) => (
+            <TestWrapper queryClient={queryClient}>{children}</TestWrapper>
+          ),
+        }
+      );
+
+      await waitFor(() => {
+        expect(result.current.isSuccess).toBe(true);
+      });
+
+      expect(result.current.data?.path?.approval_policy_id).toBe('policy-99');
       expect(queryClient.getQueryData(queryKey)).toEqual(result.current.data);
     });
 
@@ -443,14 +341,14 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, muta
       render(
         <TestWrapper queryClient={queryClient}>
           <Suspense fallback={<div>Suspending...</div>}>
-            <SuspenseItemView api={api} id="101" />
+            <SuspenseApprovalPolicyView api={api} policyId="policy-101" />
           </Suspense>
         </TestWrapper>
       );
 
       await waitFor(() => {
-        expect(screen.getByTestId('suspense-item-name').textContent).toBe(
-          'Item 101'
+        expect(screen.getByTestId('suspense-policy-id').textContent).toBe(
+          'policy-101'
         );
       });
     });
@@ -462,8 +360,11 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, muta
         () =>
           useQueries({
             queries: [
-              api.items.getItem.queryOptions({ path: { id: '1' } }),
-              api.items.listItems.queryOptions(),
+              api.approvalPolicies.getApprovalPoliciesId.queryOptions({
+                path: { approval_policy_id: 'policy-1' },
+                header: DEFAULT_HEADER,
+              }),
+              api.files.findAll.queryOptions(),
             ],
           }),
         {
@@ -478,8 +379,8 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, muta
         expect(result.current[1].isSuccess).toBe(true);
       });
 
-      expect(result.current[0].data?.name).toBe('Item 1');
-      expect(result.current[1].data?.items).toHaveLength(2);
+      expect(result.current[0].data?.path?.approval_policy_id).toBe('policy-1');
+      expect(result.current[1].data?.data).toHaveLength(3);
     });
   });
 
@@ -490,14 +391,19 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, muta
       const { result } = renderHook(
         () =>
           useInfiniteQuery(
-            api.items.listItems.infiniteQueryOptions(
-              { query: { limit: 2 } },
+            api.files.getFiles.infiniteQueryOptions(
               {
-                initialPageParam: { query: { cursor: '0' } },
-                getNextPageParam: (lastPage) =>
-                  lastPage.nextCursor
-                    ? { query: { cursor: lastPage.nextCursor } }
-                    : undefined,
+                query: { id__in: ['1', '2'] },
+                header: DEFAULT_HEADER,
+              },
+              {
+                initialPageParam: { query: { page: '1' } },
+                getNextPageParam: (lastPage) => {
+                  const currentPage = Number(lastPage.query?.page ?? '1');
+                  return currentPage < 2
+                    ? { query: { page: String(currentPage + 1) } }
+                    : undefined;
+                },
               }
             )
           ),
@@ -513,10 +419,10 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, muta
       });
 
       expect(result.current.data?.pages).toHaveLength(1);
-      expect(result.current.data?.pages[0].items.map((i) => i.id)).toEqual([
-        '1',
-        '2',
-      ]);
+      expect(result.current.data?.pages[0].query).toEqual({
+        id__in: ['1', '2'],
+        page: '1',
+      });
 
       await act(async () => {
         await result.current.fetchNextPage();
@@ -525,13 +431,14 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, muta
       await waitFor(() => {
         expect(result.current.data?.pages).toHaveLength(2);
       });
-      expect(result.current.data?.pages[1].items.map((i) => i.id)).toEqual([
-        '3',
-        '4',
-      ]);
+      expect(result.current.data?.pages[1].query).toEqual({
+        id__in: ['1', '2'],
+        page: '2',
+      });
 
-      const infiniteKey = api.items.listItems.getInfiniteQueryKey({
-        query: { limit: 2 },
+      const infiniteKey = api.files.getFiles.getInfiniteQueryKey({
+        query: { id__in: ['1', '2'] },
+        header: DEFAULT_HEADER,
       });
       expect(queryClient.getQueryData(infiniteKey)).toEqual(
         result.current.data
@@ -543,32 +450,29 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, muta
 
       render(
         <TestWrapper queryClient={queryClient}>
-          <Suspense fallback={<div>Suspending list...</div>}>
-            <SuspenseInfiniteItemsView api={api} />
+          <Suspense fallback={<div>Suspending files...</div>}>
+            <SuspenseInfiniteFilesView api={api} />
           </Suspense>
         </TestWrapper>
       );
 
       await waitFor(() => {
-        expect(screen.getByTestId('infinite-items').textContent).toBe(
-          'Item 1,Item 2'
-        );
+        expect(screen.getByTestId('infinite-pages').textContent).toBe('1');
       });
 
       fireEvent.click(screen.getByText('Load more'));
 
       await waitFor(() => {
-        expect(screen.getByTestId('infinite-items').textContent).toBe(
-          'Item 1,Item 2,Item 3,Item 4'
-        );
+        expect(screen.getByTestId('infinite-pages').textContent).toBe('1,2');
       });
     });
 
     it('supports skipToken and getInfiniteQueryKey as first argument', async () => {
-      const { api, mockRequestFn, queryClient } = createTestClient();
+      const spyRequestFn = vi.fn(requestFn);
+      const { api, queryClient } = createTestClient(spyRequestFn);
 
-      const skipped = api.items.listItems.infiniteQueryOptions(skipToken, {
-        initialPageParam: { query: { cursor: '0' } },
+      const skipped = api.files.getFiles.infiniteQueryOptions(skipToken, {
+        initialPageParam: { query: { page: '1' } },
         getNextPageParam: () => undefined,
       });
       expect(skipped.queryFn).toBe(skipToken);
@@ -583,16 +487,17 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, muta
       );
 
       expect(skippedResult.current.fetchStatus).toBe('idle');
-      expect(mockRequestFn).not.toHaveBeenCalled();
+      expect(spyRequestFn).not.toHaveBeenCalled();
 
-      const infiniteKey = api.items.listItems.getInfiniteQueryKey({
-        query: { limit: 1 },
+      const infiniteKey = api.files.getFiles.getInfiniteQueryKey({
+        query: { id__in: ['10'] },
+        header: DEFAULT_HEADER,
       });
       const { result: keyedResult } = renderHook(
         () =>
           useInfiniteQuery(
-            api.items.listItems.infiniteQueryOptions(infiniteKey, {
-              initialPageParam: { query: { cursor: '0' } },
+            api.files.getFiles.infiniteQueryOptions(infiniteKey, {
+              initialPageParam: { query: { page: '1' } },
               getNextPageParam: () => undefined,
             })
           ),
@@ -607,9 +512,10 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, muta
         expect(keyedResult.current.isSuccess).toBe(true);
       });
 
-      expect(keyedResult.current.data?.pages[0].items).toEqual([
-        { id: '1', name: 'Item 1' },
-      ]);
+      expect(keyedResult.current.data?.pages[0].query).toEqual({
+        id__in: '10',
+        page: '1',
+      });
     });
   });
 
@@ -621,8 +527,11 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, muta
       const { result } = renderHook(
         () =>
           useMutation(
-            api.items.updateItem.mutationOptions(
-              { path: { id: '42' } },
+            api.approvalPolicies.patchApprovalPoliciesId.mutationOptions(
+              {
+                path: { approval_policy_id: 'policy-42' },
+                header: DEFAULT_HEADER,
+              },
               { onSuccess }
             )
           ),
@@ -634,13 +543,17 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, muta
       );
 
       const updated = await act(async () =>
-        result.current.mutateAsync({ name: 'Renamed 42' })
+        result.current.mutateAsync({
+          name: 'Renamed 42',
+          description: 'Updated description',
+        })
       );
 
       expect(updated).toEqual({
-        id: '42',
+        id: 'policy-42',
         name: 'Renamed 42',
-        baseUrl: DEFAULT_BASE_URL,
+        description: 'Updated description',
+        trigger: undefined,
       });
       expect(onSuccess).toHaveBeenCalledTimes(1);
     });
@@ -649,7 +562,10 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, muta
       const { api, queryClient } = createTestClient();
 
       const { result } = renderHook(
-        () => useMutation(api.items.updateItem.mutationOptions()),
+        () =>
+          useMutation(
+            api.approvalPolicies.patchApprovalPoliciesId.mutationOptions()
+          ),
         {
           wrapper: ({ children }) => (
             <TestWrapper queryClient={queryClient}>{children}</TestWrapper>
@@ -659,15 +575,20 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, muta
 
       const updated = await act(async () =>
         result.current.mutateAsync({
-          path: { id: '77' },
-          body: { name: 'Dynamic 77' },
+          path: { approval_policy_id: 'policy-77' },
+          header: DEFAULT_HEADER,
+          body: {
+            name: 'Dynamic 77',
+            description: 'Dynamic description',
+          },
         })
       );
 
       expect(updated).toEqual({
-        id: '77',
+        id: 'policy-77',
         name: 'Dynamic 77',
-        baseUrl: DEFAULT_BASE_URL,
+        description: 'Dynamic description',
+        trigger: undefined,
       });
     });
 
@@ -675,12 +596,17 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, muta
       const { api } = createTestClient();
 
       expect(() =>
-        api.items.updateItem.mutationOptions(
-          { path: { id: '1' } },
+        api.approvalPolicies.patchApprovalPoliciesId.mutationOptions(
           {
-            mutationKey: api.items.updateItem.getMutationKey({
-              path: { id: '1' },
-            }),
+            path: { approval_policy_id: 'policy-1' },
+            header: DEFAULT_HEADER,
+          },
+          {
+            mutationKey:
+              api.approvalPolicies.patchApprovalPoliciesId.getMutationKey({
+                path: { approval_policy_id: 'policy-1' },
+                header: DEFAULT_HEADER,
+              }),
           }
         )
       ).toThrow(
@@ -691,94 +617,118 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, muta
 
   describe('QueryClient imperative methods', () => {
     it('works with fetchQuery, prefetchQuery, ensureQueryData, and query', async () => {
-      const { api, mockRequestFn, queryClient } = createTestClient();
+      const spyRequestFn = vi.fn(requestFn);
+      const { api, queryClient } = createTestClient(spyRequestFn);
 
       const fetched = await queryClient.fetchQuery(
-        api.items.getItem.queryOptions({ path: { id: '1' } })
+        api.approvalPolicies.getApprovalPoliciesId.queryOptions({
+          path: { approval_policy_id: 'policy-1' },
+          header: DEFAULT_HEADER,
+        })
       );
-      expect(fetched).toEqual({
-        id: '1',
-        name: 'Item 1',
-        baseUrl: DEFAULT_BASE_URL,
-        expanded: undefined,
-      });
+      expect(fetched.path?.approval_policy_id).toBe('policy-1');
 
       await queryClient.prefetchQuery(
-        api.items.getItem.queryOptions({ path: { id: '2' } })
+        api.approvalPolicies.getApprovalPoliciesId.queryOptions({
+          path: { approval_policy_id: 'policy-2' },
+          header: DEFAULT_HEADER,
+        })
       );
       expect(
         queryClient.getQueryData(
-          api.items.getItem.getQueryKey({ path: { id: '2' } })
-        )
-      ).toEqual({
-        id: '2',
-        name: 'Item 2',
-        baseUrl: DEFAULT_BASE_URL,
-        expanded: undefined,
-      });
+          api.approvalPolicies.getApprovalPoliciesId.getQueryKey({
+            path: { approval_policy_id: 'policy-2' },
+            header: DEFAULT_HEADER,
+          })
+        )?.path?.approval_policy_id
+      ).toBe('policy-2');
 
-      const callCountBeforeEnsure = mockRequestFn.mock.calls.length;
+      const callCountBeforeEnsure = spyRequestFn.mock.calls.length;
       const ensuredCached = await queryClient.ensureQueryData(
-        api.items.getItem.queryOptions({ path: { id: '2' } })
+        api.approvalPolicies.getApprovalPoliciesId.queryOptions({
+          path: { approval_policy_id: 'policy-2' },
+          header: DEFAULT_HEADER,
+        })
       );
-      expect(ensuredCached.id).toBe('2');
-      expect(mockRequestFn).toHaveBeenCalledTimes(callCountBeforeEnsure);
+      expect(ensuredCached.path?.approval_policy_id).toBe('policy-2');
+      expect(spyRequestFn).toHaveBeenCalledTimes(callCountBeforeEnsure);
 
       const queried = await queryClient.query(
-        api.items.getItem.queryOptions({ path: { id: '3' } })
+        api.approvalPolicies.getApprovalPoliciesId.queryOptions({
+          path: { approval_policy_id: 'policy-3' },
+          header: DEFAULT_HEADER,
+        })
       );
-      expect(queried.id).toBe('3');
+      expect(queried.path?.approval_policy_id).toBe('policy-3');
     });
 
     it('works with infiniteQuery, fetchInfiniteQuery, prefetchInfiniteQuery, and ensureInfiniteQueryData', async () => {
       const { api, queryClient } = createTestClient();
-      const createOpts = (limit: number) =>
-        api.items.listItems.infiniteQueryOptions(
-          { query: { limit } },
+      const createOpts = (ids: string[]) =>
+        api.files.getFiles.infiniteQueryOptions(
           {
-            initialPageParam: { query: { cursor: '0' } },
-            getNextPageParam: (lastPage) =>
-              lastPage.nextCursor
-                ? { query: { cursor: lastPage.nextCursor } }
-                : undefined,
+            query: { id__in: ids },
+            header: DEFAULT_HEADER,
+          },
+          {
+            initialPageParam: { query: { page: '1' } },
+            getNextPageParam: () => undefined,
           }
         );
 
-      const infiniteResult = await queryClient.infiniteQuery(createOpts(2));
-      expect(infiniteResult.pages[0].items).toHaveLength(2);
+      const infiniteResult = await queryClient.infiniteQuery(
+        createOpts(['1', '2'])
+      );
+      expect(infiniteResult.pages[0].query).toEqual({
+        id__in: ['1', '2'],
+        page: '1',
+      });
 
       const fetchedInfinite = await queryClient.fetchInfiniteQuery(
-        createOpts(3)
+        createOpts(['3', '4'])
       );
-      expect(fetchedInfinite.pages[0].items).toHaveLength(3);
+      expect(fetchedInfinite.pages[0].query).toEqual({
+        id__in: ['3', '4'],
+        page: '1',
+      });
 
-      await queryClient.prefetchInfiniteQuery(createOpts(1));
+      await queryClient.prefetchInfiniteQuery(createOpts(['5', '6']));
       const ensuredInfinite = await queryClient.ensureInfiniteQueryData(
-        createOpts(1)
+        createOpts(['5', '6'])
       );
-      expect(ensuredInfinite.pages[0].items).toHaveLength(1);
+      expect(ensuredInfinite.pages[0].query).toEqual({
+        id__in: ['5', '6'],
+        page: '1',
+      });
     });
   });
 
   describe('requestFn, baseUrl, queryFn, and mutationFn overrides', () => {
     it('applies requestFn and baseUrl overrides without leaking them into returned queryOptions', async () => {
-      const { api, mockRequestFn, queryClient } = createTestClient();
+      const spyRequestFn = vi.fn(requestFn);
+      const { api, queryClient } = createTestClient(spyRequestFn);
       const customRequestFn = vi.fn(
         async (
           _schema: OperationSchema,
           requestInfo: RequestFnInfo
-        ): Promise<RequestFnResponse<GetItemData, GetItemError>> => ({
+        ): Promise<
+          RequestFnResponse<
+            typeof api.approvalPolicies.getApprovalPoliciesId.types.data,
+            typeof api.approvalPolicies.getApprovalPoliciesId.types.error
+          >
+        > => ({
           data: {
-            id: 'override-id',
-            name: 'Overridden',
-            baseUrl: requestInfo.baseUrl,
+            path: { approval_policy_id: `from:${requestInfo.baseUrl}` },
           },
           response: new Response(null, { status: 200 }),
         })
       );
 
-      const opts = api.items.getItem.queryOptions(
-        { path: { id: '1' } },
+      const opts = api.approvalPolicies.getApprovalPoliciesId.queryOptions(
+        {
+          path: { approval_policy_id: 'policy-1' },
+          header: DEFAULT_HEADER,
+        },
         {
           requestFn: customRequestFn,
           baseUrl: 'https://override.example.com',
@@ -790,58 +740,82 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, muta
 
       const data = await queryClient.fetchQuery(opts);
       expect(data).toEqual({
-        id: 'override-id',
-        name: 'Overridden',
-        baseUrl: 'https://override.example.com',
+        path: { approval_policy_id: 'from:https://override.example.com' },
       });
       expect(customRequestFn).toHaveBeenCalledTimes(1);
-      expect(mockRequestFn).not.toHaveBeenCalled();
+      expect(spyRequestFn).not.toHaveBeenCalled();
     });
 
     it('supports custom queryFn and rejects simultaneous queryFn + requestFn', async () => {
-      const { api, mockRequestFn, queryClient } = createTestClient();
+      const spyRequestFn = vi.fn(requestFn);
+      const { api, queryClient } = createTestClient(spyRequestFn);
       const customQueryFn = vi.fn(async () => ({
-        id: 'custom',
-        name: 'From custom queryFn',
+        path: { approval_policy_id: 'from-custom-query-fn' },
       }));
 
       const data = await queryClient.fetchQuery(
-        api.items.getItem.queryOptions(
-          { path: { id: '1' } },
+        api.approvalPolicies.getApprovalPoliciesId.queryOptions(
+          {
+            path: { approval_policy_id: 'policy-1' },
+            header: DEFAULT_HEADER,
+          },
           { queryFn: customQueryFn }
         )
       );
 
-      expect(data).toEqual({ id: 'custom', name: 'From custom queryFn' });
+      expect(data).toEqual({
+        path: { approval_policy_id: 'from-custom-query-fn' },
+      });
       expect(customQueryFn).toHaveBeenCalledTimes(1);
-      expect(mockRequestFn).not.toHaveBeenCalled();
+      expect(spyRequestFn).not.toHaveBeenCalled();
 
       expect(() =>
-        api.items.getItem.queryOptions({ path: { id: '1' } }, {
-          queryFn: customQueryFn,
-          requestFn: mockRequestFn,
-        } as never)
+        api.approvalPolicies.getApprovalPoliciesId.queryOptions(
+          {
+            path: { approval_policy_id: 'policy-1' },
+            header: DEFAULT_HEADER,
+          },
+          {
+            queryFn: customQueryFn,
+            requestFn: spyRequestFn,
+          } as never
+        )
       ).toThrow(/mutually exclusive/);
     });
 
     it('applies requestFn and baseUrl overrides in mutationOptions without leaking them', async () => {
-      const { api, mockRequestFn, queryClient } = createTestClient();
+      const spyRequestFn = vi.fn(requestFn);
+      const { api, queryClient } = createTestClient(spyRequestFn);
       const customRequestFn = vi.fn(
         async (
           _schema: OperationSchema,
           requestInfo: RequestFnInfo
-        ): Promise<RequestFnResponse<UpdateItemData, UpdateItemError>> => ({
-          data: {
-            id: 'override-mut',
-            name: (requestInfo.body as UpdateItemBody).name,
-            baseUrl: requestInfo.baseUrl,
-          },
-          response: new Response(null, { status: 200 }),
-        })
+        ): Promise<
+          RequestFnResponse<
+            typeof api.approvalPolicies.patchApprovalPoliciesId.types.data,
+            typeof api.approvalPolicies.patchApprovalPoliciesId.types.error
+          >
+        > => {
+          const body = requestInfo.body as {
+            name?: string;
+            description?: string;
+          };
+          return {
+            data: {
+              id: `from:${requestInfo.baseUrl}`,
+              name: body.name ?? '',
+              description: body.description ?? '',
+            },
+            response: new Response(null, { status: 200 }),
+          };
+        }
       );
 
-      const opts = api.items.updateItem.mutationOptions(
-        { path: { id: '5' } },
+      const opts = api.approvalPolicies.patchApprovalPoliciesId.mutationOptions(
+        {
+          path: { approval_policy_id: 'policy-5' },
+          header: DEFAULT_HEADER,
+        },
         {
           requestFn: customRequestFn,
           baseUrl: 'https://mut-override.example.com',
@@ -858,29 +832,39 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, muta
       });
 
       const data = await act(async () =>
-        result.current.mutateAsync({ name: 'Custom Mutated' })
+        result.current.mutateAsync({
+          name: 'Custom Mutated',
+          description: 'Custom Desc',
+        })
       );
       expect(data).toEqual({
-        id: 'override-mut',
+        id: 'from:https://mut-override.example.com',
         name: 'Custom Mutated',
-        baseUrl: 'https://mut-override.example.com',
+        description: 'Custom Desc',
       });
       expect(customRequestFn).toHaveBeenCalledTimes(1);
-      expect(mockRequestFn).not.toHaveBeenCalled();
+      expect(spyRequestFn).not.toHaveBeenCalled();
     });
 
     it('supports custom mutationFn and rejects simultaneous mutationFn + requestFn', async () => {
-      const { api, mockRequestFn, queryClient } = createTestClient();
-      const customMutationFn = vi.fn(async (body: UpdateItemBody) => ({
-        id: 'custom-mut',
-        name: body.name,
-      }));
+      const spyRequestFn = vi.fn(requestFn);
+      const { api, queryClient } = createTestClient(spyRequestFn);
+      const customMutationFn = vi.fn(
+        async (body: { name?: string; description?: string }) => ({
+          id: 'custom-mut',
+          name: body.name ?? '',
+          description: body.description ?? '',
+        })
+      );
 
       const { result } = renderHook(
         () =>
           useMutation(
-            api.items.updateItem.mutationOptions(
-              { path: { id: '1' } },
+            api.approvalPolicies.patchApprovalPoliciesId.mutationOptions(
+              {
+                path: { approval_policy_id: 'policy-1' },
+                header: DEFAULT_HEADER,
+              },
               { mutationFn: customMutationFn }
             )
           ),
@@ -892,95 +876,199 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, muta
       );
 
       const data = await act(async () =>
-        result.current.mutateAsync({ name: 'Custom Fn' })
+        result.current.mutateAsync({ name: 'Custom Fn', description: 'Desc' })
       );
-      expect(data).toEqual({ id: 'custom-mut', name: 'Custom Fn' });
-      expect(mockRequestFn).not.toHaveBeenCalled();
+      expect(data).toEqual({
+        id: 'custom-mut',
+        name: 'Custom Fn',
+        description: 'Desc',
+      });
+      expect(spyRequestFn).not.toHaveBeenCalled();
 
       expect(() =>
-        api.items.updateItem.mutationOptions({ path: { id: '1' } }, {
-          mutationFn: customMutationFn,
-          requestFn: mockRequestFn,
-        } as never)
+        api.approvalPolicies.patchApprovalPoliciesId.mutationOptions(
+          {
+            path: { approval_policy_id: 'policy-1' },
+            header: DEFAULT_HEADER,
+          },
+          {
+            mutationFn: customMutationFn,
+            requestFn: spyRequestFn,
+          } as never
+        )
       ).toThrow(/mutually exclusive/);
     });
   });
 
-  describe('queryFilter and mutationFilter integration', () => {
-    it('invalidates regular and infinite queries via queryClient.invalidateQueries(api.op.queryFilter(...))', async () => {
+  describe('queryFilter, infiniteQueryFilter, and mutationFilter integration', () => {
+    it('queryFilter() strictly matches ONLY regular queries (never infinite) and infiniteQueryFilter() strictly matches ONLY infinite queries (never regular)', async () => {
       const { api, queryClient } = createTestClient();
 
+      const filesParams = {
+        query: { id__in: ['1', '2'] },
+        header: DEFAULT_HEADER,
+      };
+
       await queryClient.fetchQuery(
-        api.items.listItems.queryOptions({ query: { limit: 2 } })
+        api.files.getFiles.queryOptions(filesParams)
       );
       await queryClient.fetchInfiniteQuery(
-        api.items.listItems.infiniteQueryOptions(
-          { query: { limit: 2 } },
-          {
-            initialPageParam: { query: { cursor: '0' } },
-            getNextPageParam: () => undefined,
-          }
-        )
+        api.files.getFiles.infiniteQueryOptions(filesParams, {
+          initialPageParam: { query: { page: '1' } },
+          getNextPageParam: () => undefined,
+        })
       );
       await queryClient.fetchQuery(
-        api.items.getItem.queryOptions({ path: { id: '1' } })
+        api.approvalPolicies.getApprovalPoliciesId.queryOptions({
+          path: { approval_policy_id: 'policy-1' },
+          header: DEFAULT_HEADER,
+        })
       );
 
-      const regularKey = api.items.listItems.getQueryKey({
-        query: { limit: 2 },
+      const regularKey = api.files.getFiles.getQueryKey(filesParams);
+      const infiniteKey = api.files.getFiles.getInfiniteQueryKey(filesParams);
+      const otherKey = api.approvalPolicies.getApprovalPoliciesId.getQueryKey({
+        path: { approval_policy_id: 'policy-1' },
+        header: DEFAULT_HEADER,
       });
-      const infiniteKey = api.items.listItems.getInfiniteQueryKey({
-        query: { limit: 2 },
-      });
-      const otherKey = api.items.getItem.getQueryKey({ path: { id: '1' } });
 
-      // Only invalidate infinite listItems queries first
+      // 1. queryFilter() with no args invalidates ONLY regular queries, NOT infinite
+      expect(api.files.getFiles.queryFilter()).toEqual({
+        queryKey: [{ ...services.files.getFiles.schema, infinite: false }, {}],
+      });
+      await queryClient.invalidateQueries(api.files.getFiles.queryFilter());
+
+      expect(queryClient.getQueryState(regularKey)?.isInvalidated).toBe(true);
+      expect(queryClient.getQueryState(infiniteKey)?.isInvalidated).toBe(false);
+      expect(queryClient.getQueryState(otherKey)?.isInvalidated).toBe(false);
+
+      // Re-fetch regular query so both regular & infinite are fresh
+      await queryClient.fetchQuery(
+        api.files.getFiles.queryOptions(filesParams)
+      );
+      expect(queryClient.getQueryState(regularKey)?.isInvalidated).toBe(false);
+
+      // 2. infiniteQueryFilter() with no args invalidates ONLY infinite queries, NOT regular
+      expect(api.files.getFiles.infiniteQueryFilter()).toEqual({
+        queryKey: [{ ...services.files.getFiles.schema, infinite: true }, {}],
+      });
       await queryClient.invalidateQueries(
-        api.items.listItems.queryFilter({ infinite: true })
+        api.files.getFiles.infiniteQueryFilter()
       );
 
       expect(queryClient.getQueryState(infiniteKey)?.isInvalidated).toBe(true);
       expect(queryClient.getQueryState(regularKey)?.isInvalidated).toBe(false);
       expect(queryClient.getQueryState(otherKey)?.isInvalidated).toBe(false);
 
-      // Re-fetch infinite so both are fresh again, then invalidate ALL listItems queries
+      // 3. Re-fetch infinite, then verify queryFilter with parameters & queryKey pass-through
       await queryClient.fetchInfiniteQuery(
-        api.items.listItems.infiniteQueryOptions(
-          { query: { limit: 2 } },
-          {
-            initialPageParam: { query: { cursor: '0' } },
-            getNextPageParam: () => undefined,
-          }
-        )
+        api.files.getFiles.infiniteQueryOptions(filesParams, {
+          initialPageParam: { query: { page: '1' } },
+          getNextPageParam: () => undefined,
+        })
       );
       expect(queryClient.getQueryState(infiniteKey)?.isInvalidated).toBe(false);
 
-      await queryClient.invalidateQueries(api.items.listItems.queryFilter());
-
+      await queryClient.invalidateQueries(
+        api.files.getFiles.queryFilter({
+          parameters: { query: { id__in: ['1', '2'] } },
+        })
+      );
       expect(queryClient.getQueryState(regularKey)?.isInvalidated).toBe(true);
-      expect(queryClient.getQueryState(infiniteKey)?.isInvalidated).toBe(true);
-      expect(queryClient.getQueryState(otherKey)?.isInvalidated).toBe(false);
+      expect(queryClient.getQueryState(infiniteKey)?.isInvalidated).toBe(false);
+
+      // Passing explicit queryKey passes it through as-is
+      expect(
+        api.files.getFiles.queryFilter({ queryKey: regularKey, exact: true })
+      ).toEqual({
+        queryKey: regularKey,
+        exact: true,
+      });
+      expect(
+        api.files.getFiles.infiniteQueryFilter({
+          queryKey: infiniteKey,
+          exact: true,
+        })
+      ).toEqual({
+        queryKey: infiniteKey,
+        exact: true,
+      });
+
+      // Runtime defense: even if an untyped caller passes `infinite`, each filter enforces its own kind
+      expect(
+        api.files.getFiles.queryFilter({
+          infinite: true,
+          parameters: { query: { id__in: ['1'] } },
+        } as never)
+      ).toEqual({
+        queryKey: [
+          { ...services.files.getFiles.schema, infinite: false },
+          { query: { id__in: ['1'] } },
+        ],
+      });
+      expect(
+        api.files.getFiles.infiniteQueryFilter({
+          infinite: false,
+          parameters: { query: { id__in: ['1'] } },
+        } as never)
+      ).toEqual({
+        queryKey: [
+          { ...services.files.getFiles.schema, infinite: true },
+          { query: { id__in: ['1'] } },
+        ],
+      });
     });
 
-    it('tracks in-flight queries via useIsFetching(api.op.queryFilter(...))', async () => {
-      const deferred = createDeferred<RequestFnResponse<GetItemData, never>>();
-      const mockRequestFn = vi.fn(() => deferred.promise);
+    it('tracks in-flight regular and infinite queries separately via useIsFetching', async () => {
+      const regularDeferred =
+        createDeferred<
+          RequestFnResponse<typeof services.files.getFiles.schema, never>
+        >();
+      const infiniteDeferred =
+        createDeferred<
+          RequestFnResponse<typeof services.files.getFiles.schema, never>
+        >();
+      const mockRequestFn = vi.fn(
+        (_schema: OperationSchema, requestInfo: RequestFnInfo) => {
+          const query = (
+            requestInfo.parameters as { query?: { page?: string } } | undefined
+          )?.query;
+          return query?.page
+            ? (infiniteDeferred.promise as never)
+            : (regularDeferred.promise as never);
+        }
+      );
       const { api, queryClient } = createTestClient(mockRequestFn);
+
+      const params = {
+        query: { id__in: ['1'] },
+        header: DEFAULT_HEADER,
+      };
 
       const { result } = renderHook(
         () => ({
-          query: useQuery(
-            api.items.getItem.queryOptions({ path: { id: '10' } })
+          regularQuery: useQuery(api.files.getFiles.queryOptions(params)),
+          infiniteQuery: useInfiniteQuery(
+            api.files.getFiles.infiniteQueryOptions(params, {
+              initialPageParam: { query: { page: '1' } },
+              getNextPageParam: () => undefined,
+            })
           ),
-          matchingCount: useIsFetching(
-            api.items.getItem.queryFilter({
-              parameters: { path: { id: '10' } },
+          regularFetching: useIsFetching(
+            api.files.getFiles.queryFilter({ parameters: params, exact: true })
+          ),
+          infiniteFetching: useIsFetching(
+            api.files.getFiles.infiniteQueryFilter({
+              parameters: params,
               exact: true,
             })
           ),
-          otherCount: useIsFetching(
-            api.items.getItem.queryFilter({
-              parameters: { path: { id: '999' } },
+          otherRegularFetching: useIsFetching(
+            api.files.getFiles.queryFilter({
+              parameters: {
+                query: { id__in: ['999'] },
+                header: DEFAULT_HEADER,
+              },
               exact: true,
             })
           ),
@@ -993,48 +1081,69 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, muta
       );
 
       await waitFor(() => {
-        expect(result.current.matchingCount).toBe(1);
-        expect(result.current.otherCount).toBe(0);
+        expect(result.current.regularFetching).toBe(1);
+        expect(result.current.infiniteFetching).toBe(1);
+        expect(result.current.otherRegularFetching).toBe(0);
       });
 
       await act(async () => {
-        deferred.resolve({
-          data: { id: '10', name: 'Item 10' },
+        regularDeferred.resolve({
+          data: { query: { id__in: ['1'] } } as never,
           response: new Response(null, { status: 200 }),
         });
       });
 
       await waitFor(() => {
-        expect(result.current.matchingCount).toBe(0);
-        expect(result.current.query.data?.name).toBe('Item 10');
+        expect(result.current.regularFetching).toBe(0);
+        expect(result.current.infiniteFetching).toBe(1);
+      });
+
+      await act(async () => {
+        infiniteDeferred.resolve({
+          data: { query: { id__in: ['1'], page: '1' } } as never,
+          response: new Response(null, { status: 200 }),
+        });
+      });
+
+      await waitFor(() => {
+        expect(result.current.infiniteFetching).toBe(0);
       });
     });
 
     it('tracks mutations via useIsMutating and useMutationState with api.op.mutationFilter(...)', async () => {
       const deferred =
-        createDeferred<RequestFnResponse<UpdateItemData, never>>();
+        createDeferred<
+          RequestFnResponse<
+            { id: string; name: string; description: string },
+            never
+          >
+        >();
       const mockRequestFn = vi.fn(() => deferred.promise);
       const { api, queryClient } = createTestClient(mockRequestFn);
 
       const { result } = renderHook(
         () => ({
           mutation: useMutation(
-            api.items.updateItem.mutationOptions({ path: { id: '42' } })
+            api.approvalPolicies.patchApprovalPoliciesId.mutationOptions({
+              path: { approval_policy_id: 'policy-42' },
+              header: DEFAULT_HEADER,
+            })
           ),
           matchingMutating: useIsMutating(
-            api.items.updateItem.mutationFilter({
-              parameters: { path: { id: '42' } },
+            api.approvalPolicies.patchApprovalPoliciesId.mutationFilter({
+              parameters: { path: { approval_policy_id: 'policy-42' } },
             })
           ),
           otherMutating: useIsMutating(
-            api.items.updateItem.mutationFilter({
-              parameters: { path: { id: '99' } },
+            api.approvalPolicies.patchApprovalPoliciesId.mutationFilter({
+              parameters: { path: { approval_policy_id: 'policy-99' } },
             })
           ),
           states: useMutationState({
-            filters: api.items.updateItem.mutationFilter({
-              parameters: { path: { id: '42' } },
-            }),
+            filters:
+              api.approvalPolicies.patchApprovalPoliciesId.mutationFilter({
+                parameters: { path: { approval_policy_id: 'policy-42' } },
+              }),
             select: (mutation) => ({
               status: mutation.state.status,
               variables: mutation.state.variables,
@@ -1052,20 +1161,33 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, muta
       expect(result.current.states).toEqual([]);
 
       act(() => {
-        result.current.mutation.mutate({ name: 'In-flight name' });
+        result.current.mutation.mutate({
+          name: 'In-flight name',
+          description: 'In-flight desc',
+        });
       });
 
       await waitFor(() => {
         expect(result.current.matchingMutating).toBe(1);
         expect(result.current.otherMutating).toBe(0);
         expect(result.current.states).toEqual([
-          { status: 'pending', variables: { name: 'In-flight name' } },
+          {
+            status: 'pending',
+            variables: {
+              name: 'In-flight name',
+              description: 'In-flight desc',
+            },
+          },
         ]);
       });
 
       await act(async () => {
         deferred.resolve({
-          data: { id: '42', name: 'In-flight name' },
+          data: {
+            id: 'policy-42',
+            name: 'In-flight name',
+            description: 'In-flight desc',
+          },
           response: new Response(null, { status: 200 }),
         });
       });
@@ -1073,125 +1195,241 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, muta
       await waitFor(() => {
         expect(result.current.matchingMutating).toBe(0);
         expect(result.current.states).toEqual([
-          { status: 'success', variables: { name: 'In-flight name' } },
+          {
+            status: 'success',
+            variables: {
+              name: 'In-flight name',
+              description: 'In-flight desc',
+            },
+          },
         ]);
       });
+    });
+
+    it('supports queryOptions, queryFilter, and infiniteQueryFilter on queryable write operations', async () => {
+      const queryClient = createQueryClient();
+      const queryableApi = createQueryableWriteAPIClient({
+        requestFn,
+        baseUrl: DEFAULT_BASE_URL,
+        queryClient,
+      });
+
+      const writeParams = {
+        path: { approval_policy_id: 'policy-2' },
+        header: DEFAULT_HEADER,
+        body: { name: 'Write Query', description: 'Write Query Desc' },
+      };
+
+      const data = await queryClient.fetchQuery(
+        queryableApi.approvalPolicies.patchApprovalPoliciesId.queryOptions(
+          writeParams
+        )
+      );
+      expect(data).toEqual({
+        id: 'policy-2',
+        name: 'Write Query',
+        description: 'Write Query Desc',
+      });
+
+      const regularKey =
+        queryableApi.approvalPolicies.patchApprovalPoliciesId.getQueryKey(
+          writeParams
+        );
+      await queryClient.invalidateQueries(
+        queryableApi.approvalPolicies.patchApprovalPoliciesId.infiniteQueryFilter()
+      );
+      expect(queryClient.getQueryState(regularKey)?.isInvalidated).toBe(false);
+
+      await queryClient.invalidateQueries(
+        queryableApi.approvalPolicies.patchApprovalPoliciesId.queryFilter({
+          parameters: { body: { name: 'Write Query' } },
+        })
+      );
+      expect(queryClient.getQueryState(regularKey)?.isInvalidated).toBe(true);
     });
   });
 
   describe('client-tier availability at runtime', () => {
-    it('supports all 5 callbacks on CreateAPIBasicClientOptions (without queryClient)', async () => {
-      const mockRequestFn = createMockRequestFn();
+    const patchMutationKeySchema = {
+      method: services.approvalPolicies.patchApprovalPoliciesId.schema.method,
+      url: services.approvalPolicies.patchApprovalPoliciesId.schema.url,
+    };
+
+    it('supports all 6 callbacks on CreateAPIBasicClientOptions (without queryClient)', async () => {
       const queryClient = createQueryClient();
 
-      const basicApi = qraftAPIClient(testServices, allCallbacks, {
-        requestFn: mockRequestFn,
+      const basicApi = createAPIClient({
+        requestFn,
         baseUrl: DEFAULT_BASE_URL,
       });
 
-      const item = await queryClient.fetchQuery(
-        basicApi.items.getItem.queryOptions({ path: { id: '5' } })
+      const policy = await queryClient.fetchQuery(
+        basicApi.approvalPolicies.getApprovalPoliciesId.queryOptions({
+          path: { approval_policy_id: 'policy-5' },
+          header: DEFAULT_HEADER,
+        })
       );
-      expect(item.name).toBe('Item 5');
+      expect(policy.path?.approval_policy_id).toBe('policy-5');
 
       const pages = await queryClient.fetchInfiniteQuery(
-        basicApi.items.listItems.infiniteQueryOptions(
-          { query: { limit: 1 } },
+        basicApi.files.getFiles.infiniteQueryOptions(
           {
-            initialPageParam: { query: { cursor: '0' } },
+            query: { id__in: ['1'] },
+            header: DEFAULT_HEADER,
+          },
+          {
+            initialPageParam: { query: { page: '1' } },
             getNextPageParam: () => undefined,
           }
         )
       );
-      expect(pages.pages[0].items).toHaveLength(1);
+      expect(pages.pages[0].query).toEqual({ id__in: '1', page: '1' });
 
-      const mutOpts = basicApi.items.updateItem.mutationOptions({
-        path: { id: '5' },
-      });
+      const mutOpts =
+        basicApi.approvalPolicies.patchApprovalPoliciesId.mutationOptions({
+          path: { approval_policy_id: 'policy-5' },
+          header: DEFAULT_HEADER,
+        });
       expect(mutOpts.mutationKey).toEqual([
-        testServices.items.updateItem.schema,
-        { path: { id: '5' } },
+        patchMutationKeySchema,
+        { path: { approval_policy_id: 'policy-5' }, header: DEFAULT_HEADER },
       ]);
       expect(typeof mutOpts.mutationFn).toBe('function');
 
-      expect(basicApi.items.getItem.queryFilter()).toEqual({
-        queryKey: [testServices.items.getItem.schema, {}],
+      expect(
+        basicApi.approvalPolicies.getApprovalPoliciesId.queryFilter()
+      ).toEqual({
+        queryKey: [
+          {
+            ...services.approvalPolicies.getApprovalPoliciesId.schema,
+            infinite: false,
+          },
+          {},
+        ],
       });
-      expect(basicApi.items.updateItem.mutationFilter()).toEqual({
+      expect(basicApi.files.getFiles.infiniteQueryFilter()).toEqual({
+        queryKey: [{ ...services.files.getFiles.schema, infinite: true }, {}],
+      });
+      expect(
+        basicApi.approvalPolicies.patchApprovalPoliciesId.mutationFilter()
+      ).toEqual({
         exact: false,
-        mutationKey: [testServices.items.updateItem.schema, {}],
+        mutationKey: [patchMutationKeySchema, {}],
       });
     });
 
-    it('supports queryFilter and mutationFilter on utility client (no options) and basic query client', () => {
-      const utilityApi = qraftAPIClient(testServices, {
+    it('supports queryFilter, infiniteQueryFilter, and mutationFilter on utility client (no options) and basic query client', () => {
+      const utilityApi = qraftAPIClient(services, {
         queryFilter,
+        infiniteQueryFilter,
         mutationFilter,
       });
 
       expect(
-        utilityApi.items.getItem.queryFilter({
-          parameters: { path: { id: '1' } },
+        utilityApi.approvalPolicies.getApprovalPoliciesId.queryFilter({
+          parameters: { path: { approval_policy_id: 'policy-1' } },
         })
       ).toEqual({
         queryKey: [
-          { ...testServices.items.getItem.schema, infinite: false },
-          { path: { id: '1' } },
+          {
+            ...services.approvalPolicies.getApprovalPoliciesId.schema,
+            infinite: false,
+          },
+          { path: { approval_policy_id: 'policy-1' } },
         ],
       });
       expect(
-        utilityApi.items.updateItem.mutationFilter({
-          parameters: { path: { id: '1' } },
+        utilityApi.files.getFiles.infiniteQueryFilter({
+          parameters: { query: { id__in: ['1'] } },
+        })
+      ).toEqual({
+        queryKey: [
+          { ...services.files.getFiles.schema, infinite: true },
+          { query: { id__in: ['1'] } },
+        ],
+      });
+      expect(
+        utilityApi.approvalPolicies.patchApprovalPoliciesId.mutationFilter({
+          parameters: { path: { approval_policy_id: 'policy-1' } },
         })
       ).toEqual({
         mutationKey: [
-          testServices.items.updateItem.schema,
-          { path: { id: '1' } },
+          patchMutationKeySchema,
+          { path: { approval_policy_id: 'policy-1' } },
         ],
       });
 
-      const basicQueryApi = qraftAPIClient(testServices, allCallbacks, {
+      const basicQueryApi = createAPIClient({
         queryClient: createQueryClient(),
       });
-      expect(basicQueryApi.items.getItem.queryFilter()).toEqual({
-        queryKey: [testServices.items.getItem.schema, {}],
+      expect(
+        basicQueryApi.approvalPolicies.getApprovalPoliciesId.queryFilter()
+      ).toEqual({
+        queryKey: [
+          {
+            ...services.approvalPolicies.getApprovalPoliciesId.schema,
+            infinite: false,
+          },
+          {},
+        ],
       });
-      expect(basicQueryApi.items.updateItem.mutationFilter()).toEqual({
+      expect(basicQueryApi.files.getFiles.infiniteQueryFilter()).toEqual({
+        queryKey: [{ ...services.files.getFiles.schema, infinite: true }, {}],
+      });
+      expect(
+        basicQueryApi.approvalPolicies.patchApprovalPoliciesId.mutationFilter()
+      ).toEqual({
         exact: false,
-        mutationKey: [testServices.items.updateItem.schema, {}],
+        mutationKey: [patchMutationKeySchema, {}],
       });
     });
 
     it('supports options on qraftReactAPIClient basic/full tiers and filters on Context/utility tiers without wrapping filters in useContext', async () => {
-      const mockRequestFn = createMockRequestFn();
       const queryClient = createQueryClient();
 
       // Basic React client (requestFn + baseUrl, no queryClient)
       const basicReactApi = qraftReactAPIClient(
-        testServices,
+        services,
         {
           queryOptions,
           infiniteQueryOptions,
           mutationOptions,
           queryFilter,
+          infiniteQueryFilter,
           mutationFilter,
         },
         {
-          requestFn: mockRequestFn,
+          requestFn,
           baseUrl: DEFAULT_BASE_URL,
         }
       );
 
       const data = await queryClient.fetchQuery(
-        basicReactApi.items.getItem.queryOptions({ path: { id: '8' } })
+        basicReactApi.approvalPolicies.getApprovalPoliciesId.queryOptions({
+          path: { approval_policy_id: 'policy-8' },
+          header: DEFAULT_HEADER,
+        })
       );
-      expect(data.name).toBe('Item 8');
-      expect(basicReactApi.items.getItem.queryFilter()).toEqual({
-        queryKey: [testServices.items.getItem.schema, {}],
+      expect(data.path?.approval_policy_id).toBe('policy-8');
+      expect(
+        basicReactApi.approvalPolicies.getApprovalPoliciesId.queryFilter()
+      ).toEqual({
+        queryKey: [
+          {
+            ...services.approvalPolicies.getApprovalPoliciesId.schema,
+            infinite: false,
+          },
+          {},
+        ],
       });
-      expect(basicReactApi.items.updateItem.mutationFilter()).toEqual({
+      expect(basicReactApi.files.getFiles.infiniteQueryFilter()).toEqual({
+        queryKey: [{ ...services.files.getFiles.schema, infinite: true }, {}],
+      });
+      expect(
+        basicReactApi.approvalPolicies.patchApprovalPoliciesId.mutationFilter()
+      ).toEqual({
         exact: false,
-        mutationKey: [testServices.items.updateItem.schema, {}],
+        mutationKey: [patchMutationKeySchema, {}],
       });
 
       // Context React client: filters are pure and work outside React render without Context
@@ -1199,27 +1437,78 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, muta
         CreateAPIQueryClientOptions | undefined
       >(undefined);
       const contextReactApi = qraftReactAPIClient(
-        testServices,
+        services,
         allCallbacks,
         TestContext
       );
 
-      expect(contextReactApi.items.getItem.queryFilter()).toEqual({
-        queryKey: [testServices.items.getItem.schema, {}],
+      expect(
+        contextReactApi.approvalPolicies.getApprovalPoliciesId.queryFilter()
+      ).toEqual({
+        queryKey: [
+          {
+            ...services.approvalPolicies.getApprovalPoliciesId.schema,
+            infinite: false,
+          },
+          {},
+        ],
       });
-      expect(contextReactApi.items.updateItem.mutationFilter()).toEqual({
+      expect(contextReactApi.files.getFiles.infiniteQueryFilter()).toEqual({
+        queryKey: [{ ...services.files.getFiles.schema, infinite: true }, {}],
+      });
+      expect(
+        contextReactApi.approvalPolicies.patchApprovalPoliciesId.mutationFilter()
+      ).toEqual({
         exact: false,
-        mutationKey: [testServices.items.updateItem.schema, {}],
+        mutationKey: [patchMutationKeySchema, {}],
+      });
+
+      // Generated files-api Context React client
+      const generatedContextReactApi = createAllCallbacksReactAPIClient();
+      expect(
+        generatedContextReactApi.approvalPolicies.getApprovalPoliciesId.queryFilter()
+      ).toEqual({
+        queryKey: [
+          {
+            ...services.approvalPolicies.getApprovalPoliciesId.schema,
+            infinite: false,
+          },
+          {},
+        ],
+      });
+      expect(
+        generatedContextReactApi.approvalPolicies.getApprovalPoliciesId.infiniteQueryFilter()
+      ).toEqual({
+        queryKey: [
+          {
+            ...services.approvalPolicies.getApprovalPoliciesId.schema,
+            infinite: true,
+          },
+          {},
+        ],
       });
 
       // Utility React client (no options)
-      const utilityReactApi = qraftReactAPIClient(testServices, allCallbacks);
-      expect(utilityReactApi.items.getItem.queryFilter()).toEqual({
-        queryKey: [testServices.items.getItem.schema, {}],
+      const utilityReactApi = qraftReactAPIClient(services, allCallbacks);
+      expect(
+        utilityReactApi.approvalPolicies.getApprovalPoliciesId.queryFilter()
+      ).toEqual({
+        queryKey: [
+          {
+            ...services.approvalPolicies.getApprovalPoliciesId.schema,
+            infinite: false,
+          },
+          {},
+        ],
       });
-      expect(utilityReactApi.items.updateItem.mutationFilter()).toEqual({
+      expect(utilityReactApi.files.getFiles.infiniteQueryFilter()).toEqual({
+        queryKey: [{ ...services.files.getFiles.schema, infinite: true }, {}],
+      });
+      expect(
+        utilityReactApi.approvalPolicies.patchApprovalPoliciesId.mutationFilter()
+      ).toEqual({
         exact: false,
-        mutationKey: [testServices.items.updateItem.schema, {}],
+        mutationKey: [patchMutationKeySchema, {}],
       });
     });
   });
