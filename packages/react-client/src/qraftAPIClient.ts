@@ -239,6 +239,11 @@ export function qraftAPIClient<
         callbackName !== 'getQueryKey' &&
         callbackName !== 'getMutationKey' &&
         callbackName !== 'getInfiniteQueryKey' &&
+        callbackName !== 'queryOptions' &&
+        callbackName !== 'infiniteQueryOptions' &&
+        callbackName !== 'mutationOptions' &&
+        callbackName !== 'queryFilter' &&
+        callbackName !== 'mutationFilter' &&
         callbackName !== 'useInfiniteQuery' &&
         callbackName !== 'useQueries' &&
         callbackName !== 'useQuery' &&
@@ -339,6 +344,7 @@ type OperationDeclaration = {
       | QueryOperationCallbacks
       | QueryOperationStateCallbacks
       | MutationOperationHookCallbacks
+      | MutationOperationOptionsCallbacks
       | MutationOperationStateCallbacks
       | UtilityOperationCallbacks,
       any
@@ -373,6 +379,11 @@ export type QueryOperationHookCallbacks = Extract<
   | 'useSuspenseQuery'
 >;
 
+export type QueryOperationOptionsCallbacks = Extract<
+  keyof ServiceMethods,
+  'queryOptions' | 'infiniteQueryOptions'
+>;
+
 type QueryOperationCallbacks =
   | Extract<
       keyof ServiceMethods,
@@ -386,7 +397,8 @@ type QueryOperationCallbacks =
       | 'ensureQueryData'
       | 'ensureInfiniteQueryData'
     >
-  | QueryOperationHookCallbacks;
+  | QueryOperationHookCallbacks
+  | QueryOperationOptionsCallbacks;
 
 type QueryOperationStateHookCallbacks = Extract<
   keyof ServiceMethods,
@@ -417,6 +429,11 @@ export type MutationOperationHookCallbacks = Extract<
   'useMutation'
 >;
 
+export type MutationOperationOptionsCallbacks = Extract<
+  keyof ServiceMethods,
+  'mutationOptions'
+>;
+
 type MutationOperationStateHookCallbacks = Extract<
   keyof ServiceMethods,
   'useIsMutating' | 'useMutationState'
@@ -436,6 +453,8 @@ export type UtilityOperationCallbacks = Extract<
   | 'getQueryKey'
   | 'getInfiniteQueryKey'
   | 'getMutationKey'
+  | 'queryFilter'
+  | 'mutationFilter'
   | QueryOperationStateHookCallbacks
   | MutationOperationStateHookCallbacks
 >;
@@ -444,6 +463,7 @@ type OperationCallbackList =
   | QueryOperationCallbacks
   | QueryOperationStateCallbacks
   | MutationOperationHookCallbacks
+  | MutationOperationOptionsCallbacks
   | MutationOperationStateCallbacks
   | InvokeOperationCallback
   | UtilityOperationCallbacks;
@@ -495,9 +515,11 @@ export type APIBasicClientServices<
     | InvokeOperationCallback
     | UtilityOperationCallbacks
     | QueryOperationHookCallbacks
+    | QueryOperationOptionsCallbacks
     | QueryOperationStateHookCallbacks
     | MutationOperationStateHookCallbacks
     | MutationOperationHookCallbacks
+    | MutationOperationOptionsCallbacks
   >
 >;
 

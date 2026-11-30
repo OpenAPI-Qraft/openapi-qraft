@@ -36,3 +36,8 @@ export { infiniteQuery } from './infiniteQuery.js';
 export { getQueryState } from './getQueryState.js';
 export { getInfiniteQueryState } from './getInfiniteQueryState.js';
 export { operationInvokeFn } from './operationInvokeFn.js';
+export { queryOptions } from './queryOptions.js';
+export { infiniteQueryOptions } from './infiniteQueryOptions.js';
+export { mutationOptions } from './mutationOptions.js';
+export { queryFilter } from './queryFilter.js';
+export { mutationFilter } from './mutationFilter.js';
