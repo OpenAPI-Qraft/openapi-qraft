@@ -105,9 +105,9 @@ export interface FilesService {
          * const { data, fetchNextPage } = useInfiniteQuery(options);
          * ```
          */
-        infiniteQueryOptions<TPageParam extends GetFilesParameters = GetFilesParameters, TData = OperationInfiniteData<GetFilesData, GetFilesParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetFilesSchema, GetFilesParameters> | (DeepReadonly<GetFilesParameters>), options: ServiceOperationInfiniteQueryOptionsDefinedInput<GetFilesSchema, GetFilesData, GetFilesParameters, NoInfer<TPageParam>, OperationError<GetFilesError>, TData>): DefinedInitialDataInfiniteOptions<GetFilesData, OperationError<GetFilesError>, TData, ServiceOperationInfiniteQueryKey<GetFilesSchema, GetFilesParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>> & {
+        infiniteQueryOptions<TPageParam extends GetFilesParameters = GetFilesParameters, TData = OperationInfiniteData<GetFilesData, GetFilesParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetFilesSchema, GetFilesParameters> | (DeepReadonly<GetFilesParameters>), options: ServiceOperationInfiniteQueryOptionsDefinedInput<GetFilesSchema, GetFilesData, GetFilesParameters, NoInfer<TPageParam>, OperationError<GetFilesError>, TData>): DefinedInitialDataInfiniteOptions<GetFilesData, OperationError<GetFilesError>, TData, ServiceOperationInfiniteQueryKey<GetFilesSchema, GetFilesParameters>, PartialParameters<DeepReadonly<TPageParam>>> & {
             queryKey: ServiceOperationTaggedInfiniteQueryKey<GetFilesSchema, GetFilesParameters, GetFilesData, OperationError<GetFilesError>>;
-            queryFn?: QueryFunction<GetFilesData, ServiceOperationInfiniteQueryKey<GetFilesSchema, GetFilesParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>>;
+            queryFn?: QueryFunction<GetFilesData, ServiceOperationInfiniteQueryKey<GetFilesSchema, GetFilesParameters>, PartialParameters<DeepReadonly<TPageParam>>>;
         };
         /**
          * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
@@ -135,7 +135,7 @@ export interface FilesService {
          * const { data, fetchNextPage } = useInfiniteQuery(options);
          * ```
          */
-        infiniteQueryOptions<TPageParam extends GetFilesParameters = GetFilesParameters, TData = OperationInfiniteData<GetFilesData, GetFilesParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetFilesSchema, GetFilesParameters> | (DeepReadonly<GetFilesParameters>), options: ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput<GetFilesSchema, GetFilesData, GetFilesParameters, NoInfer<TPageParam>, OperationError<GetFilesError>, TData>): UnusedSkipTokenInfiniteOptions<GetFilesData, OperationError<GetFilesError>, TData, ServiceOperationInfiniteQueryKey<GetFilesSchema, GetFilesParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>> & {
+        infiniteQueryOptions<TPageParam extends GetFilesParameters = GetFilesParameters, TData = OperationInfiniteData<GetFilesData, GetFilesParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetFilesSchema, GetFilesParameters> | (DeepReadonly<GetFilesParameters>), options: ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput<GetFilesSchema, GetFilesData, GetFilesParameters, NoInfer<TPageParam>, OperationError<GetFilesError>, TData>): UnusedSkipTokenInfiniteOptions<GetFilesData, OperationError<GetFilesError>, TData, ServiceOperationInfiniteQueryKey<GetFilesSchema, GetFilesParameters>, PartialParameters<DeepReadonly<TPageParam>>> & {
             queryKey: ServiceOperationTaggedInfiniteQueryKey<GetFilesSchema, GetFilesParameters, GetFilesData, OperationError<GetFilesError>>;
         };
         /**
@@ -164,7 +164,7 @@ export interface FilesService {
          * const { data, fetchNextPage } = useInfiniteQuery(options);
          * ```
          */
-        infiniteQueryOptions<TPageParam extends GetFilesParameters = GetFilesParameters, TData = OperationInfiniteData<GetFilesData, GetFilesParameters>>(parameters: SkipToken | ServiceOperationInfiniteQueryKey<GetFilesSchema, GetFilesParameters> | (DeepReadonly<GetFilesParameters>), options: ServiceOperationInfiniteQueryOptionsUndefinedInput<GetFilesSchema, GetFilesData, GetFilesParameters, NoInfer<TPageParam>, OperationError<GetFilesError>, TData>): UndefinedInitialDataInfiniteOptions<GetFilesData, OperationError<GetFilesError>, TData, ServiceOperationInfiniteQueryKey<GetFilesSchema, GetFilesParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>> & {
+        infiniteQueryOptions<TPageParam extends GetFilesParameters = GetFilesParameters, TData = OperationInfiniteData<GetFilesData, GetFilesParameters>>(parameters: SkipToken | ServiceOperationInfiniteQueryKey<GetFilesSchema, GetFilesParameters> | (DeepReadonly<GetFilesParameters>), options: ServiceOperationInfiniteQueryOptionsUndefinedInput<GetFilesSchema, GetFilesData, GetFilesParameters, NoInfer<TPageParam>, OperationError<GetFilesError>, TData>): UndefinedInitialDataInfiniteOptions<GetFilesData, OperationError<GetFilesError>, TData, ServiceOperationInfiniteQueryKey<GetFilesSchema, GetFilesParameters>, PartialParameters<DeepReadonly<TPageParam>>> & {
             queryKey: ServiceOperationTaggedInfiniteQueryKey<GetFilesSchema, GetFilesParameters, GetFilesData, OperationError<GetFilesError>>;
         };
         /**
@@ -724,7 +724,7 @@ export interface FilesService {
         /** @summary Get a files by ID */
         getQueriesData<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<GetFilesSchema, GetFilesData, TInfinite, GetFilesParameters, GetFilesError> | QueryFiltersByQueryKey<GetFilesSchema, GetFilesData, TInfinite, GetFilesParameters, GetFilesError>): TInfinite extends true ? Array<[
             queryKey: ServiceOperationTaggedInfiniteQueryKey<GetFilesSchema, GetFilesParameters, GetFilesData, OperationError<GetFilesError>>,
-            data: NoInfer<OperationInfiniteData<GetFilesData, GetFilesParameters>> | undefined
+            data: OperationInfiniteData<GetFilesData, GetFilesParameters> | undefined
         ]> : Array<[
             queryKey: ServiceOperationTaggedQueryKey<GetFilesSchema, GetFilesParameters, GetFilesData, OperationError<GetFilesError>>,
             data: GetFilesData | undefined
@@ -738,9 +738,9 @@ export interface FilesService {
         /** @summary Get a files by ID */
         setInfiniteQueryData(parameters: (DeepReadonly<GetFilesParameters>) | ServiceOperationInfiniteQueryKey<GetFilesSchema, GetFilesParameters>, updater: Updater<NoInfer<OperationInfiniteData<GetFilesData, GetFilesParameters>> | undefined, NoInfer<DeepReadonly<OperationInfiniteData<GetFilesData, GetFilesParameters>>> | undefined>, options?: SetDataOptions): OperationInfiniteData<GetFilesData, GetFilesParameters> | undefined;
         /** @summary Get a files by ID */
-        setQueriesData<TInfinite extends boolean = false>(filters: QueryFiltersByParameters<GetFilesSchema, GetFilesData, TInfinite, GetFilesParameters, GetFilesError> | QueryFiltersByQueryKey<GetFilesSchema, GetFilesData, TInfinite, GetFilesParameters, GetFilesError>, updater: TInfinite extends true ? Updater<NoInfer<OperationInfiniteData<GetFilesData, GetFilesParameters>> | undefined, NoInfer<DeepReadonly<OperationInfiniteData<GetFilesData, GetFilesParameters>>> | undefined> : Updater<NoInfer<GetFilesData> | undefined, NoInfer<DeepReadonly<GetFilesData>> | undefined>, options?: SetDataOptions): TInfinite extends true ? Array<[
+        setQueriesData<TInfinite extends boolean = false>(filters: QueryFiltersByParameters<GetFilesSchema, GetFilesData, TInfinite, GetFilesParameters, GetFilesError> | QueryFiltersByQueryKey<GetFilesSchema, GetFilesData, TInfinite, GetFilesParameters, GetFilesError>, updater: TInfinite extends true ? Updater<OperationInfiniteData<GetFilesData, GetFilesParameters> | undefined, DeepReadonly<OperationInfiniteData<GetFilesData, GetFilesParameters>> | undefined> : Updater<GetFilesData | undefined, DeepReadonly<GetFilesData> | undefined>, options?: SetDataOptions): TInfinite extends true ? Array<[
             queryKey: ServiceOperationTaggedInfiniteQueryKey<GetFilesSchema, GetFilesParameters, GetFilesData, OperationError<GetFilesError>>,
-            data: NoInfer<OperationInfiniteData<GetFilesData, GetFilesParameters>> | undefined
+            data: OperationInfiniteData<GetFilesData, GetFilesParameters> | undefined
         ]> : Array<[
             queryKey: ServiceOperationTaggedQueryKey<GetFilesSchema, GetFilesParameters, GetFilesData, OperationError<GetFilesError>>,
             data: GetFilesData | undefined
@@ -846,9 +846,9 @@ export interface FilesService {
          * const { data, fetchNextPage } = useInfiniteQuery(options);
          * ```
          */
-        infiniteQueryOptions<TPageParam extends PostFilesQueryParameters = PostFilesQueryParameters, TData = OperationInfiniteData<PostFilesData, PostFilesQueryParameters>>(parameters: ServiceOperationInfiniteQueryKey<PostFilesSchema, PostFilesQueryParameters> | (DeepReadonly<PostFilesQueryParameters> | void), options: ServiceOperationInfiniteQueryOptionsDefinedInput<PostFilesSchema, PostFilesData, PostFilesQueryParameters, NoInfer<TPageParam>, OperationError<PostFilesError>, TData>): DefinedInitialDataInfiniteOptions<PostFilesData, OperationError<PostFilesError>, TData, ServiceOperationInfiniteQueryKey<PostFilesSchema, PostFilesQueryParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>> & {
+        infiniteQueryOptions<TPageParam extends PostFilesQueryParameters = PostFilesQueryParameters, TData = OperationInfiniteData<PostFilesData, PostFilesQueryParameters>>(parameters: ServiceOperationInfiniteQueryKey<PostFilesSchema, PostFilesQueryParameters> | (DeepReadonly<PostFilesQueryParameters> | void), options: ServiceOperationInfiniteQueryOptionsDefinedInput<PostFilesSchema, PostFilesData, PostFilesQueryParameters, NoInfer<TPageParam>, OperationError<PostFilesError>, TData>): DefinedInitialDataInfiniteOptions<PostFilesData, OperationError<PostFilesError>, TData, ServiceOperationInfiniteQueryKey<PostFilesSchema, PostFilesQueryParameters>, PartialParameters<DeepReadonly<TPageParam>>> & {
             queryKey: ServiceOperationTaggedInfiniteQueryKey<PostFilesSchema, PostFilesQueryParameters, PostFilesData, OperationError<PostFilesError>>;
-            queryFn?: QueryFunction<PostFilesData, ServiceOperationInfiniteQueryKey<PostFilesSchema, PostFilesQueryParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>>;
+            queryFn?: QueryFunction<PostFilesData, ServiceOperationInfiniteQueryKey<PostFilesSchema, PostFilesQueryParameters>, PartialParameters<DeepReadonly<TPageParam>>>;
         };
         /**
          * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
@@ -867,7 +867,7 @@ export interface FilesService {
          * const { data, fetchNextPage } = useInfiniteQuery(options);
          * ```
          */
-        infiniteQueryOptions<TPageParam extends PostFilesQueryParameters = PostFilesQueryParameters, TData = OperationInfiniteData<PostFilesData, PostFilesQueryParameters>>(parameters: ServiceOperationInfiniteQueryKey<PostFilesSchema, PostFilesQueryParameters> | (DeepReadonly<PostFilesQueryParameters> | void), options: ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput<PostFilesSchema, PostFilesData, PostFilesQueryParameters, NoInfer<TPageParam>, OperationError<PostFilesError>, TData>): UnusedSkipTokenInfiniteOptions<PostFilesData, OperationError<PostFilesError>, TData, ServiceOperationInfiniteQueryKey<PostFilesSchema, PostFilesQueryParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>> & {
+        infiniteQueryOptions<TPageParam extends PostFilesQueryParameters = PostFilesQueryParameters, TData = OperationInfiniteData<PostFilesData, PostFilesQueryParameters>>(parameters: ServiceOperationInfiniteQueryKey<PostFilesSchema, PostFilesQueryParameters> | (DeepReadonly<PostFilesQueryParameters> | void), options: ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput<PostFilesSchema, PostFilesData, PostFilesQueryParameters, NoInfer<TPageParam>, OperationError<PostFilesError>, TData>): UnusedSkipTokenInfiniteOptions<PostFilesData, OperationError<PostFilesError>, TData, ServiceOperationInfiniteQueryKey<PostFilesSchema, PostFilesQueryParameters>, PartialParameters<DeepReadonly<TPageParam>>> & {
             queryKey: ServiceOperationTaggedInfiniteQueryKey<PostFilesSchema, PostFilesQueryParameters, PostFilesData, OperationError<PostFilesError>>;
         };
         /**
@@ -887,7 +887,7 @@ export interface FilesService {
          * const { data, fetchNextPage } = useInfiniteQuery(options);
          * ```
          */
-        infiniteQueryOptions<TPageParam extends PostFilesQueryParameters = PostFilesQueryParameters, TData = OperationInfiniteData<PostFilesData, PostFilesQueryParameters>>(parameters: SkipToken | ServiceOperationInfiniteQueryKey<PostFilesSchema, PostFilesQueryParameters> | (DeepReadonly<PostFilesQueryParameters> | void), options: ServiceOperationInfiniteQueryOptionsUndefinedInput<PostFilesSchema, PostFilesData, PostFilesQueryParameters, NoInfer<TPageParam>, OperationError<PostFilesError>, TData>): UndefinedInitialDataInfiniteOptions<PostFilesData, OperationError<PostFilesError>, TData, ServiceOperationInfiniteQueryKey<PostFilesSchema, PostFilesQueryParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>> & {
+        infiniteQueryOptions<TPageParam extends PostFilesQueryParameters = PostFilesQueryParameters, TData = OperationInfiniteData<PostFilesData, PostFilesQueryParameters>>(parameters: SkipToken | ServiceOperationInfiniteQueryKey<PostFilesSchema, PostFilesQueryParameters> | (DeepReadonly<PostFilesQueryParameters> | void), options: ServiceOperationInfiniteQueryOptionsUndefinedInput<PostFilesSchema, PostFilesData, PostFilesQueryParameters, NoInfer<TPageParam>, OperationError<PostFilesError>, TData>): UndefinedInitialDataInfiniteOptions<PostFilesData, OperationError<PostFilesError>, TData, ServiceOperationInfiniteQueryKey<PostFilesSchema, PostFilesQueryParameters>, PartialParameters<DeepReadonly<TPageParam>>> & {
             queryKey: ServiceOperationTaggedInfiniteQueryKey<PostFilesSchema, PostFilesQueryParameters, PostFilesData, OperationError<PostFilesError>>;
         };
         /**
@@ -1322,7 +1322,7 @@ export interface FilesService {
         /** @summary Upload a files by ID */
         getQueriesData<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<PostFilesSchema, PostFilesData, TInfinite, PostFilesQueryParameters, PostFilesError> | QueryFiltersByQueryKey<PostFilesSchema, PostFilesData, TInfinite, PostFilesQueryParameters, PostFilesError>): TInfinite extends true ? Array<[
             queryKey: ServiceOperationTaggedInfiniteQueryKey<PostFilesSchema, PostFilesQueryParameters, PostFilesData, OperationError<PostFilesError>>,
-            data: NoInfer<OperationInfiniteData<PostFilesData, PostFilesQueryParameters>> | undefined
+            data: OperationInfiniteData<PostFilesData, PostFilesQueryParameters> | undefined
         ]> : Array<[
             queryKey: ServiceOperationTaggedQueryKey<PostFilesSchema, PostFilesQueryParameters, PostFilesData, OperationError<PostFilesError>>,
             data: PostFilesData | undefined
@@ -1336,9 +1336,9 @@ export interface FilesService {
         /** @summary Upload a files by ID */
         setInfiniteQueryData(parameters: (DeepReadonly<PostFilesQueryParameters> | undefined) | ServiceOperationInfiniteQueryKey<PostFilesSchema, PostFilesQueryParameters>, updater: Updater<NoInfer<OperationInfiniteData<PostFilesData, PostFilesQueryParameters>> | undefined, NoInfer<DeepReadonly<OperationInfiniteData<PostFilesData, PostFilesQueryParameters>>> | undefined>, options?: SetDataOptions): OperationInfiniteData<PostFilesData, PostFilesQueryParameters> | undefined;
         /** @summary Upload a files by ID */
-        setQueriesData<TInfinite extends boolean = false>(filters: QueryFiltersByParameters<PostFilesSchema, PostFilesData, TInfinite, PostFilesQueryParameters, PostFilesError> | QueryFiltersByQueryKey<PostFilesSchema, PostFilesData, TInfinite, PostFilesQueryParameters, PostFilesError>, updater: TInfinite extends true ? Updater<NoInfer<OperationInfiniteData<PostFilesData, PostFilesQueryParameters>> | undefined, NoInfer<DeepReadonly<OperationInfiniteData<PostFilesData, PostFilesQueryParameters>>> | undefined> : Updater<NoInfer<PostFilesData> | undefined, NoInfer<DeepReadonly<PostFilesData>> | undefined>, options?: SetDataOptions): TInfinite extends true ? Array<[
+        setQueriesData<TInfinite extends boolean = false>(filters: QueryFiltersByParameters<PostFilesSchema, PostFilesData, TInfinite, PostFilesQueryParameters, PostFilesError> | QueryFiltersByQueryKey<PostFilesSchema, PostFilesData, TInfinite, PostFilesQueryParameters, PostFilesError>, updater: TInfinite extends true ? Updater<OperationInfiniteData<PostFilesData, PostFilesQueryParameters> | undefined, DeepReadonly<OperationInfiniteData<PostFilesData, PostFilesQueryParameters>> | undefined> : Updater<PostFilesData | undefined, DeepReadonly<PostFilesData> | undefined>, options?: SetDataOptions): TInfinite extends true ? Array<[
             queryKey: ServiceOperationTaggedInfiniteQueryKey<PostFilesSchema, PostFilesQueryParameters, PostFilesData, OperationError<PostFilesError>>,
-            data: NoInfer<OperationInfiniteData<PostFilesData, PostFilesQueryParameters>> | undefined
+            data: OperationInfiniteData<PostFilesData, PostFilesQueryParameters> | undefined
         ]> : Array<[
             queryKey: ServiceOperationTaggedQueryKey<PostFilesSchema, PostFilesQueryParameters, PostFilesData, OperationError<PostFilesError>>,
             data: PostFilesData | undefined
@@ -1626,9 +1626,9 @@ export interface FilesService {
          * const { data, fetchNextPage } = useInfiniteQuery(options);
          * ```
          */
-        infiniteQueryOptions<TPageParam extends DeleteFilesParameters = DeleteFilesParameters, TData = OperationInfiniteData<DeleteFilesData, DeleteFilesParameters>>(parameters: ServiceOperationInfiniteQueryKey<DeleteFilesSchema, DeleteFilesParameters> | (DeepReadonly<DeleteFilesParameters> | void), options: ServiceOperationInfiniteQueryOptionsDefinedInput<DeleteFilesSchema, DeleteFilesData, DeleteFilesParameters, NoInfer<TPageParam>, OperationError<DeleteFilesError>, TData>): DefinedInitialDataInfiniteOptions<DeleteFilesData, OperationError<DeleteFilesError>, TData, ServiceOperationInfiniteQueryKey<DeleteFilesSchema, DeleteFilesParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>> & {
+        infiniteQueryOptions<TPageParam extends DeleteFilesParameters = DeleteFilesParameters, TData = OperationInfiniteData<DeleteFilesData, DeleteFilesParameters>>(parameters: ServiceOperationInfiniteQueryKey<DeleteFilesSchema, DeleteFilesParameters> | (DeepReadonly<DeleteFilesParameters> | void), options: ServiceOperationInfiniteQueryOptionsDefinedInput<DeleteFilesSchema, DeleteFilesData, DeleteFilesParameters, NoInfer<TPageParam>, OperationError<DeleteFilesError>, TData>): DefinedInitialDataInfiniteOptions<DeleteFilesData, OperationError<DeleteFilesError>, TData, ServiceOperationInfiniteQueryKey<DeleteFilesSchema, DeleteFilesParameters>, PartialParameters<DeepReadonly<TPageParam>>> & {
             queryKey: ServiceOperationTaggedInfiniteQueryKey<DeleteFilesSchema, DeleteFilesParameters, DeleteFilesData, OperationError<DeleteFilesError>>;
-            queryFn?: QueryFunction<DeleteFilesData, ServiceOperationInfiniteQueryKey<DeleteFilesSchema, DeleteFilesParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>>;
+            queryFn?: QueryFunction<DeleteFilesData, ServiceOperationInfiniteQueryKey<DeleteFilesSchema, DeleteFilesParameters>, PartialParameters<DeepReadonly<TPageParam>>>;
         };
         /**
          * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
@@ -1649,7 +1649,7 @@ export interface FilesService {
          * const { data, fetchNextPage } = useInfiniteQuery(options);
          * ```
          */
-        infiniteQueryOptions<TPageParam extends DeleteFilesParameters = DeleteFilesParameters, TData = OperationInfiniteData<DeleteFilesData, DeleteFilesParameters>>(parameters: ServiceOperationInfiniteQueryKey<DeleteFilesSchema, DeleteFilesParameters> | (DeepReadonly<DeleteFilesParameters> | void), options: ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput<DeleteFilesSchema, DeleteFilesData, DeleteFilesParameters, NoInfer<TPageParam>, OperationError<DeleteFilesError>, TData>): UnusedSkipTokenInfiniteOptions<DeleteFilesData, OperationError<DeleteFilesError>, TData, ServiceOperationInfiniteQueryKey<DeleteFilesSchema, DeleteFilesParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>> & {
+        infiniteQueryOptions<TPageParam extends DeleteFilesParameters = DeleteFilesParameters, TData = OperationInfiniteData<DeleteFilesData, DeleteFilesParameters>>(parameters: ServiceOperationInfiniteQueryKey<DeleteFilesSchema, DeleteFilesParameters> | (DeepReadonly<DeleteFilesParameters> | void), options: ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput<DeleteFilesSchema, DeleteFilesData, DeleteFilesParameters, NoInfer<TPageParam>, OperationError<DeleteFilesError>, TData>): UnusedSkipTokenInfiniteOptions<DeleteFilesData, OperationError<DeleteFilesError>, TData, ServiceOperationInfiniteQueryKey<DeleteFilesSchema, DeleteFilesParameters>, PartialParameters<DeepReadonly<TPageParam>>> & {
             queryKey: ServiceOperationTaggedInfiniteQueryKey<DeleteFilesSchema, DeleteFilesParameters, DeleteFilesData, OperationError<DeleteFilesError>>;
         };
         /**
@@ -1671,7 +1671,7 @@ export interface FilesService {
          * const { data, fetchNextPage } = useInfiniteQuery(options);
          * ```
          */
-        infiniteQueryOptions<TPageParam extends DeleteFilesParameters = DeleteFilesParameters, TData = OperationInfiniteData<DeleteFilesData, DeleteFilesParameters>>(parameters: SkipToken | ServiceOperationInfiniteQueryKey<DeleteFilesSchema, DeleteFilesParameters> | (DeepReadonly<DeleteFilesParameters> | void), options: ServiceOperationInfiniteQueryOptionsUndefinedInput<DeleteFilesSchema, DeleteFilesData, DeleteFilesParameters, NoInfer<TPageParam>, OperationError<DeleteFilesError>, TData>): UndefinedInitialDataInfiniteOptions<DeleteFilesData, OperationError<DeleteFilesError>, TData, ServiceOperationInfiniteQueryKey<DeleteFilesSchema, DeleteFilesParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>> & {
+        infiniteQueryOptions<TPageParam extends DeleteFilesParameters = DeleteFilesParameters, TData = OperationInfiniteData<DeleteFilesData, DeleteFilesParameters>>(parameters: SkipToken | ServiceOperationInfiniteQueryKey<DeleteFilesSchema, DeleteFilesParameters> | (DeepReadonly<DeleteFilesParameters> | void), options: ServiceOperationInfiniteQueryOptionsUndefinedInput<DeleteFilesSchema, DeleteFilesData, DeleteFilesParameters, NoInfer<TPageParam>, OperationError<DeleteFilesError>, TData>): UndefinedInitialDataInfiniteOptions<DeleteFilesData, OperationError<DeleteFilesError>, TData, ServiceOperationInfiniteQueryKey<DeleteFilesSchema, DeleteFilesParameters>, PartialParameters<DeepReadonly<TPageParam>>> & {
             queryKey: ServiceOperationTaggedInfiniteQueryKey<DeleteFilesSchema, DeleteFilesParameters, DeleteFilesData, OperationError<DeleteFilesError>>;
         };
         /**
@@ -2152,7 +2152,7 @@ export interface FilesService {
         /** @summary Delete all files */
         getQueriesData<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<DeleteFilesSchema, DeleteFilesData, TInfinite, DeleteFilesParameters, DeleteFilesError> | QueryFiltersByQueryKey<DeleteFilesSchema, DeleteFilesData, TInfinite, DeleteFilesParameters, DeleteFilesError>): TInfinite extends true ? Array<[
             queryKey: ServiceOperationTaggedInfiniteQueryKey<DeleteFilesSchema, DeleteFilesParameters, DeleteFilesData, OperationError<DeleteFilesError>>,
-            data: NoInfer<OperationInfiniteData<DeleteFilesData, DeleteFilesParameters>> | undefined
+            data: OperationInfiniteData<DeleteFilesData, DeleteFilesParameters> | undefined
         ]> : Array<[
             queryKey: ServiceOperationTaggedQueryKey<DeleteFilesSchema, DeleteFilesParameters, DeleteFilesData, OperationError<DeleteFilesError>>,
             data: DeleteFilesData | undefined
@@ -2166,9 +2166,9 @@ export interface FilesService {
         /** @summary Delete all files */
         setInfiniteQueryData(parameters: (DeepReadonly<DeleteFilesParameters> | undefined) | ServiceOperationInfiniteQueryKey<DeleteFilesSchema, DeleteFilesParameters>, updater: Updater<NoInfer<OperationInfiniteData<DeleteFilesData, DeleteFilesParameters>> | undefined, NoInfer<DeepReadonly<OperationInfiniteData<DeleteFilesData, DeleteFilesParameters>>> | undefined>, options?: SetDataOptions): OperationInfiniteData<DeleteFilesData, DeleteFilesParameters> | undefined;
         /** @summary Delete all files */
-        setQueriesData<TInfinite extends boolean = false>(filters: QueryFiltersByParameters<DeleteFilesSchema, DeleteFilesData, TInfinite, DeleteFilesParameters, DeleteFilesError> | QueryFiltersByQueryKey<DeleteFilesSchema, DeleteFilesData, TInfinite, DeleteFilesParameters, DeleteFilesError>, updater: TInfinite extends true ? Updater<NoInfer<OperationInfiniteData<DeleteFilesData, DeleteFilesParameters>> | undefined, NoInfer<DeepReadonly<OperationInfiniteData<DeleteFilesData, DeleteFilesParameters>>> | undefined> : Updater<NoInfer<DeleteFilesData> | undefined, NoInfer<DeepReadonly<DeleteFilesData>> | undefined>, options?: SetDataOptions): TInfinite extends true ? Array<[
+        setQueriesData<TInfinite extends boolean = false>(filters: QueryFiltersByParameters<DeleteFilesSchema, DeleteFilesData, TInfinite, DeleteFilesParameters, DeleteFilesError> | QueryFiltersByQueryKey<DeleteFilesSchema, DeleteFilesData, TInfinite, DeleteFilesParameters, DeleteFilesError>, updater: TInfinite extends true ? Updater<OperationInfiniteData<DeleteFilesData, DeleteFilesParameters> | undefined, DeepReadonly<OperationInfiniteData<DeleteFilesData, DeleteFilesParameters>> | undefined> : Updater<DeleteFilesData | undefined, DeepReadonly<DeleteFilesData> | undefined>, options?: SetDataOptions): TInfinite extends true ? Array<[
             queryKey: ServiceOperationTaggedInfiniteQueryKey<DeleteFilesSchema, DeleteFilesParameters, DeleteFilesData, OperationError<DeleteFilesError>>,
-            data: NoInfer<OperationInfiniteData<DeleteFilesData, DeleteFilesParameters>> | undefined
+            data: OperationInfiniteData<DeleteFilesData, DeleteFilesParameters> | undefined
         ]> : Array<[
             queryKey: ServiceOperationTaggedQueryKey<DeleteFilesSchema, DeleteFilesParameters, DeleteFilesData, OperationError<DeleteFilesError>>,
             data: DeleteFilesData | undefined
@@ -2506,9 +2506,9 @@ export interface FilesService {
          * const { data, fetchNextPage } = useInfiniteQuery(options);
          * ```
          */
-        infiniteQueryOptions<TPageParam extends TrashFilesParameters = TrashFilesParameters, TData = OperationInfiniteData<TrashFilesData, TrashFilesParameters>>(parameters: ServiceOperationInfiniteQueryKey<TrashFilesSchema, TrashFilesParameters> | (DeepReadonly<TrashFilesParameters> | void), options: ServiceOperationInfiniteQueryOptionsDefinedInput<TrashFilesSchema, TrashFilesData, TrashFilesParameters, NoInfer<TPageParam>, OperationError<TrashFilesError>, TData>): DefinedInitialDataInfiniteOptions<TrashFilesData, OperationError<TrashFilesError>, TData, ServiceOperationInfiniteQueryKey<TrashFilesSchema, TrashFilesParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>> & {
+        infiniteQueryOptions<TPageParam extends TrashFilesParameters = TrashFilesParameters, TData = OperationInfiniteData<TrashFilesData, TrashFilesParameters>>(parameters: ServiceOperationInfiniteQueryKey<TrashFilesSchema, TrashFilesParameters> | (DeepReadonly<TrashFilesParameters> | void), options: ServiceOperationInfiniteQueryOptionsDefinedInput<TrashFilesSchema, TrashFilesData, TrashFilesParameters, NoInfer<TPageParam>, OperationError<TrashFilesError>, TData>): DefinedInitialDataInfiniteOptions<TrashFilesData, OperationError<TrashFilesError>, TData, ServiceOperationInfiniteQueryKey<TrashFilesSchema, TrashFilesParameters>, PartialParameters<DeepReadonly<TPageParam>>> & {
             queryKey: ServiceOperationTaggedInfiniteQueryKey<TrashFilesSchema, TrashFilesParameters, TrashFilesData, OperationError<TrashFilesError>>;
-            queryFn?: QueryFunction<TrashFilesData, ServiceOperationInfiniteQueryKey<TrashFilesSchema, TrashFilesParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>>;
+            queryFn?: QueryFunction<TrashFilesData, ServiceOperationInfiniteQueryKey<TrashFilesSchema, TrashFilesParameters>, PartialParameters<DeepReadonly<TPageParam>>>;
         };
         /**
          * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
@@ -2529,7 +2529,7 @@ export interface FilesService {
          * const { data, fetchNextPage } = useInfiniteQuery(options);
          * ```
          */
-        infiniteQueryOptions<TPageParam extends TrashFilesParameters = TrashFilesParameters, TData = OperationInfiniteData<TrashFilesData, TrashFilesParameters>>(parameters: ServiceOperationInfiniteQueryKey<TrashFilesSchema, TrashFilesParameters> | (DeepReadonly<TrashFilesParameters> | void), options: ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput<TrashFilesSchema, TrashFilesData, TrashFilesParameters, NoInfer<TPageParam>, OperationError<TrashFilesError>, TData>): UnusedSkipTokenInfiniteOptions<TrashFilesData, OperationError<TrashFilesError>, TData, ServiceOperationInfiniteQueryKey<TrashFilesSchema, TrashFilesParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>> & {
+        infiniteQueryOptions<TPageParam extends TrashFilesParameters = TrashFilesParameters, TData = OperationInfiniteData<TrashFilesData, TrashFilesParameters>>(parameters: ServiceOperationInfiniteQueryKey<TrashFilesSchema, TrashFilesParameters> | (DeepReadonly<TrashFilesParameters> | void), options: ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput<TrashFilesSchema, TrashFilesData, TrashFilesParameters, NoInfer<TPageParam>, OperationError<TrashFilesError>, TData>): UnusedSkipTokenInfiniteOptions<TrashFilesData, OperationError<TrashFilesError>, TData, ServiceOperationInfiniteQueryKey<TrashFilesSchema, TrashFilesParameters>, PartialParameters<DeepReadonly<TPageParam>>> & {
             queryKey: ServiceOperationTaggedInfiniteQueryKey<TrashFilesSchema, TrashFilesParameters, TrashFilesData, OperationError<TrashFilesError>>;
         };
         /**
@@ -2551,7 +2551,7 @@ export interface FilesService {
          * const { data, fetchNextPage } = useInfiniteQuery(options);
          * ```
          */
-        infiniteQueryOptions<TPageParam extends TrashFilesParameters = TrashFilesParameters, TData = OperationInfiniteData<TrashFilesData, TrashFilesParameters>>(parameters: SkipToken | ServiceOperationInfiniteQueryKey<TrashFilesSchema, TrashFilesParameters> | (DeepReadonly<TrashFilesParameters> | void), options: ServiceOperationInfiniteQueryOptionsUndefinedInput<TrashFilesSchema, TrashFilesData, TrashFilesParameters, NoInfer<TPageParam>, OperationError<TrashFilesError>, TData>): UndefinedInitialDataInfiniteOptions<TrashFilesData, OperationError<TrashFilesError>, TData, ServiceOperationInfiniteQueryKey<TrashFilesSchema, TrashFilesParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>> & {
+        infiniteQueryOptions<TPageParam extends TrashFilesParameters = TrashFilesParameters, TData = OperationInfiniteData<TrashFilesData, TrashFilesParameters>>(parameters: SkipToken | ServiceOperationInfiniteQueryKey<TrashFilesSchema, TrashFilesParameters> | (DeepReadonly<TrashFilesParameters> | void), options: ServiceOperationInfiniteQueryOptionsUndefinedInput<TrashFilesSchema, TrashFilesData, TrashFilesParameters, NoInfer<TPageParam>, OperationError<TrashFilesError>, TData>): UndefinedInitialDataInfiniteOptions<TrashFilesData, OperationError<TrashFilesError>, TData, ServiceOperationInfiniteQueryKey<TrashFilesSchema, TrashFilesParameters>, PartialParameters<DeepReadonly<TPageParam>>> & {
             queryKey: ServiceOperationTaggedInfiniteQueryKey<TrashFilesSchema, TrashFilesParameters, TrashFilesData, OperationError<TrashFilesError>>;
         };
         /**
@@ -3032,7 +3032,7 @@ export interface FilesService {
         /** @summary Trash files */
         getQueriesData<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<TrashFilesSchema, TrashFilesData, TInfinite, TrashFilesParameters, TrashFilesError> | QueryFiltersByQueryKey<TrashFilesSchema, TrashFilesData, TInfinite, TrashFilesParameters, TrashFilesError>): TInfinite extends true ? Array<[
             queryKey: ServiceOperationTaggedInfiniteQueryKey<TrashFilesSchema, TrashFilesParameters, TrashFilesData, OperationError<TrashFilesError>>,
-            data: NoInfer<OperationInfiniteData<TrashFilesData, TrashFilesParameters>> | undefined
+            data: OperationInfiniteData<TrashFilesData, TrashFilesParameters> | undefined
         ]> : Array<[
             queryKey: ServiceOperationTaggedQueryKey<TrashFilesSchema, TrashFilesParameters, TrashFilesData, OperationError<TrashFilesError>>,
             data: TrashFilesData | undefined
@@ -3046,9 +3046,9 @@ export interface FilesService {
         /** @summary Trash files */
         setInfiniteQueryData(parameters: (DeepReadonly<TrashFilesParameters> | undefined) | ServiceOperationInfiniteQueryKey<TrashFilesSchema, TrashFilesParameters>, updater: Updater<NoInfer<OperationInfiniteData<TrashFilesData, TrashFilesParameters>> | undefined, NoInfer<DeepReadonly<OperationInfiniteData<TrashFilesData, TrashFilesParameters>>> | undefined>, options?: SetDataOptions): OperationInfiniteData<TrashFilesData, TrashFilesParameters> | undefined;
         /** @summary Trash files */
-        setQueriesData<TInfinite extends boolean = false>(filters: QueryFiltersByParameters<TrashFilesSchema, TrashFilesData, TInfinite, TrashFilesParameters, TrashFilesError> | QueryFiltersByQueryKey<TrashFilesSchema, TrashFilesData, TInfinite, TrashFilesParameters, TrashFilesError>, updater: TInfinite extends true ? Updater<NoInfer<OperationInfiniteData<TrashFilesData, TrashFilesParameters>> | undefined, NoInfer<DeepReadonly<OperationInfiniteData<TrashFilesData, TrashFilesParameters>>> | undefined> : Updater<NoInfer<TrashFilesData> | undefined, NoInfer<DeepReadonly<TrashFilesData>> | undefined>, options?: SetDataOptions): TInfinite extends true ? Array<[
+        setQueriesData<TInfinite extends boolean = false>(filters: QueryFiltersByParameters<TrashFilesSchema, TrashFilesData, TInfinite, TrashFilesParameters, TrashFilesError> | QueryFiltersByQueryKey<TrashFilesSchema, TrashFilesData, TInfinite, TrashFilesParameters, TrashFilesError>, updater: TInfinite extends true ? Updater<OperationInfiniteData<TrashFilesData, TrashFilesParameters> | undefined, DeepReadonly<OperationInfiniteData<TrashFilesData, TrashFilesParameters>> | undefined> : Updater<TrashFilesData | undefined, DeepReadonly<TrashFilesData> | undefined>, options?: SetDataOptions): TInfinite extends true ? Array<[
             queryKey: ServiceOperationTaggedInfiniteQueryKey<TrashFilesSchema, TrashFilesParameters, TrashFilesData, OperationError<TrashFilesError>>,
-            data: NoInfer<OperationInfiniteData<TrashFilesData, TrashFilesParameters>> | undefined
+            data: OperationInfiniteData<TrashFilesData, TrashFilesParameters> | undefined
         ]> : Array<[
             queryKey: ServiceOperationTaggedQueryKey<TrashFilesSchema, TrashFilesParameters, TrashFilesData, OperationError<TrashFilesError>>,
             data: TrashFilesData | undefined
@@ -3415,9 +3415,9 @@ export interface FilesService {
          * const { data, fetchNextPage } = useInfiniteQuery(options);
          * ```
          */
-        infiniteQueryOptions<TPageParam extends GetFileListParameters = GetFileListParameters, TData = OperationInfiniteData<GetFileListData, GetFileListParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetFileListSchema, GetFileListParameters> | (DeepReadonly<GetFileListParameters> | void), options: ServiceOperationInfiniteQueryOptionsDefinedInput<GetFileListSchema, GetFileListData, GetFileListParameters, NoInfer<TPageParam>, OperationError<GetFileListError>, TData>): DefinedInitialDataInfiniteOptions<GetFileListData, OperationError<GetFileListError>, TData, ServiceOperationInfiniteQueryKey<GetFileListSchema, GetFileListParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>> & {
+        infiniteQueryOptions<TPageParam extends GetFileListParameters = GetFileListParameters, TData = OperationInfiniteData<GetFileListData, GetFileListParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetFileListSchema, GetFileListParameters> | (DeepReadonly<GetFileListParameters> | void), options: ServiceOperationInfiniteQueryOptionsDefinedInput<GetFileListSchema, GetFileListData, GetFileListParameters, NoInfer<TPageParam>, OperationError<GetFileListError>, TData>): DefinedInitialDataInfiniteOptions<GetFileListData, OperationError<GetFileListError>, TData, ServiceOperationInfiniteQueryKey<GetFileListSchema, GetFileListParameters>, PartialParameters<DeepReadonly<TPageParam>>> & {
             queryKey: ServiceOperationTaggedInfiniteQueryKey<GetFileListSchema, GetFileListParameters, GetFileListData, OperationError<GetFileListError>>;
-            queryFn?: QueryFunction<GetFileListData, ServiceOperationInfiniteQueryKey<GetFileListSchema, GetFileListParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>>;
+            queryFn?: QueryFunction<GetFileListData, ServiceOperationInfiniteQueryKey<GetFileListSchema, GetFileListParameters>, PartialParameters<DeepReadonly<TPageParam>>>;
         };
         /**
          * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
@@ -3443,7 +3443,7 @@ export interface FilesService {
          * const { data, fetchNextPage } = useInfiniteQuery(options);
          * ```
          */
-        infiniteQueryOptions<TPageParam extends GetFileListParameters = GetFileListParameters, TData = OperationInfiniteData<GetFileListData, GetFileListParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetFileListSchema, GetFileListParameters> | (DeepReadonly<GetFileListParameters> | void), options: ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput<GetFileListSchema, GetFileListData, GetFileListParameters, NoInfer<TPageParam>, OperationError<GetFileListError>, TData>): UnusedSkipTokenInfiniteOptions<GetFileListData, OperationError<GetFileListError>, TData, ServiceOperationInfiniteQueryKey<GetFileListSchema, GetFileListParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>> & {
+        infiniteQueryOptions<TPageParam extends GetFileListParameters = GetFileListParameters, TData = OperationInfiniteData<GetFileListData, GetFileListParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetFileListSchema, GetFileListParameters> | (DeepReadonly<GetFileListParameters> | void), options: ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput<GetFileListSchema, GetFileListData, GetFileListParameters, NoInfer<TPageParam>, OperationError<GetFileListError>, TData>): UnusedSkipTokenInfiniteOptions<GetFileListData, OperationError<GetFileListError>, TData, ServiceOperationInfiniteQueryKey<GetFileListSchema, GetFileListParameters>, PartialParameters<DeepReadonly<TPageParam>>> & {
             queryKey: ServiceOperationTaggedInfiniteQueryKey<GetFileListSchema, GetFileListParameters, GetFileListData, OperationError<GetFileListError>>;
         };
         /**
@@ -3470,7 +3470,7 @@ export interface FilesService {
          * const { data, fetchNextPage } = useInfiniteQuery(options);
          * ```
          */
-        infiniteQueryOptions<TPageParam extends GetFileListParameters = GetFileListParameters, TData = OperationInfiniteData<GetFileListData, GetFileListParameters>>(parameters: SkipToken | ServiceOperationInfiniteQueryKey<GetFileListSchema, GetFileListParameters> | (DeepReadonly<GetFileListParameters> | void), options: ServiceOperationInfiniteQueryOptionsUndefinedInput<GetFileListSchema, GetFileListData, GetFileListParameters, NoInfer<TPageParam>, OperationError<GetFileListError>, TData>): UndefinedInitialDataInfiniteOptions<GetFileListData, OperationError<GetFileListError>, TData, ServiceOperationInfiniteQueryKey<GetFileListSchema, GetFileListParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>> & {
+        infiniteQueryOptions<TPageParam extends GetFileListParameters = GetFileListParameters, TData = OperationInfiniteData<GetFileListData, GetFileListParameters>>(parameters: SkipToken | ServiceOperationInfiniteQueryKey<GetFileListSchema, GetFileListParameters> | (DeepReadonly<GetFileListParameters> | void), options: ServiceOperationInfiniteQueryOptionsUndefinedInput<GetFileListSchema, GetFileListData, GetFileListParameters, NoInfer<TPageParam>, OperationError<GetFileListError>, TData>): UndefinedInitialDataInfiniteOptions<GetFileListData, OperationError<GetFileListError>, TData, ServiceOperationInfiniteQueryKey<GetFileListSchema, GetFileListParameters>, PartialParameters<DeepReadonly<TPageParam>>> & {
             queryKey: ServiceOperationTaggedInfiniteQueryKey<GetFileListSchema, GetFileListParameters, GetFileListData, OperationError<GetFileListError>>;
         };
         /**
@@ -4065,7 +4065,7 @@ export interface FilesService {
          */
         getQueriesData<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<GetFileListSchema, GetFileListData, TInfinite, GetFileListParameters, GetFileListError> | QueryFiltersByQueryKey<GetFileListSchema, GetFileListData, TInfinite, GetFileListParameters, GetFileListError>): TInfinite extends true ? Array<[
             queryKey: ServiceOperationTaggedInfiniteQueryKey<GetFileListSchema, GetFileListParameters, GetFileListData, OperationError<GetFileListError>>,
-            data: NoInfer<OperationInfiniteData<GetFileListData, GetFileListParameters>> | undefined
+            data: OperationInfiniteData<GetFileListData, GetFileListParameters> | undefined
         ]> : Array<[
             queryKey: ServiceOperationTaggedQueryKey<GetFileListSchema, GetFileListParameters, GetFileListData, OperationError<GetFileListError>>,
             data: GetFileListData | undefined
@@ -4094,9 +4094,9 @@ export interface FilesService {
          * @deprecated
          * @summary Get a file list
          */
-        setQueriesData<TInfinite extends boolean = false>(filters: QueryFiltersByParameters<GetFileListSchema, GetFileListData, TInfinite, GetFileListParameters, GetFileListError> | QueryFiltersByQueryKey<GetFileListSchema, GetFileListData, TInfinite, GetFileListParameters, GetFileListError>, updater: TInfinite extends true ? Updater<NoInfer<OperationInfiniteData<GetFileListData, GetFileListParameters>> | undefined, NoInfer<DeepReadonly<OperationInfiniteData<GetFileListData, GetFileListParameters>>> | undefined> : Updater<NoInfer<GetFileListData> | undefined, NoInfer<DeepReadonly<GetFileListData>> | undefined>, options?: SetDataOptions): TInfinite extends true ? Array<[
+        setQueriesData<TInfinite extends boolean = false>(filters: QueryFiltersByParameters<GetFileListSchema, GetFileListData, TInfinite, GetFileListParameters, GetFileListError> | QueryFiltersByQueryKey<GetFileListSchema, GetFileListData, TInfinite, GetFileListParameters, GetFileListError>, updater: TInfinite extends true ? Updater<OperationInfiniteData<GetFileListData, GetFileListParameters> | undefined, DeepReadonly<OperationInfiniteData<GetFileListData, GetFileListParameters>> | undefined> : Updater<GetFileListData | undefined, DeepReadonly<GetFileListData> | undefined>, options?: SetDataOptions): TInfinite extends true ? Array<[
             queryKey: ServiceOperationTaggedInfiniteQueryKey<GetFileListSchema, GetFileListParameters, GetFileListData, OperationError<GetFileListError>>,
-            data: NoInfer<OperationInfiniteData<GetFileListData, GetFileListParameters>> | undefined
+            data: OperationInfiniteData<GetFileListData, GetFileListParameters> | undefined
         ]> : Array<[
             queryKey: ServiceOperationTaggedQueryKey<GetFileListSchema, GetFileListParameters, GetFileListData, OperationError<GetFileListError>>,
             data: GetFileListData | undefined

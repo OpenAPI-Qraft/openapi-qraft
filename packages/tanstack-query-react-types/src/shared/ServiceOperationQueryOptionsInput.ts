@@ -1,39 +1,88 @@
 import type {
   DefaultError,
-  DefinedInitialDataOptions,
+  InitialDataFunction,
+  NonUndefinedGuard,
   QueryFunction,
-  UndefinedInitialDataOptions,
-  UnusedSkipTokenOptions,
+  UseQueryOptions,
 } from '@tanstack/react-query';
 import type { RequestFn } from './RequestFn.js';
 import type { ServiceOperationQueryKey } from './ServiceOperationKey.js';
 
-type QueryOptionsRequestOverride<
+interface QueryOptionsBaseInput<
   TSchema extends { url: string; method: string },
   TQueryFnData,
   TParams,
   TError,
-> =
-  | {
-      queryFn: QueryFunction<
-        TQueryFnData,
-        ServiceOperationQueryKey<TSchema, TParams>
-      >;
-      requestFn?: never;
-      baseUrl?: never;
-    }
-  | {
-      /**
-       * Custom request function to use for the query
-       */
-      requestFn?: RequestFn<TQueryFnData, TError>;
-      /**
-       * Base URL to use for the request (used in the `queryFn`)
-       * @example 'https://api.example.com'
-       */
-      baseUrl?: string | undefined;
-      queryFn?: never; // Workaround to fix union type error
-    };
+  TData,
+> extends Omit<
+  UseQueryOptions<
+    TQueryFnData,
+    TError,
+    TData,
+    ServiceOperationQueryKey<TSchema, TParams>
+  >,
+  'queryKey' | 'queryFn' | 'initialData'
+> {}
+
+interface QueryOptionsWithQueryFn<
+  TSchema extends { url: string; method: string },
+  TQueryFnData,
+  TParams,
+> {
+  queryFn: QueryFunction<
+    TQueryFnData,
+    ServiceOperationQueryKey<TSchema, TParams>
+  >;
+  requestFn?: never;
+  baseUrl?: never;
+}
+
+interface QueryOptionsWithRequestFn<TQueryFnData, TError> {
+  /**
+   * Custom request function to use for the query
+   */
+  requestFn?: RequestFn<TQueryFnData, TError>;
+  /**
+   * Base URL to use for the request (used in the `queryFn`)
+   * @example 'https://api.example.com'
+   */
+  baseUrl?: string | undefined;
+  queryFn?: never; // Workaround to fix union type error
+}
+
+interface QueryOptionsDefinedBase<
+  TSchema extends { url: string; method: string },
+  TQueryFnData,
+  TParams,
+  TError,
+  TData,
+> extends QueryOptionsBaseInput<TSchema, TQueryFnData, TParams, TError, TData> {
+  initialData:
+    | NonUndefinedGuard<TQueryFnData>
+    | (() => NonUndefinedGuard<TQueryFnData>);
+}
+
+interface QueryOptionsDefinedWithQueryFn<
+  TSchema extends { url: string; method: string },
+  TQueryFnData,
+  TParams,
+  TError,
+  TData,
+>
+  extends
+    QueryOptionsDefinedBase<TSchema, TQueryFnData, TParams, TError, TData>,
+    QueryOptionsWithQueryFn<TSchema, TQueryFnData, TParams> {}
+
+interface QueryOptionsDefinedWithRequestFn<
+  TSchema extends { url: string; method: string },
+  TQueryFnData,
+  TParams,
+  TError,
+  TData,
+>
+  extends
+    QueryOptionsDefinedBase<TSchema, TQueryFnData, TParams, TError, TData>,
+    QueryOptionsWithRequestFn<TQueryFnData, TError> {}
 
 export type ServiceOperationQueryOptionsDefinedInput<
   TSchema extends { url: string; method: string },
@@ -41,16 +90,65 @@ export type ServiceOperationQueryOptionsDefinedInput<
   TParams,
   TError = DefaultError,
   TData = TQueryFnData,
-> = Omit<
-  DefinedInitialDataOptions<
-    TQueryFnData,
-    TError,
-    TData,
-    ServiceOperationQueryKey<TSchema, TParams>
-  >,
-  'queryKey' | 'queryFn'
-> &
-  QueryOptionsRequestOverride<TSchema, TQueryFnData, TParams, TError>;
+> =
+  | QueryOptionsDefinedWithQueryFn<
+      TSchema,
+      TQueryFnData,
+      TParams,
+      TError,
+      TData
+    >
+  | QueryOptionsDefinedWithRequestFn<
+      TSchema,
+      TQueryFnData,
+      TParams,
+      TError,
+      TData
+    >;
+
+interface QueryOptionsUnusedSkipTokenBase<
+  TSchema extends { url: string; method: string },
+  TQueryFnData,
+  TParams,
+  TError,
+  TData,
+> extends QueryOptionsBaseInput<TSchema, TQueryFnData, TParams, TError, TData> {
+  initialData?: TQueryFnData | InitialDataFunction<TQueryFnData>;
+}
+
+interface QueryOptionsUnusedSkipTokenWithQueryFn<
+  TSchema extends { url: string; method: string },
+  TQueryFnData,
+  TParams,
+  TError,
+  TData,
+>
+  extends
+    QueryOptionsUnusedSkipTokenBase<
+      TSchema,
+      TQueryFnData,
+      TParams,
+      TError,
+      TData
+    >,
+    QueryOptionsWithQueryFn<TSchema, TQueryFnData, TParams> {}
+
+interface QueryOptionsUnusedSkipTokenWithRequestFn<
+  TSchema extends { url: string; method: string },
+  TQueryFnData,
+  TParams,
+  TError,
+  TData,
+>
+  extends
+    QueryOptionsUnusedSkipTokenBase<
+      TSchema,
+      TQueryFnData,
+      TParams,
+      TError,
+      TData
+    >,
+    QueryOptionsWithRequestFn<TQueryFnData, TError> {}
 
 export type ServiceOperationQueryOptionsUnusedSkipTokenInput<
   TSchema extends { url: string; method: string },
@@ -58,16 +156,56 @@ export type ServiceOperationQueryOptionsUnusedSkipTokenInput<
   TParams,
   TError = DefaultError,
   TData = TQueryFnData,
-> = Omit<
-  UnusedSkipTokenOptions<
-    TQueryFnData,
-    TError,
-    TData,
-    ServiceOperationQueryKey<TSchema, TParams>
-  >,
-  'queryKey' | 'queryFn'
-> &
-  QueryOptionsRequestOverride<TSchema, TQueryFnData, TParams, TError>;
+> =
+  | QueryOptionsUnusedSkipTokenWithQueryFn<
+      TSchema,
+      TQueryFnData,
+      TParams,
+      TError,
+      TData
+    >
+  | QueryOptionsUnusedSkipTokenWithRequestFn<
+      TSchema,
+      TQueryFnData,
+      TParams,
+      TError,
+      TData
+    >;
+
+interface QueryOptionsUndefinedBase<
+  TSchema extends { url: string; method: string },
+  TQueryFnData,
+  TParams,
+  TError,
+  TData,
+> extends QueryOptionsBaseInput<TSchema, TQueryFnData, TParams, TError, TData> {
+  initialData?:
+    | undefined
+    | InitialDataFunction<NonUndefinedGuard<TQueryFnData>>
+    | NonUndefinedGuard<TQueryFnData>;
+}
+
+interface QueryOptionsUndefinedWithQueryFn<
+  TSchema extends { url: string; method: string },
+  TQueryFnData,
+  TParams,
+  TError,
+  TData,
+>
+  extends
+    QueryOptionsUndefinedBase<TSchema, TQueryFnData, TParams, TError, TData>,
+    QueryOptionsWithQueryFn<TSchema, TQueryFnData, TParams> {}
+
+interface QueryOptionsUndefinedWithRequestFn<
+  TSchema extends { url: string; method: string },
+  TQueryFnData,
+  TParams,
+  TError,
+  TData,
+>
+  extends
+    QueryOptionsUndefinedBase<TSchema, TQueryFnData, TParams, TError, TData>,
+    QueryOptionsWithRequestFn<TQueryFnData, TError> {}
 
 export type ServiceOperationQueryOptionsUndefinedInput<
   TSchema extends { url: string; method: string },
@@ -75,13 +213,18 @@ export type ServiceOperationQueryOptionsUndefinedInput<
   TParams,
   TError = DefaultError,
   TData = TQueryFnData,
-> = Omit<
-  UndefinedInitialDataOptions<
-    TQueryFnData,
-    TError,
-    TData,
-    ServiceOperationQueryKey<TSchema, TParams>
-  >,
-  'queryKey' | 'queryFn'
-> &
-  QueryOptionsRequestOverride<TSchema, TQueryFnData, TParams, TError>;
+> =
+  | QueryOptionsUndefinedWithQueryFn<
+      TSchema,
+      TQueryFnData,
+      TParams,
+      TError,
+      TData
+    >
+  | QueryOptionsUndefinedWithRequestFn<
+      TSchema,
+      TQueryFnData,
+      TParams,
+      TError,
+      TData
+    >;

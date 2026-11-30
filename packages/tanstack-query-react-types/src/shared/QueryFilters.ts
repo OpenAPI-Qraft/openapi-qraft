@@ -1,47 +1,22 @@
 import type {
   DefaultError,
-  Query,
   InvalidateQueryFilters as TanStackInvalidateQueryFilters,
-  QueryFilters as TanStackQueryFilters,
 } from '@tanstack/react-query';
-import type { DeepReadonly } from './DeepReadonly.js';
-import type { OperationInfiniteData } from './OperationInfiniteData.js';
-import type { PartialParameters } from './PartialParameters.js';
 import type {
-  ServiceOperationBaseQueryKey,
-  ServiceOperationInfiniteQueryKey,
-  ServiceOperationQueryKey,
-} from './ServiceOperationKey.js';
+  ExactParametersFilterFields,
+  ExactQueryKeyFilterFields,
+  InfiniteQueryFilterFlag,
+  NeverInfiniteQueryFilterFlag,
+  QueryFiltersBase,
+  QueryFiltersCoreBase,
+  QueryFiltersWithRefetchTypeBase,
+  WeakParametersFilterFields,
+  WeakQueryKeyFilterFields,
+} from '../internal/QueryFilterBases.js';
+import type { PartialParameters } from './PartialParameters.js';
+import type { ServiceOperationBaseQueryKey } from './ServiceOperationKey.js';
 
 export type QueryTypeFilter = 'all' | 'active' | 'inactive';
-
-interface QueryFiltersBase<
-  TSchema extends { url: string; method: string },
-  TData,
-  TInfinite extends boolean,
-  TParams = {},
-  TError = DefaultError,
-> extends Omit<TanStackQueryFilters, 'queryKey' | 'exact' | 'predicate'> {
-  /**
-   * Include queries matching this predicate function
-   */
-  predicate?: TInfinite extends true
-    ? QueryFilterInfinitePredicate<TSchema, TData, TParams, TError>
-    : TInfinite extends false
-      ? QueryFilterRegularPredicate<TSchema, TData, TParams, TError>
-      : (query: string) => boolean;
-}
-
-interface QueryFiltersByQueryKeyBase<
-  TSchema extends { url: string; method: string },
-  TData,
-  TInfinite extends boolean,
-  TParams = {},
-  TError = DefaultError,
-> extends QueryFiltersBase<TSchema, TData, TInfinite, TParams, TError> {
-  infinite?: never;
-  parameters?: never;
-}
 
 interface QueryFiltersByExactQueryKey<
   TSchema extends { url: string; method: string },
@@ -49,23 +24,11 @@ interface QueryFiltersByExactQueryKey<
   TInfinite extends boolean,
   TParams = {},
   TError = DefaultError,
-> extends QueryFiltersByQueryKeyBase<
-  TSchema,
-  TData,
-  TInfinite,
-  TParams,
-  TError
-> {
-  /**
-   * Include queries matching this query key
-   */
-  queryKey: ServiceOperationBaseQueryKey<TSchema, TInfinite, TParams>;
-
-  /**
-   * Match query key exactly
-   */
-  exact: true;
-}
+>
+  extends
+    QueryFiltersBase<TSchema, TData, TInfinite, TParams, TError>,
+    ExactQueryKeyFilterFields<TSchema, TInfinite, TParams>,
+    NeverInfiniteQueryFilterFlag {}
 
 interface QueryFiltersWeakExactQueryKey<
   TSchema extends { url: string; method: string },
@@ -73,27 +36,11 @@ interface QueryFiltersWeakExactQueryKey<
   TInfinite extends boolean,
   TParams = {},
   TError = DefaultError,
-> extends QueryFiltersByQueryKeyBase<
-  TSchema,
-  TData,
-  TInfinite,
-  TParams,
-  TError
-> {
-  /**
-   * Include queries matching this query key
-   */
-  queryKey?: ServiceOperationBaseQueryKey<
-    TSchema,
-    TInfinite,
-    PartialParameters<TParams>
-  >;
-
-  /**
-   * Match query key exactly
-   */
-  exact?: false;
-}
+>
+  extends
+    QueryFiltersBase<TSchema, TData, TInfinite, TParams, TError>,
+    WeakQueryKeyFilterFields<TSchema, TInfinite, TParams>,
+    NeverInfiniteQueryFilterFlag {}
 
 export type QueryFiltersByQueryKey<
   TSchema extends { url: string; method: string },
@@ -105,44 +52,17 @@ export type QueryFiltersByQueryKey<
   | QueryFiltersByExactQueryKey<TSchema, TData, TInfinite, TParams, TError>
   | QueryFiltersWeakExactQueryKey<TSchema, TData, TInfinite, TParams, TError>;
 
-interface QueryFiltersByParametersBase<
-  TSchema extends { url: string; method: string },
-  TData,
-  TInfinite extends boolean,
-  TParams = {},
-  TError = DefaultError,
-> extends QueryFiltersBase<TSchema, TData, TInfinite, TParams, TError> {
-  /**
-   * Is the query infinite
-   */
-  infinite?: TInfinite;
-
-  queryKey?: never;
-}
-
 interface QueryFiltersByExactParameters<
   TSchema extends { url: string; method: string },
   TData,
   TInfinite extends boolean,
   TParams = {},
   TError = DefaultError,
-> extends QueryFiltersByParametersBase<
-  TSchema,
-  TData,
-  TInfinite,
-  TParams,
-  TError
-> {
-  /**
-   * Match query key exactly
-   */
-  exact: true;
-
-  /**
-   * Include queries matching parameters
-   */
-  parameters: DeepReadonly<TParams>;
-}
+>
+  extends
+    QueryFiltersBase<TSchema, TData, TInfinite, TParams, TError>,
+    ExactParametersFilterFields<TParams>,
+    InfiniteQueryFilterFlag<TInfinite> {}
 
 interface QueryFiltersByWeakParameters<
   TSchema extends { url: string; method: string },
@@ -150,23 +70,11 @@ interface QueryFiltersByWeakParameters<
   TInfinite extends boolean,
   TParams = {},
   TError = DefaultError,
-> extends QueryFiltersByParametersBase<
-  TSchema,
-  TData,
-  TInfinite,
-  TParams,
-  TError
-> {
-  /**
-   * Match query key exactly
-   */
-  exact?: false;
-
-  /**
-   * Include queries matching parameters
-   */
-  parameters?: PartialParameters<DeepReadonly<TParams>>;
-}
+>
+  extends
+    QueryFiltersBase<TSchema, TData, TInfinite, TParams, TError>,
+    WeakParametersFilterFields<TParams>,
+    InfiniteQueryFilterFlag<TInfinite> {}
 
 export type QueryFiltersByParameters<
   TSchema extends { url: string; method: string },
@@ -178,6 +86,54 @@ export type QueryFiltersByParameters<
   | QueryFiltersByExactParameters<TSchema, TData, TInfinite, TParams, TError>
   | QueryFiltersByWeakParameters<TSchema, TData, TInfinite, TParams, TError>;
 
+interface IsFetchingQueryFiltersByExactParameters<
+  TSchema extends { url: string; method: string },
+  TData,
+  TInfinite extends boolean,
+  TParams = {},
+  TError = DefaultError,
+>
+  extends
+    QueryFiltersCoreBase<TSchema, TData, TInfinite, TParams, TError>,
+    ExactParametersFilterFields<TParams>,
+    InfiniteQueryFilterFlag<TInfinite> {}
+
+interface IsFetchingQueryFiltersByWeakParameters<
+  TSchema extends { url: string; method: string },
+  TData,
+  TInfinite extends boolean,
+  TParams = {},
+  TError = DefaultError,
+>
+  extends
+    QueryFiltersCoreBase<TSchema, TData, TInfinite, TParams, TError>,
+    WeakParametersFilterFields<TParams>,
+    InfiniteQueryFilterFlag<TInfinite> {}
+
+interface IsFetchingQueryFiltersByExactQueryKey<
+  TSchema extends { url: string; method: string },
+  TData,
+  TInfinite extends boolean,
+  TParams = {},
+  TError = DefaultError,
+>
+  extends
+    QueryFiltersCoreBase<TSchema, TData, TInfinite, TParams, TError>,
+    ExactQueryKeyFilterFields<TSchema, TInfinite, TParams>,
+    NeverInfiniteQueryFilterFlag {}
+
+interface IsFetchingQueryFiltersByWeakQueryKey<
+  TSchema extends { url: string; method: string },
+  TData,
+  TInfinite extends boolean,
+  TParams = {},
+  TError = DefaultError,
+>
+  extends
+    QueryFiltersCoreBase<TSchema, TData, TInfinite, TParams, TError>,
+    WeakQueryKeyFilterFields<TSchema, TInfinite, TParams>,
+    NeverInfiniteQueryFilterFlag {}
+
 export type IsFetchingQueryFilters<
   TSchema extends { url: string; method: string },
   TData,
@@ -185,60 +141,78 @@ export type IsFetchingQueryFilters<
   TParams = {},
   TError = DefaultError,
 > =
-  | Omit<
-      QueryFiltersByExactParameters<TSchema, TData, TInfinite, TParams, TError>,
-      'fetchStatus'
+  | IsFetchingQueryFiltersByExactParameters<
+      TSchema,
+      TData,
+      TInfinite,
+      TParams,
+      TError
     >
-  | Omit<
-      QueryFiltersByWeakParameters<TSchema, TData, TInfinite, TParams, TError>,
-      'fetchStatus'
+  | IsFetchingQueryFiltersByWeakParameters<
+      TSchema,
+      TData,
+      TInfinite,
+      TParams,
+      TError
     >
-  | Omit<
-      QueryFiltersByExactQueryKey<TSchema, TData, TInfinite, TParams, TError>,
-      'fetchStatus'
+  | IsFetchingQueryFiltersByExactQueryKey<
+      TSchema,
+      TData,
+      TInfinite,
+      TParams,
+      TError
     >
-  | Omit<
-      QueryFiltersWeakExactQueryKey<TSchema, TData, TInfinite, TParams, TError>,
-      'fetchStatus'
+  | IsFetchingQueryFiltersByWeakQueryKey<
+      TSchema,
+      TData,
+      TInfinite,
+      TParams,
+      TError
     >;
 
-interface QueryFilterInfinitePredicate<
+interface ServiceOperationQueryFilterByExactParameters<
   TSchema extends { url: string; method: string },
   TData,
+  TInfinite extends boolean,
   TParams = {},
   TError = DefaultError,
-> {
-  /**
-   * Include queries matching this predicate function
-   */
-  (
-    query: Query<
-      OperationInfiniteData<TData, TParams>,
-      TError,
-      OperationInfiniteData<TData, TParams>,
-      ServiceOperationInfiniteQueryKey<TSchema, TParams>
-    >
-  ): boolean;
-}
+>
+  extends
+    QueryFiltersWithRefetchTypeBase<TSchema, TData, TInfinite, TParams, TError>,
+    ExactParametersFilterFields<TParams> {}
 
-interface QueryFilterRegularPredicate<
+interface ServiceOperationQueryFilterByWeakParameters<
   TSchema extends { url: string; method: string },
   TData,
+  TInfinite extends boolean,
   TParams = {},
   TError = DefaultError,
-> {
-  /**
-   * Include queries matching this predicate function
-   */
-  (
-    query: Query<
-      TData,
-      TError,
-      TData,
-      ServiceOperationQueryKey<TSchema, TParams>
-    >
-  ): boolean;
-}
+>
+  extends
+    QueryFiltersWithRefetchTypeBase<TSchema, TData, TInfinite, TParams, TError>,
+    WeakParametersFilterFields<TParams> {}
+
+interface ServiceOperationQueryFilterByExactQueryKey<
+  TSchema extends { url: string; method: string },
+  TData,
+  TInfinite extends boolean,
+  TParams = {},
+  TError = DefaultError,
+>
+  extends
+    QueryFiltersWithRefetchTypeBase<TSchema, TData, TInfinite, TParams, TError>,
+    ExactQueryKeyFilterFields<TSchema, TInfinite, TParams> {}
+
+interface ServiceOperationQueryFilterByWeakQueryKey<
+  TSchema extends { url: string; method: string },
+  TData,
+  TInfinite extends boolean,
+  TParams = {},
+  TError = DefaultError,
+>
+  extends
+    QueryFiltersWithRefetchTypeBase<TSchema, TData, TInfinite, TParams, TError>,
+    WeakQueryKeyFilterFields<TSchema, TInfinite, TParams> {}
 
 type ServiceOperationQueryFilterInput<
   TSchema extends { url: string; method: string },
@@ -246,25 +220,35 @@ type ServiceOperationQueryFilterInput<
   TInfinite extends boolean,
   TParams = {},
   TError = DefaultError,
-> = (
-  | Omit<
-      QueryFiltersByExactParameters<TSchema, TData, TInfinite, TParams, TError>,
-      'infinite'
+> =
+  | ServiceOperationQueryFilterByExactParameters<
+      TSchema,
+      TData,
+      TInfinite,
+      TParams,
+      TError
     >
-  | Omit<
-      QueryFiltersByWeakParameters<TSchema, TData, TInfinite, TParams, TError>,
-      'infinite'
+  | ServiceOperationQueryFilterByWeakParameters<
+      TSchema,
+      TData,
+      TInfinite,
+      TParams,
+      TError
     >
-  | Omit<
-      QueryFiltersByExactQueryKey<TSchema, TData, TInfinite, TParams, TError>,
-      'infinite'
+  | ServiceOperationQueryFilterByExactQueryKey<
+      TSchema,
+      TData,
+      TInfinite,
+      TParams,
+      TError
     >
-  | Omit<
-      QueryFiltersWeakExactQueryKey<TSchema, TData, TInfinite, TParams, TError>,
-      'infinite'
-    >
-) &
-  Pick<TanStackInvalidateQueryFilters, 'refetchType'>;
+  | ServiceOperationQueryFilterByWeakQueryKey<
+      TSchema,
+      TData,
+      TInfinite,
+      TParams,
+      TError
+    >;
 
 export type ServiceOperationRegularQueryFilterInput<
   TSchema extends { url: string; method: string },
@@ -280,14 +264,14 @@ export type ServiceOperationInfiniteQueryFilterInput<
   TError = DefaultError,
 > = ServiceOperationQueryFilterInput<TSchema, TData, true, TParams, TError>;
 
-export type ServiceOperationQueryFilterResult<
+export interface ServiceOperationQueryFilterResult<
   TSchema extends { url: string; method: string },
   TInfinite extends boolean,
   TParams = {},
-> = Omit<TanStackInvalidateQueryFilters, 'queryKey'> & {
+> extends Omit<TanStackInvalidateQueryFilters, 'queryKey'> {
   queryKey: ServiceOperationBaseQueryKey<
     TSchema,
     TInfinite,
     PartialParameters<TParams>
   >;
-};
+}

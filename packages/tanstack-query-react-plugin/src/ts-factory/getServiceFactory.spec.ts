@@ -871,8 +871,11 @@ describe('shared service operation option aliases', { timeout: 30_000 }, () => {
       imperativeQuery: true,
     });
 
+    const sharedInfiniteOptionTypePattern =
+      /ServiceOperation(?:Fetch|Ensure|Imperative|Use|UseSuspense)?InfiniteQuery\w*Options\w*<[^>]*DeepReadonly<[^>]*TPageParam>/;
+
     for (const source of [sourceWithoutImperative, sourceWithImperative]) {
-      expect(source).not.toContain('DeepReadonly<TPageParam>');
+      expect(source).not.toMatch(sharedInfiniteOptionTypePattern);
       expect(source).toContain('ServiceOperationFetchInfiniteQueryOptions<');
       expect(source).toContain(
         'ServiceOperationEnsureInfiniteQueryDataOptions<'
