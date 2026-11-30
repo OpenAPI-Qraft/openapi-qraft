@@ -23,7 +23,7 @@ const filter = api.<service>.<operation>.mutationFilter(filters);
 ## Arguments
 
 1.  `filters?: MutationFiltersByParameters | MutationFiltersByMutationKey`
-    - **Optional.** When omitted, matches all mutations for this operation (`exact: false`, `mutationKey: [schema]`).
+    - **Optional.** When omitted, matches all mutations for this operation (`exact: false`, `mutationKey: [{ url, method }, {}]`).
     - `parameters?: PartialParameters<TMutationParams>` — Filter mutations by partial operation parameters (`path`, `query`, `header`).
     - `mutationKey?: ServiceOperationMutationKey` — Filter by a typed `MutationKey` (for example from [`getMutationKey(...)`](../query-client/getMutationKey.mdx) or `mutationOptions(...).mutationKey`). Mutually exclusive with `parameters`.
     - `exact?: boolean` — Match the `mutationKey` exactly.

@@ -14,16 +14,16 @@ OpenAPI Qraft automatically tags query keys with `DataTag`, so native `QueryClie
 
 ## Where `DataTag` Is Applied
 
-Every Qraft API that produces a typed query key carries `DataTag`:
+Every Qraft API that produces a typed query key carries `DataTag`, with the inferred error type always set to `OperationError<TError>`:
 
-| Qraft API | Tagged Query Key Type | Inferred Cache Data Type | Inferred Error Type |
-|---|---|---|---|
-| [`getQueryKey(...)`](../query-client/getQueryKey.mdx) | `ServiceOperationTaggedQueryKey` | `TData` | `OperationError<TError>` |
-| [`getInfiniteQueryKey(...)`](../query-client/getInfiniteQueryKey.mdx) | `ServiceOperationTaggedInfiniteQueryKey` | `OperationInfiniteData<TData, TParams>` | `OperationError<TError>` |
-| [`queryOptions(...).queryKey`](./queryOptions.mdx) | `ServiceOperationTaggedQueryKey` | `TData` | `OperationError<TError>` |
-| [`infiniteQueryOptions(...).queryKey`](./infiniteQueryOptions.mdx) | `ServiceOperationTaggedInfiniteQueryKey` | `OperationInfiniteData<TData, TParams>` | `OperationError<TError>` |
-| [`getQueriesData(...)`](../query-client/getQueriesData.mdx) | Tuple `[taggedKey, data]` | `TData` or `OperationInfiniteData` | `OperationError<TError>` |
-| [`setQueriesData(...)`](../query-client/setQueriesData.mdx) | Tuple `[taggedKey, data]` | `TData` or `OperationInfiniteData` | `OperationError<TError>` |
+| Qraft API | Tagged Query Key Type | Inferred Cache Data Type |
+|---|---|---|
+| [`getQueryKey(...)`](../query-client/getQueryKey.mdx) | `ServiceOperationTaggedQueryKey` | `TData` |
+| [`getInfiniteQueryKey(...)`](../query-client/getInfiniteQueryKey.mdx) | `ServiceOperationTaggedInfiniteQueryKey` | `OperationInfiniteData<TData, TParams>` |
+| [`queryOptions(...).queryKey`](./queryOptions.mdx) | `ServiceOperationTaggedQueryKey` | `TData` |
+| [`infiniteQueryOptions(...).queryKey`](./infiniteQueryOptions.mdx) | `ServiceOperationTaggedInfiniteQueryKey` | `OperationInfiniteData<TData, TParams>` |
+| [`getQueriesData(...)`](../query-client/getQueriesData.mdx) | Tuple `[taggedKey, data]` | `TData` or `OperationInfiniteData` |
+| [`setQueriesData(...)`](../query-client/setQueriesData.mdx) | Tuple `[taggedKey, data]` | `TData` or `OperationInfiniteData` |
 
 ## Examples
 

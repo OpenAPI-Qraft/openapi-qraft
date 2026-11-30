@@ -46,7 +46,7 @@ await Promise.all([
     - `parameters?: PartialParameters<TParams>` — Filter by partial operation parameters (`path`, `query`, `header`, and `body` when generated with `--queryable-write-operations`). When `exact: true` is set, full parameters are required.
     - `queryKey?: ServiceOperationInfiniteQueryKey` — Filter by a typed infinite `QueryKey` (for example from [`getInfiniteQueryKey(...)`](../query-client/getInfiniteQueryKey.mdx) or `infiniteQueryOptions(...).queryKey`). Mutually exclusive with `parameters`.
     - `exact?: boolean` — Match the infinite `queryKey` exactly.
-    - `predicate?: (query: Query<OperationInfiniteData<TData, TParams>, OperationError<TError>, OperationInfiniteData<TData, TParams>, ServiceOperationInfiniteQueryKey>) => boolean` — Strictly typed predicate where `query.state.data` is typed as `OperationInfiniteData<TData, TParams>` (with `.pages` and `.pageParams`).
+    - `predicate?: (query: Query<OperationInfiniteData<TData, TParams>, OperationError<TError>, OperationInfiniteData<TData, TParams>, ServiceOperationInfiniteQueryKey>) => boolean` — Strictly typed predicate where `query.state.data` is typed as `OperationInfiniteData<TData, TParams> | undefined` (with `.pages` and `.pageParams`).
     - Standard TanStack Query filter options: `type`, `stale`, `fetchStatus`, and `refetchType`.
 
 ## Returns
@@ -92,7 +92,7 @@ A TanStack Query filter object `{ queryKey: [{ ...schema, infinite: true }, Part
     ```
   </TabItem>
   <TabItem value="predicate" label="Typed predicate">
-    `predicate` knows that `query.state.data` is `OperationInfiniteData<TData, TParams>`, so accessing `.pages` and `.pageParams` is fully type-safe:
+    `predicate` knows that `query.state.data` is `OperationInfiniteData<TData, TParams> | undefined`, so accessing `.pages` and `.pageParams` is fully type-safe:
 
     ```ts
     await queryClient.invalidateQueries(

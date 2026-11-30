@@ -20,7 +20,7 @@ const options = api.<service>.<operation>.queryOptions(
 ```
 
 :::info Pure Non-Hook Factory
-`queryOptions(...)` has no `'use client'` directive and does not require `queryClient` on `createAPIClient(...)`. It requires `requestFn` and `baseUrl` on the client (or per-call `queryFn` / `requestFn` / `baseUrl` overrides) and is safe in React Server Components, route loaders, and Node.js.
+`queryOptions(...)` has no `'use client'` directive and does not require `queryClient`. It requires `requestFn` and `baseUrl` on `createAPIClient(...)` (and supports per-call `queryFn`, `requestFn`, or `baseUrl` overrides), and is safe in React Server Components, route loaders, and Node.js.
 :::
 
 ## Arguments

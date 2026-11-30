@@ -20,15 +20,15 @@ const options = api.<service>.<operation>.mutationOptions(
 ```
 
 :::info Pure Non-Hook Factory
-`mutationOptions(...)` has no `'use client'` directive and does not require `queryClient` on `createAPIClient(...)`. It requires `requestFn` and `baseUrl` on the client (or per-call `mutationFn` / `requestFn` / `baseUrl` overrides).
+`mutationOptions(...)` has no `'use client'` directive and does not require `queryClient`. It requires `requestFn` and `baseUrl` on `createAPIClient(...)` (and supports per-call `mutationFn`, `requestFn`, or `baseUrl` overrides).
 :::
 
 ## Arguments
 
 1.  `parameters?: { path, query, header } | void`
     - **Optional.** When provided, Qraft binds these parameters into `mutationFn` and includes them in the generated `mutationKey`. Calling `mutation.mutate(...)` then takes only the request `body` (or no argument when `body` is optional).
-    - When omitted or `undefined`, `mutationKey` contains only the operation schema, and `mutation.mutate(...)` accepts an object with `{ body, path, query, header }`.
-    - Cannot be combined with `options.mutationKey` (throws an error at runtime and rejected by TypeScript).
+    - When omitted or `undefined`, `mutationKey` defaults to `[{ url, method }, {}]`, and `mutation.mutate(...)` accepts an object with `{ body, path, query, header }`.
+    - Cannot be combined with `options.mutationKey` (throws an error at runtime).
 
 2.  `options?: MutationOptions`
     - **Optional** TanStack Query [`UseMutationOptions` 🌴](https://tanstack.com/query/latest/docs/framework/react/reference/useMutation) (`onMutate`, `onSuccess`, `onError`, `onSettled`, `retry`, `meta`, etc.).
@@ -90,7 +90,7 @@ const options = api.<service>.<operation>.mutationOptions(
     ```
   </TabItem>
   <TabItem value="dynamic-variables" label="Dynamic mutate({ body, ... })">
-    When parameters are only known at submission time, omit the first argument (or pass `undefined` when passing `options`). Pass `body` alongside `path`, `query`, and `header` directly to `mutate(...)`:
+    When parameters are only known at submission time, call `mutationOptions()` with zero arguments when no `options` are needed (`undefined` is only needed as the first argument when passing the second `options` argument). Then pass `body` alongside `path`, `query`, and `header` directly to `mutate(...)`:
 
     ```tsx title="src/ItemBulkEditor.tsx"
     import { createAPIClient } from './api';
@@ -103,6 +103,10 @@ const options = api.<service>.<operation>.mutationOptions(
     });
 
     export function ItemBulkEditor() {
+      // Zero arguments when no extra `options` are needed:
+      // const mutation = useMutation(api.items.updateItem.mutationOptions());
+
+      // Pass `undefined` as the first argument only when supplying `options`:
       const mutation = useMutation(
         api.items.updateItem.mutationOptions(undefined, {
           onError(error) {
