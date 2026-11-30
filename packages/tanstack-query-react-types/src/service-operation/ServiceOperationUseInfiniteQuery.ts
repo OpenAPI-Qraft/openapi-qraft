@@ -4,6 +4,7 @@ import type {
   OperationError,
   OperationInfiniteData,
   ServiceOperationInfiniteQueryKey,
+  ServiceOperationTaggedInfiniteQueryKey,
   ServiceOperationUseInfiniteQueryDefinedOptions,
   ServiceOperationUseInfiniteQueryUndefinedOptions,
 } from '@openapi-qraft/tanstack-query-react-types';
@@ -22,7 +23,12 @@ export interface ServiceOperationUseInfiniteQuery<
     parameters: AreAllOptional<TQueryParams> extends true
       ? DeepReadonly<TQueryParams> | void
       : DeepReadonly<TQueryParams>
-  ): ServiceOperationInfiniteQueryKey<TSchema, TQueryParams>;
+  ): ServiceOperationTaggedInfiniteQueryKey<
+    TSchema,
+    TQueryParams,
+    TOperationQueryFnData,
+    OperationError<TError>
+  >;
 
   useInfiniteQuery<
     TPageParam extends TQueryParams,

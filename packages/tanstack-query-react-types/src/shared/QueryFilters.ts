@@ -1,6 +1,7 @@
 import type {
   DefaultError,
   Query,
+  InvalidateQueryFilters as TanStackInvalidateQueryFilters,
   QueryFilters as TanStackQueryFilters,
 } from '@tanstack/react-query';
 import type { DeepReadonly } from './DeepReadonly.js';
@@ -238,3 +239,15 @@ interface QueryFilterRegularPredicate<
     >
   ): boolean;
 }
+
+export type ServiceOperationQueryFilterResult<
+  TSchema extends { url: string; method: string },
+  TInfinite extends boolean,
+  TParams = {},
+> = Omit<TanStackInvalidateQueryFilters, 'queryKey'> & {
+  queryKey: ServiceOperationBaseQueryKey<
+    TSchema,
+    TInfinite,
+    PartialParameters<TParams>
+  >;
+};
