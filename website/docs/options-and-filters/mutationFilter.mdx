@@ -88,6 +88,10 @@ A TanStack Query `MutationFilters` object `{ mutationKey: ServiceOperationMutati
       })
     );
     ```
+
+    :::note
+    While `predicate` inside `mutationFilter(...)` is fully typed for the operation, the array returned by native `queryClient.getMutationCache().findAll(...)` remains untyped (`Mutation[]`) because TanStack Query's `MutationCache.findAll` does not infer types from its filter argument. If you need typed access to the returned mutations, use Qraft's [`getMutationCache()`](../query-client/getMutationCache.mdx) wrapper: `api.items.updateItem.getMutationCache().findAll(...)`.
+    :::
   </TabItem>
   <TabItem value="mutation-key" label="By mutationKey">
     ```ts
