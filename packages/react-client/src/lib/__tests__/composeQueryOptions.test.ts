@@ -1,0 +1,443 @@
+import type { QueryFunctionContext } from '@tanstack/react-query';
+import type { OperationSchema, RequestFnInfo } from '../requestFn.js';
+import { skipToken } from '@tanstack/react-query';
+import { describe, expect, it, vi } from 'vitest';
+import { composeQueryOptions } from '../composeQueryOptions.js';
+
+describe('composeQueryOptions', () => {
+  const schema = {
+    url: '/users/{id}',
+    method: 'get',
+    security: ['bearerAuth'],
+  } as const satisfies OperationSchema;
+
+  const baseUrl = 'https://api.example.com';
+
+  function createQueryContext(
+    queryKey: unknown,
+    overrides?: {
+      meta?: Record<string, unknown>;
+      pageParam?: unknown;
+      signalGetter?: () => AbortSignal;
+    }
+  ): QueryFunctionContext<any> {
+    const controller = new AbortController();
+    const context = {
+      queryKey,
+      meta: overrides?.meta,
+      pageParam: overrides?.pageParam,
+      client: {} as QueryFunctionContext['client'],
+    };
+
+    return Object.defineProperty(context, 'signal', {
+      enumerable: true,
+      get: overrides?.signalGetter ?? (() => controller.signal),
+    }) as QueryFunctionContext<any>;
+  }
+
+  it('composes queryKey and queryFn for non-infinite queries and preserves TanStack options', async () => {
+    const responseData = { id: '42', name: 'Alice' };
+    const requestFn = vi.fn(async () => ({
+      data: responseData,
+      response: new Response(),
+    }));
+    const parameters = { path: { id: '42' }, query: { expand: true } };
+    const select = (data: unknown) => data;
+
+    const result = composeQueryOptions(
+      { requestFn, baseUrl },
+      schema,
+      [parameters, { staleTime: 5000, select }],
+      false
+    );
+
+    expect(result.queryKey).toEqual([
+      { ...schema, infinite: false },
+      parameters,
+    ]);
+    expect(result.staleTime).toBe(5000);
+    expect(result.select).toBe(select);
+    expect('requestFn' in result).toBe(false);
+    expect('baseUrl' in result).toBe(false);
+    expect(typeof result.queryFn).toBe('function');
+
+    const meta = { traceId: 'abc' };
+    const queryFn = result.queryFn as (
+      ctx: QueryFunctionContext<any>
+    ) => Promise<unknown>;
+    const data = await queryFn(createQueryContext(result.queryKey, { meta }));
+
+    expect(data).toEqual(responseData);
+    expect(requestFn).toHaveBeenCalledTimes(1);
+    expect(requestFn).toHaveBeenCalledWith(
+      { ...schema, infinite: false },
+      expect.objectContaining({
+        baseUrl,
+        parameters,
+        body: undefined,
+        meta,
+      })
+    );
+  });
+
+  it('defaults parameters to empty object when omitted', () => {
+    const requestFn = vi.fn(async () => ({
+      data: [],
+      response: new Response(),
+    }));
+
+    const result = composeQueryOptions(
+      { requestFn, baseUrl },
+      schema,
+      [],
+      false
+    );
+
+    expect(result.queryKey).toEqual([{ ...schema, infinite: false }, {}]);
+    expect(typeof result.queryFn).toBe('function');
+  });
+
+  it('composes infinite query options and merges pageParam into request parameters and body', async () => {
+    const postSchema = {
+      url: '/users/search',
+      method: 'post',
+    } as const satisfies OperationSchema;
+    const requestFn = vi.fn(async () => ({
+      data: { items: [] },
+      response: new Response(),
+    }));
+    const parameters = {
+      query: { limit: 10 },
+      body: { filter: 'active' },
+    };
+
+    const result = composeQueryOptions(
+      { requestFn, baseUrl },
+      postSchema,
+      [parameters, { initialPageParam: { query: { cursor: 'p1' } } }],
+      true
+    );
+
+    expect(result.queryKey).toEqual([
+      { ...postSchema, infinite: true },
+      parameters,
+    ]);
+    expect(result.initialPageParam).toEqual({ query: { cursor: 'p1' } });
+    expect(typeof result.queryFn).toBe('function');
+
+    const queryFn = result.queryFn as (
+      ctx: QueryFunctionContext<any>
+    ) => Promise<unknown>;
+    await queryFn(
+      createQueryContext(result.queryKey, {
+        pageParam: {
+          query: { cursor: 'p2' },
+          body: { offset: 20 },
+        },
+      })
+    );
+
+    expect(requestFn).toHaveBeenCalledWith(
+      { ...postSchema, infinite: true },
+      expect.objectContaining({
+        baseUrl,
+        parameters: {
+          query: { limit: 10, cursor: 'p2' },
+        },
+        body: { filter: 'active', offset: 20 },
+      })
+    );
+  });
+
+  it('handles skipToken for standard queries without leaking requestFn or baseUrl', () => {
+    const requestFn = vi.fn(async () => ({
+      data: {},
+      response: new Response(),
+    }));
+    const customQueryFn = vi.fn(async () => ({}));
+
+    const result = composeQueryOptions(
+      { requestFn, baseUrl },
+      schema,
+      [
+        skipToken,
+        {
+          staleTime: 1000,
+          queryFn: customQueryFn,
+          baseUrl: 'https://override.example.com',
+        },
+      ],
+      false
+    );
+
+    expect(result).toEqual({
+      staleTime: 1000,
+      queryKey: [{ ...schema, infinite: false }, {}],
+      queryFn: skipToken,
+    });
+    expect('requestFn' in result).toBe(false);
+    expect('baseUrl' in result).toBe(false);
+  });
+
+  it('handles skipToken for infinite queries', () => {
+    const requestFn = vi.fn(async () => ({
+      data: {},
+      response: new Response(),
+    }));
+
+    const result = composeQueryOptions(
+      { requestFn, baseUrl },
+      schema,
+      [skipToken, { initialPageParam: undefined }],
+      true
+    );
+
+    expect(result).toEqual({
+      initialPageParam: undefined,
+      queryKey: [{ ...schema, infinite: true }, {}],
+      queryFn: skipToken,
+    });
+  });
+
+  it('preserves an existing queryKey array passed as first argument', async () => {
+    const requestFn = vi.fn(async () => ({
+      data: { ok: true },
+      response: new Response(),
+    }));
+    const existingQueryKey = [
+      { ...schema, infinite: false },
+      { path: { id: '99' } },
+    ];
+
+    const result = composeQueryOptions(
+      { requestFn, baseUrl },
+      schema,
+      [existingQueryKey],
+      false
+    );
+
+    expect(result.queryKey).toBe(existingQueryKey);
+
+    const queryFn = result.queryFn as (
+      ctx: QueryFunctionContext<any>
+    ) => Promise<unknown>;
+    await expect(queryFn(createQueryContext(result.queryKey))).resolves.toEqual(
+      { ok: true }
+    );
+    expect(requestFn).toHaveBeenCalledWith(
+      { ...schema, infinite: false },
+      expect.objectContaining({
+        baseUrl,
+        parameters: { path: { id: '99' } },
+      })
+    );
+  });
+
+  it('overrides requestFn and baseUrl from options without leaking them into returned object', async () => {
+    const clientRequestFn = vi.fn(async () => ({
+      data: { source: 'client' },
+      response: new Response(),
+    }));
+    const customRequestFn = vi.fn(async () => ({
+      data: { source: 'custom' },
+      response: new Response(),
+    }));
+    const customBaseUrl = 'https://override.example.com';
+
+    const result = composeQueryOptions(
+      { requestFn: clientRequestFn, baseUrl },
+      schema,
+      [
+        { path: { id: '1' } },
+        {
+          requestFn: customRequestFn,
+          baseUrl: customBaseUrl,
+          retry: false,
+        },
+      ],
+      false
+    );
+
+    expect('requestFn' in result).toBe(false);
+    expect('baseUrl' in result).toBe(false);
+    expect(result.retry).toBe(false);
+
+    const queryFn = result.queryFn as (
+      ctx: QueryFunctionContext<any>
+    ) => Promise<unknown>;
+    await expect(queryFn(createQueryContext(result.queryKey))).resolves.toEqual(
+      { source: 'custom' }
+    );
+
+    expect(clientRequestFn).not.toHaveBeenCalled();
+    expect(customRequestFn).toHaveBeenCalledWith(
+      { ...schema, infinite: false },
+      expect.objectContaining({
+        baseUrl: customBaseUrl,
+        parameters: { path: { id: '1' } },
+      })
+    );
+  });
+
+  it('overrides only baseUrl (including empty string) while reusing qraftOptions.requestFn', async () => {
+    const requestFn = vi.fn(async () => ({
+      data: { ok: true },
+      response: new Response(),
+    }));
+
+    const result = composeQueryOptions(
+      { requestFn, baseUrl },
+      schema,
+      [{ path: { id: '1' } }, { baseUrl: '' }],
+      false
+    );
+
+    expect('baseUrl' in result).toBe(false);
+
+    const queryFn = result.queryFn as (
+      ctx: QueryFunctionContext<any>
+    ) => Promise<unknown>;
+    await queryFn(createQueryContext(result.queryKey));
+
+    expect(requestFn).toHaveBeenCalledWith(
+      { ...schema, infinite: false },
+      expect.objectContaining({
+        baseUrl: '',
+      })
+    );
+  });
+
+  it('uses custom options.queryFn instead of qraftOptions.requestFn', async () => {
+    const requestFn = vi.fn(async () => ({
+      data: { source: 'requestFn' },
+      response: new Response(),
+    }));
+    const customQueryFn = vi.fn(async () => ({ source: 'queryFn' }));
+
+    const result = composeQueryOptions(
+      { requestFn, baseUrl },
+      schema,
+      [{ path: { id: '1' } }, { queryFn: customQueryFn }],
+      false
+    );
+
+    expect(result.queryFn).toBe(customQueryFn);
+    expect('requestFn' in result).toBe(false);
+    expect('baseUrl' in result).toBe(false);
+    expect(requestFn).not.toHaveBeenCalled();
+  });
+
+  it('throws when both options.queryFn and options.requestFn are provided', () => {
+    const customQueryFn = vi.fn(async () => ({}));
+    const customRequestFn = vi.fn(async () => ({
+      data: {},
+      response: new Response(),
+    }));
+
+    expect(() =>
+      composeQueryOptions(
+        { requestFn: customRequestFn, baseUrl },
+        schema,
+        [
+          { path: { id: '1' } },
+          { queryFn: customQueryFn, requestFn: customRequestFn },
+        ],
+        false
+      )
+    ).toThrow(
+      'composeQueryOptions: options.queryFn and options.requestFn are mutually exclusive'
+    );
+
+    expect(() =>
+      composeQueryOptions(
+        { requestFn: customRequestFn, baseUrl },
+        schema,
+        [skipToken, { queryFn: customQueryFn, requestFn: customRequestFn }],
+        false
+      )
+    ).toThrow(
+      'composeQueryOptions: options.queryFn and options.requestFn are mutually exclusive'
+    );
+  });
+
+  it('rejects when requestFn resolves with error response or rejects', async () => {
+    const apiError = { message: 'Not Found' };
+    const errorResponseRequestFn = vi.fn(async () => ({
+      error: apiError,
+      response: new Response(null, { status: 404 }),
+    }));
+
+    const opts1 = composeQueryOptions(
+      { requestFn: errorResponseRequestFn, baseUrl },
+      schema,
+      [{ path: { id: '1' } }],
+      false
+    );
+    const queryFn1 = opts1.queryFn as (
+      ctx: QueryFunctionContext<any>
+    ) => Promise<unknown>;
+    await expect(queryFn1(createQueryContext(opts1.queryKey))).rejects.toEqual(
+      apiError
+    );
+
+    const networkError = new Error('Network failure');
+    const rejectingRequestFn = vi.fn(async () => {
+      throw networkError;
+    });
+
+    const opts2 = composeQueryOptions(
+      { requestFn: rejectingRequestFn, baseUrl },
+      schema,
+      [{ path: { id: '1' } }],
+      false
+    );
+    const queryFn2 = opts2.queryFn as (
+      ctx: QueryFunctionContext<any>
+    ) => Promise<unknown>;
+    await expect(queryFn2(createQueryContext(opts2.queryKey))).rejects.toBe(
+      networkError
+    );
+  });
+
+  it('exposes AbortSignal lazily on requestInfo without reading context.signal eagerly', async () => {
+    const controller = new AbortController();
+    const signalGetter = vi.fn(() => controller.signal);
+    let capturedRequestInfo: RequestFnInfo | undefined;
+
+    const requestFn = vi.fn(async (_schema, requestInfo: RequestFnInfo) => {
+      capturedRequestInfo = requestInfo;
+      return { data: {}, response: new Response() };
+    });
+
+    const result = composeQueryOptions(
+      { requestFn, baseUrl },
+      schema,
+      [{ path: { id: '1' } }],
+      false
+    );
+
+    const queryFn = result.queryFn as (
+      ctx: QueryFunctionContext<any>
+    ) => Promise<unknown>;
+    await queryFn(createQueryContext(result.queryKey, { signalGetter }));
+
+    expect(signalGetter).not.toHaveBeenCalled();
+    expect(capturedRequestInfo?.signal).toBe(controller.signal);
+    expect(signalGetter).toHaveBeenCalledTimes(1);
+  });
+
+  it('sets queryFn to undefined when neither queryFn nor requestFn is available', () => {
+    const result = composeQueryOptions(
+      undefined,
+      schema,
+      [{ path: { id: '1' } }],
+      false
+    );
+
+    expect(result.queryKey).toEqual([
+      { ...schema, infinite: false },
+      { path: { id: '1' } },
+    ]);
+    expect(result.queryFn).toBeUndefined();
+  });
+});

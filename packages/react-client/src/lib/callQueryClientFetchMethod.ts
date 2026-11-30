@@ -1,12 +1,13 @@
+import type {
+  ServiceOperationInfiniteQueryKey,
+  ServiceOperationQueryKey,
+} from '@openapi-qraft/tanstack-query-react-types';
 import type { QueryFunctionContext } from '@tanstack/react-query';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
 import type { OperationSchema, RequestFn } from './requestFn.js';
 import { composeInfiniteQueryKey } from './composeInfiniteQueryKey.js';
 import { composeQueryKey } from './composeQueryKey.js';
-import { createQueryRequestFnInfo } from './createRequestFnInfo.js';
-import { prepareRequestFnParameters } from './prepareRequestFnParameters.js';
-import { requestFnResponseRejecter } from './requestFnResponseRejecter.js';
-import { requestFnResponseResolver } from './requestFnResponseResolver.js';
+import { qraftQueryFn } from './qraftQueryFn.js';
 
 /**
  * Calls a query client fetch method with parameters and options,
@@ -49,27 +50,13 @@ export function callQueryClientMethodWithQueryKey<
   const queryFn =
     queryFnOption ??
     (requestFn
-      ? function (context: QueryFunctionContext) {
-          const {
-            queryKey: [, queryParams],
-            meta,
-            pageParam,
-          } = context;
-          const { parameters, body } = prepareRequestFnParameters(
-            queryParams,
-            pageParam,
-            infinite
-          );
-
-          return requestFn(
-            schema,
-            createQueryRequestFnInfo(context, {
-              parameters: parameters as never,
-              baseUrl,
-              body,
-              meta,
-            })
-          ).then(requestFnResponseResolver, requestFnResponseRejecter);
+      ? function (
+          context: QueryFunctionContext<
+            | ServiceOperationQueryKey<OperationSchema, unknown>
+            | ServiceOperationInfiniteQueryKey<OperationSchema, unknown>
+          >
+        ) {
+          return qraftQueryFn(requestFn, baseUrl, context, schema, infinite);
         }
       : undefined);
 
