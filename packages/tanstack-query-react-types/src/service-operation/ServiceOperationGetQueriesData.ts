@@ -1,9 +1,10 @@
 import type {
+  OperationError,
   OperationInfiniteData,
   QueryFiltersByParameters,
   QueryFiltersByQueryKey,
-  ServiceOperationInfiniteQueryKey,
-  ServiceOperationQueryKey,
+  ServiceOperationTaggedInfiniteQueryKey,
+  ServiceOperationTaggedQueryKey,
 } from '@openapi-qraft/tanstack-query-react-types';
 
 export interface ServiceOperationGetQueriesData<
@@ -31,7 +32,12 @@ export interface ServiceOperationGetQueriesData<
   ): TInfinite extends true
     ? Array<
         [
-          queryKey: ServiceOperationInfiniteQueryKey<TSchema, TQueryParams>,
+          queryKey: ServiceOperationTaggedInfiniteQueryKey<
+            TSchema,
+            TQueryParams,
+            TOperationQueryFnData,
+            OperationError<TError>
+          >,
           data:
             | NoInfer<
                 OperationInfiniteData<TOperationQueryFnData, TQueryParams>
@@ -41,7 +47,12 @@ export interface ServiceOperationGetQueriesData<
       >
     : Array<
         [
-          queryKey: ServiceOperationQueryKey<TSchema, TQueryParams>,
+          queryKey: ServiceOperationTaggedQueryKey<
+            TSchema,
+            TQueryParams,
+            TOperationQueryFnData,
+            OperationError<TError>
+          >,
           data: TOperationQueryFnData | undefined,
         ]
       >;
