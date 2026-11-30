@@ -29,7 +29,7 @@ export default [
     },
   },
   {
-    files: ['src/tests/msw/**'],
+    files: ['src/tests/msw/**', 'src/tests/*.types-test.ts'],
     rules: {
       'import-x/no-extraneous-dependencies': [
         'error',
