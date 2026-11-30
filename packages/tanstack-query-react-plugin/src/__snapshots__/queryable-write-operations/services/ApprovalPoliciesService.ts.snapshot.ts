@@ -4,8 +4,8 @@
  */
 
 import type { paths } from "../../openapi.d.ts";
-import type { DeepReadonly, InvalidateQueryFilters, IsFetchingQueryFilters, IsMutatingMutationFilters, MutationFiltersByMutationKey, MutationFiltersByParameters, MutationVariables, OperationError, OperationInfiniteData, QueryFiltersByParameters, QueryFiltersByQueryKey, QueryFnOptionsByParameters, QueryFnOptionsByQueryKey, RequestFnResponse, ServiceOperationEnsureInfiniteQueryDataOptions, ServiceOperationEnsureQueryDataOptions, ServiceOperationFetchInfiniteQueryOptions, ServiceOperationFetchQueryOptions, ServiceOperationInfiniteQueryKey, ServiceOperationMutationCacheBase, ServiceOperationMutationFnOptions, ServiceOperationMutationKey, ServiceOperationQueryKey, ServiceOperationUseInfiniteQueryDefinedOptions, ServiceOperationUseInfiniteQueryUndefinedOptions, ServiceOperationUseMutationOptions, ServiceOperationUseQueryDefinedOptions, ServiceOperationUseQueryUndefinedOptions, ServiceOperationUseSuspenseInfiniteQueryOptions, ServiceOperationUseSuspenseQueryOptions, UseQueryOptionsForUseQueries, UseQueryOptionsForUseSuspenseQuery, QraftServiceOperationsToken } from "@openapi-qraft/tanstack-query-react-types";
-import type { CancelOptions, DefinedUseInfiniteQueryResult, DefinedUseQueryResult, InvalidateOptions, Mutation, MutationState, QueryState, RefetchOptions, ResetOptions, SetDataOptions, Updater, UseInfiniteQueryResult, UseMutationResult, UseQueryResult, UseSuspenseInfiniteQueryResult, UseSuspenseQueryResult } from "@tanstack/react-query";
+import type { DeepReadonly, InvalidateQueryFilters, IsFetchingQueryFilters, IsMutatingMutationFilters, MutationFiltersByMutationKey, MutationFiltersByParameters, MutationVariables, OperationError, OperationInfiniteData, PartialParameters, QueryFiltersByParameters, QueryFiltersByQueryKey, QueryFnOptionsByParameters, QueryFnOptionsByQueryKey, RequestFnResponse, ServiceOperationEnsureInfiniteQueryDataOptions, ServiceOperationEnsureQueryDataOptions, ServiceOperationFetchInfiniteQueryOptions, ServiceOperationFetchQueryOptions, ServiceOperationInfiniteQueryKey, ServiceOperationInfiniteQueryOptionsDefinedInput, ServiceOperationInfiniteQueryOptionsUndefinedInput, ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput, ServiceOperationMutationCacheBase, ServiceOperationMutationFilterResult, ServiceOperationMutationFnOptions, ServiceOperationMutationKey, ServiceOperationMutationOptionsInput, ServiceOperationQueryFilterResult, ServiceOperationQueryKey, ServiceOperationQueryOptionsDefinedInput, ServiceOperationQueryOptionsUndefinedInput, ServiceOperationQueryOptionsUnusedSkipTokenInput, ServiceOperationTaggedInfiniteQueryKey, ServiceOperationTaggedQueryKey, ServiceOperationUseInfiniteQueryDefinedOptions, ServiceOperationUseInfiniteQueryUndefinedOptions, ServiceOperationUseMutationOptions, ServiceOperationUseQueryDefinedOptions, ServiceOperationUseQueryUndefinedOptions, ServiceOperationUseSuspenseInfiniteQueryOptions, ServiceOperationUseSuspenseQueryOptions, UseQueryOptionsForUseQueries, UseQueryOptionsForUseSuspenseQuery, QraftServiceOperationsToken } from "@openapi-qraft/tanstack-query-react-types";
+import type { CancelOptions, DefinedInitialDataInfiniteOptions, DefinedInitialDataOptions, DefinedUseInfiniteQueryResult, DefinedUseQueryResult, InvalidateOptions, Mutation, MutationState, QueryFunction, QueryState, RefetchOptions, ResetOptions, SetDataOptions, SkipToken, UndefinedInitialDataInfiniteOptions, UndefinedInitialDataOptions, UnusedSkipTokenInfiniteOptions, UnusedSkipTokenOptions, Updater, UseInfiniteQueryResult, UseMutationOptions, UseMutationResult, UseQueryResult, UseSuspenseInfiniteQueryResult, UseSuspenseQueryResult } from "@tanstack/react-query";
 import type { ServiceOperationImperativeInfiniteQueryOptions, ServiceOperationImperativeQueryOptions } from "@openapi-qraft/tanstack-query-react-types/imperative-query";
 export interface ApprovalPoliciesService {
     /**
@@ -23,10 +23,212 @@ export interface ApprovalPoliciesService {
             meta?: TMeta;
         }) => Promise<RequestFnResponse<GetApprovalPoliciesIdData, GetApprovalPoliciesIdError>>): Promise<RequestFnResponse<GetApprovalPoliciesIdData, GetApprovalPoliciesIdError>>;
         /**
+         * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
+         *
+         * @summary Get an approval policy by ID
+         * @description Retrieve a specific approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryOptions|`queryOptions(...)` documentation}
+         * @example Query options with parameters
+         * ```ts
+         * const options = qraft.approvalPolicies.getApprovalPoliciesId.queryOptions({
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     },
+         *     query: {
+         *         items_order: itemsOrder
+         *     }
+         * });
+         * const { data } = useQuery(options);
+         * ```
+         */
+        queryOptions<TData = GetApprovalPoliciesIdData>(parameters: ServiceOperationQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters> | (DeepReadonly<GetApprovalPoliciesIdParameters>), options: ServiceOperationQueryOptionsDefinedInput<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>, TData>): DefinedInitialDataOptions<GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>, TData, ServiceOperationQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters>> & {
+            queryKey: ServiceOperationTaggedQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>>;
+        };
+        /**
+         * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
+         *
+         * @summary Get an approval policy by ID
+         * @description Retrieve a specific approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryOptions|`queryOptions(...)` documentation}
+         * @example Query options with parameters
+         * ```ts
+         * const options = qraft.approvalPolicies.getApprovalPoliciesId.queryOptions({
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     },
+         *     query: {
+         *         items_order: itemsOrder
+         *     }
+         * });
+         * const { data } = useQuery(options);
+         * ```
+         */
+        queryOptions<TData = GetApprovalPoliciesIdData>(parameters: ServiceOperationQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters> | (DeepReadonly<GetApprovalPoliciesIdParameters>), options?: ServiceOperationQueryOptionsUnusedSkipTokenInput<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>, TData>): UnusedSkipTokenOptions<GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>, TData, ServiceOperationQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters>> & {
+            queryKey: ServiceOperationTaggedQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>>;
+        };
+        /**
+         * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
+         *
+         * @summary Get an approval policy by ID
+         * @description Retrieve a specific approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryOptions|`queryOptions(...)` documentation}
+         * @example Query options with parameters
+         * ```ts
+         * const options = qraft.approvalPolicies.getApprovalPoliciesId.queryOptions({
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     },
+         *     query: {
+         *         items_order: itemsOrder
+         *     }
+         * });
+         * const { data } = useQuery(options);
+         * ```
+         */
+        queryOptions<TData = GetApprovalPoliciesIdData>(parameters: SkipToken | ServiceOperationQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters> | (DeepReadonly<GetApprovalPoliciesIdParameters>), options?: ServiceOperationQueryOptionsUndefinedInput<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>, TData>): UndefinedInitialDataOptions<GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>, TData, ServiceOperationQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters>> & {
+            queryKey: ServiceOperationTaggedQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>>;
+        };
+        /**
+         * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
+         *
+         * @summary Get an approval policy by ID
+         * @description Retrieve a specific approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         *
+         * @example Infinite query options
+         * ```ts
+         * const options = qraft.approvalPolicies.getApprovalPoliciesId.infiniteQueryOptions({
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     }
+         * }, {
+         *     initialPageParam: {
+         *         query: {
+         *             items_order: initialItemsOrder
+         *         }
+         *     },
+         *     getNextPageParam: (lastPage, allPages, lastPageParam, allPageParams) => getNextPageParams(lastPage)
+         * });
+         * const { data, fetchNextPage } = useInfiniteQuery(options);
+         * ```
+         */
+        infiniteQueryOptions<TPageParam extends GetApprovalPoliciesIdParameters = GetApprovalPoliciesIdParameters, TData = OperationInfiniteData<GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters> | (DeepReadonly<GetApprovalPoliciesIdParameters>), options: ServiceOperationInfiniteQueryOptionsDefinedInput<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters, NoInfer<TPageParam>, OperationError<GetApprovalPoliciesIdError>, TData>): DefinedInitialDataInfiniteOptions<GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>, TData, ServiceOperationInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>> & {
+            queryKey: ServiceOperationTaggedInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>>;
+            queryFn?: QueryFunction<GetApprovalPoliciesIdData, ServiceOperationInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>>;
+        };
+        /**
+         * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
+         *
+         * @summary Get an approval policy by ID
+         * @description Retrieve a specific approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         *
+         * @example Infinite query options
+         * ```ts
+         * const options = qraft.approvalPolicies.getApprovalPoliciesId.infiniteQueryOptions({
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     }
+         * }, {
+         *     initialPageParam: {
+         *         query: {
+         *             items_order: initialItemsOrder
+         *         }
+         *     },
+         *     getNextPageParam: (lastPage, allPages, lastPageParam, allPageParams) => getNextPageParams(lastPage)
+         * });
+         * const { data, fetchNextPage } = useInfiniteQuery(options);
+         * ```
+         */
+        infiniteQueryOptions<TPageParam extends GetApprovalPoliciesIdParameters = GetApprovalPoliciesIdParameters, TData = OperationInfiniteData<GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters> | (DeepReadonly<GetApprovalPoliciesIdParameters>), options: ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters, NoInfer<TPageParam>, OperationError<GetApprovalPoliciesIdError>, TData>): UnusedSkipTokenInfiniteOptions<GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>, TData, ServiceOperationInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>> & {
+            queryKey: ServiceOperationTaggedInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>>;
+        };
+        /**
+         * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
+         *
+         * @summary Get an approval policy by ID
+         * @description Retrieve a specific approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         *
+         * @example Infinite query options
+         * ```ts
+         * const options = qraft.approvalPolicies.getApprovalPoliciesId.infiniteQueryOptions({
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     }
+         * }, {
+         *     initialPageParam: {
+         *         query: {
+         *             items_order: initialItemsOrder
+         *         }
+         *     },
+         *     getNextPageParam: (lastPage, allPages, lastPageParam, allPageParams) => getNextPageParams(lastPage)
+         * });
+         * const { data, fetchNextPage } = useInfiniteQuery(options);
+         * ```
+         */
+        infiniteQueryOptions<TPageParam extends GetApprovalPoliciesIdParameters = GetApprovalPoliciesIdParameters, TData = OperationInfiniteData<GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters>>(parameters: SkipToken | ServiceOperationInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters> | (DeepReadonly<GetApprovalPoliciesIdParameters>), options: ServiceOperationInfiniteQueryOptionsUndefinedInput<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters, NoInfer<TPageParam>, OperationError<GetApprovalPoliciesIdError>, TData>): UndefinedInitialDataInfiniteOptions<GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>, TData, ServiceOperationInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>> & {
+            queryKey: ServiceOperationTaggedInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>>;
+        };
+        /**
+         * Creates type-safe TanStack Query filters (`queryKey` and filter options) for matching queries of this operation in `queryClient` methods or hooks.
+         *
+         * @summary Get an approval policy by ID
+         * @description Retrieve a specific approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryFilter|`queryFilter(...)` documentation}
+         * @example Match all queries (both regular and infinite) for this operation
+         * ```ts
+         * await queryClient.invalidateQueries(qraft.approvalPolicies.getApprovalPoliciesId.queryFilter());
+         * ```
+         * @example Match regular queries with specific parameters
+         * ```ts
+         * await queryClient.invalidateQueries(qraft.approvalPolicies.getApprovalPoliciesId.queryFilter({
+         *     infinite: false,
+         *     parameters: {
+         *         header: {
+         *             "x-monite-version": "2023-06-04",
+         *             "x-monite-entity-id": xMoniteEntityId
+         *         },
+         *         path: {
+         *             approval_policy_id: approvalPolicyId
+         *         },
+         *         query: {
+         *             items_order: itemsOrder
+         *         }
+         *     }
+         * }));
+         * ```
+         */
+        queryFilter<TInfinite extends boolean = false>(filters?: InvalidateQueryFilters<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>> | QueryFiltersByParameters<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>> | QueryFiltersByQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>>): ServiceOperationQueryFilterResult<GetApprovalPoliciesIdSchema, TInfinite, GetApprovalPoliciesIdParameters>;
+        /**
          * @summary Get an approval policy by ID
          * @description Retrieve a specific approval policy.
          */
-        getQueryKey(parameters: DeepReadonly<GetApprovalPoliciesIdParameters>): ServiceOperationQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters>;
+        getQueryKey(parameters: DeepReadonly<GetApprovalPoliciesIdParameters>): ServiceOperationTaggedQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>>;
         /**
          * Performs asynchronous data fetching, manages loading states and error handling.
          *
@@ -77,7 +279,7 @@ export interface ApprovalPoliciesService {
          * @summary Get an approval policy by ID
          * @description Retrieve a specific approval policy.
          */
-        getInfiniteQueryKey(parameters: DeepReadonly<GetApprovalPoliciesIdParameters>): ServiceOperationInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters>;
+        getInfiniteQueryKey(parameters: DeepReadonly<GetApprovalPoliciesIdParameters>): ServiceOperationTaggedInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>>;
         /**
          * Performs asynchronous data fetching with support for infinite scrolling scenarios.
          * Manages paginated data and provides utilities for fetching additional pages.
@@ -713,10 +915,212 @@ export interface ApprovalPoliciesService {
      */
     deleteApprovalPoliciesId: {
         /**
+         * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
+         *
+         * @summary Delete an approval policy
+         * @description Delete an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryOptions|`queryOptions(...)` documentation}
+         * @example Query options with parameters
+         * ```ts
+         * const options = qraft.approvalPolicies.deleteApprovalPoliciesId.queryOptions({
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     },
+         *     query: {
+         *         limit: limit
+         *     }
+         * });
+         * const { data } = useQuery(options);
+         * ```
+         */
+        queryOptions<TData = DeleteApprovalPoliciesIdData>(parameters: ServiceOperationQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters> | (DeepReadonly<DeleteApprovalPoliciesIdParameters>), options: ServiceOperationQueryOptionsDefinedInput<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>, TData>): DefinedInitialDataOptions<DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>, TData, ServiceOperationQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>> & {
+            queryKey: ServiceOperationTaggedQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>>;
+        };
+        /**
+         * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
+         *
+         * @summary Delete an approval policy
+         * @description Delete an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryOptions|`queryOptions(...)` documentation}
+         * @example Query options with parameters
+         * ```ts
+         * const options = qraft.approvalPolicies.deleteApprovalPoliciesId.queryOptions({
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     },
+         *     query: {
+         *         limit: limit
+         *     }
+         * });
+         * const { data } = useQuery(options);
+         * ```
+         */
+        queryOptions<TData = DeleteApprovalPoliciesIdData>(parameters: ServiceOperationQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters> | (DeepReadonly<DeleteApprovalPoliciesIdParameters>), options?: ServiceOperationQueryOptionsUnusedSkipTokenInput<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>, TData>): UnusedSkipTokenOptions<DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>, TData, ServiceOperationQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>> & {
+            queryKey: ServiceOperationTaggedQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>>;
+        };
+        /**
+         * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
+         *
+         * @summary Delete an approval policy
+         * @description Delete an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryOptions|`queryOptions(...)` documentation}
+         * @example Query options with parameters
+         * ```ts
+         * const options = qraft.approvalPolicies.deleteApprovalPoliciesId.queryOptions({
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     },
+         *     query: {
+         *         limit: limit
+         *     }
+         * });
+         * const { data } = useQuery(options);
+         * ```
+         */
+        queryOptions<TData = DeleteApprovalPoliciesIdData>(parameters: SkipToken | ServiceOperationQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters> | (DeepReadonly<DeleteApprovalPoliciesIdParameters>), options?: ServiceOperationQueryOptionsUndefinedInput<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>, TData>): UndefinedInitialDataOptions<DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>, TData, ServiceOperationQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>> & {
+            queryKey: ServiceOperationTaggedQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>>;
+        };
+        /**
+         * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
+         *
+         * @summary Delete an approval policy
+         * @description Delete an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         *
+         * @example Infinite query options
+         * ```ts
+         * const options = qraft.approvalPolicies.deleteApprovalPoliciesId.infiniteQueryOptions({
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     }
+         * }, {
+         *     initialPageParam: {
+         *         query: {
+         *             limit: initialLimit
+         *         }
+         *     },
+         *     getNextPageParam: (lastPage, allPages, lastPageParam, allPageParams) => getNextPageParams(lastPage)
+         * });
+         * const { data, fetchNextPage } = useInfiniteQuery(options);
+         * ```
+         */
+        infiniteQueryOptions<TPageParam extends DeleteApprovalPoliciesIdParameters = DeleteApprovalPoliciesIdParameters, TData = OperationInfiniteData<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters>>(parameters: ServiceOperationInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters> | (DeepReadonly<DeleteApprovalPoliciesIdParameters>), options: ServiceOperationInfiniteQueryOptionsDefinedInput<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, NoInfer<TPageParam>, OperationError<DeleteApprovalPoliciesIdError>, TData>): DefinedInitialDataInfiniteOptions<DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>, TData, ServiceOperationInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>> & {
+            queryKey: ServiceOperationTaggedInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>>;
+            queryFn?: QueryFunction<DeleteApprovalPoliciesIdData, ServiceOperationInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>>;
+        };
+        /**
+         * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
+         *
+         * @summary Delete an approval policy
+         * @description Delete an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         *
+         * @example Infinite query options
+         * ```ts
+         * const options = qraft.approvalPolicies.deleteApprovalPoliciesId.infiniteQueryOptions({
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     }
+         * }, {
+         *     initialPageParam: {
+         *         query: {
+         *             limit: initialLimit
+         *         }
+         *     },
+         *     getNextPageParam: (lastPage, allPages, lastPageParam, allPageParams) => getNextPageParams(lastPage)
+         * });
+         * const { data, fetchNextPage } = useInfiniteQuery(options);
+         * ```
+         */
+        infiniteQueryOptions<TPageParam extends DeleteApprovalPoliciesIdParameters = DeleteApprovalPoliciesIdParameters, TData = OperationInfiniteData<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters>>(parameters: ServiceOperationInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters> | (DeepReadonly<DeleteApprovalPoliciesIdParameters>), options: ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, NoInfer<TPageParam>, OperationError<DeleteApprovalPoliciesIdError>, TData>): UnusedSkipTokenInfiniteOptions<DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>, TData, ServiceOperationInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>> & {
+            queryKey: ServiceOperationTaggedInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>>;
+        };
+        /**
+         * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
+         *
+         * @summary Delete an approval policy
+         * @description Delete an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         *
+         * @example Infinite query options
+         * ```ts
+         * const options = qraft.approvalPolicies.deleteApprovalPoliciesId.infiniteQueryOptions({
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     }
+         * }, {
+         *     initialPageParam: {
+         *         query: {
+         *             limit: initialLimit
+         *         }
+         *     },
+         *     getNextPageParam: (lastPage, allPages, lastPageParam, allPageParams) => getNextPageParams(lastPage)
+         * });
+         * const { data, fetchNextPage } = useInfiniteQuery(options);
+         * ```
+         */
+        infiniteQueryOptions<TPageParam extends DeleteApprovalPoliciesIdParameters = DeleteApprovalPoliciesIdParameters, TData = OperationInfiniteData<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters>>(parameters: SkipToken | ServiceOperationInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters> | (DeepReadonly<DeleteApprovalPoliciesIdParameters>), options: ServiceOperationInfiniteQueryOptionsUndefinedInput<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, NoInfer<TPageParam>, OperationError<DeleteApprovalPoliciesIdError>, TData>): UndefinedInitialDataInfiniteOptions<DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>, TData, ServiceOperationInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>> & {
+            queryKey: ServiceOperationTaggedInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>>;
+        };
+        /**
+         * Creates type-safe TanStack Query filters (`queryKey` and filter options) for matching queries of this operation in `queryClient` methods or hooks.
+         *
+         * @summary Delete an approval policy
+         * @description Delete an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryFilter|`queryFilter(...)` documentation}
+         * @example Match all queries (both regular and infinite) for this operation
+         * ```ts
+         * await queryClient.invalidateQueries(qraft.approvalPolicies.deleteApprovalPoliciesId.queryFilter());
+         * ```
+         * @example Match regular queries with specific parameters
+         * ```ts
+         * await queryClient.invalidateQueries(qraft.approvalPolicies.deleteApprovalPoliciesId.queryFilter({
+         *     infinite: false,
+         *     parameters: {
+         *         header: {
+         *             "x-monite-version": "2023-06-04",
+         *             "x-monite-entity-id": xMoniteEntityId
+         *         },
+         *         path: {
+         *             approval_policy_id: approvalPolicyId
+         *         },
+         *         query: {
+         *             limit: limit
+         *         }
+         *     }
+         * }));
+         * ```
+         */
+        queryFilter<TInfinite extends boolean = false>(filters?: InvalidateQueryFilters<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, TInfinite, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>> | QueryFiltersByParameters<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, TInfinite, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>> | QueryFiltersByQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, TInfinite, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>>): ServiceOperationQueryFilterResult<DeleteApprovalPoliciesIdSchema, TInfinite, DeleteApprovalPoliciesIdParameters>;
+        /**
          * @summary Delete an approval policy
          * @description Delete an existing approval policy.
          */
-        getQueryKey(parameters: DeepReadonly<DeleteApprovalPoliciesIdParameters>): ServiceOperationQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>;
+        getQueryKey(parameters: DeepReadonly<DeleteApprovalPoliciesIdParameters>): ServiceOperationTaggedQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>>;
         /**
          * Performs asynchronous data fetching, manages loading states and error handling.
          *
@@ -767,7 +1171,7 @@ export interface ApprovalPoliciesService {
          * @summary Delete an approval policy
          * @description Delete an existing approval policy.
          */
-        getInfiniteQueryKey(parameters: DeepReadonly<DeleteApprovalPoliciesIdParameters>): ServiceOperationInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>;
+        getInfiniteQueryKey(parameters: DeepReadonly<DeleteApprovalPoliciesIdParameters>): ServiceOperationTaggedInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>>;
         /**
          * Performs asynchronous data fetching with support for infinite scrolling scenarios.
          * Manages paginated data and provides utilities for fetching additional pages.
@@ -1396,6 +1800,125 @@ export interface ApprovalPoliciesService {
          */
         <TMeta extends Record<string, any>, TSignal extends AbortSignal = AbortSignal>(options: ServiceOperationMutationFnOptions<DeleteApprovalPoliciesIdBody, DeleteApprovalPoliciesIdParameters, TMeta, TSignal>, client?: (schema: DeleteApprovalPoliciesIdSchema, options: ServiceOperationMutationFnOptions<DeleteApprovalPoliciesIdBody, DeleteApprovalPoliciesIdParameters, TMeta, TSignal>) => Promise<RequestFnResponse<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdError>>): Promise<RequestFnResponse<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdError>>;
         /**
+         * Creates type-safe TanStack Query mutation options (`mutationKey` and `mutationFn`) for use with `useMutation`.
+         *
+         * @summary Delete an approval policy
+         * @description Delete an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/mutationOptions|`mutationOptions(...)` documentation}
+         * @example Mutation options with predefined parameters, e.g., for updating
+         * ```ts
+         * const options = qraft.approvalPolicies.deleteApprovalPoliciesId.mutationOptions({
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     },
+         *     query: {
+         *         limit: limit
+         *     }
+         * });
+         * const { mutate } = useMutation(options);
+         * mutate(body);
+         * ```
+         * @example Mutation options without predefined parameters, e.g., for creating
+         * ```ts
+         * const options = qraft.approvalPolicies.deleteApprovalPoliciesId.mutationOptions();
+         * const { mutate } = useMutation(options);
+         * mutate({
+         *     body: bodyPayload,
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     },
+         *     query: {
+         *         limit: limit
+         *     }
+         * });
+         * ```
+         */
+        mutationOptions<TVariables extends DeleteApprovalPoliciesIdBody, TContext = unknown>(parameters: DeepReadonly<DeleteApprovalPoliciesIdParameters>, options?: ServiceOperationMutationOptionsInput<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, TVariables | void, OperationError<DeleteApprovalPoliciesIdError>, TContext>): UseMutationOptions<DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>, TVariables | void, TContext> & {
+            mutationKey: ServiceOperationMutationKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>;
+        };
+        /**
+         * Creates type-safe TanStack Query mutation options (`mutationKey` and `mutationFn`) for use with `useMutation`.
+         *
+         * @summary Delete an approval policy
+         * @description Delete an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/mutationOptions|`mutationOptions(...)` documentation}
+         * @example Mutation options with predefined parameters, e.g., for updating
+         * ```ts
+         * const options = qraft.approvalPolicies.deleteApprovalPoliciesId.mutationOptions({
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     },
+         *     query: {
+         *         limit: limit
+         *     }
+         * });
+         * const { mutate } = useMutation(options);
+         * mutate(body);
+         * ```
+         * @example Mutation options without predefined parameters, e.g., for creating
+         * ```ts
+         * const options = qraft.approvalPolicies.deleteApprovalPoliciesId.mutationOptions();
+         * const { mutate } = useMutation(options);
+         * mutate({
+         *     body: bodyPayload,
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     },
+         *     query: {
+         *         limit: limit
+         *     }
+         * });
+         * ```
+         */
+        mutationOptions<TVariables extends MutationVariables<DeleteApprovalPoliciesIdBody, DeleteApprovalPoliciesIdParameters>, TContext = unknown>(parameters?: void, options?: ServiceOperationMutationOptionsInput<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, TVariables, OperationError<DeleteApprovalPoliciesIdError>, TContext>): UseMutationOptions<DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>, TVariables, TContext> & {
+            mutationKey: ServiceOperationMutationKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>;
+        };
+        /**
+         * Creates type-safe TanStack Query mutation filters (`mutationKey` and filter options) for matching mutations of this operation in `queryClient` methods or hooks.
+         *
+         * @summary Delete an approval policy
+         * @description Delete an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/mutationFilter|`mutationFilter(...)` documentation}
+         * @example Match all mutations for this operation
+         * ```ts
+         * const count = queryClient.isMutating(qraft.approvalPolicies.deleteApprovalPoliciesId.mutationFilter());
+         * ```
+         * @example Match mutations with specific parameters
+         * ```ts
+         * const count = queryClient.isMutating(qraft.approvalPolicies.deleteApprovalPoliciesId.mutationFilter({
+         *     parameters: {
+         *         header: {
+         *             "x-monite-version": "2023-06-04",
+         *             "x-monite-entity-id": xMoniteEntityId
+         *         },
+         *         path: {
+         *             approval_policy_id: approvalPolicyId
+         *         },
+         *         query: {
+         *             limit: limit
+         *         }
+         *     }
+         * }));
+         * ```
+         */
+        mutationFilter<TContext = unknown>(filters?: MutationFiltersByParameters<DeleteApprovalPoliciesIdBody, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>, TContext> | MutationFiltersByMutationKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdBody, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>, TContext>): ServiceOperationMutationFilterResult<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>;
+        /**
          * @summary Delete an approval policy
          * @description Delete an existing approval policy.
          */
@@ -1609,10 +2132,219 @@ export interface ApprovalPoliciesService {
      */
     patchApprovalPoliciesId: {
         /**
+         * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
+         *
+         * @summary Update an approval policy
+         * @description Update an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryOptions|`queryOptions(...)` documentation}
+         * @example Query options with parameters
+         * ```ts
+         * const options = qraft.approvalPolicies.patchApprovalPoliciesId.queryOptions({
+         *     body: queryBody,
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     },
+         *     query: {
+         *         limit: limit
+         *     }
+         * });
+         * const { data } = useQuery(options);
+         * ```
+         */
+        queryOptions<TData = PatchApprovalPoliciesIdData>(parameters: ServiceOperationQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters> | (DeepReadonly<PatchApprovalPoliciesIdQueryParameters>), options: ServiceOperationQueryOptionsDefinedInput<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters, OperationError<PatchApprovalPoliciesIdError>, TData>): DefinedInitialDataOptions<PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>, TData, ServiceOperationQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters>> & {
+            queryKey: ServiceOperationTaggedQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>>;
+        };
+        /**
+         * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
+         *
+         * @summary Update an approval policy
+         * @description Update an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryOptions|`queryOptions(...)` documentation}
+         * @example Query options with parameters
+         * ```ts
+         * const options = qraft.approvalPolicies.patchApprovalPoliciesId.queryOptions({
+         *     body: queryBody,
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     },
+         *     query: {
+         *         limit: limit
+         *     }
+         * });
+         * const { data } = useQuery(options);
+         * ```
+         */
+        queryOptions<TData = PatchApprovalPoliciesIdData>(parameters: ServiceOperationQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters> | (DeepReadonly<PatchApprovalPoliciesIdQueryParameters>), options?: ServiceOperationQueryOptionsUnusedSkipTokenInput<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters, OperationError<PatchApprovalPoliciesIdError>, TData>): UnusedSkipTokenOptions<PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>, TData, ServiceOperationQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters>> & {
+            queryKey: ServiceOperationTaggedQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>>;
+        };
+        /**
+         * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
+         *
+         * @summary Update an approval policy
+         * @description Update an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryOptions|`queryOptions(...)` documentation}
+         * @example Query options with parameters
+         * ```ts
+         * const options = qraft.approvalPolicies.patchApprovalPoliciesId.queryOptions({
+         *     body: queryBody,
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     },
+         *     query: {
+         *         limit: limit
+         *     }
+         * });
+         * const { data } = useQuery(options);
+         * ```
+         */
+        queryOptions<TData = PatchApprovalPoliciesIdData>(parameters: SkipToken | ServiceOperationQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters> | (DeepReadonly<PatchApprovalPoliciesIdQueryParameters>), options?: ServiceOperationQueryOptionsUndefinedInput<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters, OperationError<PatchApprovalPoliciesIdError>, TData>): UndefinedInitialDataOptions<PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>, TData, ServiceOperationQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters>> & {
+            queryKey: ServiceOperationTaggedQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>>;
+        };
+        /**
+         * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
+         *
+         * @summary Update an approval policy
+         * @description Update an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         *
+         * @example Infinite query options
+         * ```ts
+         * const options = qraft.approvalPolicies.patchApprovalPoliciesId.infiniteQueryOptions({
+         *     body: queryBody,
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     }
+         * }, {
+         *     initialPageParam: {
+         *         query: {
+         *             limit: initialLimit
+         *         }
+         *     },
+         *     getNextPageParam: (lastPage, allPages, lastPageParam, allPageParams) => getNextPageParams(lastPage)
+         * });
+         * const { data, fetchNextPage } = useInfiniteQuery(options);
+         * ```
+         */
+        infiniteQueryOptions<TPageParam extends PatchApprovalPoliciesIdQueryParameters = PatchApprovalPoliciesIdQueryParameters, TData = OperationInfiniteData<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters>>(parameters: ServiceOperationInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters> | (DeepReadonly<PatchApprovalPoliciesIdQueryParameters>), options: ServiceOperationInfiniteQueryOptionsDefinedInput<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters, NoInfer<TPageParam>, OperationError<PatchApprovalPoliciesIdError>, TData>): DefinedInitialDataInfiniteOptions<PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>, TData, ServiceOperationInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>> & {
+            queryKey: ServiceOperationTaggedInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>>;
+            queryFn?: QueryFunction<PatchApprovalPoliciesIdData, ServiceOperationInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>>;
+        };
+        /**
+         * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
+         *
+         * @summary Update an approval policy
+         * @description Update an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         *
+         * @example Infinite query options
+         * ```ts
+         * const options = qraft.approvalPolicies.patchApprovalPoliciesId.infiniteQueryOptions({
+         *     body: queryBody,
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     }
+         * }, {
+         *     initialPageParam: {
+         *         query: {
+         *             limit: initialLimit
+         *         }
+         *     },
+         *     getNextPageParam: (lastPage, allPages, lastPageParam, allPageParams) => getNextPageParams(lastPage)
+         * });
+         * const { data, fetchNextPage } = useInfiniteQuery(options);
+         * ```
+         */
+        infiniteQueryOptions<TPageParam extends PatchApprovalPoliciesIdQueryParameters = PatchApprovalPoliciesIdQueryParameters, TData = OperationInfiniteData<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters>>(parameters: ServiceOperationInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters> | (DeepReadonly<PatchApprovalPoliciesIdQueryParameters>), options: ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters, NoInfer<TPageParam>, OperationError<PatchApprovalPoliciesIdError>, TData>): UnusedSkipTokenInfiniteOptions<PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>, TData, ServiceOperationInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>> & {
+            queryKey: ServiceOperationTaggedInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>>;
+        };
+        /**
+         * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
+         *
+         * @summary Update an approval policy
+         * @description Update an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         *
+         * @example Infinite query options
+         * ```ts
+         * const options = qraft.approvalPolicies.patchApprovalPoliciesId.infiniteQueryOptions({
+         *     body: queryBody,
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     }
+         * }, {
+         *     initialPageParam: {
+         *         query: {
+         *             limit: initialLimit
+         *         }
+         *     },
+         *     getNextPageParam: (lastPage, allPages, lastPageParam, allPageParams) => getNextPageParams(lastPage)
+         * });
+         * const { data, fetchNextPage } = useInfiniteQuery(options);
+         * ```
+         */
+        infiniteQueryOptions<TPageParam extends PatchApprovalPoliciesIdQueryParameters = PatchApprovalPoliciesIdQueryParameters, TData = OperationInfiniteData<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters>>(parameters: SkipToken | ServiceOperationInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters> | (DeepReadonly<PatchApprovalPoliciesIdQueryParameters>), options: ServiceOperationInfiniteQueryOptionsUndefinedInput<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters, NoInfer<TPageParam>, OperationError<PatchApprovalPoliciesIdError>, TData>): UndefinedInitialDataInfiniteOptions<PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>, TData, ServiceOperationInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>> & {
+            queryKey: ServiceOperationTaggedInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>>;
+        };
+        /**
+         * Creates type-safe TanStack Query filters (`queryKey` and filter options) for matching queries of this operation in `queryClient` methods or hooks.
+         *
+         * @summary Update an approval policy
+         * @description Update an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryFilter|`queryFilter(...)` documentation}
+         * @example Match all queries (both regular and infinite) for this operation
+         * ```ts
+         * await queryClient.invalidateQueries(qraft.approvalPolicies.patchApprovalPoliciesId.queryFilter());
+         * ```
+         * @example Match regular queries with specific parameters
+         * ```ts
+         * await queryClient.invalidateQueries(qraft.approvalPolicies.patchApprovalPoliciesId.queryFilter({
+         *     infinite: false,
+         *     parameters: {
+         *         body: queryBody,
+         *         header: {
+         *             "x-monite-version": "2023-06-04",
+         *             "x-monite-entity-id": xMoniteEntityId
+         *         },
+         *         path: {
+         *             approval_policy_id: approvalPolicyId
+         *         },
+         *         query: {
+         *             limit: limit
+         *         }
+         *     }
+         * }));
+         * ```
+         */
+        queryFilter<TInfinite extends boolean = false>(filters?: InvalidateQueryFilters<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, TInfinite, PatchApprovalPoliciesIdQueryParameters, OperationError<PatchApprovalPoliciesIdError>> | QueryFiltersByParameters<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, TInfinite, PatchApprovalPoliciesIdQueryParameters, OperationError<PatchApprovalPoliciesIdError>> | QueryFiltersByQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, TInfinite, PatchApprovalPoliciesIdQueryParameters, OperationError<PatchApprovalPoliciesIdError>>): ServiceOperationQueryFilterResult<PatchApprovalPoliciesIdSchema, TInfinite, PatchApprovalPoliciesIdQueryParameters>;
+        /**
          * @summary Update an approval policy
          * @description Update an existing approval policy.
          */
-        getQueryKey(parameters: DeepReadonly<PatchApprovalPoliciesIdQueryParameters>): ServiceOperationQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters>;
+        getQueryKey(parameters: DeepReadonly<PatchApprovalPoliciesIdQueryParameters>): ServiceOperationTaggedQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>>;
         /**
          * Performs asynchronous data fetching, manages loading states and error handling.
          *
@@ -1665,7 +2397,7 @@ export interface ApprovalPoliciesService {
          * @summary Update an approval policy
          * @description Update an existing approval policy.
          */
-        getInfiniteQueryKey(parameters: DeepReadonly<PatchApprovalPoliciesIdQueryParameters>): ServiceOperationInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters>;
+        getInfiniteQueryKey(parameters: DeepReadonly<PatchApprovalPoliciesIdQueryParameters>): ServiceOperationTaggedInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>>;
         /**
          * Performs asynchronous data fetching with support for infinite scrolling scenarios.
          * Manages paginated data and provides utilities for fetching additional pages.
@@ -2314,6 +3046,125 @@ export interface ApprovalPoliciesService {
          * @description Update an existing approval policy.
          */
         <TMeta extends Record<string, any>, TSignal extends AbortSignal = AbortSignal>(options: ServiceOperationMutationFnOptions<PatchApprovalPoliciesIdBody, PatchApprovalPoliciesIdMutationParameters, TMeta, TSignal>, client?: (schema: PatchApprovalPoliciesIdSchema, options: ServiceOperationMutationFnOptions<PatchApprovalPoliciesIdBody, PatchApprovalPoliciesIdMutationParameters, TMeta, TSignal>) => Promise<RequestFnResponse<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdError>>): Promise<RequestFnResponse<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdError>>;
+        /**
+         * Creates type-safe TanStack Query mutation options (`mutationKey` and `mutationFn`) for use with `useMutation`.
+         *
+         * @summary Update an approval policy
+         * @description Update an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/mutationOptions|`mutationOptions(...)` documentation}
+         * @example Mutation options with predefined parameters, e.g., for updating
+         * ```ts
+         * const options = qraft.approvalPolicies.patchApprovalPoliciesId.mutationOptions({
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     },
+         *     query: {
+         *         limit: limit
+         *     }
+         * });
+         * const { mutate } = useMutation(options);
+         * mutate(body);
+         * ```
+         * @example Mutation options without predefined parameters, e.g., for creating
+         * ```ts
+         * const options = qraft.approvalPolicies.patchApprovalPoliciesId.mutationOptions();
+         * const { mutate } = useMutation(options);
+         * mutate({
+         *     body: bodyPayload,
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     },
+         *     query: {
+         *         limit: limit
+         *     }
+         * });
+         * ```
+         */
+        mutationOptions<TVariables extends PatchApprovalPoliciesIdBody, TContext = unknown>(parameters: DeepReadonly<PatchApprovalPoliciesIdMutationParameters>, options?: ServiceOperationMutationOptionsInput<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdMutationParameters, TVariables, OperationError<PatchApprovalPoliciesIdError>, TContext>): UseMutationOptions<PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>, TVariables, TContext> & {
+            mutationKey: ServiceOperationMutationKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdMutationParameters>;
+        };
+        /**
+         * Creates type-safe TanStack Query mutation options (`mutationKey` and `mutationFn`) for use with `useMutation`.
+         *
+         * @summary Update an approval policy
+         * @description Update an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/mutationOptions|`mutationOptions(...)` documentation}
+         * @example Mutation options with predefined parameters, e.g., for updating
+         * ```ts
+         * const options = qraft.approvalPolicies.patchApprovalPoliciesId.mutationOptions({
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     },
+         *     query: {
+         *         limit: limit
+         *     }
+         * });
+         * const { mutate } = useMutation(options);
+         * mutate(body);
+         * ```
+         * @example Mutation options without predefined parameters, e.g., for creating
+         * ```ts
+         * const options = qraft.approvalPolicies.patchApprovalPoliciesId.mutationOptions();
+         * const { mutate } = useMutation(options);
+         * mutate({
+         *     body: bodyPayload,
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     },
+         *     query: {
+         *         limit: limit
+         *     }
+         * });
+         * ```
+         */
+        mutationOptions<TVariables extends MutationVariables<PatchApprovalPoliciesIdBody, PatchApprovalPoliciesIdMutationParameters>, TContext = unknown>(parameters?: void, options?: ServiceOperationMutationOptionsInput<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdMutationParameters, TVariables, OperationError<PatchApprovalPoliciesIdError>, TContext>): UseMutationOptions<PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>, TVariables, TContext> & {
+            mutationKey: ServiceOperationMutationKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdMutationParameters>;
+        };
+        /**
+         * Creates type-safe TanStack Query mutation filters (`mutationKey` and filter options) for matching mutations of this operation in `queryClient` methods or hooks.
+         *
+         * @summary Update an approval policy
+         * @description Update an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/mutationFilter|`mutationFilter(...)` documentation}
+         * @example Match all mutations for this operation
+         * ```ts
+         * const count = queryClient.isMutating(qraft.approvalPolicies.patchApprovalPoliciesId.mutationFilter());
+         * ```
+         * @example Match mutations with specific parameters
+         * ```ts
+         * const count = queryClient.isMutating(qraft.approvalPolicies.patchApprovalPoliciesId.mutationFilter({
+         *     parameters: {
+         *         header: {
+         *             "x-monite-version": "2023-06-04",
+         *             "x-monite-entity-id": xMoniteEntityId
+         *         },
+         *         path: {
+         *             approval_policy_id: approvalPolicyId
+         *         },
+         *         query: {
+         *             limit: limit
+         *         }
+         *     }
+         * }));
+         * ```
+         */
+        mutationFilter<TContext = unknown>(filters?: MutationFiltersByParameters<PatchApprovalPoliciesIdBody, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdMutationParameters, OperationError<PatchApprovalPoliciesIdError>, TContext> | MutationFiltersByMutationKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdBody, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdMutationParameters, OperationError<PatchApprovalPoliciesIdError>, TContext>): ServiceOperationMutationFilterResult<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdMutationParameters>;
         /**
          * @summary Update an approval policy
          * @description Update an existing approval policy.

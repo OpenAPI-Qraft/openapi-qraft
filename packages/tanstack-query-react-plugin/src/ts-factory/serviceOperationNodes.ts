@@ -8,11 +8,16 @@ import { createServiceOperationGetQueryDataNodes } from './service-operation.gen
 import { createServiceOperationGetQueryStateNodes } from './service-operation.generated/ServiceOperationGetQueryState.js';
 import { createServiceOperationImperativeInfiniteQueryNodes } from './service-operation.generated/ServiceOperationImperativeInfiniteQuery.js';
 import { createServiceOperationImperativeQueryNodes } from './service-operation.generated/ServiceOperationImperativeQuery.js';
+import { createServiceOperationInfiniteQueryOptionsNodes } from './service-operation.generated/ServiceOperationInfiniteQueryOptions.js';
 import { createServiceOperationInvalidateQueriesNodes } from './service-operation.generated/ServiceOperationInvalidateQueries.js';
 import { createServiceOperationIsFetchingQueriesNodes } from './service-operation.generated/ServiceOperationIsFetchingQueries.js';
 import { createServiceOperationIsMutatingQueriesNodes } from './service-operation.generated/ServiceOperationIsMutatingQueries.js';
+import { createServiceOperationMutationFilterNodes } from './service-operation.generated/ServiceOperationMutationFilter.js';
 import { createServiceOperationMutationFnNodes } from './service-operation.generated/ServiceOperationMutationFn.js';
+import { createServiceOperationMutationOptionsNodes } from './service-operation.generated/ServiceOperationMutationOptions.js';
+import { createServiceOperationQueryFilterNodes } from './service-operation.generated/ServiceOperationQueryFilter.js';
 import { createServiceOperationQueryFnNodes } from './service-operation.generated/ServiceOperationQueryFn.js';
+import { createServiceOperationQueryOptionsNodes } from './service-operation.generated/ServiceOperationQueryOptions.js';
 import { createServiceOperationRefetchQueriesNodes } from './service-operation.generated/ServiceOperationRefetchQueries.js';
 import { createServiceOperationRemoveQueriesNodes } from './service-operation.generated/ServiceOperationRemoveQueries.js';
 import { createServiceOperationResetQueriesNodes } from './service-operation.generated/ServiceOperationResetQueries.js';
@@ -42,6 +47,11 @@ export const createServicesQueryOperationNodes = ({
 }) => [
   // Core methods
   ...(omitOperationQueryFnNodes ? [] : createServiceOperationQueryFnNodes()),
+
+  // Options & filter factories
+  ...createServiceOperationQueryOptionsNodes(),
+  ...createServiceOperationInfiniteQueryOptionsNodes(),
+  ...createServiceOperationQueryFilterNodes(),
 
   // React hooks
   ...createServiceOperationUseQueryNodes(),
@@ -88,6 +98,10 @@ export const createServicesQueryOperationNodes = ({
 export const createServicesMutationOperationNodes = () => [
   // Core methods
   ...createServiceOperationMutationFnNodes(),
+
+  // Options & filter factories
+  ...createServiceOperationMutationOptionsNodes(),
+  ...createServiceOperationMutationFilterNodes(),
 
   // React hooks
   ...createServiceOperationUseMutationNodes(),
