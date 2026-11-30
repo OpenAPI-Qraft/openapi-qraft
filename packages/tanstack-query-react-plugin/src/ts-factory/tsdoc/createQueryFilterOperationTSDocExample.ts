@@ -15,11 +15,11 @@ export function createQueryFilterOperationTSDocExample(
   }: Pick<ServiceFactoryOptions, 'queryableWriteOperations'>
 ): string[] {
   const example: string[] = [
-    'Creates type-safe TanStack Query filters (`queryKey` and filter options) for matching queries of this operation in `queryClient` methods or hooks.',
+    'Creates type-safe TanStack Query filters (`queryKey` and filter options) for matching regular queries of this operation in `queryClient` methods or hooks.',
     '',
     ...createOperationCommonTSDoc(operation),
-    '@see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryFilter|`queryFilter(...)` documentation}',
-    '@example Match all queries (both regular and infinite) for this operation',
+    '@see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryFilter|`queryFilter(...)` documentation}',
+    '@example Match all regular queries for this operation',
     '```ts',
     ...(
       'await queryClient.invalidateQueries(' +
@@ -59,10 +59,6 @@ export function createQueryFilterOperationTSDocExample(
             [
               factory.createObjectLiteralExpression(
                 [
-                  factory.createPropertyAssignment(
-                    factory.createIdentifier('infinite'),
-                    factory.createFalse()
-                  ),
                   factory.createPropertyAssignment(
                     factory.createIdentifier('parameters'),
                     factory.createObjectLiteralExpression(

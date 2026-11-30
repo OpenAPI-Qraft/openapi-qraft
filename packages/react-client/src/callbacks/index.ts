@@ -40,4 +40,5 @@ export { queryOptions } from './queryOptions.js';
 export { infiniteQueryOptions } from './infiniteQueryOptions.js';
 export { mutationOptions } from './mutationOptions.js';
 export { queryFilter } from './queryFilter.js';
+export { infiniteQueryFilter } from './infiniteQueryFilter.js';
 export { mutationFilter } from './mutationFilter.js';

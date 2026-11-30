@@ -4,7 +4,7 @@
  */
 
 import type { paths } from "../../openapi.d.ts";
-import type { DeepReadonly, InvalidateQueryFilters, IsFetchingQueryFilters, IsMutatingMutationFilters, MutationFiltersByMutationKey, MutationFiltersByParameters, MutationVariables, OperationError, OperationInfiniteData, PartialParameters, QueryFiltersByParameters, QueryFiltersByQueryKey, QueryFnOptions, QueryFnOptionsByParameters, QueryFnOptionsByQueryKey, RequestFnResponse, ServiceOperationEnsureInfiniteQueryDataOptions, ServiceOperationEnsureQueryDataOptions, ServiceOperationFetchInfiniteQueryOptions, ServiceOperationFetchInfiniteQueryVoidOption, ServiceOperationFetchQueryOptions, ServiceOperationInfiniteQueryKey, ServiceOperationInfiniteQueryOptionsDefinedInput, ServiceOperationInfiniteQueryOptionsUndefinedInput, ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput, ServiceOperationMutationCacheBase, ServiceOperationMutationFilterResult, ServiceOperationMutationFnOptions, ServiceOperationMutationKey, ServiceOperationMutationOptionsInput, ServiceOperationQueryFilterResult, ServiceOperationQueryKey, ServiceOperationQueryOptionsDefinedInput, ServiceOperationQueryOptionsUndefinedInput, ServiceOperationQueryOptionsUnusedSkipTokenInput, ServiceOperationTaggedInfiniteQueryKey, ServiceOperationTaggedQueryKey, ServiceOperationUseInfiniteQueryDefinedOptions, ServiceOperationUseInfiniteQueryUndefinedOptions, ServiceOperationUseMutationOptions, ServiceOperationUseQueryDefinedOptions, ServiceOperationUseQueryUndefinedOptions, ServiceOperationUseSuspenseInfiniteQueryOptions, ServiceOperationUseSuspenseQueryOptions, UseQueryOptionsForUseQueries, UseQueryOptionsForUseSuspenseQuery, QraftServiceOperationsToken } from "@openapi-qraft/tanstack-query-react-types";
+import type { DeepReadonly, InvalidateQueryFilters, IsFetchingQueryFilters, IsMutatingMutationFilters, MutationFiltersByMutationKey, MutationFiltersByParameters, MutationVariables, OperationError, OperationInfiniteData, PartialParameters, QueryFiltersByParameters, QueryFiltersByQueryKey, QueryFnOptions, QueryFnOptionsByParameters, QueryFnOptionsByQueryKey, RequestFnResponse, ServiceOperationEnsureInfiniteQueryDataOptions, ServiceOperationEnsureQueryDataOptions, ServiceOperationFetchInfiniteQueryOptions, ServiceOperationFetchInfiniteQueryVoidOption, ServiceOperationFetchQueryOptions, ServiceOperationInfiniteQueryFilterInput, ServiceOperationInfiniteQueryKey, ServiceOperationInfiniteQueryOptionsDefinedInput, ServiceOperationInfiniteQueryOptionsUndefinedInput, ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput, ServiceOperationMutationCacheBase, ServiceOperationMutationFilterResult, ServiceOperationMutationFnOptions, ServiceOperationMutationKey, ServiceOperationMutationOptionsInput, ServiceOperationQueryFilterResult, ServiceOperationQueryKey, ServiceOperationQueryOptionsDefinedInput, ServiceOperationQueryOptionsUndefinedInput, ServiceOperationQueryOptionsUnusedSkipTokenInput, ServiceOperationRegularQueryFilterInput, ServiceOperationTaggedInfiniteQueryKey, ServiceOperationTaggedQueryKey, ServiceOperationUseInfiniteQueryDefinedOptions, ServiceOperationUseInfiniteQueryUndefinedOptions, ServiceOperationUseMutationOptions, ServiceOperationUseQueryDefinedOptions, ServiceOperationUseQueryUndefinedOptions, ServiceOperationUseSuspenseInfiniteQueryOptions, ServiceOperationUseSuspenseQueryOptions, UseQueryOptionsForUseQueries, UseQueryOptionsForUseSuspenseQuery, QraftServiceOperationsToken } from "@openapi-qraft/tanstack-query-react-types";
 import type { CancelOptions, DefinedInitialDataInfiniteOptions, DefinedInitialDataOptions, DefinedUseInfiniteQueryResult, DefinedUseQueryResult, InvalidateOptions, Mutation, MutationState, QueryFunction, QueryState, RefetchOptions, ResetOptions, SetDataOptions, SkipToken, UndefinedInitialDataInfiniteOptions, UndefinedInitialDataOptions, UnusedSkipTokenInfiniteOptions, UnusedSkipTokenOptions, Updater, UseInfiniteQueryResult, UseMutationOptions, UseMutationResult, UseQueryResult, UseSuspenseInfiniteQueryResult, UseSuspenseQueryResult } from "@tanstack/react-query";
 import type { ServiceOperationImperativeInfiniteQueryOptions, ServiceOperationImperativeQueryOptions } from "@openapi-qraft/tanstack-query-react-types/imperative-query";
 export interface FilesService {
@@ -20,7 +20,7 @@ export interface FilesService {
          * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
          *
          * @summary Get a files by ID
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryOptions|`queryOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryOptions|`queryOptions(...)` documentation}
          * @example Query options with parameters
          * ```ts
          * const options = qraft.files.getFiles.queryOptions({
@@ -41,7 +41,7 @@ export interface FilesService {
          * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
          *
          * @summary Get a files by ID
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryOptions|`queryOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryOptions|`queryOptions(...)` documentation}
          * @example Query options with parameters
          * ```ts
          * const options = qraft.files.getFiles.queryOptions({
@@ -62,7 +62,7 @@ export interface FilesService {
          * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
          *
          * @summary Get a files by ID
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryOptions|`queryOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryOptions|`queryOptions(...)` documentation}
          * @example Query options with parameters
          * ```ts
          * const options = qraft.files.getFiles.queryOptions({
@@ -83,7 +83,7 @@ export interface FilesService {
          * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
          *
          * @summary Get a files by ID
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
          *
          * @example Infinite query options
          * ```ts
@@ -113,7 +113,7 @@ export interface FilesService {
          * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
          *
          * @summary Get a files by ID
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
          *
          * @example Infinite query options
          * ```ts
@@ -142,7 +142,7 @@ export interface FilesService {
          * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
          *
          * @summary Get a files by ID
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
          *
          * @example Infinite query options
          * ```ts
@@ -168,18 +168,17 @@ export interface FilesService {
             queryKey: ServiceOperationTaggedInfiniteQueryKey<GetFilesSchema, GetFilesParameters, GetFilesData, OperationError<GetFilesError>>;
         };
         /**
-         * Creates type-safe TanStack Query filters (`queryKey` and filter options) for matching queries of this operation in `queryClient` methods or hooks.
+         * Creates type-safe TanStack Query filters (`queryKey` and filter options) for matching regular queries of this operation in `queryClient` methods or hooks.
          *
          * @summary Get a files by ID
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryFilter|`queryFilter(...)` documentation}
-         * @example Match all queries (both regular and infinite) for this operation
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryFilter|`queryFilter(...)` documentation}
+         * @example Match all regular queries for this operation
          * ```ts
          * await queryClient.invalidateQueries(qraft.files.getFiles.queryFilter());
          * ```
          * @example Match regular queries with specific parameters
          * ```ts
          * await queryClient.invalidateQueries(qraft.files.getFiles.queryFilter({
-         *     infinite: false,
          *     parameters: {
          *         header: {
          *             "x-monite-version": "2023-06-04"
@@ -191,7 +190,31 @@ export interface FilesService {
          * }));
          * ```
          */
-        queryFilter<TInfinite extends boolean = false>(filters?: InvalidateQueryFilters<GetFilesSchema, GetFilesData, TInfinite, GetFilesParameters, OperationError<GetFilesError>> | QueryFiltersByParameters<GetFilesSchema, GetFilesData, TInfinite, GetFilesParameters, OperationError<GetFilesError>> | QueryFiltersByQueryKey<GetFilesSchema, GetFilesData, TInfinite, GetFilesParameters, OperationError<GetFilesError>>): ServiceOperationQueryFilterResult<GetFilesSchema, TInfinite, GetFilesParameters>;
+        queryFilter(filters?: ServiceOperationRegularQueryFilterInput<GetFilesSchema, GetFilesData, GetFilesParameters, OperationError<GetFilesError>>): ServiceOperationQueryFilterResult<GetFilesSchema, false, GetFilesParameters>;
+        /**
+         * Creates type-safe TanStack Query filters (`queryKey` and filter options) for matching infinite queries of this operation in `queryClient` methods or hooks.
+         *
+         * @summary Get a files by ID
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryFilter|`infiniteQueryFilter(...)` documentation}
+         * @example Match all infinite queries for this operation
+         * ```ts
+         * await queryClient.invalidateQueries(qraft.files.getFiles.infiniteQueryFilter());
+         * ```
+         * @example Match infinite queries with specific parameters
+         * ```ts
+         * await queryClient.invalidateQueries(qraft.files.getFiles.infiniteQueryFilter({
+         *     parameters: {
+         *         header: {
+         *             "x-monite-version": "2023-06-04"
+         *         },
+         *         query: {
+         *             id__in: idIn
+         *         }
+         *     }
+         * }));
+         * ```
+         */
+        infiniteQueryFilter(filters?: ServiceOperationInfiniteQueryFilterInput<GetFilesSchema, GetFilesData, GetFilesParameters, OperationError<GetFilesError>>): ServiceOperationQueryFilterResult<GetFilesSchema, true, GetFilesParameters>;
         /** @summary Get a files by ID */
         getQueryKey(parameters: DeepReadonly<GetFilesParameters>): ServiceOperationTaggedQueryKey<GetFilesSchema, GetFilesParameters, GetFilesData, OperationError<GetFilesError>>;
         /**
@@ -747,7 +770,7 @@ export interface FilesService {
          * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
          *
          * @summary Upload a files by ID
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryOptions|`queryOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryOptions|`queryOptions(...)` documentation}
          * @example Query options without parameters
          * ```ts
          * const options = qraft.files.postFiles.queryOptions();
@@ -768,7 +791,7 @@ export interface FilesService {
          * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
          *
          * @summary Upload a files by ID
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryOptions|`queryOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryOptions|`queryOptions(...)` documentation}
          * @example Query options without parameters
          * ```ts
          * const options = qraft.files.postFiles.queryOptions();
@@ -789,7 +812,7 @@ export interface FilesService {
          * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
          *
          * @summary Upload a files by ID
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryOptions|`queryOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryOptions|`queryOptions(...)` documentation}
          * @example Query options without parameters
          * ```ts
          * const options = qraft.files.postFiles.queryOptions();
@@ -810,7 +833,7 @@ export interface FilesService {
          * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
          *
          * @summary Upload a files by ID
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
          *
          * @example Infinite query options
          * ```ts
@@ -831,7 +854,7 @@ export interface FilesService {
          * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
          *
          * @summary Upload a files by ID
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
          *
          * @example Infinite query options
          * ```ts
@@ -851,7 +874,7 @@ export interface FilesService {
          * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
          *
          * @summary Upload a files by ID
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
          *
          * @example Infinite query options
          * ```ts
@@ -868,25 +891,43 @@ export interface FilesService {
             queryKey: ServiceOperationTaggedInfiniteQueryKey<PostFilesSchema, PostFilesQueryParameters, PostFilesData, OperationError<PostFilesError>>;
         };
         /**
-         * Creates type-safe TanStack Query filters (`queryKey` and filter options) for matching queries of this operation in `queryClient` methods or hooks.
+         * Creates type-safe TanStack Query filters (`queryKey` and filter options) for matching regular queries of this operation in `queryClient` methods or hooks.
          *
          * @summary Upload a files by ID
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryFilter|`queryFilter(...)` documentation}
-         * @example Match all queries (both regular and infinite) for this operation
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryFilter|`queryFilter(...)` documentation}
+         * @example Match all regular queries for this operation
          * ```ts
          * await queryClient.invalidateQueries(qraft.files.postFiles.queryFilter());
          * ```
          * @example Match regular queries with specific parameters
          * ```ts
          * await queryClient.invalidateQueries(qraft.files.postFiles.queryFilter({
-         *     infinite: false,
          *     parameters: {
          *         body: queryBody
          *     }
          * }));
          * ```
          */
-        queryFilter<TInfinite extends boolean = false>(filters?: InvalidateQueryFilters<PostFilesSchema, PostFilesData, TInfinite, PostFilesQueryParameters, OperationError<PostFilesError>> | QueryFiltersByParameters<PostFilesSchema, PostFilesData, TInfinite, PostFilesQueryParameters, OperationError<PostFilesError>> | QueryFiltersByQueryKey<PostFilesSchema, PostFilesData, TInfinite, PostFilesQueryParameters, OperationError<PostFilesError>>): ServiceOperationQueryFilterResult<PostFilesSchema, TInfinite, PostFilesQueryParameters>;
+        queryFilter(filters?: ServiceOperationRegularQueryFilterInput<PostFilesSchema, PostFilesData, PostFilesQueryParameters, OperationError<PostFilesError>>): ServiceOperationQueryFilterResult<PostFilesSchema, false, PostFilesQueryParameters>;
+        /**
+         * Creates type-safe TanStack Query filters (`queryKey` and filter options) for matching infinite queries of this operation in `queryClient` methods or hooks.
+         *
+         * @summary Upload a files by ID
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryFilter|`infiniteQueryFilter(...)` documentation}
+         * @example Match all infinite queries for this operation
+         * ```ts
+         * await queryClient.invalidateQueries(qraft.files.postFiles.infiniteQueryFilter());
+         * ```
+         * @example Match infinite queries with specific parameters
+         * ```ts
+         * await queryClient.invalidateQueries(qraft.files.postFiles.infiniteQueryFilter({
+         *     parameters: {
+         *         body: queryBody
+         *     }
+         * }));
+         * ```
+         */
+        infiniteQueryFilter(filters?: ServiceOperationInfiniteQueryFilterInput<PostFilesSchema, PostFilesData, PostFilesQueryParameters, OperationError<PostFilesError>>): ServiceOperationQueryFilterResult<PostFilesSchema, true, PostFilesQueryParameters>;
         /** @summary Upload a files by ID */
         getQueryKey(parameters: DeepReadonly<PostFilesQueryParameters> | void): ServiceOperationTaggedQueryKey<PostFilesSchema, PostFilesQueryParameters, PostFilesData, OperationError<PostFilesError>>;
         /**
@@ -1320,7 +1361,7 @@ export interface FilesService {
          * Creates type-safe TanStack Query mutation options (`mutationKey` and `mutationFn`) for use with `useMutation`.
          *
          * @summary Upload a files by ID
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/mutationOptions|`mutationOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/mutationOptions|`mutationOptions(...)` documentation}
          * @example Mutation options with predefined parameters, e.g., for updating
          * ```ts
          * const options = qraft.files.postFiles.mutationOptions({});
@@ -1343,7 +1384,7 @@ export interface FilesService {
          * Creates type-safe TanStack Query mutation options (`mutationKey` and `mutationFn`) for use with `useMutation`.
          *
          * @summary Upload a files by ID
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/mutationOptions|`mutationOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/mutationOptions|`mutationOptions(...)` documentation}
          * @example Mutation options with predefined parameters, e.g., for updating
          * ```ts
          * const options = qraft.files.postFiles.mutationOptions({});
@@ -1366,7 +1407,7 @@ export interface FilesService {
          * Creates type-safe TanStack Query mutation filters (`mutationKey` and filter options) for matching mutations of this operation in `queryClient` methods or hooks.
          *
          * @summary Upload a files by ID
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/mutationFilter|`mutationFilter(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/mutationFilter|`mutationFilter(...)` documentation}
          * @example Match all mutations for this operation
          * ```ts
          * const count = queryClient.isMutating(qraft.files.postFiles.mutationFilter());
@@ -1501,7 +1542,7 @@ export interface FilesService {
          * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
          *
          * @summary Delete all files
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryOptions|`queryOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryOptions|`queryOptions(...)` documentation}
          * @example Query options without parameters
          * ```ts
          * const options = qraft.files.deleteFiles.queryOptions();
@@ -1524,7 +1565,7 @@ export interface FilesService {
          * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
          *
          * @summary Delete all files
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryOptions|`queryOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryOptions|`queryOptions(...)` documentation}
          * @example Query options without parameters
          * ```ts
          * const options = qraft.files.deleteFiles.queryOptions();
@@ -1547,7 +1588,7 @@ export interface FilesService {
          * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
          *
          * @summary Delete all files
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryOptions|`queryOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryOptions|`queryOptions(...)` documentation}
          * @example Query options without parameters
          * ```ts
          * const options = qraft.files.deleteFiles.queryOptions();
@@ -1570,7 +1611,7 @@ export interface FilesService {
          * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
          *
          * @summary Delete all files
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
          *
          * @example Infinite query options
          * ```ts
@@ -1593,7 +1634,7 @@ export interface FilesService {
          * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
          *
          * @summary Delete all files
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
          *
          * @example Infinite query options
          * ```ts
@@ -1615,7 +1656,7 @@ export interface FilesService {
          * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
          *
          * @summary Delete all files
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
          *
          * @example Infinite query options
          * ```ts
@@ -1634,18 +1675,17 @@ export interface FilesService {
             queryKey: ServiceOperationTaggedInfiniteQueryKey<DeleteFilesSchema, DeleteFilesParameters, DeleteFilesData, OperationError<DeleteFilesError>>;
         };
         /**
-         * Creates type-safe TanStack Query filters (`queryKey` and filter options) for matching queries of this operation in `queryClient` methods or hooks.
+         * Creates type-safe TanStack Query filters (`queryKey` and filter options) for matching regular queries of this operation in `queryClient` methods or hooks.
          *
          * @summary Delete all files
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryFilter|`queryFilter(...)` documentation}
-         * @example Match all queries (both regular and infinite) for this operation
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryFilter|`queryFilter(...)` documentation}
+         * @example Match all regular queries for this operation
          * ```ts
          * await queryClient.invalidateQueries(qraft.files.deleteFiles.queryFilter());
          * ```
          * @example Match regular queries with specific parameters
          * ```ts
          * await queryClient.invalidateQueries(qraft.files.deleteFiles.queryFilter({
-         *     infinite: false,
          *     parameters: {
          *         query: {
          *             all: all
@@ -1654,7 +1694,28 @@ export interface FilesService {
          * }));
          * ```
          */
-        queryFilter<TInfinite extends boolean = false>(filters?: InvalidateQueryFilters<DeleteFilesSchema, DeleteFilesData, TInfinite, DeleteFilesParameters, OperationError<DeleteFilesError>> | QueryFiltersByParameters<DeleteFilesSchema, DeleteFilesData, TInfinite, DeleteFilesParameters, OperationError<DeleteFilesError>> | QueryFiltersByQueryKey<DeleteFilesSchema, DeleteFilesData, TInfinite, DeleteFilesParameters, OperationError<DeleteFilesError>>): ServiceOperationQueryFilterResult<DeleteFilesSchema, TInfinite, DeleteFilesParameters>;
+        queryFilter(filters?: ServiceOperationRegularQueryFilterInput<DeleteFilesSchema, DeleteFilesData, DeleteFilesParameters, OperationError<DeleteFilesError>>): ServiceOperationQueryFilterResult<DeleteFilesSchema, false, DeleteFilesParameters>;
+        /**
+         * Creates type-safe TanStack Query filters (`queryKey` and filter options) for matching infinite queries of this operation in `queryClient` methods or hooks.
+         *
+         * @summary Delete all files
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryFilter|`infiniteQueryFilter(...)` documentation}
+         * @example Match all infinite queries for this operation
+         * ```ts
+         * await queryClient.invalidateQueries(qraft.files.deleteFiles.infiniteQueryFilter());
+         * ```
+         * @example Match infinite queries with specific parameters
+         * ```ts
+         * await queryClient.invalidateQueries(qraft.files.deleteFiles.infiniteQueryFilter({
+         *     parameters: {
+         *         query: {
+         *             all: all
+         *         }
+         *     }
+         * }));
+         * ```
+         */
+        infiniteQueryFilter(filters?: ServiceOperationInfiniteQueryFilterInput<DeleteFilesSchema, DeleteFilesData, DeleteFilesParameters, OperationError<DeleteFilesError>>): ServiceOperationQueryFilterResult<DeleteFilesSchema, true, DeleteFilesParameters>;
         /** @summary Delete all files */
         getQueryKey(parameters: DeepReadonly<DeleteFilesParameters> | void): ServiceOperationTaggedQueryKey<DeleteFilesSchema, DeleteFilesParameters, DeleteFilesData, OperationError<DeleteFilesError>>;
         /**
@@ -2130,7 +2191,7 @@ export interface FilesService {
          * Creates type-safe TanStack Query mutation options (`mutationKey` and `mutationFn`) for use with `useMutation`.
          *
          * @summary Delete all files
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/mutationOptions|`mutationOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/mutationOptions|`mutationOptions(...)` documentation}
          * @example Mutation options with predefined parameters, e.g., for updating
          * ```ts
          * const options = qraft.files.deleteFiles.mutationOptions({
@@ -2160,7 +2221,7 @@ export interface FilesService {
          * Creates type-safe TanStack Query mutation options (`mutationKey` and `mutationFn`) for use with `useMutation`.
          *
          * @summary Delete all files
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/mutationOptions|`mutationOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/mutationOptions|`mutationOptions(...)` documentation}
          * @example Mutation options with predefined parameters, e.g., for updating
          * ```ts
          * const options = qraft.files.deleteFiles.mutationOptions({
@@ -2190,7 +2251,7 @@ export interface FilesService {
          * Creates type-safe TanStack Query mutation filters (`mutationKey` and filter options) for matching mutations of this operation in `queryClient` methods or hooks.
          *
          * @summary Delete all files
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/mutationFilter|`mutationFilter(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/mutationFilter|`mutationFilter(...)` documentation}
          * @example Match all mutations for this operation
          * ```ts
          * const count = queryClient.isMutating(qraft.files.deleteFiles.mutationFilter());
@@ -2361,7 +2422,7 @@ export interface FilesService {
          * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
          *
          * @summary Trash files
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryOptions|`queryOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryOptions|`queryOptions(...)` documentation}
          * @example Query options without parameters
          * ```ts
          * const options = qraft.files.trashFiles.queryOptions();
@@ -2384,7 +2445,7 @@ export interface FilesService {
          * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
          *
          * @summary Trash files
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryOptions|`queryOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryOptions|`queryOptions(...)` documentation}
          * @example Query options without parameters
          * ```ts
          * const options = qraft.files.trashFiles.queryOptions();
@@ -2407,7 +2468,7 @@ export interface FilesService {
          * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
          *
          * @summary Trash files
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryOptions|`queryOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryOptions|`queryOptions(...)` documentation}
          * @example Query options without parameters
          * ```ts
          * const options = qraft.files.trashFiles.queryOptions();
@@ -2430,7 +2491,7 @@ export interface FilesService {
          * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
          *
          * @summary Trash files
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
          *
          * @example Infinite query options
          * ```ts
@@ -2453,7 +2514,7 @@ export interface FilesService {
          * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
          *
          * @summary Trash files
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
          *
          * @example Infinite query options
          * ```ts
@@ -2475,7 +2536,7 @@ export interface FilesService {
          * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
          *
          * @summary Trash files
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
          *
          * @example Infinite query options
          * ```ts
@@ -2494,18 +2555,17 @@ export interface FilesService {
             queryKey: ServiceOperationTaggedInfiniteQueryKey<TrashFilesSchema, TrashFilesParameters, TrashFilesData, OperationError<TrashFilesError>>;
         };
         /**
-         * Creates type-safe TanStack Query filters (`queryKey` and filter options) for matching queries of this operation in `queryClient` methods or hooks.
+         * Creates type-safe TanStack Query filters (`queryKey` and filter options) for matching regular queries of this operation in `queryClient` methods or hooks.
          *
          * @summary Trash files
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryFilter|`queryFilter(...)` documentation}
-         * @example Match all queries (both regular and infinite) for this operation
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryFilter|`queryFilter(...)` documentation}
+         * @example Match all regular queries for this operation
          * ```ts
          * await queryClient.invalidateQueries(qraft.files.trashFiles.queryFilter());
          * ```
          * @example Match regular queries with specific parameters
          * ```ts
          * await queryClient.invalidateQueries(qraft.files.trashFiles.queryFilter({
-         *     infinite: false,
          *     parameters: {
          *         query: {
          *             pendingOnly: pendingOnly
@@ -2514,7 +2574,28 @@ export interface FilesService {
          * }));
          * ```
          */
-        queryFilter<TInfinite extends boolean = false>(filters?: InvalidateQueryFilters<TrashFilesSchema, TrashFilesData, TInfinite, TrashFilesParameters, OperationError<TrashFilesError>> | QueryFiltersByParameters<TrashFilesSchema, TrashFilesData, TInfinite, TrashFilesParameters, OperationError<TrashFilesError>> | QueryFiltersByQueryKey<TrashFilesSchema, TrashFilesData, TInfinite, TrashFilesParameters, OperationError<TrashFilesError>>): ServiceOperationQueryFilterResult<TrashFilesSchema, TInfinite, TrashFilesParameters>;
+        queryFilter(filters?: ServiceOperationRegularQueryFilterInput<TrashFilesSchema, TrashFilesData, TrashFilesParameters, OperationError<TrashFilesError>>): ServiceOperationQueryFilterResult<TrashFilesSchema, false, TrashFilesParameters>;
+        /**
+         * Creates type-safe TanStack Query filters (`queryKey` and filter options) for matching infinite queries of this operation in `queryClient` methods or hooks.
+         *
+         * @summary Trash files
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryFilter|`infiniteQueryFilter(...)` documentation}
+         * @example Match all infinite queries for this operation
+         * ```ts
+         * await queryClient.invalidateQueries(qraft.files.trashFiles.infiniteQueryFilter());
+         * ```
+         * @example Match infinite queries with specific parameters
+         * ```ts
+         * await queryClient.invalidateQueries(qraft.files.trashFiles.infiniteQueryFilter({
+         *     parameters: {
+         *         query: {
+         *             pendingOnly: pendingOnly
+         *         }
+         *     }
+         * }));
+         * ```
+         */
+        infiniteQueryFilter(filters?: ServiceOperationInfiniteQueryFilterInput<TrashFilesSchema, TrashFilesData, TrashFilesParameters, OperationError<TrashFilesError>>): ServiceOperationQueryFilterResult<TrashFilesSchema, true, TrashFilesParameters>;
         /** @summary Trash files */
         getQueryKey(parameters: DeepReadonly<TrashFilesParameters> | void): ServiceOperationTaggedQueryKey<TrashFilesSchema, TrashFilesParameters, TrashFilesData, OperationError<TrashFilesError>>;
         /**
@@ -2990,7 +3071,7 @@ export interface FilesService {
          * Creates type-safe TanStack Query mutation options (`mutationKey` and `mutationFn`) for use with `useMutation`.
          *
          * @summary Trash files
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/mutationOptions|`mutationOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/mutationOptions|`mutationOptions(...)` documentation}
          * @example Mutation options with predefined parameters, e.g., for updating
          * ```ts
          * const options = qraft.files.trashFiles.mutationOptions({
@@ -3020,7 +3101,7 @@ export interface FilesService {
          * Creates type-safe TanStack Query mutation options (`mutationKey` and `mutationFn`) for use with `useMutation`.
          *
          * @summary Trash files
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/mutationOptions|`mutationOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/mutationOptions|`mutationOptions(...)` documentation}
          * @example Mutation options with predefined parameters, e.g., for updating
          * ```ts
          * const options = qraft.files.trashFiles.mutationOptions({
@@ -3050,7 +3131,7 @@ export interface FilesService {
          * Creates type-safe TanStack Query mutation filters (`mutationKey` and filter options) for matching mutations of this operation in `queryClient` methods or hooks.
          *
          * @summary Trash files
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/mutationFilter|`mutationFilter(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/mutationFilter|`mutationFilter(...)` documentation}
          * @example Match all mutations for this operation
          * ```ts
          * const count = queryClient.isMutating(qraft.files.trashFiles.mutationFilter());
@@ -3234,7 +3315,7 @@ export interface FilesService {
          *
          * @deprecated
          * @summary Get a file list
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryOptions|`queryOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryOptions|`queryOptions(...)` documentation}
          * @example Query options without parameters
          * ```ts
          * const options = qraft.files.getFileList.queryOptions();
@@ -3261,7 +3342,7 @@ export interface FilesService {
          *
          * @deprecated
          * @summary Get a file list
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryOptions|`queryOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryOptions|`queryOptions(...)` documentation}
          * @example Query options without parameters
          * ```ts
          * const options = qraft.files.getFileList.queryOptions();
@@ -3288,7 +3369,7 @@ export interface FilesService {
          *
          * @deprecated
          * @summary Get a file list
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryOptions|`queryOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryOptions|`queryOptions(...)` documentation}
          * @example Query options without parameters
          * ```ts
          * const options = qraft.files.getFileList.queryOptions();
@@ -3315,7 +3396,7 @@ export interface FilesService {
          *
          * @deprecated
          * @summary Get a file list
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
          *
          * @example Infinite query options
          * ```ts
@@ -3343,7 +3424,7 @@ export interface FilesService {
          *
          * @deprecated
          * @summary Get a file list
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
          *
          * @example Infinite query options
          * ```ts
@@ -3370,7 +3451,7 @@ export interface FilesService {
          *
          * @deprecated
          * @summary Get a file list
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
          *
          * @example Infinite query options
          * ```ts
@@ -3393,19 +3474,18 @@ export interface FilesService {
             queryKey: ServiceOperationTaggedInfiniteQueryKey<GetFileListSchema, GetFileListParameters, GetFileListData, OperationError<GetFileListError>>;
         };
         /**
-         * Creates type-safe TanStack Query filters (`queryKey` and filter options) for matching queries of this operation in `queryClient` methods or hooks.
+         * Creates type-safe TanStack Query filters (`queryKey` and filter options) for matching regular queries of this operation in `queryClient` methods or hooks.
          *
          * @deprecated
          * @summary Get a file list
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryFilter|`queryFilter(...)` documentation}
-         * @example Match all queries (both regular and infinite) for this operation
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryFilter|`queryFilter(...)` documentation}
+         * @example Match all regular queries for this operation
          * ```ts
          * await queryClient.invalidateQueries(qraft.files.getFileList.queryFilter());
          * ```
          * @example Match regular queries with specific parameters
          * ```ts
          * await queryClient.invalidateQueries(qraft.files.getFileList.queryFilter({
-         *     infinite: false,
          *     parameters: {
          *         header: {
          *             "x-monite-version": "2023-06-04"
@@ -3417,7 +3497,32 @@ export interface FilesService {
          * }));
          * ```
          */
-        queryFilter<TInfinite extends boolean = false>(filters?: InvalidateQueryFilters<GetFileListSchema, GetFileListData, TInfinite, GetFileListParameters, OperationError<GetFileListError>> | QueryFiltersByParameters<GetFileListSchema, GetFileListData, TInfinite, GetFileListParameters, OperationError<GetFileListError>> | QueryFiltersByQueryKey<GetFileListSchema, GetFileListData, TInfinite, GetFileListParameters, OperationError<GetFileListError>>): ServiceOperationQueryFilterResult<GetFileListSchema, TInfinite, GetFileListParameters>;
+        queryFilter(filters?: ServiceOperationRegularQueryFilterInput<GetFileListSchema, GetFileListData, GetFileListParameters, OperationError<GetFileListError>>): ServiceOperationQueryFilterResult<GetFileListSchema, false, GetFileListParameters>;
+        /**
+         * Creates type-safe TanStack Query filters (`queryKey` and filter options) for matching infinite queries of this operation in `queryClient` methods or hooks.
+         *
+         * @deprecated
+         * @summary Get a file list
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryFilter|`infiniteQueryFilter(...)` documentation}
+         * @example Match all infinite queries for this operation
+         * ```ts
+         * await queryClient.invalidateQueries(qraft.files.getFileList.infiniteQueryFilter());
+         * ```
+         * @example Match infinite queries with specific parameters
+         * ```ts
+         * await queryClient.invalidateQueries(qraft.files.getFileList.infiniteQueryFilter({
+         *     parameters: {
+         *         header: {
+         *             "x-monite-version": "2023-06-04"
+         *         },
+         *         query: {
+         *             id__in: idIn
+         *         }
+         *     }
+         * }));
+         * ```
+         */
+        infiniteQueryFilter(filters?: ServiceOperationInfiniteQueryFilterInput<GetFileListSchema, GetFileListData, GetFileListParameters, OperationError<GetFileListError>>): ServiceOperationQueryFilterResult<GetFileListSchema, true, GetFileListParameters>;
         /**
          * @deprecated
          * @summary Get a file list

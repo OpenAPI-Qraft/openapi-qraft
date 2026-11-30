@@ -584,6 +584,8 @@ describe('shared service operation option aliases', { timeout: 30_000 }, () => {
     'ServiceOperationInfiniteQueryOptionsDefinedInput',
     'ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput',
     'ServiceOperationInfiniteQueryOptionsUndefinedInput',
+    'ServiceOperationRegularQueryFilterInput',
+    'ServiceOperationInfiniteQueryFilterInput',
     'ServiceOperationQueryFilterResult',
     'ServiceOperationTaggedQueryKey',
     'ServiceOperationTaggedInfiniteQueryKey',
@@ -1269,7 +1271,7 @@ describe('shared service operation option aliases', { timeout: 30_000 }, () => {
 });
 
 describe(
-  'queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, mutationFilter, and DataTag codegen',
+  'queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, infiniteQueryFilter, mutationFilter, and DataTag codegen',
   { timeout: 30_000 },
   () => {
     function createOptionsAndFiltersService(): OpenAPIService {
@@ -1456,7 +1458,7 @@ describe(
       }
     `;
 
-    it('generates type-safe queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, mutationFilter, and DataTag keys', () => {
+    it('generates type-safe queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, infiniteQueryFilter, mutationFilter, and DataTag keys', () => {
       const service = createOptionsAndFiltersService();
       const source = generateService(service);
 
@@ -1466,8 +1468,34 @@ describe(
       expect(source).toContain('queryOptions<TData = ListItemsData>(');
       expect(source).toContain('infiniteQueryOptions<TPageParam extends');
       expect(source).toContain(
-        'queryFilter<TInfinite extends boolean = false>('
+        'queryFilter(filters?: ServiceOperationRegularQueryFilterInput<'
       );
+      expect(source).toContain(
+        'infiniteQueryFilter(filters?: ServiceOperationInfiniteQueryFilterInput<'
+      );
+      const queryFilterSignatureIndex = source.indexOf(
+        'queryFilter(filters?: ServiceOperationRegularQueryFilterInput<'
+      );
+      const queryFilterBlock = source.slice(
+        source.lastIndexOf('/**', queryFilterSignatureIndex),
+        queryFilterSignatureIndex
+      );
+      expect(queryFilterBlock).toContain(
+        'Match all regular queries for this operation'
+      );
+      expect(queryFilterBlock).not.toContain('infinite:');
+
+      const infiniteQueryFilterSignatureIndex = source.indexOf(
+        'infiniteQueryFilter(filters?: ServiceOperationInfiniteQueryFilterInput<'
+      );
+      const infiniteQueryFilterBlock = source.slice(
+        source.lastIndexOf('/**', infiniteQueryFilterSignatureIndex),
+        infiniteQueryFilterSignatureIndex
+      );
+      expect(infiniteQueryFilterBlock).toContain(
+        'Match all infinite queries for this operation'
+      );
+      expect(infiniteQueryFilterBlock).not.toContain('infinite:');
       expect(source).toContain(
         'mutationOptions<TVariables extends CreateItemBody'
       );
@@ -1631,16 +1659,16 @@ describe(
               requestFn: async () => ({ data: { id: '1' } }),
             });
 
-            // queryFilter: compatible directly with TanStack QueryClient & hooks
+            // queryFilter: strictly regular queries (no infinite option)
             void queryClient.invalidateQueries(items.listItems.queryFilter());
             void queryClient.invalidateQueries(
               items.listItems.queryFilter({
-                infinite: false,
                 parameters: { query: { cursor: '1' } },
+                predicate: (query) => {
+                  query.state.data satisfies string | undefined;
+                  return true;
+                },
               })
-            );
-            void queryClient.cancelQueries(
-              items.listItems.queryFilter({ infinite: true })
             );
             queryClient.removeQueries(
               items.listItems.queryFilter({
@@ -1652,6 +1680,55 @@ describe(
             void queryClient.refetchQueries(items.listItems.queryFilter());
             queryClient.isFetching(items.listItems.queryFilter()) satisfies number;
             useIsFetching(items.listItems.queryFilter()) satisfies number;
+
+            // @ts-expect-error - queryFilter does not accept infinite flag
+            items.listItems.queryFilter({ infinite: false });
+            // @ts-expect-error - queryFilter does not accept infinite flag
+            items.listItems.queryFilter({ infinite: true });
+            items.listItems.queryFilter({
+              // @ts-expect-error - queryFilter rejects infinite query keys
+              queryKey: items.listItems.getInfiniteQueryKey(),
+            });
+
+            // infiniteQueryFilter: strictly infinite queries (no infinite option)
+            void queryClient.invalidateQueries(
+              items.listItems.infiniteQueryFilter()
+            );
+            void queryClient.invalidateQueries(
+              items.listItems.infiniteQueryFilter({
+                parameters: { query: { cursor: '1' } },
+                predicate: (query) => {
+                  query.state.data satisfies
+                    | OperationInfiniteData<
+                        string,
+                        typeof items.listItems.types.parameters
+                      >
+                    | undefined;
+                  return true;
+                },
+              })
+            );
+            void queryClient.cancelQueries(
+              items.listItems.infiniteQueryFilter({
+                queryKey: items.listItems.getInfiniteQueryKey(),
+                exact: true,
+              })
+            );
+            queryClient.isFetching(
+              items.listItems.infiniteQueryFilter()
+            ) satisfies number;
+            useIsFetching(
+              items.listItems.infiniteQueryFilter()
+            ) satisfies number;
+
+            // @ts-expect-error - infiniteQueryFilter does not accept infinite flag
+            items.listItems.infiniteQueryFilter({ infinite: true });
+            // @ts-expect-error - infiniteQueryFilter does not accept infinite flag
+            items.listItems.infiniteQueryFilter({ infinite: false });
+            items.listItems.infiniteQueryFilter({
+              // @ts-expect-error - infiniteQueryFilter rejects regular query keys
+              queryKey: items.listItems.getQueryKey(),
+            });
 
             // mutationFilter: compatible directly with TanStack QueryClient & hooks
             queryClient.isMutating(
@@ -1675,7 +1752,7 @@ describe(
       expect(getCompilationDiagnostics(files)).toEqual([]);
     });
 
-    it('includes queryOptions, infiniteQueryOptions, and queryFilter on write operations when queryableWriteOperations is enabled', () => {
+    it('includes queryOptions, infiniteQueryOptions, queryFilter, and infiniteQueryFilter on write operations when queryableWriteOperations is enabled', () => {
       const service = createOptionsAndFiltersService();
       const source = generateService(service, {
         queryableWriteOperations: true,
@@ -1725,10 +1802,18 @@ describe(
 
             void queryClient.invalidateQueries(
               items.createItem.queryFilter({
-                infinite: false,
                 parameters: { body: { title: 'search' } },
               })
             );
+            void queryClient.invalidateQueries(
+              items.createItem.infiniteQueryFilter({
+                parameters: { body: { title: 'search' } },
+              })
+            );
+            // @ts-expect-error - queryFilter does not accept infinite flag on queryable write operations
+            items.createItem.queryFilter({ infinite: false });
+            // @ts-expect-error - infiniteQueryFilter does not accept infinite flag on queryable write operations
+            items.createItem.infiniteQueryFilter({ infinite: true });
 
             // Mutation methods remain intact on the same write operation
             const writeMutOpts = items.createItem.mutationOptions({

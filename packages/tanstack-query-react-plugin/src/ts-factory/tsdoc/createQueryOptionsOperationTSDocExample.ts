@@ -18,7 +18,7 @@ export function createQueryOptionsOperationTSDocExample(
     'Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.',
     '',
     ...createOperationCommonTSDoc(operation),
-    '@see {@link https://openapi-qraft.github.io/openapi-qraft/docs/query-client/queryOptions|`queryOptions(...)` documentation}',
+    '@see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryOptions|`queryOptions(...)` documentation}',
   ];
 
   if (
