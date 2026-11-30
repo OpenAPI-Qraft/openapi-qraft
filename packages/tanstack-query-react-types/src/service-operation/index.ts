@@ -6,6 +6,7 @@ export type * from './ServiceOperationGetInfiniteQueryData.js';
 export type * from './ServiceOperationGetQueriesData.js';
 export type * from './ServiceOperationGetQueryData.js';
 export type * from './ServiceOperationGetQueryState.js';
+export type * from './ServiceOperationInfiniteQueryFilter.js';
 export type * from './ServiceOperationInfiniteQueryOptions.js';
 export type * from './ServiceOperationInvalidateQueries.js';
 export type * from './ServiceOperationIsFetchingQueries.js';

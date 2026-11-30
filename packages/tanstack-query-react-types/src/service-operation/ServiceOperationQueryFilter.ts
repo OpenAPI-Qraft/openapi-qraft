@@ -1,9 +1,7 @@
 import type {
-  InvalidateQueryFilters,
   OperationError,
-  QueryFiltersByParameters,
-  QueryFiltersByQueryKey,
   ServiceOperationQueryFilterResult,
+  ServiceOperationRegularQueryFilterInput,
 } from '@openapi-qraft/tanstack-query-react-types';
 
 export interface ServiceOperationQueryFilter<
@@ -12,28 +10,12 @@ export interface ServiceOperationQueryFilter<
   TQueryParams,
   TError,
 > {
-  queryFilter<TInfinite extends boolean = false>(
-    filters?:
-      | InvalidateQueryFilters<
-          TSchema,
-          TOperationQueryFnData,
-          TInfinite,
-          TQueryParams,
-          OperationError<TError>
-        >
-      | QueryFiltersByParameters<
-          TSchema,
-          TOperationQueryFnData,
-          TInfinite,
-          TQueryParams,
-          OperationError<TError>
-        >
-      | QueryFiltersByQueryKey<
-          TSchema,
-          TOperationQueryFnData,
-          TInfinite,
-          TQueryParams,
-          OperationError<TError>
-        >
-  ): ServiceOperationQueryFilterResult<TSchema, TInfinite, TQueryParams>;
+  queryFilter(
+    filters?: ServiceOperationRegularQueryFilterInput<
+      TSchema,
+      TOperationQueryFnData,
+      TQueryParams,
+      OperationError<TError>
+    >
+  ): ServiceOperationQueryFilterResult<TSchema, false, TQueryParams>;
 }

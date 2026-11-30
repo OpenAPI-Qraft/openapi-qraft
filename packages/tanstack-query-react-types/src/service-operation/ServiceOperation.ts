@@ -6,6 +6,7 @@ import type { ServiceOperationGetMutationCache } from './ServiceOperationGetMuta
 import type { ServiceOperationGetQueriesData } from './ServiceOperationGetQueriesData.js';
 import type { ServiceOperationGetQueryData } from './ServiceOperationGetQueryData.js';
 import type { ServiceOperationGetQueryState } from './ServiceOperationGetQueryState.js';
+import type { ServiceOperationInfiniteQueryFilter } from './ServiceOperationInfiniteQueryFilter.js';
 import type { ServiceOperationInfiniteQueryOptions } from './ServiceOperationInfiniteQueryOptions.js';
 import type { ServiceOperationInvalidateQueries } from './ServiceOperationInvalidateQueries.js';
 import type { ServiceOperationIsFetchingQueries } from './ServiceOperationIsFetchingQueries.js';
@@ -65,7 +66,8 @@ export interface ServiceOperationQuery<
     ServiceOperationIsFetchingQueries<TSchema, TData, TParams, TError>,
     ServiceOperationQueryOptions<TSchema, TData, TParams, TError>,
     ServiceOperationInfiniteQueryOptions<TSchema, TData, TParams, TError>,
-    ServiceOperationQueryFilter<TSchema, TData, TParams, TError> {
+    ServiceOperationQueryFilter<TSchema, TData, TParams, TError>,
+    ServiceOperationInfiniteQueryFilter<TSchema, TData, TParams, TError> {
   schema: TSchema;
   types: {
     parameters: TParams;
