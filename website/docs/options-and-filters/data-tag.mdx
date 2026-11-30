@@ -1,0 +1,145 @@
+---
+sidebar_position: 8
+sidebar_label: DataTag Query Keys
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+# `DataTag` Query Keys
+
+TanStack Query v5 (`^5.60`, with OpenAPI Qraft requiring `@tanstack/react-query ^5.80.0`) supports attaching response data and error types directly to a query key via [`DataTag<TQueryKey, TData, TError>` 🌴](https://tanstack.com/query/latest/docs/framework/react/typescript#typing-query-options).
+
+OpenAPI Qraft automatically tags query keys with `DataTag`, so native `QueryClient` methods such as `queryClient.getQueryData(key)`, `queryClient.setQueryData(key, updater)`, and `queryClient.getQueryState(key)` automatically infer the exact OpenAPI response and error types — with **zero manual generics**.
+
+## Where `DataTag` Is Applied
+
+Every Qraft API that produces a typed query key carries `DataTag`:
+
+| Qraft API | Tagged Query Key Type | Inferred Cache Data Type | Inferred Error Type |
+|---|---|---|---|
+| [`getQueryKey(...)`](../query-client/getQueryKey.mdx) | `ServiceOperationTaggedQueryKey` | `TData` | `OperationError<TError>` |
+| [`getInfiniteQueryKey(...)`](../query-client/getInfiniteQueryKey.mdx) | `ServiceOperationTaggedInfiniteQueryKey` | `OperationInfiniteData<TData, TParams>` | `OperationError<TError>` |
+| [`queryOptions(...).queryKey`](./queryOptions.mdx) | `ServiceOperationTaggedQueryKey` | `TData` | `OperationError<TError>` |
+| [`infiniteQueryOptions(...).queryKey`](./infiniteQueryOptions.mdx) | `ServiceOperationTaggedInfiniteQueryKey` | `OperationInfiniteData<TData, TParams>` | `OperationError<TError>` |
+| [`getQueriesData(...)`](../query-client/getQueriesData.mdx) | Tuple `[taggedKey, data]` | `TData` or `OperationInfiniteData` | `OperationError<TError>` |
+| [`setQueriesData(...)`](../query-client/setQueriesData.mdx) | Tuple `[taggedKey, data]` | `TData` or `OperationInfiniteData` | `OperationError<TError>` |
+
+## Examples
+
+<Tabs>
+  <TabItem value="regular-queries" label="Regular Queries" default>
+    ```ts title="src/cache/petCache.ts"
+    import { QueryClient } from '@tanstack/react-query';
+
+    export function updateCachedPetName(
+      queryClient: QueryClient,
+      petId: number,
+      newName: string
+    ) {
+      // `key` carries `DataTag<ServiceOperationQueryKey<...>, Pet, OperationError<PetError>>`
+      const key = api.pet.getPetById.getQueryKey({ path: { petId } });
+
+      // Automatically inferred as `Pet | undefined`
+      const currentPet = queryClient.getQueryData(key);
+
+      // Updater `prev` is automatically inferred as `Pet | undefined`
+      queryClient.setQueryData(key, (prev) =>
+        prev ? { ...prev, name: newName } : prev
+      );
+
+      // `state?.data` is `Pet | undefined`, `state?.error` is `OperationError<PetError> | null`
+      const state = queryClient.getQueryState(key);
+
+      return { currentPet, state };
+    }
+    ```
+
+    The `.queryKey` property returned by `queryOptions(...)` carries the exact same `DataTag`:
+
+    ```ts
+    const petOptions = api.pet.getPetById.queryOptions({ path: { petId: 1 } });
+
+    // Automatically inferred as `Pet | undefined`
+    const cachedPet = queryClient.getQueryData(petOptions.queryKey);
+    ```
+  </TabItem>
+  <TabItem value="infinite-queries" label="Infinite Queries">
+    Keys from `getInfiniteQueryKey(...)` and `infiniteQueryOptions(...).queryKey` are tagged with `OperationInfiniteData<TData, TParams>`, so working with `pages` and `pageParams` on native `QueryClient` is fully type-safe:
+
+    ```ts
+    const feedKey = api.posts.getPosts.getInfiniteQueryKey({
+      query: { limit: 10 },
+    });
+
+    // Automatically inferred as `OperationInfiniteData<Post[], GetPostsParams> | undefined`
+    const cachedFeed = queryClient.getQueryData(feedKey);
+
+    // Prepend a newly created post to the first cached page
+    queryClient.setQueryData(feedKey, (prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        pages: [[newPost, ...(prev.pages[0] ?? [])], ...prev.pages.slice(1)],
+      };
+    });
+    ```
+
+    `infiniteQueryOptions(...).queryKey` provides identical inference:
+
+    ```ts
+    const feedOptions = api.posts.getPosts.infiniteQueryOptions(
+      { query: { limit: 10 } },
+      {
+        initialPageParam: { query: { page: 1 } },
+        getNextPageParam: () => undefined,
+      }
+    );
+
+    const sameFeed = queryClient.getQueryData(feedOptions.queryKey);
+    ```
+  </TabItem>
+  <TabItem value="get-set-queries-data" label="getQueriesData & setQueriesData">
+    Tuples returned by [`getQueriesData(...)`](../query-client/getQueriesData.mdx) and [`setQueriesData(...)`](../query-client/setQueriesData.mdx) also carry `DataTag` on each returned `queryKey`, so you can pass any matched key straight back into native `QueryClient` methods:
+
+    ```ts
+    const entries = api.pet.getPetById.getQueriesData({
+      parameters: { path: { petId: 1 } },
+    });
+
+    for (const [taggedKey, pet] of entries) {
+      if (pet && pet.status === 'pending') {
+        // `taggedKey` preserves `DataTag`: `prev` is inferred as `Pet | undefined`
+        queryClient.setQueryData(taggedKey, (prev) =>
+          prev ? { ...prev, status: 'available' } : prev
+        );
+      }
+    }
+
+    const updatedEntries = api.pet.getPetById.setQueriesData(
+      { infinite: false, parameters: { path: { petId: 1 } } },
+      (prev) => (prev ? { ...prev, name: 'Rex' } : prev)
+    );
+
+    for (const [taggedKey] of updatedEntries) {
+      // Automatically inferred as `Pet | undefined`
+      const verified = queryClient.getQueryData(taggedKey);
+      console.log(verified?.name);
+    }
+    ```
+  </TabItem>
+</Tabs>
+
+## Backward Compatibility
+
+In TanStack Query, `DataTag<TKey, TData, TError>` is a compile-time intersection `TKey & { [dataTagSymbol]: TData; [dataTagErrorSymbol]: TError }` with zero runtime overhead. Because it remains fully assignable to `ServiceOperationQueryKey<TSchema, TParams>` and `ServiceOperationInfiniteQueryKey<TSchema, TParams>`, passing keys from `getQueryKey(...)`, `getInfiniteQueryKey(...)`, `queryOptions(...).queryKey`, `getQueriesData(...)`, or `setQueriesData(...)` into any existing Qraft method (`useQuery`, `getQueryData`, `setQueryData`, `fetchQuery`, `queryOptions`, `queryFilter`, etc.) continues to work without changes.
+
+## See Also
+
+- [TanStack Query Options & Filters Overview](./index.mdx)
+- [`queryOptions(...)`](./queryOptions.mdx)
+- [`infiniteQueryOptions(...)`](./infiniteQueryOptions.mdx)
+- [`getQueryKey(...)`](../query-client/getQueryKey.mdx)
+- [`getInfiniteQueryKey(...)`](../query-client/getInfiniteQueryKey.mdx)
+- [`getQueriesData(...)`](../query-client/getQueriesData.mdx)
+- [`setQueriesData(...)`](../query-client/setQueriesData.mdx)

@@ -21,8 +21,7 @@ custom hooks with strict typing.
   from fully-featured to ultra-lightweight with explicitly included services and callbacks for optimal bundle size.
 - **Integration with [TanStack Query v5](https://tanstack.com/query/v5):** Seamless integration with _TanStack Query_
   for efficient server state management, caching, and data synchronization.
-- **Dynamic Proxy-Based Hooks:** Generate React Query hooks for your API endpoints automatically without manual
-  boilerplate code.
+- **Dynamic Proxy-Based Hooks & Native Options/Filters:** Choose between generated React Query hooks or pure, React Compiler- and RSC-friendly [Options & Filters](./options-and-filters/index.mdx) factories (`queryOptions`, `infiniteQueryOptions`, `mutationOptions`, `queryFilter`, `infiniteQueryFilter`, `mutationFilter`) with [`DataTag`](./options-and-filters/data-tag.mdx) query keys for native TanStack Query v5 hooks and `QueryClient` methods.
 - **SSR Support:** Full Server-Side Rendering (SSR) support
   [matching the capabilities](https://tanstack.com/query/latest/docs/framework/react/guides/advanced-ssr)
   of TanStack Query, including Next.js `/app` directory compatibility.
@@ -155,6 +154,15 @@ custom hooks with strict typing.
 
 ## Supported TanStack Query Features
 
+### Options & Filters
+
+- [x] [`queryOptions(...)`](./options-and-filters/queryOptions.mdx) _(supports `skipToken` & [`DataTag`](./options-and-filters/data-tag.mdx))_
+- [x] [`infiniteQueryOptions(...)`](./options-and-filters/infiniteQueryOptions.mdx) _(supports `skipToken` & [`DataTag`](./options-and-filters/data-tag.mdx))_
+- [x] [`mutationOptions(...)`](./options-and-filters/mutationOptions.mdx)
+- [x] [`queryFilter(...)`](./options-and-filters/queryFilter.mdx)
+- [x] [`infiniteQueryFilter(...)`](./options-and-filters/infiniteQueryFilter.mdx)
+- [x] [`mutationFilter(...)`](./options-and-filters/mutationFilter.mdx)
+
 ### Hooks
 
 - [x] [`useQuery(...)`](./hooks/useQuery.mdx)
@@ -194,9 +202,9 @@ custom hooks with strict typing.
 
 ### Qraft Utility Functions
 
-- [x] [`getQueryKey(...)`](./query-client/getQueryKey.mdx)
+- [x] [`getQueryKey(...)`](./query-client/getQueryKey.mdx) _([`DataTag`](./options-and-filters/data-tag.mdx)-typed)_
 - [x] [`setInfiniteQueryData(...)`](./query-client/setInfiniteQueryData.mdx)
-- [x] [`getInfiniteQueryKey(...)`](./query-client/getInfiniteQueryKey.mdx)
+- [x] [`getInfiniteQueryKey(...)`](./query-client/getInfiniteQueryKey.mdx) _([`DataTag`](./options-and-filters/data-tag.mdx)-typed)_
 - [x] [`getInfiniteQueryData(...)`](./query-client/getInfiniteQueryData.mdx)
 - [x] [`getInfiniteQueryState(...)`](./query-client/getInfiniteQueryState.mdx)
 - [x] [`getMutationKey(...)`](./query-client/getMutationKey.mdx)

@@ -55,7 +55,7 @@ the necessary `requestFn`, `baseUrl` and `queryClient` for React Hooks.
         - `options.baseUrl` - **Required** base URL for the `requestFn` function.
 
     ### Returns
-    - Qraft API client without `QueryClient`.
+    - Qraft API client without `QueryClient`, exposing direct fetch calls, [`queryOptions()`](../../../options-and-filters/queryOptions.mdx), [`infiniteQueryOptions()`](../../../options-and-filters/infiniteQueryOptions.mdx), [`mutationOptions()`](../../../options-and-filters/mutationOptions.mdx), filter factories (`queryFilter`, `infiniteQueryFilter`, `mutationFilter`), and key helpers.
   </TabItem>
   <TabItem value="only-query-client" label={<>Only&nbsp;<span style={{verticalAlign: 'middle'}}><code>QueryClient</code>&nbsp;🔧</span></>}>
     If you need to type-safe `QueryClient` methods like `setQueryData()`, `getQueryState()`, or `invalidateQueries()`,
@@ -72,12 +72,11 @@ the necessary `requestFn`, `baseUrl` and `queryClient` for React Hooks.
         - `options.queryClient` - **Required** `QueryClient` instance to be used by Qraft Hooks.
 
     ### Returns
-    - Qraft API client without request methods and React Hooks.
+    - Qraft API client without request methods, options factories, or React Hooks. Includes `QueryClient` cache methods, filter factories (`queryFilter`, `infiniteQueryFilter`, `mutationFilter`), and key helpers.
   </TabItem>
 
   <TabItem value="no-query-client" label={<>No requests&nbsp;<span style={{textDecoration: 'line-through', color: 'red'}}>🛜</span></>}>
-    If you only need to type `QueryKey` or `MutationKey`, you can create an API client without options.
-    In this case, be aware that only methods that create typed `QueryKey` or `MutationKey` will be available.
+    If you only need typed keys (`QueryKey` / `MutationKey`) or filter factories (`queryFilter`, `infiniteQueryFilter`, `mutationFilter`), you can create an API client without options.
 
     ```tsx
     import { createAPIClient } from './api'
@@ -86,7 +85,7 @@ the necessary `requestFn`, `baseUrl` and `queryClient` for React Hooks.
     ```
 
     ### Returns
-    - Qraft API client with `QueryKey` and `MutationKey` composition methods.
+    - Qraft API client with key helpers (`getQueryKey`, `getInfiniteQueryKey`, `getMutationKey`) and filter factories (`queryFilter`, `infiniteQueryFilter`, `mutationFilter`).
   </TabItem>
 </Tabs>
 
@@ -205,6 +204,10 @@ the necessary `requestFn`, `baseUrl` and `queryClient` for React Hooks.
     [Context-based API Client](./context-api-client.mdx) documentation.
   </TabItem>
 </Tabs>
+
+:::tip Native TanStack Query Hooks with Options & Filters
+When using native TanStack Query hooks (`useQuery`, `useInfiniteQuery`, `useMutation`) with [`queryOptions()`](../../../options-and-filters/queryOptions.mdx), [`infiniteQueryOptions()`](../../../options-and-filters/infiniteQueryOptions.mdx), and [`mutationOptions()`](../../../options-and-filters/mutationOptions.mdx), you only need `createAPIClient({ requestFn, baseUrl })` — `queryClient` does not have to be passed to `createAPIClient(...)`. See [TanStack Query Options & Filters](../../../options-and-filters/index.mdx) for the full client availability matrix.
+:::
 
 :::tip Compile-time Options Isolation
 To prevent passing unbranded options objects or mixing options across multiple API clients, generate a branded options helper with `--create-api-client-options-fn`. See [Branded Client Options](./branded-client-options.mdx) for details.
