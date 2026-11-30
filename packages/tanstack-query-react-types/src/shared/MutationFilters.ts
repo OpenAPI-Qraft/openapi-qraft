@@ -108,3 +108,10 @@ export type ServiceOperationUseMutationOptions<
 > & {
   mutationKey?: ServiceOperationMutationKey<TSchema, TParams>;
 };
+
+export type ServiceOperationMutationFilterResult<
+  TSchema extends { url: string; method: string },
+  TParams,
+> = Omit<TanStackMutationFilters, 'mutationKey'> & {
+  mutationKey: ServiceOperationMutationKey<TSchema, PartialParameters<TParams>>;
+};
