@@ -240,6 +240,46 @@ interface QueryFilterRegularPredicate<
   ): boolean;
 }
 
+type ServiceOperationQueryFilterInput<
+  TSchema extends { url: string; method: string },
+  TData,
+  TInfinite extends boolean,
+  TParams = {},
+  TError = DefaultError,
+> = (
+  | Omit<
+      QueryFiltersByExactParameters<TSchema, TData, TInfinite, TParams, TError>,
+      'infinite'
+    >
+  | Omit<
+      QueryFiltersByWeakParameters<TSchema, TData, TInfinite, TParams, TError>,
+      'infinite'
+    >
+  | Omit<
+      QueryFiltersByExactQueryKey<TSchema, TData, TInfinite, TParams, TError>,
+      'infinite'
+    >
+  | Omit<
+      QueryFiltersWeakExactQueryKey<TSchema, TData, TInfinite, TParams, TError>,
+      'infinite'
+    >
+) &
+  Pick<TanStackInvalidateQueryFilters, 'refetchType'>;
+
+export type ServiceOperationRegularQueryFilterInput<
+  TSchema extends { url: string; method: string },
+  TData,
+  TParams = {},
+  TError = DefaultError,
+> = ServiceOperationQueryFilterInput<TSchema, TData, false, TParams, TError>;
+
+export type ServiceOperationInfiniteQueryFilterInput<
+  TSchema extends { url: string; method: string },
+  TData,
+  TParams = {},
+  TError = DefaultError,
+> = ServiceOperationQueryFilterInput<TSchema, TData, true, TParams, TError>;
+
 export type ServiceOperationQueryFilterResult<
   TSchema extends { url: string; method: string },
   TInfinite extends boolean,
