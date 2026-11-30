@@ -3,6 +3,7 @@ import type {
   OperationError,
   OperationInfiniteData,
 } from '@openapi-qraft/tanstack-query-react-types';
+import type { Mutation } from '@tanstack/react-query';
 import {
   qraftAPIClient,
   qraftReactAPIClient,
@@ -581,11 +582,15 @@ fullClient.approvalPolicies.patchApprovalPoliciesId.mutationFilter({
   mutationKey:
     fullClient.approvalPolicies.patchApprovalPoliciesId.getMutationKey(),
 });
-queryClient
-  .getMutationCache()
-  .findAll(
-    fullClient.approvalPolicies.patchApprovalPoliciesId.mutationFilter()
-  );
+// TanStack Query's `MutationCache.findAll` does not accept type parameters and does not
+// infer mutation types from the filter, so it always returns untyped `Mutation[]`.
+expectTypeOf(
+  queryClient
+    .getMutationCache()
+    .findAll(
+      fullClient.approvalPolicies.patchApprovalPoliciesId.mutationFilter()
+    )
+).toEqualTypeOf<Mutation[]>();
 
 // Operation kind separation
 // @ts-expect-error - query operations do not expose mutationOptions
