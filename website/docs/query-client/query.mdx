@@ -26,6 +26,10 @@ const data = await api.<service>.<operation>.query({
 });
 ```
 
+:::tip Native `QueryClient` Alternative
+You can also call native `queryClient.query(api.<service>.<operation>.queryOptions(parameters, options))` without binding `queryClient` to `createAPIClient(...)`. See [`queryOptions(...)`](../options-and-filters/queryOptions.mdx).
+:::
+
 ## Arguments
 
 - `options?: { parameters, queryKey, requestFn, baseUrl, queryFn, select, staleTime, ... }`

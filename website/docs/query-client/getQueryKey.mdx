@@ -25,7 +25,7 @@ const queryKey = api.<service>.<operation>.getQueryKey(parameters);
 
 ### Returns
 
-`QueryKey` - a query key for the _operation_ _parameters_
+`ServiceOperationTaggedQueryKey` - a [`DataTag`](../options-and-filters/data-tag.mdx)-typed query key for the _operation_ _parameters_. Passing it to native `queryClient.getQueryData(key)`, `queryClient.setQueryData(key, updater)`, or `queryClient.getQueryState(key)` automatically infers the response data and error types.
 
 ### Example
 

@@ -38,6 +38,10 @@ const result = api.<service>.<operation>.useSuspenseQuery(
 
 `TData` - the result from the query
 
+:::tip Native TanStack Query Alternative
+You can also call native `useSuspenseQuery(api.<service>.<operation>.queryOptions(parameters, options))`. See [`queryOptions(...)`](../options-and-filters/queryOptions.mdx).
+:::
+
 :::tip
 By default, `useSuspenseQuery` hooks are only generated for read operations (_GET_ method). If you want to use query
 hooks for write operations (_POST_, _PUT_, _PATCH_ methods), use the `--queryable-write-operations` CLI option

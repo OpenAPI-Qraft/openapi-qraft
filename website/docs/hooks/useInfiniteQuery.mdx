@@ -40,6 +40,10 @@ const query = api.<service>.<operation>.useInfiniteQuery(
 
 ### Examples
 
+:::tip Native TanStack Query Alternative
+For React Compiler compatibility, `skipToken` conditional queries, and RSC-safe option sharing, you can also call native `useInfiniteQuery(api.<service>.<operation>.infiniteQueryOptions(parameters, options))`. See [`infiniteQueryOptions(...)`](../options-and-filters/infiniteQueryOptions.mdx).
+:::
+
 :::tip
 By default, `useInfiniteQuery` hooks are only generated for read operations (_GET_ method). If you want to use query
 hooks for write operations (_POST_, _PUT_, _PATCH_ methods), use the `--queryable-write-operations` CLI option
