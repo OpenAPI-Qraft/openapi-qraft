@@ -578,6 +578,15 @@ describe(
 
 describe('shared service operation option aliases', { timeout: 30_000 }, () => {
   const queryOptionAliases = [
+    'ServiceOperationQueryOptionsDefinedInput',
+    'ServiceOperationQueryOptionsUnusedSkipTokenInput',
+    'ServiceOperationQueryOptionsUndefinedInput',
+    'ServiceOperationInfiniteQueryOptionsDefinedInput',
+    'ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput',
+    'ServiceOperationInfiniteQueryOptionsUndefinedInput',
+    'ServiceOperationQueryFilterResult',
+    'ServiceOperationTaggedQueryKey',
+    'ServiceOperationTaggedInfiniteQueryKey',
     'ServiceOperationUseQueryDefinedOptions',
     'ServiceOperationUseQueryUndefinedOptions',
     'ServiceOperationUseSuspenseQueryOptions',
@@ -586,12 +595,25 @@ describe('shared service operation option aliases', { timeout: 30_000 }, () => {
     'ServiceOperationUseSuspenseInfiniteQueryOptions',
   ] as const;
 
-  const removedTanStackTypes = [
+  const queryTanStackTypes = [
     'DefinedInitialDataOptions',
+    'UnusedSkipTokenOptions',
     'UndefinedInitialDataOptions',
-    'UseSuspenseQueryOptions',
     'DefinedInitialDataInfiniteOptions',
+    'UnusedSkipTokenInfiniteOptions',
     'UndefinedInitialDataInfiniteOptions',
+    'QueryFunction',
+    'SkipToken',
+  ] as const;
+
+  const mutationOptionAliases = [
+    'ServiceOperationMutationCacheBase',
+    'ServiceOperationMutationOptionsInput',
+    'ServiceOperationMutationFilterResult',
+  ] as const;
+
+  const removedTanStackTypes = [
+    'UseSuspenseQueryOptions',
     'UseSuspenseInfiniteQueryOptions',
     'InfiniteQueryPageParamsOptions',
     'MutationCache',
@@ -730,37 +752,111 @@ describe('shared service operation option aliases', { timeout: 30_000 }, () => {
     return getServices(schema)[0];
   }
 
+  function createMutationOnlyService(): OpenAPIService {
+    const schema: OpenAPISchemaType = {
+      openapi: '3.1.0',
+      info: { title: 'Mutation only ops', version: '1.0.0' },
+      components: { parameters: undefined },
+      paths: {
+        '/items/{itemId}': {
+          delete: {
+            operationId: 'deleteItem',
+            parameters: [
+              {
+                name: 'itemId',
+                in: 'path',
+                required: true,
+                schema: { type: 'string' },
+              },
+            ],
+            responses: {
+              200: {
+                description: 'Deleted',
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      properties: { deleted: { type: 'boolean' } },
+                      required: ['deleted'],
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+
+    return getServices(schema)[0];
+  }
+
   it('emits shared option aliases and omits unused inline Omit types and TanStack Query imports', () => {
     const queryOnlySource = generateService(createService(['listItems']));
     const queryOnlyImports = getImportedSpecifiersByModule(queryOnlySource);
     expect(queryOnlySource).not.toContain('Omit<');
+    expect(queryOnlySource).not.toContain('@tanstack/query-core');
+    expect(queryOnlyImports['@tanstack/query-core']).toBeUndefined();
     for (const typeName of removedTanStackTypes) {
       expect(queryOnlyImports['@tanstack/react-query']).not.toContain(typeName);
     }
-    expect(
-      queryOnlyImports['@openapi-qraft/tanstack-query-react-types']
-    ).not.toContain('PartialParameters');
+    expect(queryOnlyImports['@tanstack/react-query']).toEqual(
+      expect.arrayContaining([...queryTanStackTypes])
+    );
+    expect(queryOnlyImports['@tanstack/react-query']).not.toContain(
+      'UseMutationOptions'
+    );
     expect(
       queryOnlyImports['@openapi-qraft/tanstack-query-react-types']
     ).toEqual(expect.arrayContaining([...queryOptionAliases]));
     expect(
       queryOnlyImports['@openapi-qraft/tanstack-query-react-types']
-    ).not.toContain('ServiceOperationMutationCacheBase');
+    ).not.toContain('AreAllOptional');
+    for (const typeName of mutationOptionAliases) {
+      expect(
+        queryOnlyImports['@openapi-qraft/tanstack-query-react-types']
+      ).not.toContain(typeName);
+    }
+
+    const mutationOnlySource = generateService(createMutationOnlyService());
+    const mutationOnlyImports =
+      getImportedSpecifiersByModule(mutationOnlySource);
+    expect(mutationOnlySource).not.toContain('Omit<');
+    expect(mutationOnlySource).not.toContain('@tanstack/query-core');
+    expect(mutationOnlyImports['@tanstack/query-core']).toBeUndefined();
+    expect(mutationOnlyImports['@tanstack/react-query']).toContain(
+      'UseMutationOptions'
+    );
+    for (const typeName of queryTanStackTypes) {
+      expect(mutationOnlyImports['@tanstack/react-query']).not.toContain(
+        typeName
+      );
+    }
+    expect(
+      mutationOnlyImports['@openapi-qraft/tanstack-query-react-types']
+    ).toEqual(expect.arrayContaining([...mutationOptionAliases]));
+    expect(
+      mutationOnlyImports['@openapi-qraft/tanstack-query-react-types']
+    ).not.toContain('PartialParameters');
+    for (const typeName of queryOptionAliases) {
+      expect(
+        mutationOnlyImports['@openapi-qraft/tanstack-query-react-types']
+      ).not.toContain(typeName);
+    }
 
     const mixedSource = generateService(createQueryAndMutationService());
     const mixedImports = getImportedSpecifiersByModule(mixedSource);
     expect(mixedSource).not.toContain('Omit<');
+    expect(mixedSource).not.toContain('@tanstack/query-core');
+    expect(mixedImports['@tanstack/query-core']).toBeUndefined();
     for (const typeName of removedTanStackTypes) {
       expect(mixedImports['@tanstack/react-query']).not.toContain(typeName);
     }
-    expect(
-      mixedImports['@openapi-qraft/tanstack-query-react-types']
-    ).not.toContain('PartialParameters');
+    expect(mixedImports['@tanstack/react-query']).toEqual(
+      expect.arrayContaining([...queryTanStackTypes, 'UseMutationOptions'])
+    );
     expect(mixedImports['@openapi-qraft/tanstack-query-react-types']).toEqual(
-      expect.arrayContaining([
-        ...queryOptionAliases,
-        'ServiceOperationMutationCacheBase',
-      ])
+      expect.arrayContaining([...queryOptionAliases, ...mutationOptionAliases])
     );
   });
 
@@ -1171,6 +1267,487 @@ describe('shared service operation option aliases', { timeout: 30_000 }, () => {
     }
   );
 });
+
+describe(
+  'queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, mutationFilter, and DataTag codegen',
+  { timeout: 30_000 },
+  () => {
+    function createOptionsAndFiltersService(): OpenAPIService {
+      const schema: OpenAPISchemaType = {
+        openapi: '3.1.0',
+        info: { title: 'Options and filters', version: '1.0.0' },
+        components: { parameters: undefined },
+        paths: {
+          '/items': {
+            get: {
+              operationId: 'listItems',
+              parameters: [
+                {
+                  name: 'cursor',
+                  in: 'query',
+                  required: false,
+                  schema: { type: 'string' },
+                },
+              ],
+              responses: {
+                200: {
+                  description: 'Successful response',
+                  content: {
+                    'application/json': { schema: { type: 'string' } },
+                  },
+                },
+                400: {
+                  description: 'Bad request',
+                  content: {
+                    'application/json': {
+                      schema: {
+                        type: 'object',
+                        properties: { message: { type: 'string' } },
+                        required: ['message'],
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            post: {
+              operationId: 'createItem',
+              parameters: [
+                {
+                  name: 'workspaceId',
+                  in: 'query',
+                  required: false,
+                  schema: { type: 'string' },
+                },
+              ],
+              requestBody: {
+                required: true,
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      properties: { title: { type: 'string' } },
+                      required: ['title'],
+                    },
+                  },
+                },
+              },
+              responses: {
+                201: {
+                  description: 'Created',
+                  content: {
+                    'application/json': {
+                      schema: {
+                        type: 'object',
+                        properties: { id: { type: 'string' } },
+                        required: ['id'],
+                      },
+                    },
+                  },
+                },
+                422: {
+                  description: 'Validation error',
+                  content: {
+                    'application/json': {
+                      schema: {
+                        type: 'object',
+                        properties: { detail: { type: 'string' } },
+                        required: ['detail'],
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '/items/{itemId}': {
+            get: {
+              operationId: 'getItem',
+              parameters: [
+                {
+                  name: 'itemId',
+                  in: 'path',
+                  required: true,
+                  schema: { type: 'string' },
+                },
+              ],
+              responses: {
+                200: {
+                  description: 'Single item',
+                  content: {
+                    'application/json': {
+                      schema: {
+                        type: 'object',
+                        properties: { id: { type: 'string' } },
+                        required: ['id'],
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            delete: {
+              operationId: 'deleteItem',
+              parameters: [
+                {
+                  name: 'itemId',
+                  in: 'path',
+                  required: true,
+                  schema: { type: 'string' },
+                },
+              ],
+              responses: {
+                200: {
+                  description: 'Deleted',
+                  content: {
+                    'application/json': {
+                      schema: {
+                        type: 'object',
+                        properties: { deleted: { type: 'boolean' } },
+                        required: ['deleted'],
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      };
+
+      return getServices(schema)[0];
+    }
+
+    const optionsAndFiltersOpenAPITypes = `
+      export interface paths {
+        '/items': {
+          get: {
+            parameters: { query?: { cursor?: string } };
+            responses: {
+              200: { content: { 'application/json': string } };
+              400: { content: { 'application/json': { message: string } } };
+            };
+          };
+          post: {
+            parameters: { query?: { workspaceId?: string } };
+            requestBody: {
+              content: { 'application/json': { title: string } };
+            };
+            responses: {
+              201: { content: { 'application/json': { id: string } } };
+              422: { content: { 'application/json': { detail: string } } };
+            };
+          };
+        };
+        '/items/{itemId}': {
+          get: {
+            parameters: { path: { itemId: string } };
+            responses: {
+              200: { content: { 'application/json': { id: string } } };
+            };
+          };
+          delete: {
+            parameters: { path: { itemId: string } };
+            responses: {
+              200: { content: { 'application/json': { deleted: boolean } } };
+            };
+          };
+        };
+      }
+    `;
+
+    it('generates type-safe queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, mutationFilter, and DataTag keys', () => {
+      const service = createOptionsAndFiltersService();
+      const source = generateService(service);
+
+      expect(source).not.toContain('@tanstack/query-core');
+      expect(source).toContain('ServiceOperationTaggedQueryKey<');
+      expect(source).toContain('ServiceOperationTaggedInfiniteQueryKey<');
+      expect(source).toContain('queryOptions<TData = ListItemsData>(');
+      expect(source).toContain('infiniteQueryOptions<TPageParam extends');
+      expect(source).toContain(
+        'queryFilter<TInfinite extends boolean = false>('
+      );
+      expect(source).toContain(
+        'mutationOptions<TVariables extends CreateItemBody'
+      );
+      expect(source).toContain('mutationFilter<TContext = unknown>(');
+
+      const files = new Map([
+        [path.resolve('ItemsService.ts'), source],
+        [path.resolve('openapi.ts'), optionsAndFiltersOpenAPITypes],
+        [
+          path.resolve('usage.ts'),
+          `
+            import {
+              skipToken,
+              useInfiniteQuery,
+              useIsFetching,
+              useIsMutating,
+              useMutation,
+              useMutationState,
+              useQuery,
+              useSuspenseInfiniteQuery,
+              useSuspenseQuery,
+              type QueryClient,
+            } from '@tanstack/react-query';
+            import type { OperationInfiniteData } from '@openapi-qraft/tanstack-query-react-types';
+            import type { ItemsService } from './ItemsService';
+
+            declare const items: ItemsService;
+            declare const queryClient: QueryClient;
+
+            // DataTag on getQueryKey and getInfiniteQueryKey
+            const itemKey = items.getItem.getQueryKey({ path: { itemId: '1' } });
+            const cachedItem = queryClient.getQueryData(itemKey);
+            cachedItem satisfies { id: string } | undefined;
+            queryClient.setQueryData(itemKey, (prev) => {
+              prev satisfies { id: string } | undefined;
+              return prev;
+            });
+
+            const listInfKey = items.listItems.getInfiniteQueryKey({
+              query: { cursor: '1' },
+            });
+            const cachedInf = queryClient.getQueryData(listInfKey);
+            cachedInf satisfies
+              | OperationInfiniteData<
+                  string,
+                  typeof items.listItems.types.parameters
+                >
+              | undefined;
+
+            // queryOptions: overload 1 (initialData), overload 2 (standard), overload 3 (skipToken)
+            const definedOpts = items.listItems.queryOptions(
+              { query: { cursor: '1' } },
+              { initialData: 'seed' }
+            );
+            const definedQuery = useQuery(definedOpts);
+            const _definedData: string = definedQuery.data;
+            const definedSuspense = useSuspenseQuery(definedOpts);
+            const _definedSuspenseData: string = definedSuspense.data;
+            queryClient.getQueryData(definedOpts.queryKey) satisfies
+              | string
+              | undefined;
+
+            const standardOpts = items.listItems.queryOptions(undefined, {
+              select: (data) => data.length,
+              baseUrl: 'https://api.example.com',
+            });
+            const standardQuery = useQuery(standardOpts);
+            standardQuery.data satisfies number | undefined;
+            const standardSuspense = useSuspenseQuery(standardOpts);
+            standardSuspense.data satisfies number;
+
+            const skippedOpts = items.listItems.queryOptions(skipToken);
+            const skippedQuery = useQuery(skippedOpts);
+            skippedQuery.data satisfies string | undefined;
+            // @ts-expect-error - skipToken queryOptions cannot be passed to useSuspenseQuery
+            useSuspenseQuery(skippedOpts);
+
+            // Required parameters check on queryOptions
+            const requiredOpts = items.getItem.queryOptions({
+              path: { itemId: '42' },
+            });
+            useQuery(requiredOpts).data satisfies { id: string } | undefined;
+            // @ts-expect-error - required path parameters cannot be omitted
+            items.getItem.queryOptions();
+
+            // Mutual exclusion of queryFn and requestFn
+            items.listItems.queryOptions(undefined, {
+              queryFn: async () => 'ok',
+              // @ts-expect-error - requestFn cannot be combined with queryFn
+              requestFn: async () => ({ data: 'ok' }),
+            });
+
+            // infiniteQueryOptions: overload 1, overload 2, overload 3
+            const definedInfOpts = items.listItems.infiniteQueryOptions(
+              { query: { cursor: '1' } },
+              {
+                initialPageParam: { query: { cursor: '0' } },
+                getNextPageParam: () => undefined,
+                initialData: { pages: ['p1'], pageParams: [{}] },
+              }
+            );
+            const definedInf = useInfiniteQuery(definedInfOpts);
+            const _definedInfPages: Array<string> = definedInf.data.pages;
+            const definedInfSuspense = useSuspenseInfiniteQuery(definedInfOpts);
+            definedInfSuspense.data.pages satisfies Array<string>;
+            queryClient.getQueryData(definedInfOpts.queryKey) satisfies
+              | OperationInfiniteData<
+                  string,
+                  typeof items.listItems.types.parameters
+                >
+              | undefined;
+
+            const standardInfOpts = items.listItems.infiniteQueryOptions(
+              undefined,
+              {
+                initialPageParam: {},
+                getNextPageParam: () => undefined,
+                select: (data) => data.pages.length,
+              }
+            );
+            useInfiniteQuery(standardInfOpts).data satisfies number | undefined;
+            useSuspenseInfiniteQuery(standardInfOpts).data satisfies number;
+
+            const skippedInfOpts = items.listItems.infiniteQueryOptions(
+              skipToken,
+              {
+                initialPageParam: {},
+                getNextPageParam: () => undefined,
+              }
+            );
+            useInfiniteQuery(skippedInfOpts);
+            // @ts-expect-error - skipToken infiniteQueryOptions cannot be passed to useSuspenseInfiniteQuery
+            useSuspenseInfiniteQuery(skippedInfOpts);
+
+            // mutationOptions: overload 1 (predefined params) & overload 2 (no predefined params)
+            const createWithParamsOpts = items.createItem.mutationOptions({
+              query: { workspaceId: 'ws-1' },
+            });
+            const createWithParams = useMutation(createWithParamsOpts);
+            createWithParams.mutate({ title: 'hello' });
+            // @ts-expect-error - body is required when requestBody.required is true
+            createWithParams.mutate();
+
+            const createNoParamsOpts = items.createItem.mutationOptions();
+            const createNoParams = useMutation(createNoParamsOpts);
+            createNoParams.mutate({
+              body: { title: 'hello' },
+              query: { workspaceId: 'ws-1' },
+            });
+
+            const deleteWithParamsOpts = items.deleteItem.mutationOptions({
+              path: { itemId: '1' },
+            });
+            const deleteWithParams = useMutation(deleteWithParamsOpts);
+            deleteWithParams.mutate();
+
+            // Mutual exclusion of mutationFn and requestFn
+            // @ts-expect-error - requestFn cannot be combined with mutationFn
+            items.createItem.mutationOptions(undefined, {
+              mutationFn: async () => ({ id: '1' }),
+              requestFn: async () => ({ data: { id: '1' } }),
+            });
+
+            // queryFilter: compatible directly with TanStack QueryClient & hooks
+            void queryClient.invalidateQueries(items.listItems.queryFilter());
+            void queryClient.invalidateQueries(
+              items.listItems.queryFilter({
+                infinite: false,
+                parameters: { query: { cursor: '1' } },
+              })
+            );
+            void queryClient.cancelQueries(
+              items.listItems.queryFilter({ infinite: true })
+            );
+            queryClient.removeQueries(
+              items.listItems.queryFilter({
+                queryKey: items.listItems.getQueryKey(),
+                exact: true,
+              })
+            );
+            void queryClient.resetQueries(items.listItems.queryFilter());
+            void queryClient.refetchQueries(items.listItems.queryFilter());
+            queryClient.isFetching(items.listItems.queryFilter()) satisfies number;
+            useIsFetching(items.listItems.queryFilter()) satisfies number;
+
+            // mutationFilter: compatible directly with TanStack QueryClient & hooks
+            queryClient.isMutating(
+              items.deleteItem.mutationFilter()
+            ) satisfies number;
+            queryClient.isMutating(
+              items.deleteItem.mutationFilter({
+                parameters: { path: { itemId: '1' } },
+              })
+            ) satisfies number;
+            useIsMutating(items.deleteItem.mutationFilter()) satisfies number;
+            useMutationState({
+              filters: items.deleteItem.mutationFilter(),
+            });
+
+            void [_definedData, _definedSuspenseData, _definedInfPages];
+          `,
+        ],
+      ]);
+
+      expect(getCompilationDiagnostics(files)).toEqual([]);
+    });
+
+    it('includes queryOptions, infiniteQueryOptions, and queryFilter on write operations when queryableWriteOperations is enabled', () => {
+      const service = createOptionsAndFiltersService();
+      const source = generateService(service, {
+        queryableWriteOperations: true,
+      });
+
+      expect(source).not.toContain('@tanstack/query-core');
+      expect(source).toContain('CreateItemQueryParameters');
+      expect(source).toContain('CreateItemMutationParameters');
+
+      const files = new Map([
+        [path.resolve('ItemsService.ts'), source],
+        [path.resolve('openapi.ts'), optionsAndFiltersOpenAPITypes],
+        [
+          path.resolve('usage.ts'),
+          `
+            import {
+              useInfiniteQuery,
+              useMutation,
+              useQuery,
+              type QueryClient,
+            } from '@tanstack/react-query';
+            import type { ItemsService } from './ItemsService';
+
+            declare const items: ItemsService;
+            declare const queryClient: QueryClient;
+
+            const writeQueryOpts = items.createItem.queryOptions({
+              body: { title: 'search' },
+              query: { workspaceId: 'ws-1' },
+            });
+            useQuery(writeQueryOpts).data satisfies { id: string } | undefined;
+            queryClient.getQueryData(writeQueryOpts.queryKey) satisfies
+              | { id: string }
+              | undefined;
+
+            // @ts-expect-error - body is required on queryable POST operation
+            items.createItem.queryOptions();
+
+            const writeInfOpts = items.createItem.infiniteQueryOptions(
+              { body: { title: 'search' } },
+              {
+                initialPageParam: { query: { workspaceId: 'ws-1' } },
+                getNextPageParam: () => undefined,
+              }
+            );
+            useInfiniteQuery(writeInfOpts);
+
+            void queryClient.invalidateQueries(
+              items.createItem.queryFilter({
+                infinite: false,
+                parameters: { body: { title: 'search' } },
+              })
+            );
+
+            // Mutation methods remain intact on the same write operation
+            const writeMutOpts = items.createItem.mutationOptions({
+              query: { workspaceId: 'ws-1' },
+            });
+            useMutation(writeMutOpts).mutate({ title: 'create' });
+            queryClient.isMutating(
+              items.createItem.mutationFilter({
+                parameters: { query: { workspaceId: 'ws-1' } },
+              })
+            ) satisfies number;
+          `,
+        ],
+      ]);
+
+      expect(getCompilationDiagnostics(files)).toEqual([]);
+    });
+  }
+);
 
 describe('service object exports', { timeout: 30_000 }, () => {
   it('marks the aggregating service object export as @deprecated by default', () => {

@@ -353,17 +353,71 @@ describe('TanStack Query React Client Generation', () => {
     });
 
     test('generates POST services with an optional `body` in the parameters', async () => {
-      expect(
-        fs.readFileSync('/mock-fs/services/FilesService.ts', 'utf-8')
-      ).toMatchFileSnapshot(
+      const filesService = fs.readFileSync(
+        '/mock-fs/services/FilesService.ts',
+        'utf-8'
+      );
+
+      expect(filesService).not.toContain('@tanstack/query-core');
+      const postFilesSection = filesService.slice(
+        filesService.indexOf('postFiles: {'),
+        filesService.indexOf('schema: PostFilesSchema;')
+      );
+      expect(postFilesSection).toContain(
+        'queryOptions<TData = PostFilesData>('
+      );
+      expect(postFilesSection).toContain(
+        'infiniteQueryOptions<TPageParam extends PostFilesQueryParameters'
+      );
+      expect(postFilesSection).toContain(
+        'queryFilter<TInfinite extends boolean = false>('
+      );
+      expect(postFilesSection).toContain(
+        'ServiceOperationTaggedQueryKey<PostFilesSchema, PostFilesQueryParameters'
+      );
+      expect(postFilesSection).toContain(
+        'ServiceOperationTaggedInfiniteQueryKey<PostFilesSchema, PostFilesQueryParameters'
+      );
+      expect(postFilesSection).toContain(
+        'mutationOptions<TVariables extends PostFilesBody'
+      );
+      expect(postFilesSection).toContain('mutationFilter<TContext = unknown>(');
+
+      await expect(filesService).toMatchFileSnapshot(
         './__snapshots__/queryable-write-operations/services/FilesService.ts.snapshot.ts'
       );
     });
 
     test('generates POST services that require a `body` in the parameters', async () => {
-      expect(
-        fs.readFileSync('/mock-fs/services/ApprovalPoliciesService.ts', 'utf-8')
-      ).toMatchFileSnapshot(
+      const approvalPoliciesService = fs.readFileSync(
+        '/mock-fs/services/ApprovalPoliciesService.ts',
+        'utf-8'
+      );
+
+      expect(approvalPoliciesService).not.toContain('@tanstack/query-core');
+      const patchPolicySection = approvalPoliciesService.slice(
+        approvalPoliciesService.indexOf('patchApprovalPoliciesId: {'),
+        approvalPoliciesService.indexOf(
+          'schema: PatchApprovalPoliciesIdSchema;'
+        )
+      );
+      expect(patchPolicySection).toContain(
+        'queryOptions<TData = PatchApprovalPoliciesIdData>('
+      );
+      expect(patchPolicySection).toContain(
+        'infiniteQueryOptions<TPageParam extends PatchApprovalPoliciesIdQueryParameters'
+      );
+      expect(patchPolicySection).toContain(
+        'queryFilter<TInfinite extends boolean = false>('
+      );
+      expect(patchPolicySection).toContain(
+        'mutationOptions<TVariables extends PatchApprovalPoliciesIdBody'
+      );
+      expect(patchPolicySection).toContain(
+        'mutationFilter<TContext = unknown>('
+      );
+
+      await expect(approvalPoliciesService).toMatchFileSnapshot(
         './__snapshots__/queryable-write-operations/services/ApprovalPoliciesService.ts.snapshot.ts'
       );
     });
@@ -530,6 +584,75 @@ describe('TanStack Query React Client Generation', () => {
         fs.readFileSync('/mock-fs/create-api-operation-client.ts', 'utf-8')
       ).toMatchFileSnapshot(
         './__snapshots__/create-api-client-fn/specific-hooks-create-api-operation-client.ts.snapshot.ts'
+      );
+    });
+  });
+
+  describe('--create-api-client-fn with options and filter callbacks', () => {
+    test('supports callbacks:queryOptions,mutationOptions,queryFilter and full options/filter callback list', async () => {
+      const { QraftCommand } =
+        await import('@openapi-qraft/plugin/lib/QraftCommand');
+      const { plugin } = await import('./plugin.js');
+      const command = new QraftCommand(undefined, {
+        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+      });
+      plugin.setupCommand(command);
+
+      await command.parseAsync([
+        'dummy-node',
+        'dummy-qraft-bin',
+        openAPIDocumentFixturePath,
+        '--clean',
+        '-o',
+        '/mock-fs/options-filter-callbacks',
+        '--openapi-types-import-path',
+        '../../openapi.d.ts',
+        '--filter-services',
+        '/files/**',
+        '--tanstack-query-version',
+        '5.80.0',
+        '--create-api-client-fn',
+        'createAPIClient',
+        'callbacks:queryOptions,mutationOptions,queryFilter',
+        '--create-api-client-fn',
+        'createFullOptionsClient',
+        'callbacks:queryOptions,infiniteQueryOptions,mutationOptions,queryFilter,mutationFilter',
+      ]);
+
+      const subsetClient = fs.readFileSync(
+        '/mock-fs/options-filter-callbacks/createAPIClient.ts',
+        'utf-8'
+      );
+      expect(subsetClient).toContain(
+        'import { queryOptions, mutationOptions, queryFilter } from "@openapi-qraft/react/callbacks/index";'
+      );
+      expect(subsetClient).toContain(
+        [
+          'const defaultCallbacks = {',
+          '    queryOptions,',
+          '    mutationOptions,',
+          '    queryFilter',
+          '} as const;',
+        ].join('\n')
+      );
+
+      const fullClient = fs.readFileSync(
+        '/mock-fs/options-filter-callbacks/createFullOptionsClient.ts',
+        'utf-8'
+      );
+      expect(fullClient).toContain(
+        'import { queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, mutationFilter } from "@openapi-qraft/react/callbacks/index";'
+      );
+      expect(fullClient).toContain(
+        [
+          'const defaultCallbacks = {',
+          '    queryOptions,',
+          '    infiniteQueryOptions,',
+          '    mutationOptions,',
+          '    queryFilter,',
+          '    mutationFilter',
+          '} as const;',
+        ].join('\n')
       );
     });
   });
