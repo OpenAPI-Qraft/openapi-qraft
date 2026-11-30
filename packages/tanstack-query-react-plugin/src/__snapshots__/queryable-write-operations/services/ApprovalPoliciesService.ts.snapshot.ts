@@ -835,10 +835,10 @@ export interface ApprovalPoliciesService {
          * @description Retrieve a specific approval policy.
          */
         getQueriesData<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdError> | QueryFiltersByQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdError>): TInfinite extends true ? Array<[
-            queryKey: ServiceOperationInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters>,
+            queryKey: ServiceOperationTaggedInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>>,
             data: NoInfer<OperationInfiniteData<GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters>> | undefined
         ]> : Array<[
-            queryKey: ServiceOperationQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters>,
+            queryKey: ServiceOperationTaggedQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>>,
             data: GetApprovalPoliciesIdData | undefined
         ]>;
         /**
@@ -866,10 +866,10 @@ export interface ApprovalPoliciesService {
          * @description Retrieve a specific approval policy.
          */
         setQueriesData<TInfinite extends boolean = false>(filters: QueryFiltersByParameters<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdError> | QueryFiltersByQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdError>, updater: TInfinite extends true ? Updater<NoInfer<OperationInfiniteData<GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters>> | undefined, NoInfer<DeepReadonly<OperationInfiniteData<GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters>>> | undefined> : Updater<NoInfer<GetApprovalPoliciesIdData> | undefined, NoInfer<DeepReadonly<GetApprovalPoliciesIdData>> | undefined>, options?: SetDataOptions): TInfinite extends true ? Array<[
-            queryKey: ServiceOperationInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters>,
+            queryKey: ServiceOperationTaggedInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>>,
             data: NoInfer<OperationInfiniteData<GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters>> | undefined
         ]> : Array<[
-            queryKey: ServiceOperationQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters>,
+            queryKey: ServiceOperationTaggedQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>>,
             data: GetApprovalPoliciesIdData | undefined
         ]>;
         /**
@@ -1727,10 +1727,10 @@ export interface ApprovalPoliciesService {
          * @description Delete an existing approval policy.
          */
         getQueriesData<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, TInfinite, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdError> | QueryFiltersByQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, TInfinite, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdError>): TInfinite extends true ? Array<[
-            queryKey: ServiceOperationInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>,
+            queryKey: ServiceOperationTaggedInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>>,
             data: NoInfer<OperationInfiniteData<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters>> | undefined
         ]> : Array<[
-            queryKey: ServiceOperationQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>,
+            queryKey: ServiceOperationTaggedQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>>,
             data: DeleteApprovalPoliciesIdData | undefined
         ]>;
         /**
@@ -1758,10 +1758,10 @@ export interface ApprovalPoliciesService {
          * @description Delete an existing approval policy.
          */
         setQueriesData<TInfinite extends boolean = false>(filters: QueryFiltersByParameters<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, TInfinite, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdError> | QueryFiltersByQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, TInfinite, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdError>, updater: TInfinite extends true ? Updater<NoInfer<OperationInfiniteData<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters>> | undefined, NoInfer<DeepReadonly<OperationInfiniteData<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters>>> | undefined> : Updater<NoInfer<DeleteApprovalPoliciesIdData> | undefined, NoInfer<DeepReadonly<DeleteApprovalPoliciesIdData>> | undefined>, options?: SetDataOptions): TInfinite extends true ? Array<[
-            queryKey: ServiceOperationInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>,
+            queryKey: ServiceOperationTaggedInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>>,
             data: NoInfer<OperationInfiniteData<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters>> | undefined
         ]> : Array<[
-            queryKey: ServiceOperationQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>,
+            queryKey: ServiceOperationTaggedQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>>,
             data: DeleteApprovalPoliciesIdData | undefined
         ]>;
         /**
@@ -2974,10 +2974,10 @@ export interface ApprovalPoliciesService {
          * @description Update an existing approval policy.
          */
         getQueriesData<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, TInfinite, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdError> | QueryFiltersByQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, TInfinite, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdError>): TInfinite extends true ? Array<[
-            queryKey: ServiceOperationInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters>,
+            queryKey: ServiceOperationTaggedInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>>,
             data: NoInfer<OperationInfiniteData<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters>> | undefined
         ]> : Array<[
-            queryKey: ServiceOperationQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters>,
+            queryKey: ServiceOperationTaggedQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>>,
             data: PatchApprovalPoliciesIdData | undefined
         ]>;
         /**
@@ -3005,10 +3005,10 @@ export interface ApprovalPoliciesService {
          * @description Update an existing approval policy.
          */
         setQueriesData<TInfinite extends boolean = false>(filters: QueryFiltersByParameters<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, TInfinite, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdError> | QueryFiltersByQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, TInfinite, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdError>, updater: TInfinite extends true ? Updater<NoInfer<OperationInfiniteData<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters>> | undefined, NoInfer<DeepReadonly<OperationInfiniteData<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters>>> | undefined> : Updater<NoInfer<PatchApprovalPoliciesIdData> | undefined, NoInfer<DeepReadonly<PatchApprovalPoliciesIdData>> | undefined>, options?: SetDataOptions): TInfinite extends true ? Array<[
-            queryKey: ServiceOperationInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters>,
+            queryKey: ServiceOperationTaggedInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>>,
             data: NoInfer<OperationInfiniteData<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters>> | undefined
         ]> : Array<[
-            queryKey: ServiceOperationQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters>,
+            queryKey: ServiceOperationTaggedQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>>,
             data: PatchApprovalPoliciesIdData | undefined
         ]>;
         /**
