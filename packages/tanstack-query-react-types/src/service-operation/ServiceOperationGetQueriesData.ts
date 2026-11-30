@@ -39,9 +39,7 @@ export interface ServiceOperationGetQueriesData<
             OperationError<TError>
           >,
           data:
-            | NoInfer<
-                OperationInfiniteData<TOperationQueryFnData, TQueryParams>
-              >
+            | OperationInfiniteData<TOperationQueryFnData, TQueryParams>
             | undefined,
         ]
       >

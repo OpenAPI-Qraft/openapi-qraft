@@ -217,6 +217,29 @@ const definedSelectedQuery = useQuery(
 );
 expectTypeOf(definedSelectedQuery.data).toEqualTypeOf<number>();
 
+// initialData: undefined / () => undefined must NOT select the defined overload
+const undefinedInitialDataOpts =
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
+    initialData: undefined,
+  });
+expectTypeOf(useQuery(undefinedInitialDataOpts).data).toEqualTypeOf<
+  GetPolicyData | undefined
+>();
+expectTypeOf(
+  useSuspenseQuery(undefinedInitialDataOpts).data
+).toEqualTypeOf<GetPolicyData>();
+
+const maybeInitialDataOpts =
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
+    initialData: () =>
+      Math.random() > 0.5
+        ? { path: { approval_policy_id: 'policy-1' } }
+        : undefined,
+  });
+expectTypeOf(useQuery(maybeInitialDataOpts).data).toEqualTypeOf<
+  GetPolicyData | undefined
+>();
+
 const suspenseQuery = useSuspenseQuery(
   fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams)
 );
@@ -284,19 +307,33 @@ expectTypeOf(regularInfinite.data).toEqualTypeOf<
   OperationInfiniteData<GetFilesData, GetFilesParams> | undefined
 >();
 
-const definedInfinite = useInfiniteQuery(
-  fullClient.files.getFiles.infiniteQueryOptions(filesParams, {
+const definedInfiniteOpts = fullClient.files.getFiles.infiniteQueryOptions(
+  filesParams,
+  {
     initialPageParam: { query: { page: '1' } },
     getNextPageParam: () => undefined,
     initialData: {
       pages: [{ query: { id__in: ['1', '2'], page: '1' } }],
       pageParams: [{ query: { page: '1' } }],
     },
-  })
+  }
 );
+const definedInfinite = useInfiniteQuery(definedInfiniteOpts);
 expectTypeOf(definedInfinite.data).toEqualTypeOf<
   OperationInfiniteData<GetFilesData, GetFilesParams>
 >();
+expectTypeOf(useSuspenseInfiniteQuery(definedInfiniteOpts).data).toEqualTypeOf<
+  OperationInfiniteData<GetFilesData, GetFilesParams>
+>();
+
+const selectedInfinite = useInfiniteQuery(
+  fullClient.files.getFiles.infiniteQueryOptions(filesParams, {
+    initialPageParam: { query: { page: '1' } },
+    getNextPageParam: () => undefined,
+    select: (data) => data.pages.length,
+  })
+);
+expectTypeOf(selectedInfinite.data).toEqualTypeOf<number | undefined>();
 
 const suspenseInfinite = useSuspenseInfiniteQuery(filesInfiniteOpts);
 expectTypeOf(suspenseInfinite.data).toEqualTypeOf<
@@ -442,9 +479,34 @@ useIsFetching(fullClient.approvalPolicies.getApprovalPoliciesId.queryFilter());
 fullClient.files.getFiles.queryFilter({ infinite: false });
 // @ts-expect-error - queryFilter rejects infinite: true
 fullClient.files.getFiles.queryFilter({ infinite: true });
+// @ts-expect-error - queryFilter rejects infinite: undefined
+fullClient.files.getFiles.queryFilter({ infinite: undefined });
+// @ts-expect-error - exact: true requires parameters or queryKey on queryFilter
+fullClient.files.getFiles.queryFilter({ exact: true });
+fullClient.files.getFiles.queryFilter({
+  parameters: filesParams,
+  // @ts-expect-error - parameters and queryKey are mutually exclusive on queryFilter
+  queryKey: fullClient.files.getFiles.getQueryKey(filesParams),
+});
 fullClient.files.getFiles.queryFilter({
   // @ts-expect-error - queryFilter rejects infinite query keys
   queryKey: filesInfiniteKey,
+});
+fullClient.files.getFiles.queryFilter({
+  fetchStatus: 'fetching',
+  refetchType: 'active',
+});
+
+// Legacy invalidateQueries filter contracts
+void fullClient.files.getFiles.invalidateQueries({
+  infinite: true,
+  fetchStatus: 'fetching',
+  refetchType: 'none',
+});
+void fullClient.files.getFiles.invalidateQueries({
+  queryKey: filesInfiniteKey,
+  // @ts-expect-error - queryKey and infinite are mutually exclusive on invalidateQueries
+  infinite: true,
 });
 
 // infiniteQueryFilter — strictly infinite queries
@@ -481,9 +543,22 @@ useIsFetching(fullClient.files.getFiles.infiniteQueryFilter());
 fullClient.files.getFiles.infiniteQueryFilter({ infinite: true });
 // @ts-expect-error - infiniteQueryFilter rejects infinite: false
 fullClient.files.getFiles.infiniteQueryFilter({ infinite: false });
+// @ts-expect-error - infiniteQueryFilter rejects infinite: undefined
+fullClient.files.getFiles.infiniteQueryFilter({ infinite: undefined });
+// @ts-expect-error - exact: true requires parameters or queryKey on infiniteQueryFilter
+fullClient.files.getFiles.infiniteQueryFilter({ exact: true });
+fullClient.files.getFiles.infiniteQueryFilter({
+  parameters: filesParams,
+  // @ts-expect-error - parameters and queryKey are mutually exclusive on infiniteQueryFilter
+  queryKey: filesInfiniteKey,
+});
 fullClient.files.getFiles.infiniteQueryFilter({
   // @ts-expect-error - infiniteQueryFilter rejects regular query keys
   queryKey: fullClient.files.getFiles.getQueryKey(filesParams),
+});
+fullClient.files.getFiles.infiniteQueryFilter({
+  fetchStatus: 'fetching',
+  refetchType: 'active',
 });
 
 // mutationFilter
@@ -496,7 +571,15 @@ useIsMutating(
   })
 );
 useMutationState({
-  filters: fullClient.approvalPolicies.patchApprovalPoliciesId.mutationFilter(),
+  filters: fullClient.approvalPolicies.patchApprovalPoliciesId.mutationFilter({
+    status: 'pending',
+  }),
+});
+fullClient.approvalPolicies.patchApprovalPoliciesId.mutationFilter({
+  parameters: { path: { approval_policy_id: 'policy-1' } },
+  // @ts-expect-error - parameters and mutationKey are mutually exclusive on mutationFilter
+  mutationKey:
+    fullClient.approvalPolicies.patchApprovalPoliciesId.getMutationKey(),
 });
 queryClient
   .getMutationCache()

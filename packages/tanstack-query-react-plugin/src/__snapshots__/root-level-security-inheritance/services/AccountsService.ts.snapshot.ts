@@ -68,9 +68,9 @@ export interface AccountsService {
          * const { data, fetchNextPage } = useInfiniteQuery(options);
          * ```
          */
-        infiniteQueryOptions<TPageParam extends GetAccountsParameters = GetAccountsParameters, TData = OperationInfiniteData<GetAccountsData, GetAccountsParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters> | (DeepReadonly<GetAccountsParameters> | void), options: ServiceOperationInfiniteQueryOptionsDefinedInput<GetAccountsSchema, GetAccountsData, GetAccountsParameters, NoInfer<TPageParam>, OperationError<GetAccountsError>, TData>): DefinedInitialDataInfiniteOptions<GetAccountsData, OperationError<GetAccountsError>, TData, ServiceOperationInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>> & {
+        infiniteQueryOptions<TPageParam extends GetAccountsParameters = GetAccountsParameters, TData = OperationInfiniteData<GetAccountsData, GetAccountsParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters> | (DeepReadonly<GetAccountsParameters> | void), options: ServiceOperationInfiniteQueryOptionsDefinedInput<GetAccountsSchema, GetAccountsData, GetAccountsParameters, NoInfer<TPageParam>, OperationError<GetAccountsError>, TData>): DefinedInitialDataInfiniteOptions<GetAccountsData, OperationError<GetAccountsError>, TData, ServiceOperationInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters>, PartialParameters<DeepReadonly<TPageParam>>> & {
             queryKey: ServiceOperationTaggedInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters, GetAccountsData, OperationError<GetAccountsError>>;
-            queryFn?: QueryFunction<GetAccountsData, ServiceOperationInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>>;
+            queryFn?: QueryFunction<GetAccountsData, ServiceOperationInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters>, PartialParameters<DeepReadonly<TPageParam>>>;
         };
         /**
          * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
@@ -86,7 +86,7 @@ export interface AccountsService {
          * const { data, fetchNextPage } = useInfiniteQuery(options);
          * ```
          */
-        infiniteQueryOptions<TPageParam extends GetAccountsParameters = GetAccountsParameters, TData = OperationInfiniteData<GetAccountsData, GetAccountsParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters> | (DeepReadonly<GetAccountsParameters> | void), options: ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput<GetAccountsSchema, GetAccountsData, GetAccountsParameters, NoInfer<TPageParam>, OperationError<GetAccountsError>, TData>): UnusedSkipTokenInfiniteOptions<GetAccountsData, OperationError<GetAccountsError>, TData, ServiceOperationInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>> & {
+        infiniteQueryOptions<TPageParam extends GetAccountsParameters = GetAccountsParameters, TData = OperationInfiniteData<GetAccountsData, GetAccountsParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters> | (DeepReadonly<GetAccountsParameters> | void), options: ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput<GetAccountsSchema, GetAccountsData, GetAccountsParameters, NoInfer<TPageParam>, OperationError<GetAccountsError>, TData>): UnusedSkipTokenInfiniteOptions<GetAccountsData, OperationError<GetAccountsError>, TData, ServiceOperationInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters>, PartialParameters<DeepReadonly<TPageParam>>> & {
             queryKey: ServiceOperationTaggedInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters, GetAccountsData, OperationError<GetAccountsError>>;
         };
         /**
@@ -103,7 +103,7 @@ export interface AccountsService {
          * const { data, fetchNextPage } = useInfiniteQuery(options);
          * ```
          */
-        infiniteQueryOptions<TPageParam extends GetAccountsParameters = GetAccountsParameters, TData = OperationInfiniteData<GetAccountsData, GetAccountsParameters>>(parameters: SkipToken | ServiceOperationInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters> | (DeepReadonly<GetAccountsParameters> | void), options: ServiceOperationInfiniteQueryOptionsUndefinedInput<GetAccountsSchema, GetAccountsData, GetAccountsParameters, NoInfer<TPageParam>, OperationError<GetAccountsError>, TData>): UndefinedInitialDataInfiniteOptions<GetAccountsData, OperationError<GetAccountsError>, TData, ServiceOperationInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>> & {
+        infiniteQueryOptions<TPageParam extends GetAccountsParameters = GetAccountsParameters, TData = OperationInfiniteData<GetAccountsData, GetAccountsParameters>>(parameters: SkipToken | ServiceOperationInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters> | (DeepReadonly<GetAccountsParameters> | void), options: ServiceOperationInfiniteQueryOptionsUndefinedInput<GetAccountsSchema, GetAccountsData, GetAccountsParameters, NoInfer<TPageParam>, OperationError<GetAccountsError>, TData>): UndefinedInitialDataInfiniteOptions<GetAccountsData, OperationError<GetAccountsError>, TData, ServiceOperationInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters>, PartialParameters<DeepReadonly<TPageParam>>> & {
             queryKey: ServiceOperationTaggedInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters, GetAccountsData, OperationError<GetAccountsError>>;
         };
         /**
@@ -406,7 +406,7 @@ export interface AccountsService {
         /**/
         getQueriesData<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, GetAccountsError> | QueryFiltersByQueryKey<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, GetAccountsError>): TInfinite extends true ? Array<[
             queryKey: ServiceOperationTaggedInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters, GetAccountsData, OperationError<GetAccountsError>>,
-            data: NoInfer<OperationInfiniteData<GetAccountsData, GetAccountsParameters>> | undefined
+            data: OperationInfiniteData<GetAccountsData, GetAccountsParameters> | undefined
         ]> : Array<[
             queryKey: ServiceOperationTaggedQueryKey<GetAccountsSchema, GetAccountsParameters, GetAccountsData, OperationError<GetAccountsError>>,
             data: GetAccountsData | undefined
@@ -420,9 +420,9 @@ export interface AccountsService {
         /**/
         setInfiniteQueryData(parameters: (DeepReadonly<GetAccountsParameters> | undefined) | ServiceOperationInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters>, updater: Updater<NoInfer<OperationInfiniteData<GetAccountsData, GetAccountsParameters>> | undefined, NoInfer<DeepReadonly<OperationInfiniteData<GetAccountsData, GetAccountsParameters>>> | undefined>, options?: SetDataOptions): OperationInfiniteData<GetAccountsData, GetAccountsParameters> | undefined;
         /**/
-        setQueriesData<TInfinite extends boolean = false>(filters: QueryFiltersByParameters<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, GetAccountsError> | QueryFiltersByQueryKey<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, GetAccountsError>, updater: TInfinite extends true ? Updater<NoInfer<OperationInfiniteData<GetAccountsData, GetAccountsParameters>> | undefined, NoInfer<DeepReadonly<OperationInfiniteData<GetAccountsData, GetAccountsParameters>>> | undefined> : Updater<NoInfer<GetAccountsData> | undefined, NoInfer<DeepReadonly<GetAccountsData>> | undefined>, options?: SetDataOptions): TInfinite extends true ? Array<[
+        setQueriesData<TInfinite extends boolean = false>(filters: QueryFiltersByParameters<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, GetAccountsError> | QueryFiltersByQueryKey<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, GetAccountsError>, updater: TInfinite extends true ? Updater<OperationInfiniteData<GetAccountsData, GetAccountsParameters> | undefined, DeepReadonly<OperationInfiniteData<GetAccountsData, GetAccountsParameters>> | undefined> : Updater<GetAccountsData | undefined, DeepReadonly<GetAccountsData> | undefined>, options?: SetDataOptions): TInfinite extends true ? Array<[
             queryKey: ServiceOperationTaggedInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters, GetAccountsData, OperationError<GetAccountsError>>,
-            data: NoInfer<OperationInfiniteData<GetAccountsData, GetAccountsParameters>> | undefined
+            data: OperationInfiniteData<GetAccountsData, GetAccountsParameters> | undefined
         ]> : Array<[
             queryKey: ServiceOperationTaggedQueryKey<GetAccountsSchema, GetAccountsParameters, GetAccountsData, OperationError<GetAccountsError>>,
             data: GetAccountsData | undefined
@@ -506,9 +506,9 @@ export interface AccountsService {
          * const { data, fetchNextPage } = useInfiniteQuery(options);
          * ```
          */
-        infiniteQueryOptions<TPageParam extends GetAccountProfileParameters = GetAccountProfileParameters, TData = OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters> | (DeepReadonly<GetAccountProfileParameters> | void), options: ServiceOperationInfiniteQueryOptionsDefinedInput<GetAccountProfileSchema, GetAccountProfileData, GetAccountProfileParameters, NoInfer<TPageParam>, OperationError<GetAccountProfileError>, TData>): DefinedInitialDataInfiniteOptions<GetAccountProfileData, OperationError<GetAccountProfileError>, TData, ServiceOperationInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>> & {
+        infiniteQueryOptions<TPageParam extends GetAccountProfileParameters = GetAccountProfileParameters, TData = OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters> | (DeepReadonly<GetAccountProfileParameters> | void), options: ServiceOperationInfiniteQueryOptionsDefinedInput<GetAccountProfileSchema, GetAccountProfileData, GetAccountProfileParameters, NoInfer<TPageParam>, OperationError<GetAccountProfileError>, TData>): DefinedInitialDataInfiniteOptions<GetAccountProfileData, OperationError<GetAccountProfileError>, TData, ServiceOperationInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters>, PartialParameters<DeepReadonly<TPageParam>>> & {
             queryKey: ServiceOperationTaggedInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters, GetAccountProfileData, OperationError<GetAccountProfileError>>;
-            queryFn?: QueryFunction<GetAccountProfileData, ServiceOperationInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>>;
+            queryFn?: QueryFunction<GetAccountProfileData, ServiceOperationInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters>, PartialParameters<DeepReadonly<TPageParam>>>;
         };
         /**
          * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
@@ -524,7 +524,7 @@ export interface AccountsService {
          * const { data, fetchNextPage } = useInfiniteQuery(options);
          * ```
          */
-        infiniteQueryOptions<TPageParam extends GetAccountProfileParameters = GetAccountProfileParameters, TData = OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters> | (DeepReadonly<GetAccountProfileParameters> | void), options: ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput<GetAccountProfileSchema, GetAccountProfileData, GetAccountProfileParameters, NoInfer<TPageParam>, OperationError<GetAccountProfileError>, TData>): UnusedSkipTokenInfiniteOptions<GetAccountProfileData, OperationError<GetAccountProfileError>, TData, ServiceOperationInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>> & {
+        infiniteQueryOptions<TPageParam extends GetAccountProfileParameters = GetAccountProfileParameters, TData = OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters> | (DeepReadonly<GetAccountProfileParameters> | void), options: ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput<GetAccountProfileSchema, GetAccountProfileData, GetAccountProfileParameters, NoInfer<TPageParam>, OperationError<GetAccountProfileError>, TData>): UnusedSkipTokenInfiniteOptions<GetAccountProfileData, OperationError<GetAccountProfileError>, TData, ServiceOperationInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters>, PartialParameters<DeepReadonly<TPageParam>>> & {
             queryKey: ServiceOperationTaggedInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters, GetAccountProfileData, OperationError<GetAccountProfileError>>;
         };
         /**
@@ -541,7 +541,7 @@ export interface AccountsService {
          * const { data, fetchNextPage } = useInfiniteQuery(options);
          * ```
          */
-        infiniteQueryOptions<TPageParam extends GetAccountProfileParameters = GetAccountProfileParameters, TData = OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters>>(parameters: SkipToken | ServiceOperationInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters> | (DeepReadonly<GetAccountProfileParameters> | void), options: ServiceOperationInfiniteQueryOptionsUndefinedInput<GetAccountProfileSchema, GetAccountProfileData, GetAccountProfileParameters, NoInfer<TPageParam>, OperationError<GetAccountProfileError>, TData>): UndefinedInitialDataInfiniteOptions<GetAccountProfileData, OperationError<GetAccountProfileError>, TData, ServiceOperationInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters>, PartialParameters<DeepReadonly<NoInfer<TPageParam>>>> & {
+        infiniteQueryOptions<TPageParam extends GetAccountProfileParameters = GetAccountProfileParameters, TData = OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters>>(parameters: SkipToken | ServiceOperationInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters> | (DeepReadonly<GetAccountProfileParameters> | void), options: ServiceOperationInfiniteQueryOptionsUndefinedInput<GetAccountProfileSchema, GetAccountProfileData, GetAccountProfileParameters, NoInfer<TPageParam>, OperationError<GetAccountProfileError>, TData>): UndefinedInitialDataInfiniteOptions<GetAccountProfileData, OperationError<GetAccountProfileError>, TData, ServiceOperationInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters>, PartialParameters<DeepReadonly<TPageParam>>> & {
             queryKey: ServiceOperationTaggedInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters, GetAccountProfileData, OperationError<GetAccountProfileError>>;
         };
         /**
@@ -844,7 +844,7 @@ export interface AccountsService {
         /**/
         getQueriesData<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, GetAccountProfileError> | QueryFiltersByQueryKey<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, GetAccountProfileError>): TInfinite extends true ? Array<[
             queryKey: ServiceOperationTaggedInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters, GetAccountProfileData, OperationError<GetAccountProfileError>>,
-            data: NoInfer<OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters>> | undefined
+            data: OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters> | undefined
         ]> : Array<[
             queryKey: ServiceOperationTaggedQueryKey<GetAccountProfileSchema, GetAccountProfileParameters, GetAccountProfileData, OperationError<GetAccountProfileError>>,
             data: GetAccountProfileData | undefined
@@ -858,9 +858,9 @@ export interface AccountsService {
         /**/
         setInfiniteQueryData(parameters: (DeepReadonly<GetAccountProfileParameters> | undefined) | ServiceOperationInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters>, updater: Updater<NoInfer<OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters>> | undefined, NoInfer<DeepReadonly<OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters>>> | undefined>, options?: SetDataOptions): OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters> | undefined;
         /**/
-        setQueriesData<TInfinite extends boolean = false>(filters: QueryFiltersByParameters<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, GetAccountProfileError> | QueryFiltersByQueryKey<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, GetAccountProfileError>, updater: TInfinite extends true ? Updater<NoInfer<OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters>> | undefined, NoInfer<DeepReadonly<OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters>>> | undefined> : Updater<NoInfer<GetAccountProfileData> | undefined, NoInfer<DeepReadonly<GetAccountProfileData>> | undefined>, options?: SetDataOptions): TInfinite extends true ? Array<[
+        setQueriesData<TInfinite extends boolean = false>(filters: QueryFiltersByParameters<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, GetAccountProfileError> | QueryFiltersByQueryKey<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, GetAccountProfileError>, updater: TInfinite extends true ? Updater<OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters> | undefined, DeepReadonly<OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters>> | undefined> : Updater<GetAccountProfileData | undefined, DeepReadonly<GetAccountProfileData> | undefined>, options?: SetDataOptions): TInfinite extends true ? Array<[
             queryKey: ServiceOperationTaggedInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters, GetAccountProfileData, OperationError<GetAccountProfileError>>,
-            data: NoInfer<OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters>> | undefined
+            data: OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters> | undefined
         ]> : Array<[
             queryKey: ServiceOperationTaggedQueryKey<GetAccountProfileSchema, GetAccountProfileParameters, GetAccountProfileData, OperationError<GetAccountProfileError>>,
             data: GetAccountProfileData | undefined

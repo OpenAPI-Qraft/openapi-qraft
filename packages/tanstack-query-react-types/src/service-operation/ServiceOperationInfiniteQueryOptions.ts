@@ -46,7 +46,7 @@ export interface ServiceOperationInfiniteQueryOptions<
     OperationError<TError>,
     TData,
     ServiceOperationInfiniteQueryKey<TSchema, TQueryParams>,
-    PartialParameters<DeepReadonly<NoInfer<TPageParam>>>
+    PartialParameters<DeepReadonly<TPageParam>>
   > & {
     queryKey: ServiceOperationTaggedInfiniteQueryKey<
       TSchema,
@@ -57,7 +57,7 @@ export interface ServiceOperationInfiniteQueryOptions<
     queryFn?: QueryFunction<
       TOperationQueryFnData,
       ServiceOperationInfiniteQueryKey<TSchema, TQueryParams>,
-      PartialParameters<DeepReadonly<NoInfer<TPageParam>>>
+      PartialParameters<DeepReadonly<TPageParam>>
     >;
   };
 
@@ -83,7 +83,7 @@ export interface ServiceOperationInfiniteQueryOptions<
     OperationError<TError>,
     TData,
     ServiceOperationInfiniteQueryKey<TSchema, TQueryParams>,
-    PartialParameters<DeepReadonly<NoInfer<TPageParam>>>
+    PartialParameters<DeepReadonly<TPageParam>>
   > & {
     queryKey: ServiceOperationTaggedInfiniteQueryKey<
       TSchema,
@@ -116,7 +116,7 @@ export interface ServiceOperationInfiniteQueryOptions<
     OperationError<TError>,
     TData,
     ServiceOperationInfiniteQueryKey<TSchema, TQueryParams>,
-    PartialParameters<DeepReadonly<NoInfer<TPageParam>>>
+    PartialParameters<DeepReadonly<TPageParam>>
   > & {
     queryKey: ServiceOperationTaggedInfiniteQueryKey<
       TSchema,

@@ -33,18 +33,16 @@ export interface ServiceOperationSetQueriesData<
         >,
     updater: TInfinite extends true
       ? Updater<
-          | NoInfer<OperationInfiniteData<TOperationQueryFnData, TQueryParams>>
+          | OperationInfiniteData<TOperationQueryFnData, TQueryParams>
           | undefined,
-          | NoInfer<
-              DeepReadonly<
-                OperationInfiniteData<TOperationQueryFnData, TQueryParams>
-              >
+          | DeepReadonly<
+              OperationInfiniteData<TOperationQueryFnData, TQueryParams>
             >
           | undefined
         >
       : Updater<
-          NoInfer<TOperationQueryFnData> | undefined,
-          NoInfer<DeepReadonly<TOperationQueryFnData>> | undefined
+          TOperationQueryFnData | undefined,
+          DeepReadonly<TOperationQueryFnData> | undefined
         >,
     options?: SetDataOptions
   ): TInfinite extends true
@@ -57,9 +55,7 @@ export interface ServiceOperationSetQueriesData<
             OperationError<TError>
           >,
           data:
-            | NoInfer<
-                OperationInfiniteData<TOperationQueryFnData, TQueryParams>
-              >
+            | OperationInfiniteData<TOperationQueryFnData, TQueryParams>
             | undefined,
         ]
       >
