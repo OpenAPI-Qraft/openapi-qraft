@@ -286,3 +286,44 @@ function MyComponent() {
 
 For detailed documentation on using Context-based API clients, see the
 [Context-based API Client](../openapi/create-api-client-function/context-api-client.mdx) documentation.
+
+#### Branded API client options {#branded-api-client-options}
+
+You can generate compile-time branded client options helpers with `create-api-client-options-fn` (`true`, `false`, a helper name string, or a map of helpers) and wire clients with `optionsFn`:
+
+```yaml
+x-openapi-qraft:
+  plugin:
+    tanstack-query-react: true
+    openapi-typescript: true
+  create-api-client-options-fn: true # Enable globally (override per API with false)
+
+apis:
+  main:
+    root: ./openapi.json
+    x-openapi-qraft:
+      output-dir: src/api
+      create-api-client-options-fn:
+        createPublicOptions:
+          filename: create-public-options
+          brand:
+            - requestFn
+            - baseUrl
+        createAdminOptions: true
+      create-api-client-fn:
+        createPublicClient:
+          context: PublicAPIClientContext
+          optionsFn: createPublicOptions
+        createAdminClient:
+          optionsFn: createAdminOptions
+        createLegacyClient:
+          optionsFn: none
+
+  unbranded:
+    root: ./legacy-openapi.json
+    x-openapi-qraft:
+      output-dir: src/legacy-api
+      create-api-client-options-fn: false
+```
+
+For full documentation, usage examples, and ESLint integration, see [Branded Client Options](../openapi/create-api-client-function/branded-client-options.mdx).

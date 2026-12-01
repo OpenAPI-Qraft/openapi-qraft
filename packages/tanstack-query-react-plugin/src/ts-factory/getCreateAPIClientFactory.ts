@@ -1,5 +1,10 @@
+import type { BrandedClientOptionsReference } from './getCreateAPIClientOptionsFactory.js';
 import type { OverrideImportType } from './OverrideImportType.js';
 import ts from 'typescript';
+import {
+  getBrandedClientOptionsImportPath,
+  getBrandedClientOptionsTypeNames,
+} from './getCreateAPIClientOptionsFactory.js';
 import { getOverriddenImportDeclarationsFactory } from './getOverriddenImportDeclarationsFactory.js';
 
 type Options = {
@@ -12,6 +17,7 @@ type Options = {
     | OverrideImportType[keyof OverrideImportType]
     | undefined;
   contextName: string | undefined;
+  optionsFn?: BrandedClientOptionsReference | undefined;
 };
 
 export const getCreateAPIClientFactory = (options: Options) => {
@@ -28,8 +34,12 @@ const getOperationClientImportsFactory = ({
   defaultClientServices,
   createAPIClientFnImportTypeOverrides,
   contextName,
+  optionsFn,
 }: Options) => {
   const factory = ts.factory;
+  const brandedTypeNames = optionsFn
+    ? getBrandedClientOptionsTypeNames(optionsFn.functionName, optionsFn.brand)
+    : undefined;
 
   const shouldImportAllCallbacks = defaultClientCallbacks?.some(
     (name) => name === 'all'
@@ -63,10 +73,11 @@ const getOperationClientImportsFactory = ({
     contextName && 'APIQueryClientMethodsServices',
     !contextName && !shouldImportAllCallbacks && 'APIQueryClientServices',
     !contextName && 'APIUtilityClientServices',
-    'CreateAPIBasicClientOptions',
-    'CreateAPIBasicQueryClientOptions',
-    'CreateAPIClientOptions',
-    'CreateAPIQueryClientOptions',
+    !brandedTypeNames?.basicClientOptions && 'CreateAPIBasicClientOptions',
+    !brandedTypeNames?.basicQueryClientOptions &&
+      'CreateAPIBasicQueryClientOptions',
+    !brandedTypeNames && 'CreateAPIClientOptions',
+    !brandedTypeNames && 'CreateAPIQueryClientOptions',
     !shouldImportAllServices && 'UnionServiceOperationsDeclaration',
   ].filter((typeName) => typeof typeName === 'string');
 
@@ -104,6 +115,36 @@ const getOperationClientImportsFactory = ({
       ...getOverriddenImportDeclarationsFactory(
         { '@openapi-qraft/react': availableQraftImportedTypes },
         createAPIClientFnImportTypeOverrides
+      )
+    );
+  }
+
+  if (optionsFn && brandedTypeNames) {
+    imports.push(
+      factory.createImportDeclaration(
+        undefined,
+        factory.createImportClause(
+          true,
+          undefined,
+          factory.createNamedImports(
+            [...brandedTypeNames.exportedInterfaceNames]
+              .sort()
+              .map((typeName) =>
+                factory.createImportSpecifier(
+                  false,
+                  undefined,
+                  factory.createIdentifier(typeName)
+                )
+              )
+          )
+        ),
+        factory.createStringLiteral(
+          getBrandedClientOptionsImportPath(
+            optionsFn.filename,
+            explicitImportExtensions
+          )
+        ),
+        undefined
       )
     );
   }
@@ -250,8 +291,19 @@ const getCreateOperationClientFunctionFactory = ({
   defaultClientServices,
   createAPIClientFnName,
   contextName,
+  optionsFn,
 }: Options) => {
   const factory = ts.factory;
+  const brandedTypeNames = optionsFn
+    ? getBrandedClientOptionsTypeNames(optionsFn.functionName, optionsFn.brand)
+    : undefined;
+  const queryClientOptionsTypeName =
+    brandedTypeNames?.queryClientOptions ?? 'CreateAPIQueryClientOptions';
+  const basicQueryClientOptionsTypeName =
+    brandedTypeNames?.basicQueryClientOptions ??
+    'CreateAPIBasicQueryClientOptions';
+  const basicClientOptionsTypeName =
+    brandedTypeNames?.basicClientOptions ?? 'CreateAPIBasicClientOptions';
   const qraftClientFactoryName = contextName
     ? 'qraftReactAPIClient'
     : 'qraftAPIClient';
@@ -320,7 +372,7 @@ const getCreateOperationClientFunctionFactory = ({
           factory.createIdentifier('options'),
           undefined,
           factory.createTypeReferenceNode(
-            factory.createIdentifier('CreateAPIQueryClientOptions'),
+            factory.createIdentifier(queryClientOptionsTypeName),
             undefined
           ),
           undefined
@@ -431,7 +483,7 @@ const getCreateOperationClientFunctionFactory = ({
               factory.createIdentifier('options'),
               undefined,
               factory.createTypeReferenceNode(
-                factory.createIdentifier('CreateAPIQueryClientOptions'),
+                factory.createIdentifier(queryClientOptionsTypeName),
                 undefined
               ),
               undefined
@@ -527,9 +579,9 @@ const getCreateOperationClientFunctionFactory = ({
           undefined,
           factory.createIdentifier('options'),
           undefined,
-          factory.createTypeReferenceNode(
-            factory.createIdentifier('CreateAPIBasicQueryClientOptions'),
-            undefined
+          createOverloadOptionsTypeNode(
+            basicQueryClientOptionsTypeName,
+            optionsFn ? ['requestFn', 'baseUrl'] : undefined
           ),
           undefined
         ),
@@ -628,9 +680,9 @@ const getCreateOperationClientFunctionFactory = ({
           undefined,
           factory.createIdentifier('options'),
           undefined,
-          factory.createTypeReferenceNode(
-            factory.createIdentifier('CreateAPIBasicClientOptions'),
-            undefined
+          createOverloadOptionsTypeNode(
+            basicClientOptionsTypeName,
+            optionsFn ? ['queryClient'] : undefined
           ),
           undefined
         ),
@@ -829,9 +881,18 @@ const getCreateOperationClientFunctionFactory = ({
             : undefined,
           factory.createUnionTypeNode(
             [
-              factory.createTypeReferenceNode(
-                factory.createIdentifier('CreateAPIClientOptions'),
-                undefined
+              ...(brandedTypeNames
+                ? [
+                    queryClientOptionsTypeName,
+                    basicQueryClientOptionsTypeName,
+                    basicClientOptionsTypeName,
+                  ]
+                : ['CreateAPIClientOptions']
+              ).map((optionTypeName) =>
+                factory.createTypeReferenceNode(
+                  factory.createIdentifier(optionTypeName),
+                  undefined
+                )
               ),
               shouldImportAllCallbacks
                 ? null
@@ -1104,6 +1165,35 @@ const getCreateOperationClientFunctionFactory = ({
       : null,
   ].filter(nonNullable);
 };
+
+function createOverloadOptionsTypeNode(
+  baseTypeName: string,
+  disallowedProperties?: readonly string[]
+): ts.TypeNode {
+  const factory = ts.factory;
+  const baseTypeNode = factory.createTypeReferenceNode(
+    factory.createIdentifier(baseTypeName),
+    undefined
+  );
+
+  if (!disallowedProperties?.length) {
+    return baseTypeNode;
+  }
+
+  return factory.createIntersectionTypeNode([
+    baseTypeNode,
+    factory.createTypeLiteralNode(
+      disallowedProperties.map((property) =>
+        factory.createPropertySignature(
+          undefined,
+          factory.createIdentifier(property),
+          factory.createToken(ts.SyntaxKind.QuestionToken),
+          factory.createKeywordTypeNode(ts.SyntaxKind.NeverKeyword)
+        )
+      )
+    ),
+  ]);
+}
 
 function nonNullable<T>(value: T | null | undefined): value is T {
   return value !== null && value !== undefined;
