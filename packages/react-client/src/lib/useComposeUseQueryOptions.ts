@@ -21,15 +21,13 @@ export function useComposeUseQueryOptions(
   const [parameters, options] = args;
   const { requestFn, baseUrl } = qraftOptions;
   const queryFnOption = options?.queryFn;
-  const skippedToken = parameters === skipToken ? skipToken : undefined;
 
-  const queryFn = useMemo(
-    () =>
-      resolveQueryFn({ requestFn, baseUrl }, skippedToken, {
-        queryFn: queryFnOption,
-      }),
-    [requestFn, baseUrl, skippedToken, queryFnOption]
+  const resolvedQueryFn = useMemo(
+    () => resolveQueryFn({ requestFn, baseUrl }, { queryFn: queryFnOption }),
+    [requestFn, baseUrl, queryFnOption]
   );
+
+  const queryFn = parameters === skipToken ? skipToken : resolvedQueryFn;
 
   const queryKey = useMemo(
     () => resolveQueryKey(schema, parameters, infinite),

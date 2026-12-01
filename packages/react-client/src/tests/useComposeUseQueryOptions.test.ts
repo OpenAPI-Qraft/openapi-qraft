@@ -78,6 +78,19 @@ describe('useComposeUseQueryOptions', () => {
     ]);
     expect(skippedOptions.queryFn).toBe(skipToken);
 
+    // Switching back from skipToken preserves the memoized bound queryFn reference
+    rerender({
+      parameters: { path: { id: '3' } },
+      options: { staleTime: 2000 },
+    });
+
+    const [restoredOptions] = result.current;
+    expect(restoredOptions.queryKey).toEqual([
+      { ...schema, infinite: false },
+      { path: { id: '3' } },
+    ]);
+    expect(restoredOptions.queryFn).toBe(initialOptions.queryFn);
+
     // Custom queryFn override replaces bound qraftQueryFn
     const customQueryFn = vi.fn(async () => ({ custom: true }));
     rerender({

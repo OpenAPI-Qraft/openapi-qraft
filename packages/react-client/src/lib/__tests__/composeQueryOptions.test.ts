@@ -487,21 +487,6 @@ describe('resolveQueryKey', () => {
 describe('resolveQueryFn', () => {
   const baseUrl = 'https://api.example.com';
 
-  it('returns skipToken when parameters is skipToken', () => {
-    const requestFn = vi.fn(async () => ({
-      data: {},
-      response: new Response(),
-    }));
-    const customQueryFn = vi.fn(async () => ({}));
-
-    expect(
-      resolveQueryFn({ requestFn, baseUrl }, skipToken, {
-        queryFn: customQueryFn,
-      })
-    ).toBe(skipToken);
-    expect(resolveQueryFn({ requestFn, baseUrl }, skipToken)).toBe(skipToken);
-  });
-
   it('throws when options.queryFn and options.requestFn are both provided', () => {
     const requestFn = vi.fn(async () => ({
       data: {},
@@ -512,7 +497,6 @@ describe('resolveQueryFn', () => {
     expect(() =>
       resolveQueryFn(
         { requestFn, baseUrl },
-        { path: { id: '1' } },
         { queryFn: customQueryFn, requestFn }
       )
     ).toThrow(
@@ -520,10 +504,7 @@ describe('resolveQueryFn', () => {
     );
 
     expect(() =>
-      resolveQueryFn({ requestFn, baseUrl }, skipToken, {
-        queryFn: customQueryFn,
-        requestFn,
-      })
+      resolveQueryFn({ requestFn, baseUrl }, { queryFn: skipToken, requestFn })
     ).toThrow(
       'resolveQueryFn: options.queryFn and options.requestFn are mutually exclusive'
     );
@@ -537,20 +518,44 @@ describe('resolveQueryFn', () => {
     const customQueryFn = vi.fn(async () => ({}));
 
     expect(
-      resolveQueryFn(
-        { requestFn, baseUrl },
-        { path: { id: '1' } },
-        { queryFn: customQueryFn }
-      )
+      resolveQueryFn({ requestFn, baseUrl }, { queryFn: customQueryFn })
     ).toBe(customQueryFn);
-    expect(
-      resolveQueryFn(
-        { requestFn, baseUrl },
-        { path: { id: '1' } },
-        { queryFn: skipToken }
-      )
-    ).toBe(skipToken);
-    expect(resolveQueryFn(undefined, { path: { id: '1' } })).toBeUndefined();
+    expect(resolveQueryFn({ requestFn, baseUrl }, { queryFn: skipToken })).toBe(
+      skipToken
+    );
+    expect(resolveQueryFn(undefined)).toBeUndefined();
+  });
+
+  it('binds qraftQueryFn with client defaults when options are omitted', async () => {
+    const requestFn = vi.fn(async () => ({
+      data: { source: 'default' },
+      response: new Response(),
+    }));
+
+    const boundFn = resolveQueryFn({ requestFn, baseUrl }) as (
+      ctx: QueryFunctionContext<any>
+    ) => Promise<unknown>;
+
+    const queryKey = [
+      { url: '/users/{id}', method: 'get', infinite: false },
+      { path: { id: '1' } },
+    ];
+    const controller = new AbortController();
+    const data = await boundFn({
+      queryKey,
+      signal: controller.signal,
+      meta: undefined,
+      client: {} as QueryFunctionContext['client'],
+    });
+
+    expect(data).toEqual({ source: 'default' });
+    expect(requestFn).toHaveBeenCalledWith(
+      queryKey[0],
+      expect.objectContaining({
+        baseUrl,
+        parameters: { path: { id: '1' } },
+      })
+    );
   });
 
   it('binds qraftQueryFn with overridden requestFn and baseUrl including empty string', async () => {
@@ -565,7 +570,6 @@ describe('resolveQueryFn', () => {
 
     const boundFn = resolveQueryFn(
       { requestFn: defaultRequestFn, baseUrl },
-      { path: { id: '1' } },
       { requestFn: customRequestFn, baseUrl: '' }
     ) as (ctx: QueryFunctionContext<any>) => Promise<unknown>;
 

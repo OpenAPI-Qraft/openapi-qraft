@@ -60,32 +60,37 @@ export function resolveQueryKey(
 }
 
 /**
- * Resolves the TanStack Query `queryFn` (or `skipToken`) from client defaults and per-call options.
+ * Validates that `options.queryFn` and `options.requestFn` are not both provided.
+ * @throws {Error} When both `options.queryFn` and `options.requestFn` are provided.
+ */
+function assertExclusiveQueryFnOptions(
+  options?: ResolveQueryFnOptions | void
+): void {
+  if (options?.queryFn && options?.requestFn) {
+    throw new Error(
+      'resolveQueryFn: options.queryFn and options.requestFn are mutually exclusive'
+    );
+  }
+}
+
+/**
+ * Resolves the TanStack Query `queryFn` from client defaults and per-call options.
  * Pure non-hook helper safe for RSC and non-React environments.
- * @returns The resolved `queryFn`, `skipToken`, or `undefined` when no request function is configured.
+ * @returns The resolved `queryFn`, `skipToken` when explicitly set on `options.queryFn`, or `undefined` when no request function is configured.
  * @throws {Error} When both `options.queryFn` and `options.requestFn` are provided.
  * @internal
  */
 export function resolveQueryFn(
   qraftOptions: Partial<CreateAPIBasicClientOptions> | undefined,
-  parameters: unknown,
   options?: ResolveQueryFnOptions
 ): QueryFunction<any, any> | SkipToken | undefined {
+  assertExclusiveQueryFnOptions(options);
+
   const {
     requestFn: requestFnOption,
     baseUrl: baseUrlOption,
     queryFn: queryFnOption,
   } = options ?? {};
-
-  if (queryFnOption && requestFnOption) {
-    throw new Error(
-      'resolveQueryFn: options.queryFn and options.requestFn are mutually exclusive'
-    );
-  }
-
-  if (parameters === skipToken) {
-    return skipToken;
-  }
 
   const requestFn = requestFnOption ?? qraftOptions?.requestFn;
   const baseUrl = baseUrlOption ?? qraftOptions?.baseUrl;
@@ -111,6 +116,8 @@ export function composeQueryOptions(
 ): ComposedQueryOptions {
   const [parameters, options] = args;
 
+  assertExclusiveQueryFnOptions(options);
+
   const {
     requestFn: _requestFn,
     baseUrl: _baseUrl,
@@ -118,11 +125,10 @@ export function composeQueryOptions(
     ...restOptions
   } = options ?? {};
 
-  const queryFn = resolveQueryFn(
-    qraftOptions,
-    parameters,
-    options ?? undefined
-  );
+  const queryFn =
+    parameters === skipToken
+      ? skipToken
+      : resolveQueryFn(qraftOptions, options ?? undefined);
   const queryKey = resolveQueryKey(schema, parameters, infinite);
 
   return {
