@@ -34,7 +34,17 @@ export function useComposeUseQueryOptions(
     [schema, parameters, infinite]
   );
 
-  return [{ ...options, queryFn, queryKey }, qraftOptions.queryClient] as never;
+  return [
+    {
+      ...(infinite && !(options && 'initialPageParam' in options)
+        ? { initialPageParam: {} }
+        : {}),
+      ...options,
+      queryFn,
+      queryKey,
+    },
+    qraftOptions.queryClient,
+  ] as never;
 }
 
 type UseQueryOptionsArgs = [

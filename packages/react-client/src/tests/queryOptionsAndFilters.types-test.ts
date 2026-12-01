@@ -366,6 +366,50 @@ expectTypeOf(findAllInfinite.data).toEqualTypeOf<
   OperationInfiniteData<FindAllFilesData, FindAllFilesParams> | undefined
 >();
 
+// All-optional parameters allow omitting initialPageParam across infiniteQueryOptions and hooks
+const findAllOmittedInfiniteOpts =
+  fullClient.files.findAll.infiniteQueryOptions(undefined, {
+    getNextPageParam: () => undefined,
+  });
+expectTypeOf(useInfiniteQuery(findAllOmittedInfiniteOpts).data).toEqualTypeOf<
+  OperationInfiniteData<FindAllFilesData, FindAllFilesParams> | undefined
+>();
+expectTypeOf(
+  useSuspenseInfiniteQuery(findAllOmittedInfiniteOpts).data
+).toEqualTypeOf<OperationInfiniteData<FindAllFilesData, FindAllFilesParams>>();
+
+const findAllOmittedUseInfinite = fullClient.files.findAll.useInfiniteQuery(
+  undefined,
+  {
+    getNextPageParam: () => undefined,
+  }
+);
+expectTypeOf(findAllOmittedUseInfinite.data).toEqualTypeOf<
+  OperationInfiniteData<FindAllFilesData, FindAllFilesParams> | undefined
+>();
+
+const findAllOmittedUseSuspenseInfinite =
+  fullClient.files.findAll.useSuspenseInfiniteQuery(undefined, {
+    getNextPageParam: () => undefined,
+  });
+expectTypeOf(findAllOmittedUseSuspenseInfinite.data).toEqualTypeOf<
+  OperationInfiniteData<FindAllFilesData, FindAllFilesParams>
+>();
+
+// Required parameters still require initialPageParam
+// @ts-expect-error - initialPageParam is required when parameters are required
+fullClient.files.getFiles.infiniteQueryOptions(filesParams, {
+  getNextPageParam: () => undefined,
+});
+// @ts-expect-error - initialPageParam is required in useInfiniteQuery when parameters are required
+fullClient.files.getFiles.useInfiniteQuery(filesParams, {
+  getNextPageParam: () => undefined,
+});
+// @ts-expect-error - initialPageParam is required in useSuspenseInfiniteQuery when parameters are required
+fullClient.files.getFiles.useSuspenseInfiniteQuery(filesParams, {
+  getNextPageParam: () => undefined,
+});
+
 // ============================================================================
 // 4. mutationOptions overloads: predefined parameters vs dynamic variables
 // ============================================================================

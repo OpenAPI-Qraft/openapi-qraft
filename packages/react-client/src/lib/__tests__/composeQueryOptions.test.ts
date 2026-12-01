@@ -207,6 +207,81 @@ describe('composeQueryOptions', () => {
       queryKey: [{ ...schema, infinite: true }, {}],
       queryFn: skipToken,
     });
+    expect('initialPageParam' in result).toBe(true);
+  });
+
+  it('defaults initialPageParam to empty object in infinite mode only when key is omitted', () => {
+    const requestFn = vi.fn(async () => ({
+      data: {},
+      response: new Response(),
+    }));
+    const getNextPageParam = () => undefined;
+
+    const omittedWithOptions = composeQueryOptions(
+      { requestFn, baseUrl },
+      schema,
+      [undefined, { getNextPageParam }],
+      true
+    );
+    expect(omittedWithOptions).toEqual({
+      initialPageParam: {},
+      getNextPageParam,
+      queryKey: [{ ...schema, infinite: true }, {}],
+      queryFn: expect.any(Function),
+    });
+
+    const omittedWithoutOptions = composeQueryOptions(
+      { requestFn, baseUrl },
+      schema,
+      [],
+      true
+    );
+    expect(omittedWithoutOptions).toEqual({
+      initialPageParam: {},
+      queryKey: [{ ...schema, infinite: true }, {}],
+      queryFn: expect.any(Function),
+    });
+    expect(omittedWithOptions.initialPageParam).not.toBe(
+      omittedWithoutOptions.initialPageParam
+    );
+
+    const omittedWithSkipToken = composeQueryOptions(
+      { requestFn, baseUrl },
+      schema,
+      [skipToken, { getNextPageParam }],
+      true
+    );
+    expect(omittedWithSkipToken).toEqual({
+      initialPageParam: {},
+      getNextPageParam,
+      queryKey: [{ ...schema, infinite: true }, {}],
+      queryFn: skipToken,
+    });
+
+    const explicitUndefined = composeQueryOptions(
+      { requestFn, baseUrl },
+      schema,
+      [undefined, { initialPageParam: undefined, getNextPageParam }],
+      true
+    );
+    expect('initialPageParam' in explicitUndefined).toBe(true);
+    expect(explicitUndefined.initialPageParam).toBeUndefined();
+
+    const nonInfiniteWithOptions = composeQueryOptions(
+      { requestFn, baseUrl },
+      schema,
+      [undefined, { staleTime: 1000 }],
+      false
+    );
+    expect('initialPageParam' in nonInfiniteWithOptions).toBe(false);
+
+    const nonInfiniteWithoutOptions = composeQueryOptions(
+      { requestFn, baseUrl },
+      schema,
+      [],
+      false
+    );
+    expect('initialPageParam' in nonInfiniteWithoutOptions).toBe(false);
   });
 
   it('preserves an existing queryKey array passed as first argument', async () => {
