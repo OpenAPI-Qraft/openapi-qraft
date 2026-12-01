@@ -1,8 +1,14 @@
-import type { QueryFunctionContext } from '@tanstack/react-query';
+import type {
+  QueryFunction,
+  QueryFunctionContext,
+  SkipToken,
+  UseQueryOptions,
+} from '@tanstack/react-query';
 import type { OperationSchema, RequestFnInfo } from '../requestFn.js';
 import { skipToken } from '@tanstack/react-query';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import {
+  assertExclusiveQueryFnOptions,
   composeQueryOptions,
   resolveQueryFn,
   resolveQueryKey,
@@ -358,6 +364,18 @@ describe('composeQueryOptions', () => {
         false
       )
     ).toThrow(/options\.queryFn and options\.requestFn are mutually exclusive/);
+
+    expect(() =>
+      composeQueryOptions(
+        { requestFn: customRequestFn, baseUrl },
+        schema,
+        [
+          { path: { id: '1' } },
+          { queryFn: skipToken, requestFn: customRequestFn },
+        ],
+        false
+      )
+    ).toThrow(/options\.queryFn and options\.requestFn are mutually exclusive/);
   });
 
   it('rejects when requestFn resolves with error response or rejects', async () => {
@@ -484,8 +502,31 @@ describe('resolveQueryKey', () => {
   });
 });
 
-describe('resolveQueryFn', () => {
+describe('assertExclusiveQueryFnOptions', () => {
   const baseUrl = 'https://api.example.com';
+
+  it('allows valid option combinations without throwing', () => {
+    const requestFn = vi.fn(async () => ({
+      data: {},
+      response: new Response(),
+    }));
+    const customQueryFn = vi.fn(async () => ({}));
+
+    expect(() => assertExclusiveQueryFnOptions()).not.toThrow();
+    expect(() => assertExclusiveQueryFnOptions(undefined)).not.toThrow();
+    expect(() => assertExclusiveQueryFnOptions({})).not.toThrow();
+    expect(() =>
+      assertExclusiveQueryFnOptions({ queryFn: customQueryFn })
+    ).not.toThrow();
+    expect(() =>
+      assertExclusiveQueryFnOptions({ queryFn: skipToken })
+    ).not.toThrow();
+    expect(() => assertExclusiveQueryFnOptions({ requestFn })).not.toThrow();
+    expect(() =>
+      assertExclusiveQueryFnOptions({ requestFn, baseUrl })
+    ).not.toThrow();
+    expect(() => assertExclusiveQueryFnOptions({ baseUrl })).not.toThrow();
+  });
 
   it('throws when options.queryFn and options.requestFn are both provided', () => {
     const requestFn = vi.fn(async () => ({
@@ -495,20 +536,21 @@ describe('resolveQueryFn', () => {
     const customQueryFn = vi.fn(async () => ({}));
 
     expect(() =>
-      resolveQueryFn(
-        { requestFn, baseUrl },
-        { queryFn: customQueryFn, requestFn }
-      )
+      assertExclusiveQueryFnOptions({ queryFn: customQueryFn, requestFn })
     ).toThrow(
-      'resolveQueryFn: options.queryFn and options.requestFn are mutually exclusive'
+      'assertExclusiveQueryFnOptions: options.queryFn and options.requestFn are mutually exclusive'
     );
 
     expect(() =>
-      resolveQueryFn({ requestFn, baseUrl }, { queryFn: skipToken, requestFn })
+      assertExclusiveQueryFnOptions({ queryFn: skipToken, requestFn })
     ).toThrow(
-      'resolveQueryFn: options.queryFn and options.requestFn are mutually exclusive'
+      'assertExclusiveQueryFnOptions: options.queryFn and options.requestFn are mutually exclusive'
     );
   });
+});
+
+describe('resolveQueryFn', () => {
+  const baseUrl = 'https://api.example.com';
 
   it('returns custom queryFn or skipToken from options, or undefined when no requestFn exists', () => {
     const requestFn = vi.fn(async () => ({
@@ -532,16 +574,15 @@ describe('resolveQueryFn', () => {
       response: new Response(),
     }));
 
-    const boundFn = resolveQueryFn({ requestFn, baseUrl }) as (
-      ctx: QueryFunctionContext<any>
-    ) => Promise<unknown>;
+    const boundFn = resolveQueryFn({ requestFn, baseUrl });
+    expect(typeof boundFn).toBe('function');
 
     const queryKey = [
       { url: '/users/{id}', method: 'get', infinite: false },
       { path: { id: '1' } },
     ];
     const controller = new AbortController();
-    const data = await boundFn({
+    const data = await boundFn?.({
       queryKey,
       signal: controller.signal,
       meta: undefined,
@@ -571,14 +612,15 @@ describe('resolveQueryFn', () => {
     const boundFn = resolveQueryFn(
       { requestFn: defaultRequestFn, baseUrl },
       { requestFn: customRequestFn, baseUrl: '' }
-    ) as (ctx: QueryFunctionContext<any>) => Promise<unknown>;
+    );
+    expect(typeof boundFn).toBe('function');
 
     const queryKey = [
       { url: '/users/{id}', method: 'get', infinite: false },
       { path: { id: '1' } },
     ];
     const controller = new AbortController();
-    const data = await boundFn({
+    const data = await boundFn?.({
       queryKey,
       signal: controller.signal,
       meta: undefined,
@@ -594,5 +636,32 @@ describe('resolveQueryFn', () => {
         parameters: { path: { id: '1' } },
       })
     );
+  });
+
+  it('omits SkipToken from return type unless options.queryFn can include SkipToken', () => {
+    const requestFn = vi.fn(async () => ({
+      data: {},
+      response: new Response(),
+    }));
+    const qraftOptions = { requestFn, baseUrl };
+    const typedQueryFn: QueryFunction<any, any> = async () => ({});
+    const resolveFromUseQueryOptions = (options?: UseQueryOptions) =>
+      resolveQueryFn(qraftOptions, { queryFn: options?.queryFn });
+
+    expectTypeOf(resolveQueryFn(qraftOptions)).toEqualTypeOf<
+      QueryFunction<any, any> | undefined
+    >();
+    expectTypeOf(
+      resolveQueryFn(qraftOptions, { requestFn, baseUrl: '' })
+    ).toEqualTypeOf<QueryFunction<any, any> | undefined>();
+    expectTypeOf(
+      resolveQueryFn(qraftOptions, { queryFn: typedQueryFn })
+    ).toEqualTypeOf<QueryFunction<any, any> | undefined>();
+    expectTypeOf(
+      resolveQueryFn(qraftOptions, { queryFn: skipToken })
+    ).toEqualTypeOf<QueryFunction<any, any> | SkipToken | undefined>();
+    expectTypeOf(resolveFromUseQueryOptions).returns.toEqualTypeOf<
+      UseQueryOptions['queryFn'] | QueryFunction<any, any> | undefined
+    >();
   });
 });
