@@ -1641,7 +1641,7 @@ describe('TanStack Query React Client Generation', () => {
       );
     });
 
-    test('throws ERR_AMBIGUOUS_OPTIONS_FN when 2+ options fns exist and default or custom client omits optionsFn', async () => {
+    test('throws ERR_AMBIGUOUS_OPTIONS_FN when 2+ options functions exist and default or custom client omits optionsFn', async () => {
       await expect(
         runPluginCommand([
           '--create-api-client-options-fn',

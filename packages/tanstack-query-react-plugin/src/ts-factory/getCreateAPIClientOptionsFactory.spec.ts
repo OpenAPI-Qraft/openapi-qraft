@@ -218,7 +218,7 @@ describe('getCreateAPIClientOptionsFactory', () => {
       'function createPublicClientOptions'
     );
     const createPublicClientOptions = new Function(
-      `${executableBody}\nreturn createPublicClientOptions;`
+      [executableBody, 'return createPublicClientOptions;'].join('\n')
     )() as <T>(options: T) => T;
 
     const input = {
