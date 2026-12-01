@@ -106,6 +106,21 @@ export function resolveQueryFn<
 }
 
 /**
+ * Resolves the default `initialPageParam` entry for infinite queries when `initialPageParam` is not explicitly provided.
+ * @returns `{ initialPageParam: {} }` when `infinite` is true and `options` does not have an `initialPageParam` property, or `undefined` otherwise.
+ * @remarks Checks property presence (`'initialPageParam' in options`) so an explicit `initialPageParam: undefined` is not overwritten.
+ * @internal
+ */
+export function resolveInitialPageParamDefault(
+  options: object | null | undefined | void,
+  infinite: boolean
+): { initialPageParam: Record<string, never> } | undefined {
+  return infinite && !(options && 'initialPageParam' in options)
+    ? { initialPageParam: {} }
+    : undefined;
+}
+
+/**
  * Composes TanStack Query options for `queryOptions`, `infiniteQueryOptions`, and imperative fetch methods.
  * Pure non-hook helper safe for RSC and non-React environments.
  * @returns TanStack Query options with resolved `queryKey` and `queryFn`, omitting Qraft-only fields.
@@ -136,9 +151,7 @@ export function composeQueryOptions(
   const queryKey = resolveQueryKey(schema, parameters, infinite);
 
   return {
-    ...(infinite && !(options && 'initialPageParam' in options)
-      ? { initialPageParam: {} }
-      : {}),
+    ...resolveInitialPageParamDefault(options, infinite),
     ...restOptions,
     queryKey,
     queryFn,
