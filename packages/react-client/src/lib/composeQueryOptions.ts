@@ -12,11 +12,19 @@ import { skipToken } from '@tanstack/react-query';
 import { composeBaseQueryKey } from './composeBaseQueryKey.js';
 import { qraftQueryFn } from './qraftQueryFn.js';
 
-export type ComposeQueryOptionsInput = Record<string, any> & {
-  queryFn?: QueryFunction<any, any> | SkipToken;
+export interface ResolveQueryFnOptions<
+  TQueryFn extends QueryFunction<any, any> | SkipToken | undefined =
+    | QueryFunction<any, any>
+    | SkipToken
+    | undefined,
+> {
+  queryFn?: TQueryFn;
   requestFn?: CreateAPIBasicClientOptions['requestFn'];
   baseUrl?: string | undefined;
-};
+}
+
+export type ComposeQueryOptionsInput = Record<string, any> &
+  ResolveQueryFnOptions;
 
 export type ComposeQueryOptionsArgs = [
   parameters?: unknown | SkipToken,
@@ -31,11 +39,6 @@ export type ComposedQueryOptions = Record<string, unknown> & {
   queryKey: ResolvedQueryKey;
   queryFn: QueryFunction<any, any> | SkipToken | undefined;
 };
-
-type ResolveQueryFnOptions = Pick<
-  ComposeQueryOptionsInput,
-  'queryFn' | 'requestFn' | 'baseUrl'
->;
 
 /**
  * Resolves a query key from an operation schema and parameters, a prebuilt query key tuple, or `skipToken`.
@@ -62,13 +65,14 @@ export function resolveQueryKey(
 /**
  * Validates that `options.queryFn` and `options.requestFn` are not both provided.
  * @throws {Error} When both `options.queryFn` and `options.requestFn` are provided.
+ * @internal
  */
-function assertExclusiveQueryFnOptions(
+export function assertExclusiveQueryFnOptions(
   options?: ResolveQueryFnOptions | void
 ): void {
   if (options?.queryFn && options?.requestFn) {
     throw new Error(
-      'resolveQueryFn: options.queryFn and options.requestFn are mutually exclusive'
+      'assertExclusiveQueryFnOptions: options.queryFn and options.requestFn are mutually exclusive'
     );
   }
 }
@@ -76,16 +80,16 @@ function assertExclusiveQueryFnOptions(
 /**
  * Resolves the TanStack Query `queryFn` from client defaults and per-call options.
  * Pure non-hook helper safe for RSC and non-React environments.
- * @returns The resolved `queryFn`, `skipToken` when explicitly set on `options.queryFn`, or `undefined` when no request function is configured.
- * @throws {Error} When both `options.queryFn` and `options.requestFn` are provided.
+ * @returns The resolved `queryFn`, `options.queryFn` (including `skipToken` when explicitly provided), or `undefined` when no request function is configured.
+ * @remarks Does not validate mutual exclusivity between `options.queryFn` and `options.requestFn`; call `assertExclusiveQueryFnOptions` at the boundary when both options are accepted.
  * @internal
  */
-export function resolveQueryFn(
+export function resolveQueryFn<
+  TQueryFn extends QueryFunction<any, any> | SkipToken | undefined = undefined,
+>(
   qraftOptions: Partial<CreateAPIBasicClientOptions> | undefined,
-  options?: ResolveQueryFnOptions
-): QueryFunction<any, any> | SkipToken | undefined {
-  assertExclusiveQueryFnOptions(options);
-
+  options?: ResolveQueryFnOptions<TQueryFn>
+): TQueryFn | QueryFunction<any, any> | undefined {
   const {
     requestFn: requestFnOption,
     baseUrl: baseUrlOption,
