@@ -9,12 +9,11 @@ import type {
 } from '../qraftAPIClient.js';
 import type { OperationSchema } from './requestFn.js';
 import { skipToken } from '@tanstack/react-query';
-import { composeInfiniteQueryKey } from './composeInfiniteQueryKey.js';
-import { composeQueryKey } from './composeQueryKey.js';
+import { composeBaseQueryKey } from './composeBaseQueryKey.js';
 import { qraftQueryFn } from './qraftQueryFn.js';
 
 export type ComposeQueryOptionsInput = Record<string, any> & {
-  queryFn?: QueryFunction<any, any>;
+  queryFn?: QueryFunction<any, any> | SkipToken;
   requestFn?: CreateAPIBasicClientOptions['requestFn'];
   baseUrl?: string | undefined;
 };
@@ -24,16 +23,84 @@ export type ComposeQueryOptionsArgs = [
   options?: ComposeQueryOptionsInput | void,
 ];
 
+export type ResolvedQueryKey =
+  | ServiceOperationQueryKey<OperationSchema, unknown>
+  | ServiceOperationInfiniteQueryKey<OperationSchema, unknown>;
+
 export type ComposedQueryOptions = Record<string, unknown> & {
-  queryKey:
-    | ServiceOperationQueryKey<OperationSchema, unknown>
-    | ServiceOperationInfiniteQueryKey<OperationSchema, unknown>;
+  queryKey: ResolvedQueryKey;
   queryFn: QueryFunction<any, any> | SkipToken | undefined;
 };
 
+type ResolveQueryFnOptions = Pick<
+  ComposeQueryOptionsInput,
+  'queryFn' | 'requestFn' | 'baseUrl'
+>;
+
 /**
- * Composes TanStack Query options for `queryOptions` and `infiniteQueryOptions`.
+ * Resolves a query key from an operation schema and parameters, a prebuilt query key tuple, or `skipToken`.
  * Pure non-hook helper safe for RSC and non-React environments.
+ * @returns The resolved query key tuple.
+ * @internal
+ */
+export function resolveQueryKey(
+  schema: OperationSchema,
+  parameters: unknown,
+  infinite: boolean
+): ResolvedQueryKey {
+  if (parameters === skipToken) {
+    return composeBaseQueryKey(schema, undefined, infinite);
+  }
+
+  if (Array.isArray(parameters)) {
+    return parameters as ResolvedQueryKey;
+  }
+
+  return composeBaseQueryKey(schema, parameters, infinite);
+}
+
+/**
+ * Resolves the TanStack Query `queryFn` (or `skipToken`) from client defaults and per-call options.
+ * Pure non-hook helper safe for RSC and non-React environments.
+ * @returns The resolved `queryFn`, `skipToken`, or `undefined` when no request function is configured.
+ * @throws {Error} When both `options.queryFn` and `options.requestFn` are provided.
+ * @internal
+ */
+export function resolveQueryFn(
+  qraftOptions: Partial<CreateAPIBasicClientOptions> | undefined,
+  parameters: unknown,
+  options?: ResolveQueryFnOptions
+): QueryFunction<any, any> | SkipToken | undefined {
+  const {
+    requestFn: requestFnOption,
+    baseUrl: baseUrlOption,
+    queryFn: queryFnOption,
+  } = options ?? {};
+
+  if (queryFnOption && requestFnOption) {
+    throw new Error(
+      'resolveQueryFn: options.queryFn and options.requestFn are mutually exclusive'
+    );
+  }
+
+  if (parameters === skipToken) {
+    return skipToken;
+  }
+
+  const requestFn = requestFnOption ?? qraftOptions?.requestFn;
+  const baseUrl = baseUrlOption ?? qraftOptions?.baseUrl;
+
+  return (
+    queryFnOption ??
+    (requestFn ? qraftQueryFn.bind(null, requestFn, baseUrl) : undefined)
+  );
+}
+
+/**
+ * Composes TanStack Query options for `queryOptions`, `infiniteQueryOptions`, and imperative fetch methods.
+ * Pure non-hook helper safe for RSC and non-React environments.
+ * @returns TanStack Query options with resolved `queryKey` and `queryFn`, omitting Qraft-only fields.
+ * @throws {Error} When both `options.queryFn` and `options.requestFn` are provided.
  * @internal
  */
 export function composeQueryOptions(
@@ -45,44 +112,18 @@ export function composeQueryOptions(
   const [parameters, options] = args;
 
   const {
-    requestFn: requestFnOption,
-    baseUrl: baseUrlOption,
-    queryFn: queryFnOption,
+    requestFn: _requestFn,
+    baseUrl: _baseUrl,
+    queryFn: _queryFn,
     ...restOptions
   } = options ?? {};
 
-  if (queryFnOption && requestFnOption) {
-    throw new Error(
-      'composeQueryOptions: options.queryFn and options.requestFn are mutually exclusive'
-    );
-  }
-
-  if (parameters === skipToken) {
-    const queryKey = infinite
-      ? composeInfiniteQueryKey(schema, undefined)
-      : composeQueryKey(schema, undefined);
-
-    return {
-      ...restOptions,
-      queryKey,
-      queryFn: skipToken,
-    };
-  }
-
-  const queryKey = Array.isArray(parameters)
-    ? (parameters as
-        | ServiceOperationQueryKey<OperationSchema, unknown>
-        | ServiceOperationInfiniteQueryKey<OperationSchema, unknown>)
-    : infinite
-      ? composeInfiniteQueryKey(schema, parameters)
-      : composeQueryKey(schema, parameters);
-
-  const requestFn = requestFnOption ?? qraftOptions?.requestFn;
-  const baseUrl = baseUrlOption ?? qraftOptions?.baseUrl;
-
-  const queryFn =
-    queryFnOption ??
-    (requestFn ? qraftQueryFn.bind(null, requestFn, baseUrl) : undefined);
+  const queryFn = resolveQueryFn(
+    qraftOptions,
+    parameters,
+    options ?? undefined
+  );
+  const queryKey = resolveQueryKey(schema, parameters, infinite);
 
   return {
     ...restOptions,

@@ -2,7 +2,11 @@ import type { QueryFunctionContext } from '@tanstack/react-query';
 import type { OperationSchema, RequestFnInfo } from '../requestFn.js';
 import { skipToken } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
-import { composeQueryOptions } from '../composeQueryOptions.js';
+import {
+  composeQueryOptions,
+  resolveQueryFn,
+  resolveQueryKey,
+} from '../composeQueryOptions.js';
 
 describe('composeQueryOptions', () => {
   const schema = {
@@ -344,9 +348,7 @@ describe('composeQueryOptions', () => {
         ],
         false
       )
-    ).toThrow(
-      'composeQueryOptions: options.queryFn and options.requestFn are mutually exclusive'
-    );
+    ).toThrow(/options\.queryFn and options\.requestFn are mutually exclusive/);
 
     expect(() =>
       composeQueryOptions(
@@ -355,9 +357,7 @@ describe('composeQueryOptions', () => {
         [skipToken, { queryFn: customQueryFn, requestFn: customRequestFn }],
         false
       )
-    ).toThrow(
-      'composeQueryOptions: options.queryFn and options.requestFn are mutually exclusive'
-    );
+    ).toThrow(/options\.queryFn and options\.requestFn are mutually exclusive/);
   });
 
   it('rejects when requestFn resolves with error response or rejects', async () => {
@@ -439,5 +439,156 @@ describe('composeQueryOptions', () => {
       { path: { id: '1' } },
     ]);
     expect(result.queryFn).toBeUndefined();
+  });
+});
+
+describe('resolveQueryKey', () => {
+  const schema = {
+    url: '/users/{id}',
+    method: 'get',
+  } as const satisfies OperationSchema;
+
+  it('composes base query keys for standard and infinite queries', () => {
+    expect(resolveQueryKey(schema, { path: { id: '1' } }, false)).toEqual([
+      { ...schema, infinite: false },
+      { path: { id: '1' } },
+    ]);
+    expect(resolveQueryKey(schema, { path: { id: '1' } }, true)).toEqual([
+      { ...schema, infinite: true },
+      { path: { id: '1' } },
+    ]);
+    expect(resolveQueryKey(schema, undefined, false)).toEqual([
+      { ...schema, infinite: false },
+      {},
+    ]);
+  });
+
+  it('normalizes skipToken to base query key with empty parameters', () => {
+    expect(resolveQueryKey(schema, skipToken, false)).toEqual([
+      { ...schema, infinite: false },
+      {},
+    ]);
+    expect(resolveQueryKey(schema, skipToken, true)).toEqual([
+      { ...schema, infinite: true },
+      {},
+    ]);
+  });
+
+  it('preserves a prebuilt queryKey array by reference', () => {
+    const existingKey = [
+      { ...schema, infinite: false },
+      { path: { id: '42' } },
+    ] as const;
+
+    expect(resolveQueryKey(schema, existingKey, false)).toBe(existingKey);
+  });
+});
+
+describe('resolveQueryFn', () => {
+  const baseUrl = 'https://api.example.com';
+
+  it('returns skipToken when parameters is skipToken', () => {
+    const requestFn = vi.fn(async () => ({
+      data: {},
+      response: new Response(),
+    }));
+    const customQueryFn = vi.fn(async () => ({}));
+
+    expect(
+      resolveQueryFn({ requestFn, baseUrl }, skipToken, {
+        queryFn: customQueryFn,
+      })
+    ).toBe(skipToken);
+    expect(resolveQueryFn({ requestFn, baseUrl }, skipToken)).toBe(skipToken);
+  });
+
+  it('throws when options.queryFn and options.requestFn are both provided', () => {
+    const requestFn = vi.fn(async () => ({
+      data: {},
+      response: new Response(),
+    }));
+    const customQueryFn = vi.fn(async () => ({}));
+
+    expect(() =>
+      resolveQueryFn(
+        { requestFn, baseUrl },
+        { path: { id: '1' } },
+        { queryFn: customQueryFn, requestFn }
+      )
+    ).toThrow(
+      'resolveQueryFn: options.queryFn and options.requestFn are mutually exclusive'
+    );
+
+    expect(() =>
+      resolveQueryFn({ requestFn, baseUrl }, skipToken, {
+        queryFn: customQueryFn,
+        requestFn,
+      })
+    ).toThrow(
+      'resolveQueryFn: options.queryFn and options.requestFn are mutually exclusive'
+    );
+  });
+
+  it('returns custom queryFn or skipToken from options, or undefined when no requestFn exists', () => {
+    const requestFn = vi.fn(async () => ({
+      data: {},
+      response: new Response(),
+    }));
+    const customQueryFn = vi.fn(async () => ({}));
+
+    expect(
+      resolveQueryFn(
+        { requestFn, baseUrl },
+        { path: { id: '1' } },
+        { queryFn: customQueryFn }
+      )
+    ).toBe(customQueryFn);
+    expect(
+      resolveQueryFn(
+        { requestFn, baseUrl },
+        { path: { id: '1' } },
+        { queryFn: skipToken }
+      )
+    ).toBe(skipToken);
+    expect(resolveQueryFn(undefined, { path: { id: '1' } })).toBeUndefined();
+  });
+
+  it('binds qraftQueryFn with overridden requestFn and baseUrl including empty string', async () => {
+    const defaultRequestFn = vi.fn(async () => ({
+      data: { source: 'default' },
+      response: new Response(),
+    }));
+    const customRequestFn = vi.fn(async () => ({
+      data: { source: 'custom' },
+      response: new Response(),
+    }));
+
+    const boundFn = resolveQueryFn(
+      { requestFn: defaultRequestFn, baseUrl },
+      { path: { id: '1' } },
+      { requestFn: customRequestFn, baseUrl: '' }
+    ) as (ctx: QueryFunctionContext<any>) => Promise<unknown>;
+
+    const queryKey = [
+      { url: '/users/{id}', method: 'get', infinite: false },
+      { path: { id: '1' } },
+    ];
+    const controller = new AbortController();
+    const data = await boundFn({
+      queryKey,
+      signal: controller.signal,
+      meta: undefined,
+      client: {} as QueryFunctionContext['client'],
+    });
+
+    expect(data).toEqual({ source: 'custom' });
+    expect(defaultRequestFn).not.toHaveBeenCalled();
+    expect(customRequestFn).toHaveBeenCalledWith(
+      queryKey[0],
+      expect.objectContaining({
+        baseUrl: '',
+        parameters: { path: { id: '1' } },
+      })
+    );
   });
 });
