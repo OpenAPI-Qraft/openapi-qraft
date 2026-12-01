@@ -517,6 +517,102 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, infi
         page: '1',
       });
     });
+
+    it('defaults omitted initialPageParam to empty object for all-optional operations across infiniteQueryOptions, useInfiniteQuery, and useSuspenseInfiniteQuery', async () => {
+      const spyRequestFn = vi.fn(requestFn);
+      const { api, queryClient } = createTestClient(spyRequestFn);
+
+      const { result: optionsUseInfiniteResult } = renderHook(
+        () =>
+          useInfiniteQuery(
+            api.files.findAll.infiniteQueryOptions(undefined, {
+              getNextPageParam: () => undefined,
+            })
+          ),
+        {
+          wrapper: ({ children }) => (
+            <TestWrapper queryClient={queryClient}>{children}</TestWrapper>
+          ),
+        }
+      );
+
+      await waitFor(() => {
+        expect(optionsUseInfiniteResult.current.isSuccess).toBe(true);
+      });
+
+      expect(optionsUseInfiniteResult.current.data?.pages).toEqual([
+        filesFindAllResponsePayloadFixtures,
+      ]);
+      expect(optionsUseInfiniteResult.current.data?.pageParams).toEqual([{}]);
+
+      const { result: hookUseInfiniteResult } = renderHook(
+        () =>
+          api.files.findAll.useInfiniteQuery(undefined, {
+            getNextPageParam: () => undefined,
+          }),
+        {
+          wrapper: ({ children }) => (
+            <TestWrapper queryClient={queryClient}>{children}</TestWrapper>
+          ),
+        }
+      );
+
+      await waitFor(() => {
+        expect(hookUseInfiniteResult.current.isSuccess).toBe(true);
+      });
+
+      expect(hookUseInfiniteResult.current.data?.pages).toEqual([
+        filesFindAllResponsePayloadFixtures,
+      ]);
+      expect(hookUseInfiniteResult.current.data?.pageParams).toEqual([{}]);
+
+      const suspenseClient = createTestClient(spyRequestFn);
+
+      function SuspenseFindAllFromOptions() {
+        const { data } = useSuspenseInfiniteQuery(
+          suspenseClient.api.files.findAll.infiniteQueryOptions(undefined, {
+            getNextPageParam: () => undefined,
+          })
+        );
+
+        return (
+          <div data-testid="suspense-find-all-options">
+            {JSON.stringify(data.pageParams)}:{data.pages[0]?.data.length}
+          </div>
+        );
+      }
+
+      function SuspenseFindAllFromHook() {
+        const { data } =
+          suspenseClient.api.files.findAll.useSuspenseInfiniteQuery(undefined, {
+            getNextPageParam: () => undefined,
+          });
+
+        return (
+          <div data-testid="suspense-find-all-hook">
+            {JSON.stringify(data.pageParams)}:{data.pages[0]?.data.length}
+          </div>
+        );
+      }
+
+      render(
+        <TestWrapper queryClient={suspenseClient.queryClient}>
+          <Suspense fallback={<div>Loading...</div>}>
+            <SuspenseFindAllFromOptions />
+            <SuspenseFindAllFromHook />
+          </Suspense>
+        </TestWrapper>
+      );
+
+      await waitFor(() => {
+        expect(
+          screen.getByTestId('suspense-find-all-options').textContent
+        ).toBe('[{}]:3');
+        expect(screen.getByTestId('suspense-find-all-hook').textContent).toBe(
+          '[{}]:3'
+        );
+      });
+    });
   });
 
   describe('mutationOptions with useMutation', () => {

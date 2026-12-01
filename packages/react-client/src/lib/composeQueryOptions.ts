@@ -136,6 +136,9 @@ export function composeQueryOptions(
   const queryKey = resolveQueryKey(schema, parameters, infinite);
 
   return {
+    ...(infinite && !(options && 'initialPageParam' in options)
+      ? { initialPageParam: {} }
+      : {}),
     ...restOptions,
     queryKey,
     queryFn,

@@ -1834,6 +1834,325 @@ describe(
 
       expect(getCompilationDiagnostics(files)).toEqual([]);
     });
+
+    it('makes initialPageParam optional for all-optional and parameterless operations while requiring it when parameters are required', () => {
+      const schema: OpenAPISchemaType = {
+        openapi: '3.1.0',
+        info: { title: 'Optional initialPageParam', version: '1.0.0' },
+        components: { parameters: undefined },
+        paths: {
+          '/items': {
+            get: {
+              operationId: 'listItems',
+              parameters: [
+                {
+                  name: 'cursor',
+                  in: 'query',
+                  required: false,
+                  schema: { type: 'string' },
+                },
+              ],
+              responses: {
+                200: {
+                  description: 'Items',
+                  content: {
+                    'application/json': { schema: { type: 'string' } },
+                  },
+                },
+              },
+            },
+          },
+          '/items/health': {
+            get: {
+              operationId: 'getHealth',
+              responses: {
+                200: {
+                  description: 'Health status',
+                  content: {
+                    'application/json': {
+                      schema: {
+                        type: 'object',
+                        properties: { ok: { type: 'boolean' } },
+                        required: ['ok'],
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '/items/{itemId}': {
+            get: {
+              operationId: 'getItem',
+              parameters: [
+                {
+                  name: 'itemId',
+                  in: 'path',
+                  required: true,
+                  schema: { type: 'string' },
+                },
+              ],
+              responses: {
+                200: {
+                  description: 'Single item',
+                  content: {
+                    'application/json': {
+                      schema: {
+                        type: 'object',
+                        properties: { id: { type: 'string' } },
+                        required: ['id'],
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      };
+
+      const service = getServices(schema)[0];
+      const source = generateService(service);
+
+      const files = new Map([
+        [path.resolve('ItemsService.ts'), source],
+        [
+          path.resolve('openapi.ts'),
+          `
+            export interface paths {
+              '/items': {
+                get: {
+                  parameters: { query?: { cursor?: string } };
+                  responses: {
+                    200: { content: { 'application/json': string } };
+                  };
+                };
+              };
+              '/items/health': {
+                get: {
+                  responses: {
+                    200: { content: { 'application/json': { ok: boolean } } };
+                  };
+                };
+              };
+              '/items/{itemId}': {
+                get: {
+                  parameters: { path: { itemId: string } };
+                  responses: {
+                    200: { content: { 'application/json': { id: string } } };
+                  };
+                };
+              };
+            }
+          `,
+        ],
+        [
+          path.resolve('usage.ts'),
+          `
+            import {
+              skipToken,
+              useInfiniteQuery,
+              useSuspenseInfiniteQuery,
+              type QueryClient,
+            } from '@tanstack/react-query';
+            import type { OperationInfiniteData } from '@openapi-qraft/tanstack-query-react-types';
+            import type { ItemsService } from './ItemsService';
+
+            declare const items: ItemsService;
+            declare const queryClient: QueryClient;
+
+            // 1. All-optional parameters: infiniteQueryOptions omits initialPageParam
+            const optDefinedOpts = items.listItems.infiniteQueryOptions(
+              undefined,
+              {
+                getNextPageParam: () => undefined,
+                initialData: { pages: ['p1'], pageParams: [{}] },
+              }
+            );
+            const _optDefinedPages: Array<string> =
+              useInfiniteQuery(optDefinedOpts).data.pages;
+            useSuspenseInfiniteQuery(optDefinedOpts).data.pages satisfies Array<string>;
+            queryClient.getQueryData(optDefinedOpts.queryKey) satisfies
+              | OperationInfiniteData<
+                  string,
+                  typeof items.listItems.types.parameters
+                >
+              | undefined;
+
+            const optStandardOpts = items.listItems.infiniteQueryOptions(
+              undefined,
+              {
+                getNextPageParam: () => undefined,
+                select: (data) => data.pages.length,
+                queryFn: ({ pageParam }) => {
+                  pageParam.query?.cursor satisfies string | undefined;
+                  return 'page';
+                },
+              }
+            );
+            useInfiniteQuery(optStandardOpts).data satisfies number | undefined;
+            useSuspenseInfiniteQuery(optStandardOpts).data satisfies number;
+
+            const optSkippedOpts = items.listItems.infiniteQueryOptions(
+              skipToken,
+              {
+                getNextPageParam: () => undefined,
+              }
+            );
+            useInfiniteQuery(optSkippedOpts).data satisfies
+              | OperationInfiniteData<
+                  string,
+                  typeof items.listItems.types.parameters
+                >
+              | undefined;
+            // @ts-expect-error - skipToken infiniteQueryOptions cannot be passed to useSuspenseInfiniteQuery
+            useSuspenseInfiniteQuery(optSkippedOpts);
+
+            // Explicit initialPageParam (typed or undefined) remains accepted
+            items.listItems.infiniteQueryOptions(undefined, {
+              initialPageParam: { query: { cursor: '0' } },
+              getNextPageParam: () => undefined,
+            });
+            items.listItems.infiniteQueryOptions(skipToken, {
+              initialPageParam: undefined,
+              getNextPageParam: () => undefined,
+            });
+
+            // 2. All-optional parameters: useInfiniteQuery & useSuspenseInfiniteQuery omit initialPageParam
+            const optUseDefined = items.listItems.useInfiniteQuery(undefined, {
+              getNextPageParam: () => undefined,
+              initialData: { pages: ['p1'], pageParams: [{}] },
+            });
+            const _optUseDefinedPages: Array<string> = optUseDefined.data.pages;
+
+            const optUseUndefined = items.listItems.useInfiniteQuery(
+              undefined,
+              {
+                getNextPageParam: (_lastPage, _allPages, lastPageParam) => {
+                  lastPageParam.query?.cursor satisfies string | undefined;
+                  return undefined;
+                },
+                select: (data) => data.pages.length,
+              }
+            );
+            optUseUndefined.data satisfies number | undefined;
+
+            const optUseSuspense = items.listItems.useSuspenseInfiniteQuery(
+              undefined,
+              {
+                getNextPageParam: (_lastPage, _allPages, lastPageParam) => {
+                  lastPageParam.query?.cursor satisfies string | undefined;
+                  return undefined;
+                },
+              }
+            );
+            optUseSuspense.data.pages satisfies Array<string>;
+
+            const optUseSuspenseSelected =
+              items.listItems.useSuspenseInfiniteQuery(undefined, {
+                getNextPageParam: () => undefined,
+                select: (data) => data.pages.length,
+              });
+            optUseSuspenseSelected.data satisfies number;
+
+            // 3. Parameterless operation (parameters: undefined)
+            const healthInfOpts = items.getHealth.infiniteQueryOptions(
+              undefined,
+              {
+                getNextPageParam: () => undefined,
+              }
+            );
+            useInfiniteQuery(healthInfOpts).data satisfies
+              | OperationInfiniteData<
+                  { ok: boolean },
+                  typeof items.getHealth.types.parameters
+                >
+              | undefined;
+            useSuspenseInfiniteQuery(healthInfOpts).data.pages satisfies Array<{
+              ok: boolean;
+            }>;
+
+            const healthUseInf = items.getHealth.useInfiniteQuery(undefined, {
+              getNextPageParam: () => undefined,
+            });
+            healthUseInf.data satisfies
+              | OperationInfiniteData<
+                  { ok: boolean },
+                  typeof items.getHealth.types.parameters
+                >
+              | undefined;
+
+            const healthUseSuspenseInf =
+              items.getHealth.useSuspenseInfiniteQuery(undefined, {
+                getNextPageParam: () => undefined,
+              });
+            healthUseSuspenseInf.data.pages satisfies Array<{ ok: boolean }>;
+
+            // Explicit initialPageParam: undefined works for parameterless operations
+            items.getHealth.infiniteQueryOptions(undefined, {
+              initialPageParam: undefined,
+              getNextPageParam: () => undefined,
+            });
+
+            // 4. Required parameters still require initialPageParam
+            items.getItem.infiniteQueryOptions(
+              { path: { itemId: '1' } },
+              // @ts-expect-error - initialPageParam is required when parameters are required
+              {
+                getNextPageParam: () => undefined,
+              }
+            );
+            // @ts-expect-error - initialPageParam is required even with skipToken when parameters are required
+            items.getItem.infiniteQueryOptions(skipToken, {
+              getNextPageParam: () => undefined,
+            });
+            items.getItem.useInfiniteQuery(
+              { path: { itemId: '1' } },
+              // @ts-expect-error - initialPageParam is required in useInfiniteQuery when parameters are required
+              {
+                getNextPageParam: () => undefined,
+              }
+            );
+            items.getItem.useSuspenseInfiniteQuery(
+              { path: { itemId: '1' } },
+              // @ts-expect-error - initialPageParam is required in useSuspenseInfiniteQuery when parameters are required
+              {
+                getNextPageParam: () => undefined,
+              }
+            );
+
+            // Providing initialPageParam satisfies required-parameter operations
+            useInfiniteQuery(
+              items.getItem.infiniteQueryOptions(
+                { path: { itemId: '1' } },
+                {
+                  initialPageParam: { path: { itemId: '1' } },
+                  getNextPageParam: () => undefined,
+                }
+              )
+            );
+            items.getItem.useInfiniteQuery(
+              { path: { itemId: '1' } },
+              {
+                initialPageParam: { path: { itemId: '1' } },
+                getNextPageParam: () => undefined,
+              }
+            );
+            items.getItem.useSuspenseInfiniteQuery(
+              { path: { itemId: '1' } },
+              {
+                initialPageParam: { path: { itemId: '1' } },
+                getNextPageParam: () => undefined,
+              }
+            );
+
+            void [_optDefinedPages];
+          `,
+        ],
+      ]);
+
+      expect(getCompilationDiagnostics(files)).toEqual([]);
+    });
   }
 );
 

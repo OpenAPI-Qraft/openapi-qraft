@@ -10,6 +10,7 @@ import type { DeepReadonly } from './DeepReadonly.js';
 import type { OperationInfiniteData } from './OperationInfiniteData.js';
 import type { PartialParameters } from './PartialParameters.js';
 import type { RequestFn } from './RequestFn.js';
+import type { ServiceOperationInitialPageParamOptions } from './ServiceOperationInitialPageParamOptions.js';
 import type { ServiceOperationInfiniteQueryKey } from './ServiceOperationKey.js';
 
 interface InfiniteQueryOptionsBaseInput<
@@ -27,7 +28,7 @@ interface InfiniteQueryOptionsBaseInput<
     ServiceOperationInfiniteQueryKey<TSchema, TParams>,
     PartialParameters<DeepReadonly<TPageParam>>
   >,
-  'queryKey' | 'queryFn' | 'initialData'
+  'queryKey' | 'queryFn' | 'initialData' | 'initialPageParam'
 > {}
 
 interface InfiniteQueryOptionsWithQueryFn<
@@ -132,7 +133,7 @@ export type ServiceOperationInfiniteQueryOptionsDefinedInput<
   TPageParam,
   TError = DefaultError,
   TData = OperationInfiniteData<TQueryFnData, TParams>,
-> =
+> = (
   | InfiniteQueryOptionsDefinedWithQueryFn<
       TSchema,
       TQueryFnData,
@@ -148,7 +149,9 @@ export type ServiceOperationInfiniteQueryOptionsDefinedInput<
       TPageParam,
       TError,
       TData
-    >;
+    >
+) &
+  ServiceOperationInitialPageParamOptions<TParams, TPageParam>;
 
 interface InfiniteQueryOptionsUnusedSkipTokenBase<
   TSchema extends { url: string; method: string },
@@ -222,7 +225,7 @@ export type ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput<
   TPageParam,
   TError = DefaultError,
   TData = OperationInfiniteData<TQueryFnData, TParams>,
-> =
+> = (
   | InfiniteQueryOptionsUnusedSkipTokenWithQueryFn<
       TSchema,
       TQueryFnData,
@@ -238,7 +241,9 @@ export type ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput<
       TPageParam,
       TError,
       TData
-    >;
+    >
+) &
+  ServiceOperationInitialPageParamOptions<TParams, TPageParam>;
 
 interface InfiniteQueryOptionsUndefinedBase<
   TSchema extends { url: string; method: string },
@@ -320,7 +325,7 @@ export type ServiceOperationInfiniteQueryOptionsUndefinedInput<
   TPageParam,
   TError = DefaultError,
   TData = OperationInfiniteData<TQueryFnData, TParams>,
-> =
+> = (
   | InfiniteQueryOptionsUndefinedWithQueryFn<
       TSchema,
       TQueryFnData,
@@ -336,4 +341,6 @@ export type ServiceOperationInfiniteQueryOptionsUndefinedInput<
       TPageParam,
       TError,
       TData
-    >;
+    >
+) &
+  ServiceOperationInitialPageParamOptions<TParams, TPageParam>;

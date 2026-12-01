@@ -9,6 +9,7 @@ export type * from './RequestFn.js';
 export type * from './ServiceOperationFetchInfiniteQueryOptions.js';
 export type * from './ServiceOperationFetchQueryOptions.js';
 export type * from './ServiceOperationInfiniteQueryOptionsInput.js';
+export type * from './ServiceOperationInitialPageParamOptions.js';
 export type * from './ServiceOperationKey.js';
 export type * from './ServiceOperationMutation.js';
 export type * from './ServiceOperationMutationOptionsInput.js';

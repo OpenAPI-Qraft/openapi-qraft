@@ -100,5 +100,57 @@ describe('useComposeUseQueryOptions', () => {
 
     const [customFnOptions] = result.current;
     expect(customFnOptions.queryFn).toBe(customQueryFn);
+    expect('initialPageParam' in customFnOptions).toBe(false);
+  });
+
+  it('defaults initialPageParam to empty object in infinite mode unless initialPageParam key is provided', () => {
+    const requestFn = vi.fn(async () => ({
+      data: {},
+      response: new Response(),
+    }));
+    const queryClient = new QueryClient();
+    const baseUrl = 'https://api.example.com';
+
+    const { result, rerender } = renderHook(
+      ({ options }: { options?: Record<string, unknown> }) =>
+        useComposeUseQueryOptions(
+          { requestFn, baseUrl, queryClient },
+          schema,
+          [undefined, options as UseQueryOptions | undefined],
+          true
+        ) as unknown as [
+          Record<string, unknown> & {
+            queryKey: unknown;
+            queryFn: unknown;
+          },
+          QueryClient,
+        ],
+      {
+        initialProps: {
+          options: { staleTime: 500 } as Record<string, unknown> | undefined,
+        },
+      }
+    );
+
+    const [omittedWithOptions] = result.current;
+    expect(omittedWithOptions.initialPageParam).toEqual({});
+    expect(omittedWithOptions.staleTime).toBe(500);
+    expect(omittedWithOptions.queryKey).toEqual([
+      { ...schema, infinite: true },
+      {},
+    ]);
+
+    rerender({ options: undefined });
+    const [omittedWithoutOptions] = result.current;
+    expect(omittedWithoutOptions.initialPageParam).toEqual({});
+
+    rerender({ options: { initialPageParam: undefined } });
+    const [explicitUndefined] = result.current;
+    expect('initialPageParam' in explicitUndefined).toBe(true);
+    expect(explicitUndefined.initialPageParam).toBeUndefined();
+
+    rerender({ options: { initialPageParam: { query: { page: '1' } } } });
+    const [explicitValue] = result.current;
+    expect(explicitValue.initialPageParam).toEqual({ query: { page: '1' } });
   });
 });

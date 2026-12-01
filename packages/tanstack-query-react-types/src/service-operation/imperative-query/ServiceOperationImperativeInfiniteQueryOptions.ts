@@ -5,11 +5,11 @@ import type {
   PartialParameters,
   RequestFn,
   ServiceOperationInfiniteQueryKey,
+  ServiceOperationInitialPageParamOptions,
 } from '@openapi-qraft/tanstack-query-react-types';
 import type {
   DefaultError,
   InfiniteQueryExecuteOptions,
-  InitialPageParam,
   QueryFunction,
 } from '@tanstack/react-query';
 
@@ -54,9 +54,7 @@ type ImperativeInfiniteQueryOptionsBase<
   >,
   'queryKey' | 'queryFn' | 'initialPageParam'
 > &
-  (AreAllOptional<TParams> extends true
-    ? Partial<InitialPageParam<PartialParameters<DeepReadonly<TPageParam>>>>
-    : InitialPageParam<PartialParameters<DeepReadonly<TPageParam>>>);
+  ServiceOperationInitialPageParamOptions<TParams, TPageParam>;
 
 type ImperativeInfiniteQueryOptionsTarget<
   TSchema extends { url: string; method: string },
