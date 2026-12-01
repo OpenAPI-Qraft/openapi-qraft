@@ -32,7 +32,8 @@ const options = api.<service>.<operation>.infiniteQueryOptions(
     - For operations generated with `--queryable-write-operations`, `parameters` may also include `body`, which participates in the infinite query key and cache identity.
 
 2.  `options: InfiniteQueryOptions`
-    - **Required** pagination options (`initialPageParam`, `getNextPageParam`, and optional `getPreviousPageParam`) plus any standard TanStack Query infinite options (`maxPages`, `staleTime`, `select`, `initialData`, etc.), excluding `queryKey`.
+    - **Required** pagination options (`getNextPageParam`, `initialPageParam` when required by OpenAPI, and optional `getPreviousPageParam`) plus any standard TanStack Query infinite options (`maxPages`, `staleTime`, `select`, `initialData`, etc.), excluding `queryKey`.
+    - **`initialPageParam`**: required when the OpenAPI specification defines required parameters for the operation; optional when all operation parameters are optional (or the operation has no parameters). When omitted, `{}` is used as the default at runtime.
     - `requestFn` and `baseUrl` can be provided to override client defaults per call (stripped from the returned options object).
     - `queryFn` can be provided to replace Qraft's default `queryFn`.
     - `queryFn` and `requestFn` / `baseUrl` are **mutually exclusive**.
