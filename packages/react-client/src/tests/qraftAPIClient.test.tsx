@@ -2593,6 +2593,7 @@ describe('Qraft uses "fetchQuery(...) & "prefetchQuery(...)" & "ensureQueryData(
         url: '/approval_policies/{approval_policy_id}',
         method: 'get',
         security: ['partnerToken'],
+        infinite: false,
       },
       expect.objectContaining({
         baseUrl: 'https://api.sandbox.monite.com/v222',
@@ -2624,6 +2625,7 @@ describe('Qraft uses "fetchQuery(...) & "prefetchQuery(...)" & "ensureQueryData(
         url: '/approval_policies/{approval_policy_id}',
         method: 'get',
         security: ['partnerToken'],
+        infinite: false,
       },
       expect.objectContaining({
         baseUrl: 'https://api.sandbox.monite.com/v333',
@@ -2946,6 +2948,7 @@ describe('Qraft uses "query(...)"', () => {
         url: '/approval_policies/{approval_policy_id}',
         method: 'get',
         security: ['partnerToken'],
+        infinite: false,
       },
       expect.objectContaining({
         baseUrl: 'https://api.sandbox.monite.com/v333',

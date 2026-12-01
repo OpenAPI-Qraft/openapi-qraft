@@ -13,6 +13,7 @@ import { requestFnResponseResolver } from './requestFnResponseResolver.js';
 /**
  * Shared TanStack Query `queryFn` adapter backed by Qraft's `requestFn`.
  * Pure non-hook helper safe for RSC and non-React environments.
+ * @returns Promise resolving to the parsed response data.
  * @internal
  */
 export function qraftQueryFn(
@@ -21,31 +22,21 @@ export function qraftQueryFn(
   context: QueryFunctionContext<
     | ServiceOperationQueryKey<OperationSchema, unknown>
     | ServiceOperationInfiniteQueryKey<OperationSchema, unknown>
-  >,
-  schemaOverride?: OperationSchema,
-  infiniteOverride?: boolean
+  >
 ) {
   const {
     queryKey: [queryKeySchema, queryParams],
     meta,
     pageParam,
   } = context;
-  const infinite =
-    infiniteOverride ??
-    Boolean(
-      queryKeySchema &&
-      typeof queryKeySchema === 'object' &&
-      'infinite' in queryKeySchema &&
-      queryKeySchema.infinite
-    );
   const { parameters, body } = prepareRequestFnParameters(
     queryParams,
     pageParam,
-    infinite
+    Boolean('infinite' in queryKeySchema && queryKeySchema.infinite)
   );
 
   return requestFn(
-    schemaOverride ?? queryKeySchema,
+    queryKeySchema,
     createQueryRequestFnInfo(context, {
       parameters: parameters as never,
       baseUrl,

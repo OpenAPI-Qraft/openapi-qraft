@@ -1,16 +1,15 @@
 'use client';
 
-import type { ServiceOperationQueryKey } from '@openapi-qraft/tanstack-query-react-types';
 import type { QueryClient, UseQueryOptions } from '@tanstack/react-query';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
 import type { OperationSchema } from './requestFn.js';
+import { skipToken } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import { composeInfiniteQueryKey } from './composeInfiniteQueryKey.js';
-import { composeQueryKey } from './composeQueryKey.js';
-import { qraftQueryFn } from './qraftQueryFn.js';
+import { resolveQueryFn, resolveQueryKey } from './composeQueryOptions.js';
 
 /**
- * Composes the options for useQuery, useInfiniteQuery, useSuspenseQuery, and useSuspenseQueries.
+ * Composes the options for useQuery, useInfiniteQuery, useSuspenseQuery, and useSuspenseInfiniteQuery.
+ * @returns Tuple of resolved TanStack Query options and the optional `QueryClient`.
  * @internal
  */
 export function useComposeUseQueryOptions(
@@ -20,21 +19,20 @@ export function useComposeUseQueryOptions(
   infinite: boolean
 ): never {
   const [parameters, options] = args;
+  const { requestFn, baseUrl } = qraftOptions;
+  const queryFnOption = options?.queryFn;
+  const skippedToken = parameters === skipToken ? skipToken : undefined;
 
   const queryFn = useMemo(
     () =>
-      options?.queryFn ??
-      qraftQueryFn.bind(null, qraftOptions.requestFn, qraftOptions.baseUrl),
-    [qraftOptions.requestFn, qraftOptions.baseUrl, options?.queryFn]
+      resolveQueryFn({ requestFn, baseUrl }, skippedToken, {
+        queryFn: queryFnOption,
+      }),
+    [requestFn, baseUrl, skippedToken, queryFnOption]
   );
 
   const queryKey = useMemo(
-    () =>
-      Array.isArray(parameters)
-        ? (parameters as ServiceOperationQueryKey<OperationSchema, unknown>)
-        : infinite
-          ? composeInfiniteQueryKey(schema, parameters)
-          : composeQueryKey(schema, parameters),
+    () => resolveQueryKey(schema, parameters, infinite),
     [schema, parameters, infinite]
   );
 
