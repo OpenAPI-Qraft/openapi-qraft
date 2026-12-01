@@ -208,24 +208,29 @@ export function normalizeAndValidateClientOptions({
   >;
   createApiClientOptionsFn: CreateAPIClientOptionsFnEntry[];
 } {
-  const normalizedOptionsFns = normalizeOptionsFnEntries(
+  const normalizedOptionsFnEntries = normalizeOptionsFnEntries(
     createApiClientOptionsFn ?? []
   );
-  const optionsFnNames = new Set(normalizedOptionsFns.map(([name]) => name));
+  const optionsFnNames = new Set(
+    normalizedOptionsFnEntries.map(([name]) => name)
+  );
 
   const normalizedClients = normalizeClientFnEntries(
     createApiClientFn,
-    normalizedOptionsFns,
+    normalizedOptionsFnEntries,
     optionsFnNames
   );
 
   validateContextOptionsFnConsistency(normalizedClients);
-  validateUniqueGeneratedFilenames(normalizedOptionsFns, normalizedClients);
-  validateUniqueExportedSymbols(normalizedOptionsFns, normalizedClients);
+  validateUniqueGeneratedFilenames(
+    normalizedOptionsFnEntries,
+    normalizedClients
+  );
+  validateUniqueExportedSymbols(normalizedOptionsFnEntries, normalizedClients);
 
   return {
     createApiClientFn: normalizedClients,
-    createApiClientOptionsFn: normalizedOptionsFns,
+    createApiClientOptionsFn: normalizedOptionsFnEntries,
   };
 }
 
@@ -365,7 +370,7 @@ function normalizeOptionsFnEntries(
 function resolveClientOptionsFn(
   clientFunctionName: string,
   explicitOptionsFnValues: string[] | undefined,
-  normalizedOptionsFns: CreateAPIClientOptionsFnEntry[],
+  normalizedOptionsFnEntries: CreateAPIClientOptionsFnEntry[],
   optionsFnNames: Set<string>
 ): string | undefined {
   if (explicitOptionsFnValues !== undefined) {
@@ -379,8 +384,8 @@ function resolveClientOptionsFn(
 
     if (!optionsFnNames.has(explicitOptionsFn)) {
       const configuredList =
-        normalizedOptionsFns.length > 0
-          ? ` Configured options functions: ${normalizedOptionsFns.map(([name]) => name).join(', ')}.`
+        normalizedOptionsFnEntries.length > 0
+          ? ` Configured options functions: ${normalizedOptionsFnEntries.map(([name]) => name).join(', ')}.`
           : ' No --create-api-client-options-fn functions are configured.';
 
       throw new CommanderError(
@@ -393,24 +398,24 @@ function resolveClientOptionsFn(
     return explicitOptionsFn;
   }
 
-  if (normalizedOptionsFns.length === 0) {
+  if (normalizedOptionsFnEntries.length === 0) {
     return undefined;
   }
 
-  if (normalizedOptionsFns.length === 1) {
-    return normalizedOptionsFns[0][0];
+  if (normalizedOptionsFnEntries.length === 1) {
+    return normalizedOptionsFnEntries[0][0];
   }
 
   throw new CommanderError(
     1,
     'ERR_AMBIGUOUS_OPTIONS_FN',
-    `Multiple --create-api-client-options-fn functions are configured (${normalizedOptionsFns.map(([name]) => name).join(', ')}). Specify 'optionsFn:<functionName>' or 'optionsFn:none' for --create-api-client-fn '${clientFunctionName}'.`
+    `Multiple --create-api-client-options-fn functions are configured (${normalizedOptionsFnEntries.map(([name]) => name).join(', ')}). Specify 'optionsFn:<functionName>' or 'optionsFn:none' for --create-api-client-fn '${clientFunctionName}'.`
   );
 }
 
 function normalizeClientFnEntries(
   entries: CreateAPIClientFnArg[],
-  normalizedOptionsFns: CreateAPIClientOptionsFnEntry[],
+  normalizedOptionsFnEntries: CreateAPIClientOptionsFnEntry[],
   optionsFnNames: Set<string>
 ): Array<[functionName: string, value: CreateAPIClientFnOptions]> {
   return entries.map(([functionName, rawValue]) => {
@@ -425,7 +430,7 @@ function normalizeClientFnEntries(
     const resolvedOptionsFn = resolveClientOptionsFn(
       functionName,
       rawValue.optionsFn,
-      normalizedOptionsFns,
+      normalizedOptionsFnEntries,
       optionsFnNames
     );
 
@@ -500,13 +505,13 @@ function isReservedGeneratedFilename(normalizedFilename: string): boolean {
 }
 
 function validateUniqueGeneratedFilenames(
-  normalizedOptionsFns: CreateAPIClientOptionsFnEntry[],
+  normalizedOptionsFnEntries: CreateAPIClientOptionsFnEntry[],
   normalizedClients: Array<
     [functionName: string, value: CreateAPIClientFnOptions]
   >
 ): void {
   const filenameSources = new Map<string, string>();
-  const useCaseInsensitiveCheck = normalizedOptionsFns.length > 0;
+  const useCaseInsensitiveCheck = normalizedOptionsFnEntries.length > 0;
 
   const registerFilename = (
     filename: string,
@@ -539,7 +544,7 @@ function validateUniqueGeneratedFilenames(
     filenameSources.set(normalizedKey, sourceDescription);
   };
 
-  for (const [functionName, options] of normalizedOptionsFns) {
+  for (const [functionName, options] of normalizedOptionsFnEntries) {
     registerFilename(
       options.filename,
       `--create-api-client-options-fn '${functionName}'`,
@@ -567,12 +572,12 @@ function validateUniqueGeneratedFilenames(
 }
 
 function validateUniqueExportedSymbols(
-  normalizedOptionsFns: CreateAPIClientOptionsFnEntry[],
+  normalizedOptionsFnEntries: CreateAPIClientOptionsFnEntry[],
   normalizedClients: Array<
     [functionName: string, value: CreateAPIClientFnOptions]
   >
 ): void {
-  if (normalizedOptionsFns.length === 0) {
+  if (normalizedOptionsFnEntries.length === 0) {
     return;
   }
 
@@ -618,14 +623,14 @@ function validateUniqueExportedSymbols(
     exportedSymbols.set(symbolName, sourceDescription);
   };
 
-  for (const [functionName] of normalizedOptionsFns) {
+  for (const [functionName] of normalizedOptionsFnEntries) {
     registerSymbol(
       functionName,
       `--create-api-client-options-fn '${functionName}'`
     );
   }
 
-  for (const [functionName, options] of normalizedOptionsFns) {
+  for (const [functionName, options] of normalizedOptionsFnEntries) {
     const { exportedInterfaceNames } = getBrandedClientOptionsTypeNames(
       functionName,
       options.brand
