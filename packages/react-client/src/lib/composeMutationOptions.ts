@@ -75,7 +75,7 @@ export function resolveMutationFn(
   qraftOptions: Partial<CreateAPIBasicClientOptions> | undefined,
   schema: OperationSchema,
   parameters: OperationParameters | void,
-  options?: ResolveMutationFnOptions
+  options?: ResolveMutationFnOptions | void
 ): MutationFunction<any, any> | undefined {
   const {
     requestFn: requestFnOption,
@@ -133,7 +133,7 @@ export function composeMutationOptions(
     qraftOptions,
     schema,
     parameters,
-    options ?? undefined
+    options
   );
 
   return {
