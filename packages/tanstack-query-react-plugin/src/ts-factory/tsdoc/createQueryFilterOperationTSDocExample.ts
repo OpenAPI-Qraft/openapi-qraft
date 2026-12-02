@@ -7,19 +7,36 @@ import { createOperationMethodBodyParametersExampleNode } from './lib/createOper
 import { createOperationMethodCallExpressionExampleNode } from './lib/createOperationMethodCallExpressionExampleNode.js';
 import { createOperationMethodParametersExampleNodes } from './lib/createOperationMethodParametersExampleNodes.js';
 
+type QueryFilterMethodName = 'queryFilter' | 'infiniteQueryFilter';
+
+const QUERY_FILTER_QUERY_KIND: Record<QueryFilterMethodName, string> = {
+  queryFilter: 'regular queries',
+  infiniteQueryFilter: 'infinite queries',
+};
+
+/**
+ * Generates TSDoc lines with examples for `queryFilter` and `infiniteQueryFilter` operation methods.
+ *
+ * @returns An array of TSDoc comment lines for the specified query filter method.
+ */
 export function createQueryFilterOperationTSDocExample(
   operation: ServiceOperation,
   serviceVariableName: string,
   {
     queryableWriteOperations,
-  }: Pick<ServiceFactoryOptions, 'queryableWriteOperations'>
+    operationMethodName = 'queryFilter',
+  }: Pick<ServiceFactoryOptions, 'queryableWriteOperations'> & {
+    operationMethodName?: QueryFilterMethodName;
+  }
 ): string[] {
+  const queryKind = QUERY_FILTER_QUERY_KIND[operationMethodName];
+
   const example: string[] = [
-    'Creates type-safe TanStack Query filters (`queryKey` and filter options) for matching regular queries of this operation in `queryClient` methods or hooks.',
+    `Creates type-safe TanStack Query filters (\`queryKey\` and filter options) for matching ${queryKind} of this operation in \`queryClient\` methods or hooks.`,
     '',
     ...createOperationCommonTSDoc(operation),
-    '@see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryFilter|`queryFilter(...)` documentation}',
-    '@example Match all regular queries for this operation',
+    `@see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/${operationMethodName}|\`${operationMethodName}(...)\` documentation}`,
+    `@example Match all ${queryKind} for this operation`,
     '```ts',
     ...(
       'await queryClient.invalidateQueries(' +
@@ -28,7 +45,7 @@ export function createQueryFilterOperationTSDocExample(
           operation,
           {
             serviceVariableName,
-            operationMethodName: 'queryFilter',
+            operationMethodName,
           },
           undefined
         )
@@ -45,7 +62,7 @@ export function createQueryFilterOperationTSDocExample(
     const factory = ts.factory;
 
     example.push(
-      '@example Match regular queries with specific parameters',
+      `@example Match ${queryKind} with specific parameters`,
       '```ts',
       ...(
         'await queryClient.invalidateQueries(' +
@@ -54,7 +71,7 @@ export function createQueryFilterOperationTSDocExample(
             operation,
             {
               serviceVariableName,
-              operationMethodName: 'queryFilter',
+              operationMethodName,
             },
             [
               factory.createObjectLiteralExpression(
