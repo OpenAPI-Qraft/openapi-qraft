@@ -1,16 +1,22 @@
 import type { MutationFunctionContext } from '@tanstack/react-query';
 import type { CreateAPIBasicClientOptions } from '../qraftAPIClient.js';
-import type { OperationParameters } from './composeQueryOptions.js';
 import type { OperationSchema, RequestFnInfo } from './requestFn.js';
 import { requestFnResponseRejecter } from './requestFnResponseRejecter.js';
 import { requestFnResponseResolver } from './requestFnResponseResolver.js';
 
+type QraftMutationParametersVariables = RequestFnInfo['parameters'] & {
+  readonly body?: RequestFnInfo['body'];
+};
+
 export type QraftMutationVariables =
-  | (OperationParameters & {
-      readonly body?: RequestFnInfo['body'];
-    })
-  | string
-  | null;
+  | QraftMutationParametersVariables
+  | RequestFnInfo['body'];
+
+function isMutationParametersVariables(
+  variables: QraftMutationVariables
+): variables is QraftMutationParametersVariables {
+  return typeof variables === 'object' && variables !== null;
+}
 
 /**
  * Shared TanStack Query `mutationFn` adapter backed by Qraft's `requestFn`.
@@ -38,7 +44,7 @@ export function qraftMutationFn(
   let body: RequestFnInfo['body'];
   let mutationParameters: RequestFnInfo['parameters'];
 
-  if (typeof mutationVariables === 'object' && mutationVariables !== null) {
+  if (isMutationParametersVariables(mutationVariables)) {
     const { body: extractedBody, ...restParameters } = mutationVariables;
     body = extractedBody;
     mutationParameters = restParameters;
