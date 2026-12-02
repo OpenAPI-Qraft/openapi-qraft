@@ -23,7 +23,7 @@ export function queryFilter(
 
   return composeQueryFilters(
     schema,
-    (filters && 'queryKey' in filters
+    (filters?.queryKey !== undefined
       ? filters
       : { ...filters, infinite: false }) as never
   ) as never;

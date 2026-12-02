@@ -1343,6 +1343,215 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, infi
       );
       expect(queryClient.getQueryState(regularKey)?.isInvalidated).toBe(true);
     });
+
+    it('treats { queryKey: undefined } as omitted in queryFilter and infiniteQueryFilter instead of matching the entire cache', async () => {
+      const { api, queryClient } = createTestClient();
+
+      const filesParams = {
+        query: { id__in: ['1', '2'] },
+        header: DEFAULT_HEADER,
+      };
+
+      await queryClient.fetchQuery(
+        api.files.getFiles.queryOptions(filesParams)
+      );
+      await queryClient.fetchInfiniteQuery(
+        api.files.getFiles.infiniteQueryOptions(filesParams, {
+          initialPageParam: { query: { page: '1' } },
+          getNextPageParam: () => undefined,
+        })
+      );
+      await queryClient.fetchQuery(
+        api.approvalPolicies.getApprovalPoliciesId.queryOptions({
+          path: { approval_policy_id: 'policy-1' },
+          header: DEFAULT_HEADER,
+        })
+      );
+
+      const regularKey = api.files.getFiles.getQueryKey(filesParams);
+      const infiniteKey = api.files.getFiles.getInfiniteQueryKey(filesParams);
+      const otherKey = api.approvalPolicies.getApprovalPoliciesId.getQueryKey({
+        path: { approval_policy_id: 'policy-1' },
+        header: DEFAULT_HEADER,
+      });
+
+      const regularUndefinedFilter = api.files.getFiles.queryFilter(
+        Object.freeze({ queryKey: undefined })
+      );
+      expect(regularUndefinedFilter).toEqual({
+        queryKey: [{ ...services.files.getFiles.schema, infinite: false }, {}],
+      });
+
+      await queryClient.invalidateQueries(regularUndefinedFilter);
+
+      expect(queryClient.getQueryState(regularKey)?.isInvalidated).toBe(true);
+      expect(queryClient.getQueryState(infiniteKey)?.isInvalidated).toBe(false);
+      expect(queryClient.getQueryState(otherKey)?.isInvalidated).toBe(false);
+
+      // Re-fetch regular query so both regular and infinite are fresh
+      await queryClient.fetchQuery(
+        api.files.getFiles.queryOptions(filesParams)
+      );
+      expect(queryClient.getQueryState(regularKey)?.isInvalidated).toBe(false);
+
+      const infiniteUndefinedFilter = api.files.getFiles.infiniteQueryFilter(
+        Object.freeze({ queryKey: undefined })
+      );
+      expect(infiniteUndefinedFilter).toEqual({
+        queryKey: [{ ...services.files.getFiles.schema, infinite: true }, {}],
+      });
+
+      await queryClient.invalidateQueries(infiniteUndefinedFilter);
+
+      expect(queryClient.getQueryState(infiniteKey)?.isInvalidated).toBe(true);
+      expect(queryClient.getQueryState(regularKey)?.isInvalidated).toBe(false);
+      expect(queryClient.getQueryState(otherKey)?.isInvalidated).toBe(false);
+
+      // Combining queryKey: undefined with parameters composes the parameterized key without throwing
+      const regularWithParams = api.files.getFiles.queryFilter(
+        Object.freeze({
+          queryKey: undefined,
+          parameters: { query: { id__in: ['1'] } },
+        })
+      );
+      expect(regularWithParams).toEqual({
+        queryKey: [
+          { ...services.files.getFiles.schema, infinite: false },
+          { query: { id__in: ['1'] } },
+        ],
+      });
+      expect('parameters' in regularWithParams).toBe(false);
+
+      const infiniteWithParams = api.files.getFiles.infiniteQueryFilter(
+        Object.freeze({
+          queryKey: undefined,
+          parameters: { query: { id__in: ['1'] } },
+        })
+      );
+      expect(infiniteWithParams).toEqual({
+        queryKey: [
+          { ...services.files.getFiles.schema, infinite: true },
+          { query: { id__in: ['1'] } },
+        ],
+      });
+      expect('parameters' in infiniteWithParams).toBe(false);
+
+      // Runtime defense: queryKey: undefined paired with the wrong infinite flag still enforces filter kind
+      expect(
+        api.files.getFiles.queryFilter({
+          queryKey: undefined,
+          infinite: true,
+        } as never)
+      ).toEqual({
+        queryKey: [{ ...services.files.getFiles.schema, infinite: false }, {}],
+      });
+      expect(
+        api.files.getFiles.infiniteQueryFilter({
+          queryKey: undefined,
+          infinite: false,
+        } as never)
+      ).toEqual({
+        queryKey: [{ ...services.files.getFiles.schema, infinite: true }, {}],
+      });
+    });
+
+    it('treats { mutationKey: undefined } as omitted in mutationFilter instead of matching the entire cache', async () => {
+      const deferred =
+        createDeferred<
+          RequestFnResponse<
+            { id: string; name: string; description: string },
+            never
+          >
+        >();
+      const mockRequestFn = vi.fn(() => deferred.promise);
+      const { api, queryClient } = createTestClient(mockRequestFn);
+
+      const { result } = renderHook(
+        () =>
+          useMutation(
+            api.approvalPolicies.patchApprovalPoliciesId.mutationOptions({
+              path: { approval_policy_id: 'policy-42' },
+              header: DEFAULT_HEADER,
+            })
+          ),
+        {
+          wrapper: ({ children }) => (
+            <TestWrapper queryClient={queryClient}>{children}</TestWrapper>
+          ),
+        }
+      );
+
+      act(() => {
+        result.current.mutate({
+          name: 'In-flight name',
+          description: 'In-flight desc',
+        });
+      });
+
+      await waitFor(() => {
+        expect(queryClient.isMutating()).toBe(1);
+      });
+
+      const patchMutationKeySchema = {
+        method: services.approvalPolicies.patchApprovalPoliciesId.schema.method,
+        url: services.approvalPolicies.patchApprovalPoliciesId.schema.url,
+      };
+      const undefinedMutationKeyFilter =
+        api.approvalPolicies.patchApprovalPoliciesId.mutationFilter(
+          Object.freeze({ mutationKey: undefined })
+        );
+      expect(undefinedMutationKeyFilter).toEqual({
+        exact: false,
+        mutationKey: [patchMutationKeySchema, {}],
+      });
+
+      expect(queryClient.isMutating(undefinedMutationKeyFilter)).toBe(1);
+      expect(
+        queryClient.isMutating(
+          api.files.deleteFiles.mutationFilter({ mutationKey: undefined })
+        )
+      ).toBe(0);
+
+      const undefinedWithParamsFilter =
+        api.approvalPolicies.patchApprovalPoliciesId.mutationFilter(
+          Object.freeze({
+            mutationKey: undefined,
+            parameters: { path: { approval_policy_id: 'policy-42' } },
+          })
+        );
+      expect(undefinedWithParamsFilter).toEqual({
+        mutationKey: [
+          patchMutationKeySchema,
+          { path: { approval_policy_id: 'policy-42' } },
+        ],
+      });
+      expect('parameters' in undefinedWithParamsFilter).toBe(false);
+
+      expect(queryClient.isMutating(undefinedWithParamsFilter)).toBe(1);
+      expect(
+        queryClient.isMutating(
+          api.approvalPolicies.patchApprovalPoliciesId.mutationFilter({
+            mutationKey: undefined,
+            parameters: { path: { approval_policy_id: 'policy-99' } },
+          })
+        )
+      ).toBe(0);
+
+      await act(async () => {
+        deferred.resolve({
+          data: {
+            id: 'policy-42',
+            name: 'In-flight name',
+            description: 'In-flight desc',
+          },
+          response: new Response(null, { status: 200 }),
+        });
+      });
+
+      await waitFor(() => {
+        expect(queryClient.isMutating()).toBe(0);
+      });
+    });
   });
 
   describe('client-tier availability at runtime', () => {
