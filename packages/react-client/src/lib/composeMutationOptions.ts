@@ -1,33 +1,104 @@
 import type { ServiceOperationMutationKey } from '@openapi-qraft/tanstack-query-react-types';
-import type { MutationFunction } from '@tanstack/react-query';
+import type {
+  MutationFunction,
+  UseMutationOptions,
+} from '@tanstack/react-query';
 import type {
   CreateAPIBasicClientOptions,
   CreateAPIQueryClientOptions,
 } from '../qraftAPIClient.js';
+import type { OperationParameters } from './composeQueryOptions.js';
 import type { OperationSchema } from './requestFn.js';
 import { composeMutationKey } from './composeMutationKey.js';
 import { qraftMutationFn } from './qraftMutationFn.js';
 
-export type ComposeMutationOptionsInput = Record<string, any> & {
-  mutationKey?: ServiceOperationMutationKey<OperationSchema, unknown>;
+type BaseMutationOptions = Omit<
+  UseMutationOptions<any, any, any, any>,
+  'mutationKey' | 'mutationFn'
+>;
+
+export type ResolvedMutationKey =
+  | ServiceOperationMutationKey<OperationSchema, unknown>
+  | ServiceOperationMutationKey<OperationSchema, undefined>;
+
+export interface ResolveMutationFnOptions {
   mutationFn?: MutationFunction<any, any>;
   requestFn?: CreateAPIBasicClientOptions['requestFn'];
   baseUrl?: string | undefined;
-};
+}
+
+export interface ComposeMutationOptionsInput
+  extends BaseMutationOptions, ResolveMutationFnOptions {
+  mutationKey?: ResolvedMutationKey;
+}
 
 export type ComposeMutationOptionsArgs = [
-  parameters?: unknown,
+  parameters?: OperationParameters | void,
   options?: ComposeMutationOptionsInput | void,
 ];
 
-export type ComposedMutationOptions = Record<string, unknown> & {
-  mutationKey: ServiceOperationMutationKey<OperationSchema, unknown>;
+export interface ComposedMutationOptions extends BaseMutationOptions {
+  mutationKey: ResolvedMutationKey;
   mutationFn: MutationFunction<any, any> | undefined;
-};
+}
+
+/**
+ * Resolves a mutation key from an operation schema and parameters, or an explicit `options.mutationKey`.
+ * Pure non-hook helper safe for RSC and non-React environments.
+ * @returns The resolved mutation key tuple.
+ * @throws {Error} When both `parameters` (as an object) and `optionsMutationKey` are provided.
+ * @internal
+ */
+export function resolveMutationKey(
+  schema: OperationSchema,
+  parameters: OperationParameters | void,
+  optionsMutationKey: ResolvedMutationKey | undefined,
+  callerName: string
+): ResolvedMutationKey {
+  if (parameters && typeof parameters === 'object' && optionsMutationKey) {
+    throw new Error(
+      `'${callerName}': parameters and 'options.mutationKey' cannot be used together`
+    );
+  }
+
+  return optionsMutationKey ?? composeMutationKey(schema, parameters);
+}
+
+/**
+ * Resolves the TanStack Query `mutationFn` from client defaults and per-call options.
+ * Pure non-hook helper safe for RSC and non-React environments.
+ * @returns The resolved `mutationFn`, `options.mutationFn` when explicitly provided, or `undefined` when no request function is configured.
+ * @remarks Does not validate mutual exclusivity between `options.mutationFn` and `options.requestFn`; validate that at the composition boundary when both options are accepted.
+ * @internal
+ */
+export function resolveMutationFn(
+  qraftOptions: Partial<CreateAPIBasicClientOptions> | undefined,
+  schema: OperationSchema,
+  parameters: OperationParameters | void,
+  options?: ResolveMutationFnOptions
+): MutationFunction<any, any> | undefined {
+  const {
+    requestFn: requestFnOption,
+    baseUrl: baseUrlOption,
+    mutationFn: mutationFnOption,
+  } = options ?? {};
+
+  const requestFn = requestFnOption ?? qraftOptions?.requestFn;
+  const baseUrl = baseUrlOption ?? qraftOptions?.baseUrl;
+
+  return (
+    mutationFnOption ??
+    (requestFn
+      ? qraftMutationFn.bind(null, requestFn, baseUrl, schema, parameters)
+      : undefined)
+  );
+}
 
 /**
  * Composes TanStack Query options for `mutationOptions`.
  * Pure non-hook helper safe for RSC and non-React environments.
+ * @returns TanStack Query mutation options with resolved `mutationKey` and `mutationFn`, omitting Qraft-only fields.
+ * @throws {Error} When both `parameters` and `options.mutationKey`, or both `options.mutationFn` and `options.requestFn`, are provided.
  * @internal
  */
 export function composeMutationOptions(
@@ -39,24 +110,18 @@ export function composeMutationOptions(
 
   const {
     requestFn: requestFnOption,
-    baseUrl: baseUrlOption,
+    baseUrl: _baseUrl,
     mutationFn: mutationFnOption,
+    mutationKey: optionsMutationKey,
     ...restOptions
   } = options ?? {};
 
-  const optionsMutationKey =
-    'mutationKey' in restOptions
-      ? (restOptions.mutationKey as ServiceOperationMutationKey<
-          typeof schema,
-          unknown
-        >)
-      : undefined;
-
-  if (parameters && typeof parameters === 'object' && optionsMutationKey) {
-    throw new Error(
-      `'composeMutationOptions': parameters and 'options.mutationKey' cannot be used together`
-    );
-  }
+  const mutationKey = resolveMutationKey(
+    schema,
+    parameters,
+    optionsMutationKey,
+    'composeMutationOptions'
+  );
 
   if (mutationFnOption && requestFnOption) {
     throw new Error(
@@ -64,17 +129,12 @@ export function composeMutationOptions(
     );
   }
 
-  const mutationKey =
-    optionsMutationKey ?? composeMutationKey(schema, parameters);
-
-  const requestFn = requestFnOption ?? qraftOptions?.requestFn;
-  const baseUrl = baseUrlOption ?? qraftOptions?.baseUrl;
-
-  const mutationFn =
-    mutationFnOption ??
-    (requestFn
-      ? qraftMutationFn.bind(null, requestFn, baseUrl, schema, parameters)
-      : undefined);
+  const mutationFn = resolveMutationFn(
+    qraftOptions,
+    schema,
+    parameters,
+    options ?? undefined
+  );
 
   return {
     ...restOptions,

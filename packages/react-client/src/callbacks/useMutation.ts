@@ -2,15 +2,17 @@
 
 import type {
   OperationSchema,
-  ServiceOperationMutationKey,
   ServiceOperationUseMutationOptions,
 } from '@openapi-qraft/tanstack-query-react-types';
 import type { DefaultError, UseMutationResult } from '@tanstack/react-query';
+import type { OperationParameters } from '../lib/composeQueryOptions.js';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
 import { useMutation as useMutationBase } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import { composeMutationKey } from '../lib/composeMutationKey.js';
-import { qraftMutationFn } from '../lib/qraftMutationFn.js';
+import {
+  resolveMutationFn,
+  resolveMutationKey,
+} from '../lib/composeMutationOptions.js';
 
 export const useMutation: <
   TData = unknown,
@@ -30,47 +32,35 @@ export const useMutation: <
   args
 ) => {
   const [parameters, options] = args;
-
-  const optionsMutationKey =
-    options && 'mutationKey' in options
-      ? (options.mutationKey as ServiceOperationMutationKey<
-          typeof schema,
-          unknown
-        >)
-      : undefined;
-
-  if (parameters && typeof parameters === 'object' && optionsMutationKey)
-    throw new Error(
-      `'useMutation': parameters and 'options.mutationKey' cannot be used together`
-    );
+  const { requestFn, baseUrl } = qraftOptions;
+  const optionsMutationKey = options?.mutationKey;
+  const mutationFnOption = options?.mutationFn;
+  const mutationParameters = parameters as OperationParameters | void;
 
   const mutationKey = useMemo(
-    () => optionsMutationKey ?? composeMutationKey(schema, parameters),
-    [optionsMutationKey, schema, parameters]
+    () =>
+      resolveMutationKey(
+        schema,
+        mutationParameters,
+        optionsMutationKey,
+        'useMutation'
+      ),
+    [schema, mutationParameters, optionsMutationKey]
+  );
+
+  const mutationFn = useMemo(
+    () =>
+      resolveMutationFn({ requestFn, baseUrl }, schema, mutationParameters, {
+        mutationFn: mutationFnOption,
+      }),
+    [requestFn, baseUrl, schema, mutationParameters, mutationFnOption]
   );
 
   return useMutationBase(
     {
       ...options,
       mutationKey,
-      mutationFn: useMemo(
-        () =>
-          options?.mutationFn ??
-          qraftMutationFn.bind(
-            null,
-            qraftOptions.requestFn,
-            qraftOptions.baseUrl,
-            schema,
-            parameters
-          ),
-        [
-          options?.mutationFn,
-          qraftOptions.requestFn,
-          qraftOptions.baseUrl,
-          schema,
-          parameters,
-        ]
-      ),
+      mutationFn,
     },
     qraftOptions.queryClient
   ) as never;
