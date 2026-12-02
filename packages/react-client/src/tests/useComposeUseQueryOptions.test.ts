@@ -1,4 +1,5 @@
 import type { UseQueryOptions } from '@tanstack/react-query';
+import type { QueryParametersInput } from '../lib/composeQueryOptions.js';
 import { QueryClient, skipToken } from '@tanstack/react-query';
 import { renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -18,29 +19,23 @@ describe('useComposeUseQueryOptions', () => {
     const queryClient = new QueryClient();
     const baseUrl = 'https://api.example.com';
 
+    const initialProps: {
+      parameters: QueryParametersInput;
+      options?: Partial<UseQueryOptions>;
+    } = {
+      parameters: { path: { id: '1' } },
+      options: { staleTime: 1000 },
+    };
+
     const { result, rerender } = renderHook(
-      ({
-        parameters,
-        options,
-      }: {
-        parameters: unknown;
-        options?: Partial<UseQueryOptions>;
-      }) =>
+      ({ parameters, options }) =>
         useComposeUseQueryOptions(
           { requestFn, baseUrl, queryClient },
           schema,
-          [parameters, options as UseQueryOptions | undefined],
+          [parameters, options],
           false
-        ) as unknown as [
-          { queryKey: unknown; queryFn: unknown; staleTime?: number },
-          QueryClient,
-        ],
-      {
-        initialProps: {
-          parameters: { path: { id: '1' } } as unknown,
-          options: { staleTime: 1000 } as Partial<UseQueryOptions> | undefined,
-        },
-      }
+        ),
+      { initialProps }
     );
 
     const [initialOptions, initialQueryClient] = result.current;
@@ -111,25 +106,19 @@ describe('useComposeUseQueryOptions', () => {
     const queryClient = new QueryClient();
     const baseUrl = 'https://api.example.com';
 
+    const initialProps: { options?: Record<string, unknown> } = {
+      options: { staleTime: 500 },
+    };
+
     const { result, rerender } = renderHook(
-      ({ options }: { options?: Record<string, unknown> }) =>
+      ({ options }) =>
         useComposeUseQueryOptions(
           { requestFn, baseUrl, queryClient },
           schema,
-          [undefined, options as UseQueryOptions | undefined],
+          [undefined, options],
           true
-        ) as unknown as [
-          Record<string, unknown> & {
-            queryKey: unknown;
-            queryFn: unknown;
-          },
-          QueryClient,
-        ],
-      {
-        initialProps: {
-          options: { staleTime: 500 } as Record<string, unknown> | undefined,
-        },
-      }
+        ),
+      { initialProps }
     );
 
     const [omittedWithOptions] = result.current;

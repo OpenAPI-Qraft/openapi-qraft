@@ -33,13 +33,14 @@ export const useSuspenseInfiniteQuery: <
   schema,
   args
 ) => {
-  // @ts-expect-error - Too complex to type
   const [queryOptions, queryClient] = useComposeUseQueryOptions(
     qraftOptions,
     schema,
-    // @ts-expect-error - Too complex to type
     args,
     true
   );
-  return useSuspenseInfiniteQueryTanstack(queryOptions, queryClient) as never;
+  return useSuspenseInfiniteQueryTanstack(
+    queryOptions as never,
+    queryClient
+  ) as never;
 };

@@ -11,7 +11,7 @@ import type { CreateAPIBasicClientOptions } from '../qraftAPIClient.js';
 import { composeQueryOptions } from '../lib/composeQueryOptions.js';
 
 export function infiniteQueryOptions(
-  qraftOptions: CreateAPIBasicClientOptions,
+  qraftOptions: Partial<CreateAPIBasicClientOptions> | undefined,
   schema: OperationSchema,
   args: Parameters<
     ServiceOperationInfiniteQueryOptions<
