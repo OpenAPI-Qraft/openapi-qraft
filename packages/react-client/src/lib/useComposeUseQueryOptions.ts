@@ -1,7 +1,12 @@
 'use client';
 
-import type { QueryClient, UseQueryOptions } from '@tanstack/react-query';
+import type { QueryClient } from '@tanstack/react-query';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
+import type {
+  ComposedQueryOptions,
+  ComposeQueryOptionsInput,
+  QueryParametersInput,
+} from './composeQueryOptions.js';
 import type { OperationSchema } from './requestFn.js';
 import { skipToken } from '@tanstack/react-query';
 import { useMemo } from 'react';
@@ -21,7 +26,7 @@ export function useComposeUseQueryOptions(
   schema: OperationSchema,
   args: UseQueryOptionsArgs,
   infinite: boolean
-): never {
+): [ComposedQueryOptions, QueryClient | undefined] {
   const [parameters, options] = args;
   const { requestFn, baseUrl } = qraftOptions;
   const queryFnOption = options?.queryFn;
@@ -34,7 +39,7 @@ export function useComposeUseQueryOptions(
   const queryFn = parameters === skipToken ? skipToken : resolvedQueryFn;
 
   const queryKey = useMemo(
-    () => resolveQueryKey(schema, parameters, infinite),
+    () => resolveQueryKey(schema, parameters as QueryParametersInput, infinite),
     [schema, parameters, infinite]
   );
 
@@ -46,11 +51,11 @@ export function useComposeUseQueryOptions(
       queryKey,
     },
     qraftOptions.queryClient,
-  ] as never;
+  ];
 }
 
 type UseQueryOptionsArgs = [
-  parameters: unknown,
-  options?: UseQueryOptions,
+  parameters?: unknown,
+  options?: ComposeQueryOptionsInput | void,
   queryClient?: QueryClient,
 ];

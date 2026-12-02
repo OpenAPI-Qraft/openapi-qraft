@@ -1,6 +1,7 @@
 import type {
   QueryFunction,
   QueryFunctionContext,
+  QueryKey,
   SkipToken,
   UseQueryOptions,
 } from '@tanstack/react-query';
@@ -720,6 +721,9 @@ describe('resolveQueryFn', () => {
     }));
     const qraftOptions = { requestFn, baseUrl };
     const typedQueryFn: QueryFunction<any, any> = async () => ({});
+    const infiniteQueryFn = async (
+      _context: QueryFunctionContext<QueryKey, { cursor: string }>
+    ) => ({});
     const resolveFromUseQueryOptions = (options?: UseQueryOptions) =>
       resolveQueryFn(qraftOptions, { queryFn: options?.queryFn });
 
@@ -732,6 +736,11 @@ describe('resolveQueryFn', () => {
     expectTypeOf(
       resolveQueryFn(qraftOptions, { queryFn: typedQueryFn })
     ).toEqualTypeOf<QueryFunction<any, any> | undefined>();
+    expectTypeOf(
+      resolveQueryFn(qraftOptions, { queryFn: infiniteQueryFn })
+    ).toEqualTypeOf<
+      typeof infiniteQueryFn | QueryFunction<any, any> | undefined
+    >();
     expectTypeOf(
       resolveQueryFn(qraftOptions, { queryFn: skipToken })
     ).toEqualTypeOf<QueryFunction<any, any> | SkipToken | undefined>();

@@ -2,7 +2,7 @@ import type {
   ServiceOperationInfiniteQueryKey,
   ServiceOperationQueryKey,
 } from '@openapi-qraft/tanstack-query-react-types';
-import type { QueryFunction, SkipToken } from '@tanstack/react-query';
+import type { QueryFunction, QueryKey, SkipToken } from '@tanstack/react-query';
 import type {
   CreateAPIBasicClientOptions,
   CreateAPIQueryClientOptions,
@@ -12,9 +12,22 @@ import { skipToken } from '@tanstack/react-query';
 import { composeBaseQueryKey } from './composeBaseQueryKey.js';
 import { qraftQueryFn } from './qraftQueryFn.js';
 
+export type OperationParameters = Readonly<Record<string, unknown>>;
+
+export type QueryParametersInput =
+  | OperationParameters
+  | QueryKey
+  | SkipToken
+  | void;
+
 export interface ResolveQueryFnOptions<
-  TQueryFn extends QueryFunction<any, any> | SkipToken | undefined =
+  TQueryFn extends
     | QueryFunction<any, any>
+    | QueryFunction<any, any, any>
+    | SkipToken
+    | undefined =
+    | QueryFunction<any, any>
+    | QueryFunction<any, any, any>
     | SkipToken
     | undefined,
 > {
@@ -27,7 +40,7 @@ export type ComposeQueryOptionsInput = Record<string, any> &
   ResolveQueryFnOptions;
 
 export type ComposeQueryOptionsArgs = [
-  parameters?: unknown | SkipToken,
+  parameters?: QueryParametersInput,
   options?: ComposeQueryOptionsInput | void,
 ];
 
@@ -37,7 +50,11 @@ export type ResolvedQueryKey =
 
 export type ComposedQueryOptions = Record<string, unknown> & {
   queryKey: ResolvedQueryKey;
-  queryFn: QueryFunction<any, any> | SkipToken | undefined;
+  queryFn:
+    | QueryFunction<any, any>
+    | QueryFunction<any, any, any>
+    | SkipToken
+    | undefined;
 };
 
 /**
@@ -48,7 +65,7 @@ export type ComposedQueryOptions = Record<string, unknown> & {
  */
 export function resolveQueryKey(
   schema: OperationSchema,
-  parameters: unknown,
+  parameters: QueryParametersInput,
   infinite: boolean
 ): ResolvedQueryKey {
   if (parameters === skipToken) {
@@ -85,7 +102,11 @@ export function assertExclusiveQueryFnOptions(
  * @internal
  */
 export function resolveQueryFn<
-  TQueryFn extends QueryFunction<any, any> | SkipToken | undefined = undefined,
+  TQueryFn extends
+    | QueryFunction<any, any>
+    | QueryFunction<any, any, any>
+    | SkipToken
+    | undefined = undefined,
 >(
   qraftOptions: Partial<CreateAPIBasicClientOptions> | undefined,
   options?: ResolveQueryFnOptions<TQueryFn>

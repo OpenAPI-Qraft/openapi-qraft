@@ -1,5 +1,9 @@
+import type { QueryKey } from '@tanstack/react-query';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
-import type { ComposeQueryOptionsInput } from './composeQueryOptions.js';
+import type {
+  ComposeQueryOptionsInput,
+  OperationParameters,
+} from './composeQueryOptions.js';
 import type { OperationSchema } from './requestFn.js';
 import { composeQueryOptions } from './composeQueryOptions.js';
 
@@ -40,8 +44,8 @@ export function callQueryClientMethodWithQueryKey<
 // Keep option/method types decoupled from QueryClient.prototype so emitted .d.ts
 // stays compatible with @tanstack/react-query < 5.108.1 (e.g., 5.80.0).
 type QueryClientFetchMethodOptions = ComposeQueryOptionsInput & {
-  queryKey?: unknown;
-  parameters?: unknown;
+  queryKey?: QueryKey;
+  parameters?: OperationParameters;
 };
 
 type QueryClientMethodArgs = [
