@@ -38,7 +38,7 @@ export function qraftQueryFn(
   return requestFn(
     queryKeySchema,
     createQueryRequestFnInfo(context, {
-      parameters: parameters as never,
+      parameters,
       baseUrl,
       body,
       meta,

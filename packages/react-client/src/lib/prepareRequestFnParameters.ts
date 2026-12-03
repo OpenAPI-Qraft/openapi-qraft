@@ -1,53 +1,66 @@
+import type { RequestFnInfo } from './requestFn.js';
 import { shelfMerge } from './shelfMerge.js';
 
+type RequestFnParameters = NonNullable<RequestFnInfo['parameters']>;
+
+type QueryParamsWithOptionalBody = RequestFnParameters & {
+  readonly body?: RequestFnInfo['body'];
+};
+
+function isQueryParamsWithOptionalBody(
+  value: unknown
+): value is QueryParamsWithOptionalBody {
+  return typeof value === 'object' && value !== null;
+}
+
 /**
- * Prepares parameters and body for requestFn calls, handling infinite query logic
- * @param queryParams - The query parameters that may contain body
- * @param pageParam - The page parameter for infinite queries
- * @param infinite - Whether this is for an infinite query
- * @returns Object with prepared parameters and body
+ * Prepares parameters and body for requestFn calls, handling infinite query logic.
+ * @param queryParams - The query parameters that may contain body.
+ * @param pageParam - The page parameter for infinite queries.
+ * @param infinite - Whether this is for an infinite query.
+ * @returns Object with prepared parameters and body.
  */
-export function prepareRequestFnParameters<TQueryParams>(
-  queryParams: TQueryParams,
+export function prepareRequestFnParameters(
+  queryParams: unknown,
   pageParam: unknown,
   infinite: boolean
 ): {
-  parameters: TQueryParams extends { body: any }
-    ? Omit<TQueryParams, 'body'>
-    : TQueryParams;
-  body: BodyInit | undefined;
+  parameters: RequestFnInfo['parameters'];
+  body: RequestFnInfo['body'];
 } {
-  const { body, ...parameters } = queryParams as {
-    body?: BodyInit;
-  } & TQueryParams;
+  const queryRequestParameters: QueryParamsWithOptionalBody =
+    isQueryParamsWithOptionalBody(queryParams) ? queryParams : {};
+  const { body, ...parameters } = queryRequestParameters;
 
   if (!infinite) {
     return {
-      parameters: parameters as never,
-      body: body as never,
+      parameters,
+      body,
     };
   }
 
-  // Handle infinite query parameters
-  const processedParameters = shelfMerge(
-    2,
-    parameters,
-    omitBodyFromPageParam(pageParam)
-  ) as never;
-
-  const processedBody = mergeBodyWithPageParam(body, pageParam) as never;
-
   return {
-    parameters: processedParameters,
-    body: processedBody,
+    parameters: shelfMerge<RequestFnInfo['parameters']>(
+      2,
+      parameters,
+      omitBodyFromPageParam(pageParam)
+    ),
+    body: mergeBodyWithPageParam(body, pageParam),
   };
 }
 
 /**
- * Remove body from pageParam if it exists
+ * Removes body from pageParam if it exists.
+ * @returns Page parameters without body, or undefined if pageParam is not an object.
  */
-function omitBodyFromPageParam(pageParam: unknown) {
-  if (pageParam && typeof pageParam === 'object' && 'body' in pageParam) {
+function omitBodyFromPageParam(
+  pageParam: unknown
+): RequestFnInfo['parameters'] {
+  if (!isQueryParamsWithOptionalBody(pageParam)) {
+    return undefined;
+  }
+
+  if ('body' in pageParam) {
     const { body: _body, ...pageParameters } = pageParam;
     return pageParameters;
   }
@@ -56,14 +69,15 @@ function omitBodyFromPageParam(pageParam: unknown) {
 }
 
 /**
- * Merge body with pageParam.body if pageParam contains body
+ * Merges body with pageParam.body if pageParam contains body.
+ * @returns Merged request body or the original body when pageParam has no body.
  */
 function mergeBodyWithPageParam(
-  body: BodyInit | undefined,
+  body: RequestFnInfo['body'],
   pageParam: unknown
-): BodyInit | undefined {
-  if (pageParam && typeof pageParam === 'object' && 'body' in pageParam) {
-    return shelfMerge(1, body, pageParam.body) as BodyInit;
+): RequestFnInfo['body'] {
+  if (isQueryParamsWithOptionalBody(pageParam) && 'body' in pageParam) {
+    return shelfMerge<RequestFnInfo['body']>(1, body, pageParam.body);
   }
 
   return body;
