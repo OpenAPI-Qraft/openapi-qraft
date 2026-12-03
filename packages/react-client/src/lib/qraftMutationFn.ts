@@ -1,4 +1,3 @@
-import type { MutationFunctionContext } from '@tanstack/react-query';
 import type { CreateAPIBasicClientOptions } from '../qraftAPIClient.js';
 import type { OperationSchema, RequestFnInfo } from './requestFn.js';
 import { requestFnResponseRejecter } from './requestFnResponseRejecter.js';
@@ -30,7 +29,10 @@ export function qraftMutationFn(
   schema: OperationSchema,
   parameters: RequestFnInfo['parameters'] | void,
   mutationVariables?: QraftMutationVariables,
-  context?: MutationFunctionContext
+  // Structurally typed instead of importing MutationFunctionContext (added in
+  // @tanstack/react-query 5.89.0) so emitted .d.ts stays compatible with
+  // peerDependencies: "^5.80.0".
+  context?: { readonly meta?: RequestFnInfo['meta'] }
 ): Promise<unknown> {
   if (parameters) {
     return requestFn(schema, {
