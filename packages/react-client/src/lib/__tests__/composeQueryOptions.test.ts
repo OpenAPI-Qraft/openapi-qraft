@@ -1,10 +1,19 @@
 import type {
+  ServiceOperationInfiniteQueryKey,
+  ServiceOperationQueryKey,
+} from '@openapi-qraft/tanstack-query-react-types';
+import type {
   QueryFunction,
   QueryFunctionContext,
   QueryKey,
   SkipToken,
   UseQueryOptions,
 } from '@tanstack/react-query';
+import type {
+  ComposedQueryOptions,
+  OperationParameters,
+  ResolvedQueryKey,
+} from '../composeQueryOptions.js';
 import type { OperationSchema, RequestFnInfo } from '../requestFn.js';
 import { skipToken } from '@tanstack/react-query';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
@@ -534,6 +543,66 @@ describe('composeQueryOptions', () => {
     ]);
     expect(result.queryFn).toBeUndefined();
   });
+
+  it('narrows returned queryKey based on the infinite flag and constrains OperationParameters', () => {
+    const validParams: OperationParameters = {
+      path: { id: '1' },
+      query: { expand: true },
+      header: { 'x-request-id': 'abc' },
+      body: { filter: 'active' },
+    };
+
+    const infiniteResult = composeQueryOptions(
+      undefined,
+      schema,
+      [validParams],
+      true
+    );
+    const standardResult = composeQueryOptions(
+      undefined,
+      schema,
+      [validParams],
+      false
+    );
+    const composeWithDynamicInfinite = (infinite: boolean) =>
+      composeQueryOptions(undefined, schema, [validParams], infinite);
+
+    expectTypeOf(infiniteResult).toEqualTypeOf<ComposedQueryOptions<true>>();
+    expectTypeOf(infiniteResult.queryKey).toEqualTypeOf<
+      ServiceOperationInfiniteQueryKey<OperationSchema, unknown>
+    >();
+    expectTypeOf(standardResult).toEqualTypeOf<ComposedQueryOptions<false>>();
+    expectTypeOf(standardResult.queryKey).toEqualTypeOf<
+      ServiceOperationQueryKey<OperationSchema, unknown>
+    >();
+    expectTypeOf(composeWithDynamicInfinite).returns.toEqualTypeOf<
+      ComposedQueryOptions<boolean>
+    >();
+    expectTypeOf(
+      composeWithDynamicInfinite
+    ).returns.toEqualTypeOf<ComposedQueryOptions>();
+    expectTypeOf(composeWithDynamicInfinite(false).queryKey).toEqualTypeOf<
+      | ServiceOperationQueryKey<OperationSchema, unknown>
+      | ServiceOperationInfiniteQueryKey<OperationSchema, unknown>
+    >();
+    expectTypeOf<OperationParameters>().toEqualTypeOf<
+      NonNullable<RequestFnInfo['parameters']> & {
+        readonly body?: RequestFnInfo['body'];
+      }
+    >();
+
+    // @ts-expect-error - arbitrary non-OpenAPI parameter keys are rejected
+    composeQueryOptions(undefined, schema, [{ key: 'value' }], false);
+
+    expect(infiniteResult.queryKey).toEqual([
+      { ...schema, infinite: true },
+      validParams,
+    ]);
+    expect(standardResult.queryKey).toEqual([
+      { ...schema, infinite: false },
+      validParams,
+    ]);
+  });
 });
 
 describe('resolveQueryKey', () => {
@@ -575,6 +644,38 @@ describe('resolveQueryKey', () => {
     ] as const;
 
     expect(resolveQueryKey(schema, existingKey, false)).toBe(existingKey);
+  });
+
+  it('narrows returned queryKey type for true, false, and boolean infinite flags', () => {
+    const infiniteKey = resolveQueryKey(schema, { path: { id: '1' } }, true);
+    const standardKey = resolveQueryKey(schema, { path: { id: '1' } }, false);
+    const resolveWithDynamicInfinite = (infinite: boolean) =>
+      resolveQueryKey(schema, { path: { id: '1' } }, infinite);
+
+    expectTypeOf(infiniteKey).toEqualTypeOf<ResolvedQueryKey<true>>();
+    expectTypeOf(infiniteKey).toEqualTypeOf<
+      ServiceOperationInfiniteQueryKey<OperationSchema, unknown>
+    >();
+    expectTypeOf(standardKey).toEqualTypeOf<ResolvedQueryKey<false>>();
+    expectTypeOf(standardKey).toEqualTypeOf<
+      ServiceOperationQueryKey<OperationSchema, unknown>
+    >();
+    expectTypeOf(
+      resolveWithDynamicInfinite
+    ).returns.toEqualTypeOf<ResolvedQueryKey>();
+    expectTypeOf(resolveWithDynamicInfinite).returns.toEqualTypeOf<
+      | ServiceOperationQueryKey<OperationSchema, unknown>
+      | ServiceOperationInfiniteQueryKey<OperationSchema, unknown>
+    >();
+
+    expect(infiniteKey).toEqual([
+      { ...schema, infinite: true },
+      { path: { id: '1' } },
+    ]);
+    expect(standardKey).toEqual([
+      { ...schema, infinite: false },
+      { path: { id: '1' } },
+    ]);
   });
 });
 

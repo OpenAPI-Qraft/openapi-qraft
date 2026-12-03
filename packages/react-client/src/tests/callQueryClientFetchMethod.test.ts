@@ -18,7 +18,7 @@ describe('callQueryClientFetchMethod', () => {
         false,
         [
           {
-            parameters: { key: 'value' },
+            parameters: { query: { key: 'value' } },
             queryKey: ['key'],
             requestFn: () =>
               Promise.resolve({

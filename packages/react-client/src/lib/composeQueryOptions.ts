@@ -7,12 +7,14 @@ import type {
   CreateAPIBasicClientOptions,
   CreateAPIQueryClientOptions,
 } from '../qraftAPIClient.js';
-import type { OperationSchema } from './requestFn.js';
+import type { OperationSchema, RequestFnInfo } from './requestFn.js';
 import { skipToken } from '@tanstack/react-query';
 import { composeBaseQueryKey } from './composeBaseQueryKey.js';
 import { qraftQueryFn } from './qraftQueryFn.js';
 
-export type OperationParameters = Readonly<Record<string, unknown>>;
+export type OperationParameters = NonNullable<RequestFnInfo['parameters']> & {
+  readonly body?: RequestFnInfo['body'];
+};
 
 export type QueryParametersInput =
   | OperationParameters
@@ -44,12 +46,16 @@ export type ComposeQueryOptionsArgs = [
   options?: ComposeQueryOptionsInput | void,
 ];
 
-export type ResolvedQueryKey =
-  | ServiceOperationQueryKey<OperationSchema, unknown>
-  | ServiceOperationInfiniteQueryKey<OperationSchema, unknown>;
+export type ResolvedQueryKey<TInfinite extends boolean = boolean> =
+  TInfinite extends true
+    ? ServiceOperationInfiniteQueryKey<OperationSchema, unknown>
+    : ServiceOperationQueryKey<OperationSchema, unknown>;
 
-export type ComposedQueryOptions = Record<string, unknown> & {
-  queryKey: ResolvedQueryKey;
+export type ComposedQueryOptions<TInfinite extends boolean = boolean> = Record<
+  string,
+  unknown
+> & {
+  queryKey: ResolvedQueryKey<TInfinite>;
   queryFn:
     | QueryFunction<any, any>
     | QueryFunction<any, any, any>
@@ -58,11 +64,38 @@ export type ComposedQueryOptions = Record<string, unknown> & {
 };
 
 /**
- * Resolves a query key from an operation schema and parameters, a prebuilt query key tuple, or `skipToken`.
+ * Resolves an infinite query key from an operation schema and parameters, a prebuilt query key tuple, or `skipToken`.
  * Pure non-hook helper safe for RSC and non-React environments.
- * @returns The resolved query key tuple.
+ * @returns The resolved infinite query key tuple.
  * @internal
  */
+export function resolveQueryKey(
+  schema: OperationSchema,
+  parameters: QueryParametersInput,
+  infinite: true
+): ResolvedQueryKey<true>;
+/**
+ * Resolves a standard query key from an operation schema and parameters, a prebuilt query key tuple, or `skipToken`.
+ * Pure non-hook helper safe for RSC and non-React environments.
+ * @returns The resolved standard query key tuple.
+ * @internal
+ */
+export function resolveQueryKey(
+  schema: OperationSchema,
+  parameters: QueryParametersInput,
+  infinite: false
+): ResolvedQueryKey<false>;
+/**
+ * Resolves a query key from an operation schema and parameters, a prebuilt query key tuple, or `skipToken`.
+ * Pure non-hook helper safe for RSC and non-React environments.
+ * @returns The resolved standard or infinite query key tuple depending on `infinite`.
+ * @internal
+ */
+export function resolveQueryKey(
+  schema: OperationSchema,
+  parameters: QueryParametersInput,
+  infinite: boolean
+): ResolvedQueryKey;
 export function resolveQueryKey(
   schema: OperationSchema,
   parameters: QueryParametersInput,
@@ -142,12 +175,44 @@ export function resolveInitialPageParamDefault(
 }
 
 /**
- * Composes TanStack Query options for `queryOptions`, `infiniteQueryOptions`, and imperative fetch methods.
+ * Composes TanStack Query options for `infiniteQueryOptions` and infinite imperative fetch methods.
  * Pure non-hook helper safe for RSC and non-React environments.
- * @returns TanStack Query options with resolved `queryKey` and `queryFn`, omitting Qraft-only fields.
+ * @returns TanStack Query options with an infinite `queryKey` and resolved `queryFn`, omitting Qraft-only fields.
  * @throws {Error} When both `options.queryFn` and `options.requestFn` are provided.
  * @internal
  */
+export function composeQueryOptions(
+  qraftOptions: Partial<CreateAPIQueryClientOptions> | undefined,
+  schema: OperationSchema,
+  args: ComposeQueryOptionsArgs,
+  infinite: true
+): ComposedQueryOptions<true>;
+/**
+ * Composes TanStack Query options for `queryOptions` and standard imperative fetch methods.
+ * Pure non-hook helper safe for RSC and non-React environments.
+ * @returns TanStack Query options with a standard `queryKey` and resolved `queryFn`, omitting Qraft-only fields.
+ * @throws {Error} When both `options.queryFn` and `options.requestFn` are provided.
+ * @internal
+ */
+export function composeQueryOptions(
+  qraftOptions: Partial<CreateAPIQueryClientOptions> | undefined,
+  schema: OperationSchema,
+  args: ComposeQueryOptionsArgs,
+  infinite: false
+): ComposedQueryOptions<false>;
+/**
+ * Composes TanStack Query options for `queryOptions`, `infiniteQueryOptions`, and imperative fetch methods.
+ * Pure non-hook helper safe for RSC and non-React environments.
+ * @returns TanStack Query options with a resolved standard or infinite `queryKey` and `queryFn`, omitting Qraft-only fields.
+ * @throws {Error} When both `options.queryFn` and `options.requestFn` are provided.
+ * @internal
+ */
+export function composeQueryOptions(
+  qraftOptions: Partial<CreateAPIQueryClientOptions> | undefined,
+  schema: OperationSchema,
+  args: ComposeQueryOptionsArgs,
+  infinite: boolean
+): ComposedQueryOptions;
 export function composeQueryOptions(
   qraftOptions: Partial<CreateAPIQueryClientOptions> | undefined,
   schema: OperationSchema,
