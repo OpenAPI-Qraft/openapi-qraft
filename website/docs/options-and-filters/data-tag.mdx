@@ -132,7 +132,7 @@ Every Qraft API that produces a typed query key carries `DataTag`, with the infe
 
 ## Backward Compatibility
 
-In TanStack Query, `DataTag<TKey, TData, TError>` is a compile-time intersection `TKey & { [dataTagSymbol]: TData; [dataTagErrorSymbol]: TError }` with zero runtime overhead. Because it remains fully assignable to `ServiceOperationQueryKey<TSchema, TParams>` and `ServiceOperationInfiniteQueryKey<TSchema, TParams>`, passing keys from `getQueryKey(...)`, `getInfiniteQueryKey(...)`, `queryOptions(...).queryKey`, `getQueriesData(...)`, or `setQueriesData(...)` into any existing Qraft method (`useQuery`, `getQueryData`, `setQueryData`, `fetchQuery`, `queryOptions`, `queryFilter`, etc.) continues to work without changes.
+In TanStack Query, `DataTag<TQueryKey, TData, TError>` is a compile-time intersection `TQueryKey & { [dataTagSymbol]: TData; [dataTagErrorSymbol]: TError }` with zero runtime overhead. Because it remains fully assignable to `ServiceOperationQueryKey<TSchema, TParams>` and `ServiceOperationInfiniteQueryKey<TSchema, TParams>`, passing keys from `getQueryKey(...)`, `getInfiniteQueryKey(...)`, `queryOptions(...).queryKey`, `getQueriesData(...)`, or `setQueriesData(...)` into any existing Qraft method (`useQuery`, `getQueryData`, `setQueryData`, `fetchQuery`, `queryOptions`, `queryFilter`, etc.) continues to work without changes.
 
 ## See Also
 
