@@ -83,6 +83,7 @@ reqid
 retext
 rfc
 sitemap
+skiptoken
 Smartylighting
 somedomain
 srv

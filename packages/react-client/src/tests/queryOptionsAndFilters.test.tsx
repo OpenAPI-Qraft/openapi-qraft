@@ -119,7 +119,7 @@ function ApprovalPolicyView({
   }
 
   return (
-    <div data-testid="policy-id">{data?.path?.approval_policy_id ?? ''}</div>
+    <div aria-label="policy-id">{data?.path?.approval_policy_id ?? ''}</div>
   );
 }
 
@@ -138,7 +138,7 @@ function SuspenseApprovalPolicyView({
   );
 
   return (
-    <div data-testid="suspense-policy-id">
+    <div aria-label="suspense-policy-id">
       {data.path?.approval_policy_id ?? ''}
     </div>
   );
@@ -169,7 +169,7 @@ function SuspenseInfiniteFilesView({
 
   return (
     <div>
-      <div data-testid="infinite-pages">
+      <div aria-label="infinite-pages">
         {data.pages.map((page) => page.query?.page ?? '').join(',')}
       </div>
       {hasNextPage ? (
@@ -229,7 +229,7 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, infi
       );
 
       await waitFor(() => {
-        expect(screen.getByTestId('policy-id').textContent).toBe('policy-7');
+        expect(screen.getByLabelText('policy-id').textContent).toBe('policy-7');
       });
     });
 
@@ -347,7 +347,7 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, infi
       );
 
       await waitFor(() => {
-        expect(screen.getByTestId('suspense-policy-id').textContent).toBe(
+        expect(screen.getByLabelText('suspense-policy-id').textContent).toBe(
           'policy-101'
         );
       });
@@ -457,13 +457,13 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, infi
       );
 
       await waitFor(() => {
-        expect(screen.getByTestId('infinite-pages').textContent).toBe('1');
+        expect(screen.getByLabelText('infinite-pages').textContent).toBe('1');
       });
 
       fireEvent.click(screen.getByText('Load more'));
 
       await waitFor(() => {
-        expect(screen.getByTestId('infinite-pages').textContent).toBe('1,2');
+        expect(screen.getByLabelText('infinite-pages').textContent).toBe('1,2');
       });
     });
 
@@ -576,7 +576,7 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, infi
         );
 
         return (
-          <div data-testid="suspense-find-all-options">
+          <div aria-label="suspense-find-all-options">
             {JSON.stringify(data.pageParams)}:{data.pages[0]?.data.length}
           </div>
         );
@@ -589,7 +589,7 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, infi
           });
 
         return (
-          <div data-testid="suspense-find-all-hook">
+          <div aria-label="suspense-find-all-hook">
             {JSON.stringify(data.pageParams)}:{data.pages[0]?.data.length}
           </div>
         );
@@ -606,11 +606,11 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, infi
 
       await waitFor(() => {
         expect(
-          screen.getByTestId('suspense-find-all-options').textContent
+          screen.getByLabelText('suspense-find-all-options').textContent
         ).toBe('[{}]:3');
-        expect(screen.getByTestId('suspense-find-all-hook').textContent).toBe(
-          '[{}]:3'
-        );
+        expect(
+          screen.getByLabelText('suspense-find-all-hook').textContent
+        ).toBe('[{}]:3');
       });
     });
   });
