@@ -9,7 +9,9 @@ import type {
   CreateAPIClientOptions,
   CreateAPIQueryClientOptions,
   MutationOperationHookCallbacks,
+  MutationOperationOptionsCallbacks,
   QueryOperationHookCallbacks,
+  QueryOperationOptionsCallbacks,
   ServicesFilteredByCallbacks,
   UnionServiceOperationsDeclaration,
   UtilityOperationCallbacks,
@@ -255,7 +257,13 @@ export type APIBasicClientMethodsServices<
   Callbacks extends PartialServiceMethods,
 > = ServicesFilteredByCallbacks<
   Services,
-  Extract<keyof Callbacks, InvokeOperationCallback | KeyOperationCallbacks>
+  Extract<
+    keyof Callbacks,
+    | InvokeOperationCallback
+    | QueryOperationOptionsCallbacks
+    | MutationOperationOptionsCallbacks
+    | KeyOperationCallbacks
+  >
 >;
 
 export type APIBasicQueryClientMethodsServices<
@@ -279,7 +287,9 @@ export type APIQueryClientMethodsServices<
   Extract<
     keyof Callbacks,
     | QueryOperationMethodCallbacks
+    | QueryOperationOptionsCallbacks
     | QueryOperationStateMethodCallbacks
+    | MutationOperationOptionsCallbacks
     | MutationOperationStateMethodCallbacks
     | InvokeOperationCallback
     | KeyOperationCallbacks
@@ -328,5 +338,10 @@ type InvokeOperationCallback = Extract<
 
 type KeyOperationCallbacks = Extract<
   keyof ServiceMethods,
-  'getQueryKey' | 'getInfiniteQueryKey' | 'getMutationKey'
+  | 'getQueryKey'
+  | 'getInfiniteQueryKey'
+  | 'getMutationKey'
+  | 'queryFilter'
+  | 'infiniteQueryFilter'
+  | 'mutationFilter'
 >;

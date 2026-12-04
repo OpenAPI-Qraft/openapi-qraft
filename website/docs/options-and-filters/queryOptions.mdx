@@ -1,0 +1,279 @@
+---
+sidebar_position: 2
+sidebar_label: queryOptions()
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+# queryOptions(...)
+
+Creates a strictly typed TanStack Query options object (`{ queryKey, queryFn, ...restOptions }`) for a read operation (or a write operation when `--queryable-write-operations` is enabled).
+
+The returned object works directly with native TanStack Query hooks ([`useQuery` 🌴](https://tanstack.com/query/latest/docs/framework/react/reference/useQuery), [`useSuspenseQuery` 🌴](https://tanstack.com/query/latest/docs/framework/react/reference/useSuspenseQuery), [`useQueries` 🌴](https://tanstack.com/query/latest/docs/framework/react/reference/useQueries)) and native `QueryClient` methods (`query`, `fetchQuery`, `prefetchQuery`, `ensureQueryData`). Its `queryKey` is tagged with [`DataTag`](./data-tag.mdx) for automatic type inference in `queryClient.getQueryData` and `queryClient.setQueryData`.
+
+```ts
+const options = api.<service>.<operation>.queryOptions(
+  parameters,
+  options
+);
+```
+
+:::info Pure Non-Hook Factory
+`queryOptions(...)` has no `'use client'` directive and does not require `queryClient`. It requires `requestFn` and `baseUrl` on `createAPIClient(...)` (and supports per-call `queryFn`, `requestFn`, or `baseUrl` overrides), and is safe in React Server Components, route loaders, and Node.js.
+:::
+
+## Arguments
+
+1.  `parameters: { path, query, header, body } | QueryKey | SkipToken | void`
+    - **Required only if the OpenAPI specification defines required parameters.** When all parameters are optional, you can pass `undefined` or omit the argument.
+    - Pass a typed `QueryKey` from [`getQueryKey(...)`](../query-client/getQueryKey.mdx) instead of a parameters object to reuse an existing key.
+    - Pass `skipToken` (imported from `@tanstack/react-query`) for type-safe conditional queries.
+    - For operations generated with `--queryable-write-operations`, `parameters` may also include `body`, which participates in the query key and cache identity.
+
+2.  `options?: QueryOptions`
+    - **Optional** TanStack Query options (`staleTime`, `gcTime`, `select`, `initialData`, `enabled`, `retry`, `meta`, etc.), excluding `queryKey`.
+    - `requestFn` and `baseUrl` can be provided to override the client's defaults for this query. They are consumed when binding `queryFn` and are **not** included on the returned TanStack Query options object.
+    - `queryFn` can be provided to replace Qraft's default `queryFn` completely.
+    - `queryFn` and `requestFn` / `baseUrl` are **mutually exclusive** (enforced at compile time; passing both `queryFn` and `requestFn` throws at runtime).
+
+## Returns
+
+Follows the three TanStack Query [`queryOptions` 🌴](https://tanstack.com/query/latest/docs/framework/react/reference/queryOptions) overloads, always with a [`DataTag`](./data-tag.mdx)-typed `queryKey`:
+
+1. **Defined `initialData` overload** (`DefinedInitialDataOptions`): When `options.initialData` is defined, `useQuery(...)` narrows `data` to `TData` (non-`undefined`). `skipToken` is not allowed in this overload.
+2. **Standard overload** (`UnusedSkipTokenOptions`): When `parameters` does not include `SkipToken`. Compatible with `useQuery`, `useSuspenseQuery`, `useQueries`, and `QueryClient` fetch/query methods.
+3. **`skipToken` overload** (`UndefinedInitialDataOptions`): When `parameters` is or may be `SkipToken`. Compatible with `useQuery` and intentionally rejected by `useSuspenseQuery`.
+
+## Conditional Queries with `skipToken` {#conditional-queries-with-skiptoken}
+
+Pass `skipToken` from `@tanstack/react-query` as the first argument when required parameters are not yet available. You no longer need placeholder values or type assertions alongside `enabled: Boolean(id)`.
+
+```tsx title="src/PetProfile.tsx"
+import { createAPIClient } from './api';
+import { requestFn } from '@openapi-qraft/react';
+import { skipToken, useQuery, useSuspenseQuery } from '@tanstack/react-query';
+
+const api = createAPIClient({
+  requestFn,
+  baseUrl: 'https://petstore3.swagger.io/api/v3',
+});
+
+export function PetProfile({ petId }: { petId: number | undefined }) {
+  // When `petId` is undefined:
+  // - `queryKey` is `[{ method: 'get', url: '/pet/{petId}', infinite: false }, {}]`
+  // - `queryFn` is `skipToken` (TanStack Query will not execute the request)
+  const petQueryOptions = api.pet.getPetById.queryOptions(
+    petId !== undefined ? { path: { petId } } : skipToken
+  );
+
+  // ✅ Allowed in `useQuery`
+  const { data: pet, status } = useQuery(petQueryOptions);
+
+  // ❌ Type error: `useSuspenseQuery` rejects options whose `queryFn` may be `skipToken`
+  // useSuspenseQuery(petQueryOptions);
+
+  if (petId === undefined) return <div>Choose a pet</div>;
+  if (status === 'pending') return <div>Loading...</div>;
+
+  return <div>{pet?.name}</div>;
+}
+```
+
+### Why `useSuspenseQuery` Rejects `skipToken`
+
+`useSuspenseQuery` guarantees that `data` is always resolved when the component renders. A skipped query never runs and has no data to suspend on, so TanStack Query restricts `useSuspenseQuery` to `UnusedSkipTokenOptions`. Because Qraft's `queryOptions` returns `UnusedSkipTokenOptions` only when `SkipToken` is absent from the first argument and `UndefinedInitialDataOptions` when `SkipToken` may be passed, TypeScript catches accidental `skipToken` usage with `useSuspenseQuery` at compile time.
+
+## Examples
+
+<Tabs>
+  <TabItem value="hooks" label="useQuery & useSuspenseQuery" default>
+    ```tsx title="src/PetDetails.tsx"
+    import { createAPIClient } from './api';
+    import { requestFn } from '@openapi-qraft/react';
+    import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
+
+    const api = createAPIClient({
+      requestFn,
+      baseUrl: 'https://petstore3.swagger.io/api/v3',
+    });
+
+    export function PetDetails({ petId }: { petId: number }) {
+      const { data: pet, isPending, error } = useQuery(
+        api.pet.getPetById.queryOptions(
+          { path: { petId } },
+          { staleTime: 30_000 }
+        )
+      );
+
+      if (isPending) return <div>Loading...</div>;
+      if (error) return <div>Error: {error.message}</div>;
+
+      return <div>{pet.name}</div>;
+    }
+
+    export function SuspensePetDetails({ petId }: { petId: number }) {
+      // `pet` is guaranteed to be defined (never `undefined`)
+      const { data: pet } = useSuspenseQuery(
+        api.pet.getPetById.queryOptions({ path: { petId } })
+      );
+
+      return <div>{pet.name}</div>;
+    }
+    ```
+  </TabItem>
+  <TabItem value="use-queries" label="useQueries">
+    Combine queries from different operations or services in a single `useQueries` call with full tuple type inference:
+
+    ```tsx title="src/PetDashboard.tsx"
+    import { createAPIClient } from './api';
+    import { requestFn } from '@openapi-qraft/react';
+    import { useQueries } from '@tanstack/react-query';
+
+    const api = createAPIClient({
+      requestFn,
+      baseUrl: 'https://petstore3.swagger.io/api/v3',
+    });
+
+    export function PetDashboard({ petId }: { petId: number }) {
+      const [petResult, availablePetsResult] = useQueries({
+        queries: [
+          api.pet.getPetById.queryOptions({ path: { petId } }),
+          api.pet.findPetsByStatus.queryOptions({
+            query: { status: 'available' },
+          }),
+        ],
+      });
+
+      return (
+        <div>
+          <h2>{petResult.data?.name}</h2>
+          <p>Available pets: {availablePetsResult.data?.length ?? 0}</p>
+        </div>
+      );
+    }
+    ```
+  </TabItem>
+  <TabItem value="initial-data" label="initialData & select">
+    When `initialData` is provided, `data` is narrowed to a non-nullable type (both with and without `select`):
+
+    ```tsx title="src/PetCard.tsx"
+    import { useQuery } from '@tanstack/react-query';
+
+    export function PetCard({ petId }: { petId: number }) {
+      // `pet` has type `Pet` (not `Pet | undefined`)
+      const { data: pet } = useQuery(
+        api.pet.getPetById.queryOptions(
+          { path: { petId } },
+          {
+            initialData: {
+              id: petId,
+              name: 'Unnamed Pet',
+              photoUrls: [],
+            },
+          }
+        )
+      );
+
+      // `nameLength` has type `number` (not `number | undefined`)
+      const { data: nameLength } = useQuery(
+        api.pet.getPetById.queryOptions(
+          { path: { petId } },
+          {
+            initialData: {
+              id: petId,
+              name: 'Unnamed Pet',
+              photoUrls: [],
+            },
+            select: (item) => item.name.length,
+          }
+        )
+      );
+
+      return (
+        <div>
+          {pet.name} ({nameLength} chars)
+        </div>
+      );
+    }
+    ```
+  </TabItem>
+  <TabItem value="query-client" label="QueryClient & RSC">
+    Pass `queryOptions(...)` directly to native `QueryClient` methods in loaders, event handlers, or React Server Components:
+
+    ```ts title="src/loaders/petLoader.ts"
+    import { createAPIClient } from './api';
+    import { requestFn } from '@openapi-qraft/react';
+    import { QueryClient } from '@tanstack/react-query';
+
+    const api = createAPIClient({
+      requestFn,
+      baseUrl: 'https://petstore3.swagger.io/api/v3',
+    });
+
+    export async function loadPet(queryClient: QueryClient, petId: number) {
+      const petOptions = api.pet.getPetById.queryOptions({ path: { petId } });
+
+      // `@tanstack/react-query >= 5.108.1`: unified imperative query method
+      const pet = await queryClient.query(petOptions);
+
+      // Standard TanStack Query v5 methods also work seamlessly:
+      await queryClient.prefetchQuery(petOptions);
+      const fetched = await queryClient.fetchQuery(petOptions);
+      const ensured = await queryClient.ensureQueryData(petOptions);
+
+      // `petOptions.queryKey` carries `DataTag`: `cached` is `Pet | undefined`
+      const cached = queryClient.getQueryData(petOptions.queryKey);
+
+      return { pet, fetched, ensured, cached };
+    }
+    ```
+  </TabItem>
+  <TabItem value="query-key" label="By QueryKey">
+    You can pass a typed `QueryKey` from [`getQueryKey(...)`](../query-client/getQueryKey.mdx) as the first argument:
+
+    ```ts
+    const queryKey = api.pet.getPetById.getQueryKey({
+      path: { petId: 123 },
+    });
+
+    const options = api.pet.getPetById.queryOptions(queryKey, {
+      staleTime: 60_000,
+    });
+
+    const { data } = useQuery(options);
+    ```
+  </TabItem>
+  <TabItem value="overrides" label="requestFn / baseUrl / queryFn">
+    Override `requestFn` or `baseUrl` for a single call, or supply a completely custom `queryFn` (mutually exclusive with `requestFn` and `baseUrl`):
+
+    ```ts
+    // Override baseUrl or requestFn for a single endpoint call
+    const stagingOptions = api.pet.getPetById.queryOptions(
+      { path: { petId: 123 } },
+      {
+        baseUrl: 'https://staging.petstore.example/api/v3',
+        requestFn: customRequestFn,
+      }
+    );
+    // Note: `baseUrl` and `requestFn` are NOT present on `stagingOptions`
+
+    // Or supply a custom `queryFn` instead
+    const customFnOptions = api.pet.getPetById.queryOptions(
+      { path: { petId: 123 } },
+      {
+        queryFn: ({ queryKey, signal }) =>
+          fetchPetFromCustomSource(queryKey[1].path.petId, { signal }),
+      }
+    );
+    ```
+  </TabItem>
+</Tabs>
+
+## See Also
+
+- [TanStack Query Options & Filters Overview](./index.mdx)
+- [`infiniteQueryOptions(...)`](./infiniteQueryOptions.mdx)
+- [`queryFilter(...)`](./queryFilter.mdx)
+- [`DataTag` Query Keys](./data-tag.mdx)
+- [Legacy `useQuery(...)`](../hooks/useQuery.mdx)

@@ -3,7 +3,6 @@ import type {
   FetchInfiniteQueryOptions,
   FetchQueryOptions,
   GetNextPageParamFunction,
-  InitialPageParam,
   QueryFunction,
 } from '@tanstack/react-query';
 import type { AreAllOptional } from './AreAllOptional.js';
@@ -11,6 +10,7 @@ import type { DeepReadonly } from './DeepReadonly.js';
 import type { OperationInfiniteData } from './OperationInfiniteData.js';
 import type { PartialParameters } from './PartialParameters.js';
 import type { RequestFn } from './RequestFn.js';
+import type { ServiceOperationInitialPageParamOptions } from './ServiceOperationInitialPageParamOptions.js';
 import type { ServiceOperationInfiniteQueryKey } from './ServiceOperationKey.js';
 
 type IsFetchInfiniteQueryNextPageParamRequired =
@@ -103,9 +103,7 @@ type FetchInfiniteQueryOptionsBase<
   >,
   'queryKey' | 'queryFn' | 'initialPageParam'
 > &
-  (AreAllOptional<TParams> extends true
-    ? Partial<InitialPageParam<PartialParameters<DeepReadonly<TPageParam>>>>
-    : InitialPageParam<PartialParameters<DeepReadonly<TPageParam>>>) &
+  ServiceOperationInitialPageParamOptions<TParams, TPageParam> &
   FetchInfiniteQueryPages<TQueryFnData, TPageParam>;
 
 type FetchInfiniteQueryOptionsTarget<

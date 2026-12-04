@@ -40,6 +40,10 @@ const query = api.<service>.<operation>.useMutation(
   - `mutation.variables` will contain the `parameters` and `body` of the request,
     after calling `mutation.mutate(...)`.
 
+:::tip Native TanStack Query Alternative
+For React Compiler compatibility and smaller tree-shaken bundles, you can also call native `useMutation(api.<service>.<operation>.mutationOptions(parameters, options))`. See [`mutationOptions(...)`](../options-and-filters/mutationOptions.mdx).
+:::
+
 ### Examples
 
 <Tabs>

@@ -1,11 +1,11 @@
 import type {
   DefaultError,
-  InfiniteQueryPageParamsOptions,
   UseSuspenseInfiniteQueryOptions,
 } from '@tanstack/react-query';
 import type { DeepReadonly } from './DeepReadonly.js';
 import type { OperationInfiniteData } from './OperationInfiniteData.js';
 import type { PartialParameters } from './PartialParameters.js';
+import type { ServiceOperationInitialPageParamOptions } from './ServiceOperationInitialPageParamOptions.js';
 import type { ServiceOperationInfiniteQueryKey } from './ServiceOperationKey.js';
 
 export type ServiceOperationUseSuspenseInfiniteQueryOptions<
@@ -23,9 +23,6 @@ export type ServiceOperationUseSuspenseInfiniteQueryOptions<
     ServiceOperationInfiniteQueryKey<TSchema, TParams>,
     PartialParameters<DeepReadonly<TPageParam>>
   >,
-  'queryKey' | 'getPreviousPageParam' | 'getNextPageParam' | 'initialPageParam'
+  'queryKey' | 'initialPageParam'
 > &
-  InfiniteQueryPageParamsOptions<
-    TQueryFnData,
-    PartialParameters<DeepReadonly<TPageParam>>
-  >;
+  ServiceOperationInitialPageParamOptions<TParams, TPageParam>;

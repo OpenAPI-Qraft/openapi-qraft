@@ -1,0 +1,178 @@
+---
+sidebar_position: 5
+sidebar_label: queryFilter()
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+# queryFilter(...)
+
+Creates a strictly typed TanStack Query [`QueryFilters` 🌴](https://tanstack.com/query/latest/docs/framework/react/guides/filters#query-filters) object scoped **strictly to regular (non-infinite) queries** (`infinite: false`) for an operation.
+
+Pass the returned filter object directly to native `QueryClient` methods (`invalidateQueries`, `cancelQueries`, `removeQueries`, `resetQueries`, `refetchQueries`, `isFetching`) and native React hooks (`useIsFetching`).
+
+```ts
+const filter = api.<service>.<operation>.queryFilter(filters);
+```
+
+:::caution Behavioral Difference vs Legacy `invalidateQueries()`
+Legacy [`api.<service>.<operation>.invalidateQueries()`](../query-client/invalidateQueries.mdx) called **without** an `infinite` flag matched the entire endpoint (both regular **and** infinite queries).
+
+`queryFilter()` is intentionally explicit:
+
+- `queryFilter()` **strictly targets regular queries (`infinite: false`)**. Even when called with no arguments, it returns `{ queryKey: [{ ...schema, infinite: false }, {}] }`.
+- `queryFilter()` does **not** accept an `infinite` option.
+- To target infinite queries, use [`infiniteQueryFilter()`](./infiniteQueryFilter.mdx).
+
+To invalidate **both** regular and infinite queries for the same endpoint, call `invalidateQueries` with both filters:
+
+```ts
+await Promise.all([
+  queryClient.invalidateQueries(api.posts.getPosts.queryFilter()),
+  queryClient.invalidateQueries(api.posts.getPosts.infiniteQueryFilter()),
+]);
+```
+:::
+
+:::info Available on All Client Tiers & Safe for RSC
+`queryFilter(...)` has no `'use client'` directive and requires neither `requestFn`/`baseUrl` nor `queryClient`. It works on every client tier — including utility clients (`createAPIClient()`), `QueryClient`-only clients, basic clients, full clients, and Context-based clients.
+:::
+
+## Arguments
+
+1.  `filters?: ServiceOperationRegularQueryFilterInput`
+    - **Optional.** When omitted, matches all regular (`infinite: false`) queries for this operation.
+    - `parameters?: PartialParameters<TParams>` — Filter by partial operation parameters (`path`, `query`, `header`, and `body` when generated with `--queryable-write-operations`). When `exact: true` is set, full parameters are required.
+    - `queryKey?: ServiceOperationQueryKey` — Filter by a typed regular `QueryKey` (for example from [`getQueryKey(...)`](../query-client/getQueryKey.mdx) or `queryOptions(...).queryKey`). Mutually exclusive with `parameters`.
+    - `exact?: boolean` — Match the `queryKey` exactly.
+    - `predicate?: (query: Query<TData, OperationError<TError>, TData, ServiceOperationQueryKey>) => boolean` — Strictly typed predicate where `query.state.data` is typed as `TData | undefined` and `query.queryKey[1]` is typed as the operation's parameters.
+    - Standard TanStack Query filter options: `type` (`'all' | 'active' | 'inactive'`), `stale`, `fetchStatus`, and `refetchType` (for `invalidateQueries`).
+
+## Returns
+
+A TanStack Query filter object `{ queryKey: [{ ...schema, infinite: false }, PartialParameters<TParams>], ...restFilters }` directly assignable to `QueryFilters` and `InvalidateQueryFilters`.
+
+## Examples
+
+<Tabs>
+  <TabItem value="invalidate-and-cache" label="QueryClient Operations" default>
+    ```ts title="src/cache/itemCache.ts"
+    import { QueryClient } from '@tanstack/react-query';
+
+    export async function manageItemQueries(
+      queryClient: QueryClient,
+      itemId: string
+    ) {
+      // Invalidate all regular queries for `getItem`
+      await queryClient.invalidateQueries(api.items.getItem.queryFilter());
+
+      // Invalidate by partial parameters (matches any `query` options for this `id`)
+      await queryClient.invalidateQueries(
+        api.items.getItem.queryFilter({
+          parameters: { path: { id: itemId } },
+          refetchType: 'active',
+        })
+      );
+
+      // Cancel in-flight queries matching partial parameters
+      await queryClient.cancelQueries(
+        api.items.getItem.queryFilter({
+          parameters: { path: { id: itemId } },
+        })
+      );
+
+      // Remove or reset cached regular queries
+      queryClient.removeQueries(
+        api.items.getItem.queryFilter({
+          parameters: { path: { id: itemId } },
+        })
+      );
+
+      await queryClient.resetQueries(api.items.getItem.queryFilter());
+
+      await queryClient.refetchQueries(
+        api.items.getItem.queryFilter({ type: 'active' })
+      );
+    }
+    ```
+  </TabItem>
+  <TabItem value="predicate" label="Typed predicate">
+    `predicate` receives a strictly typed TanStack `Query` object whose `state.data` is `TData | undefined` and whose `queryKey` contains the operation's typed parameters:
+
+    ```ts
+    await queryClient.invalidateQueries(
+      api.items.getItem.queryFilter({
+        predicate: (query) => {
+          // `query.queryKey[1]` is typed as `GetItemParams`
+          // `query.state.data` is typed as `GetItemData | undefined`
+          return (
+            query.queryKey[1].path.id !== 'pinned-id' &&
+            query.state.data?.archived !== true
+          );
+        },
+      })
+    );
+    ```
+  </TabItem>
+  <TabItem value="query-key" label="By queryKey & exact">
+    Filter by a typed `QueryKey` (from `getQueryKey(...)` or `queryOptions(...).queryKey`), optionally requiring an exact match:
+
+    ```ts
+    const itemKey = api.items.getItem.getQueryKey({
+      path: { id: '42' },
+    });
+
+    await queryClient.cancelQueries(
+      api.items.getItem.queryFilter({
+        queryKey: itemKey,
+        exact: true,
+      })
+    );
+    ```
+  </TabItem>
+  <TabItem value="is-fetching" label="useIsFetching & isFetching">
+    ```tsx title="src/ItemLoadingIndicator.tsx"
+    import { useIsFetching } from '@tanstack/react-query';
+
+    export function ItemLoadingIndicator({ itemId }: { itemId: string }) {
+      const fetchingCount = useIsFetching(
+        api.items.getItem.queryFilter({
+          parameters: { path: { id: itemId } },
+        })
+      );
+
+      return fetchingCount > 0 ? <span>Syncing item...</span> : null;
+    }
+
+    // Imperative check outside React:
+    const activeCount = queryClient.isFetching(api.items.getItem.queryFilter());
+    ```
+  </TabItem>
+  <TabItem value="both-regular-and-infinite" label="Regular + Infinite Together">
+    When an endpoint is cached under both regular (`useQuery`) and infinite (`useInfiniteQuery`) entries, pair `queryFilter()` with [`infiniteQueryFilter()`](./infiniteQueryFilter.mdx):
+
+    ```ts
+    await Promise.all([
+      queryClient.invalidateQueries(
+        api.posts.getPosts.queryFilter({
+          parameters: { query: { authorId: 'author-1' } },
+        })
+      ),
+      queryClient.invalidateQueries(
+        api.posts.getPosts.infiniteQueryFilter({
+          parameters: { query: { authorId: 'author-1' } },
+        })
+      ),
+    ]);
+    ```
+  </TabItem>
+</Tabs>
+
+## See Also
+
+- [TanStack Query Options & Filters Overview](./index.mdx)
+- [`infiniteQueryFilter(...)`](./infiniteQueryFilter.mdx)
+- [`mutationFilter(...)`](./mutationFilter.mdx)
+- [`queryOptions(...)`](./queryOptions.mdx)
+- [Legacy `invalidateQueries(...)`](../query-client/invalidateQueries.mdx)

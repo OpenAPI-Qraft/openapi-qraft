@@ -52,10 +52,14 @@ function MyComponent() {
 
 Context-based clients have two different TypeScript surfaces:
 
-- `createAPIClient()` uses the generated React Context and exposes hook callbacks, such as `useQuery`, `useMutation`, `useIsFetching`, plus key helpers. It does not expose imperative `QueryClient` methods like `getQueryData`, `setQueryData`, `cancelQueries`, or `invalidateQueries`.
-- `createAPIClient(options)` uses the provided `queryClient`, `requestFn`, and `baseUrl` directly and exposes method callbacks. It does not expose React hooks.
+- `createAPIClient()` uses the generated React Context and exposes hook callbacks, such as `useQuery`, `useMutation`, `useIsFetching`, plus filter factories (`queryFilter`, `infiniteQueryFilter`, `mutationFilter`) and key helpers. It does not expose imperative `QueryClient` methods (`getQueryData`, `setQueryData`, `cancelQueries`, `invalidateQueries`) or non-hook options factories (`queryOptions`, `infiniteQueryOptions`, `mutationOptions`), because plain functions cannot read React Context.
+- `createAPIClient(options)` uses the provided `queryClient`, `requestFn`, and `baseUrl` directly and exposes method callbacks, including `queryOptions`, `infiniteQueryOptions`, and `mutationOptions` (when `requestFn` and `baseUrl` are provided). It does not expose React hooks.
 
-Use the no-argument client as a static hooks client outside components. When you need cache methods in callbacks, read the Context value with `useContext` and create a method-only client with `createAPIClient(apiOptions)`.
+Use the no-argument client as a static hooks client outside components. When you need cache methods or options factories inside components/callbacks, read the Context value with `useContext` and create a method-only client with `createAPIClient(apiOptions)`.
+
+:::tip Alternative for React Compiler
+If you prefer calling native TanStack Query hooks (`useQuery`, `useInfiniteQuery`, `useMutation`) directly instead of Qraft's Proxy hooks, see [TanStack Query Options & Filters](../../../options-and-filters/index.mdx) — native hook calls are statically analyzable by React Compiler without requiring a Context-based client.
+:::
 
 ## Configuration
 
@@ -613,6 +617,7 @@ export default function App() {
 
 ## See Also
 
+- [TanStack Query Options & Filters](../../../options-and-filters/index.mdx) - Native TanStack Query hooks with pure options and filter factories
 - [CLI Options](./../../openapi/index.mdx) - All available CLI options
 - [Branded Client Options](./branded-client-options.mdx) - Enforce compile-time branded options for clients and React Contexts
 - [Redocly Config](./../../cli/redocly-config.mdx) - Configuration file reference

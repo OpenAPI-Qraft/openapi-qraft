@@ -21,11 +21,9 @@ export const useQuery: <TData = unknown, TError = DefaultError>(
     >['useQuery']
   >
 ) => UseQueryResult<TData, TError> = (qraftOptions, schema, args) => {
-  // @ts-expect-error - Too complex to type
   const [queryOptions, queryClient] = useComposeUseQueryOptions(
     qraftOptions,
     schema,
-    // @ts-expect-error - Too complex to type
     args,
     false
   );

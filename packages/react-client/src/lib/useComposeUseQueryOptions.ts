@@ -1,26 +1,24 @@
 'use client';
 
-import type {
-  ServiceOperationInfiniteQueryKey,
-  ServiceOperationQueryKey,
-} from '@openapi-qraft/tanstack-query-react-types';
-import type {
-  QueryClient,
-  QueryFunctionContext,
-  UseQueryOptions,
-} from '@tanstack/react-query';
+import type { QueryClient } from '@tanstack/react-query';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
+import type {
+  ComposedQueryOptions,
+  ComposeQueryOptionsInput,
+  QueryParametersInput,
+} from './composeQueryOptions.js';
 import type { OperationSchema } from './requestFn.js';
+import { skipToken } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import { composeInfiniteQueryKey } from './composeInfiniteQueryKey.js';
-import { composeQueryKey } from './composeQueryKey.js';
-import { createQueryRequestFnInfo } from './createRequestFnInfo.js';
-import { prepareRequestFnParameters } from './prepareRequestFnParameters.js';
-import { requestFnResponseRejecter } from './requestFnResponseRejecter.js';
-import { requestFnResponseResolver } from './requestFnResponseResolver.js';
+import {
+  resolveInitialPageParamDefault,
+  resolveQueryFn,
+  resolveQueryKey,
+} from './composeQueryOptions.js';
 
 /**
- * Composes the options for useQuery, useInfiniteQuery, useSuspenseQuery, and useSuspenseQueries.
+ * Composes the options for useQuery, useInfiniteQuery, useSuspenseQuery, and useSuspenseInfiniteQuery.
+ * @returns Tuple of resolved TanStack Query options and the optional `QueryClient`.
  * @internal
  */
 export function useComposeUseQueryOptions(
@@ -28,61 +26,36 @@ export function useComposeUseQueryOptions(
   schema: OperationSchema,
   args: UseQueryOptionsArgs,
   infinite: boolean
-): never {
+): [ComposedQueryOptions, QueryClient | undefined] {
   const [parameters, options] = args;
+  const { requestFn, baseUrl } = qraftOptions;
+  const queryFnOption = options?.queryFn;
 
-  const queryFn = useMemo(
-    () =>
-      options?.queryFn ??
-      qraftQueryFn.bind(null, qraftOptions.requestFn, qraftOptions.baseUrl),
-    [qraftOptions.requestFn, qraftOptions.baseUrl, options?.queryFn]
+  const resolvedQueryFn = useMemo(
+    () => resolveQueryFn({ requestFn, baseUrl }, { queryFn: queryFnOption }),
+    [requestFn, baseUrl, queryFnOption]
   );
 
+  const queryFn = parameters === skipToken ? skipToken : resolvedQueryFn;
+
   const queryKey = useMemo(
-    () =>
-      Array.isArray(parameters)
-        ? (parameters as ServiceOperationQueryKey<OperationSchema, unknown>)
-        : infinite
-          ? composeInfiniteQueryKey(schema, parameters)
-          : composeQueryKey(schema, parameters),
+    () => resolveQueryKey(schema, parameters as QueryParametersInput, infinite),
     [schema, parameters, infinite]
   );
 
-  return [{ ...options, queryFn, queryKey }, qraftOptions.queryClient] as never;
-}
-
-function qraftQueryFn(
-  requestFn: CreateAPIQueryClientOptions['requestFn'],
-  baseUrl: CreateAPIQueryClientOptions['baseUrl'],
-  context: QueryFunctionContext<
-    | ServiceOperationQueryKey<OperationSchema, unknown>
-    | ServiceOperationInfiniteQueryKey<OperationSchema, unknown>
-  >
-) {
-  const {
-    queryKey: [schema, queryParams],
-    meta,
-    pageParam,
-  } = context;
-  const { parameters, body } = prepareRequestFnParameters(
-    queryParams,
-    pageParam,
-    Boolean('infinite' in schema && schema.infinite)
-  );
-
-  return requestFn(
-    schema,
-    createQueryRequestFnInfo(context, {
-      parameters: parameters as never,
-      baseUrl,
-      body,
-      meta,
-    })
-  ).then(requestFnResponseResolver, requestFnResponseRejecter);
+  return [
+    {
+      ...resolveInitialPageParamDefault(options, infinite),
+      ...options,
+      queryFn,
+      queryKey,
+    },
+    qraftOptions.queryClient,
+  ];
 }
 
 type UseQueryOptionsArgs = [
-  parameters: unknown,
-  options?: UseQueryOptions,
+  parameters?: unknown,
+  options?: ComposeQueryOptionsInput | void,
   queryClient?: QueryClient,
 ];
