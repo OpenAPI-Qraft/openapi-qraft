@@ -80,8 +80,12 @@ describe('composeQueryFilters', () => {
     );
   });
 
-  it('composes base queryKey when queryKey is explicitly undefined without mutating input', () => {
-    for (const infinite of [false, true]) {
+  it.each([
+    { label: 'regular (infinite: false)', infinite: false },
+    { label: 'infinite (infinite: true)', infinite: true },
+  ])(
+    'composes base queryKey for $label when queryKey is explicitly undefined without mutating input',
+    ({ infinite }) => {
       const filters = Object.freeze({
         queryKey: undefined,
         predicate,
@@ -93,16 +97,19 @@ describe('composeQueryFilters', () => {
         predicate,
       });
     }
-  });
+  );
 
-  it('composes parameterized queryKey when queryKey is undefined and parameters are provided', () => {
-    const parameters = {
-      path: {
-        id: 1,
-      },
-    };
-
-    for (const infinite of [false, true]) {
+  it.each([
+    { label: 'regular (infinite: false)', infinite: false },
+    { label: 'infinite (infinite: true)', infinite: true },
+  ])(
+    'composes parameterized queryKey for $label when queryKey is undefined and parameters are provided',
+    ({ infinite }) => {
+      const parameters = {
+        path: {
+          id: 1,
+        },
+      };
       const filters = Object.freeze({
         queryKey: undefined,
         parameters,
@@ -118,7 +125,7 @@ describe('composeQueryFilters', () => {
       });
       expect('parameters' in result).toBe(false);
     }
-  });
+  );
 
   it('preserves explicit queryKey when parameters is explicitly undefined without leaking parameters or infinite', () => {
     const queryKey = [
