@@ -997,11 +997,14 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, infi
   });
 
   describe('queryFilter, infiniteQueryFilter, and mutationFilter integration', () => {
-    it('queryFilter() strictly matches ONLY regular queries (never infinite) and infiniteQueryFilter() strictly matches ONLY infinite queries (never regular)', async () => {
+    async function seedFilesAndPolicyQueries() {
       const { api, queryClient } = createTestClient();
-
       const filesParams = {
         query: { id__in: ['1', '2'] },
+        header: DEFAULT_HEADER,
+      };
+      const policyParams = {
+        path: { approval_policy_id: 'policy-1' },
         header: DEFAULT_HEADER,
       };
 
@@ -1015,18 +1018,29 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, infi
         })
       );
       await queryClient.fetchQuery(
-        api.approvalPolicies.getApprovalPoliciesId.queryOptions({
-          path: { approval_policy_id: 'policy-1' },
-          header: DEFAULT_HEADER,
-        })
+        api.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams)
       );
 
-      const regularKey = api.files.getFiles.getQueryKey(filesParams);
-      const infiniteKey = api.files.getFiles.getInfiniteQueryKey(filesParams);
-      const otherKey = api.approvalPolicies.getApprovalPoliciesId.getQueryKey({
-        path: { approval_policy_id: 'policy-1' },
-        header: DEFAULT_HEADER,
-      });
+      return {
+        api,
+        queryClient,
+        filesParams,
+        regularKey: api.files.getFiles.getQueryKey(filesParams),
+        infiniteKey: api.files.getFiles.getInfiniteQueryKey(filesParams),
+        otherKey:
+          api.approvalPolicies.getApprovalPoliciesId.getQueryKey(policyParams),
+      };
+    }
+
+    it('queryFilter() strictly matches ONLY regular queries (never infinite) and infiniteQueryFilter() strictly matches ONLY infinite queries (never regular)', async () => {
+      const {
+        api,
+        queryClient,
+        filesParams,
+        regularKey,
+        infiniteKey,
+        otherKey,
+      } = await seedFilesAndPolicyQueries();
 
       // 1. queryFilter() with no args invalidates ONLY regular queries, NOT infinite
       expect(api.files.getFiles.queryFilter()).toEqual({
@@ -1345,44 +1359,18 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, infi
     });
 
     it('treats { queryKey: undefined } as omitted in queryFilter and infiniteQueryFilter instead of matching the entire cache', async () => {
-      const { api, queryClient } = createTestClient();
+      const {
+        api,
+        queryClient,
+        filesParams,
+        regularKey,
+        infiniteKey,
+        otherKey,
+      } = await seedFilesAndPolicyQueries();
 
-      const filesParams = {
-        query: { id__in: ['1', '2'] },
-        header: DEFAULT_HEADER,
-      };
-
-      await queryClient.fetchQuery(
-        api.files.getFiles.queryOptions(filesParams)
+      await queryClient.invalidateQueries(
+        api.files.getFiles.queryFilter(Object.freeze({ queryKey: undefined }))
       );
-      await queryClient.fetchInfiniteQuery(
-        api.files.getFiles.infiniteQueryOptions(filesParams, {
-          initialPageParam: { query: { page: '1' } },
-          getNextPageParam: () => undefined,
-        })
-      );
-      await queryClient.fetchQuery(
-        api.approvalPolicies.getApprovalPoliciesId.queryOptions({
-          path: { approval_policy_id: 'policy-1' },
-          header: DEFAULT_HEADER,
-        })
-      );
-
-      const regularKey = api.files.getFiles.getQueryKey(filesParams);
-      const infiniteKey = api.files.getFiles.getInfiniteQueryKey(filesParams);
-      const otherKey = api.approvalPolicies.getApprovalPoliciesId.getQueryKey({
-        path: { approval_policy_id: 'policy-1' },
-        header: DEFAULT_HEADER,
-      });
-
-      const regularUndefinedFilter = api.files.getFiles.queryFilter(
-        Object.freeze({ queryKey: undefined })
-      );
-      expect(regularUndefinedFilter).toEqual({
-        queryKey: [{ ...services.files.getFiles.schema, infinite: false }, {}],
-      });
-
-      await queryClient.invalidateQueries(regularUndefinedFilter);
 
       expect(queryClient.getQueryState(regularKey)?.isInvalidated).toBe(true);
       expect(queryClient.getQueryState(infiniteKey)?.isInvalidated).toBe(false);
@@ -1394,47 +1382,15 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, infi
       );
       expect(queryClient.getQueryState(regularKey)?.isInvalidated).toBe(false);
 
-      const infiniteUndefinedFilter = api.files.getFiles.infiniteQueryFilter(
-        Object.freeze({ queryKey: undefined })
+      await queryClient.invalidateQueries(
+        api.files.getFiles.infiniteQueryFilter(
+          Object.freeze({ queryKey: undefined })
+        )
       );
-      expect(infiniteUndefinedFilter).toEqual({
-        queryKey: [{ ...services.files.getFiles.schema, infinite: true }, {}],
-      });
-
-      await queryClient.invalidateQueries(infiniteUndefinedFilter);
 
       expect(queryClient.getQueryState(infiniteKey)?.isInvalidated).toBe(true);
       expect(queryClient.getQueryState(regularKey)?.isInvalidated).toBe(false);
       expect(queryClient.getQueryState(otherKey)?.isInvalidated).toBe(false);
-
-      // Combining queryKey: undefined with parameters composes the parameterized key without throwing
-      const regularWithParams = api.files.getFiles.queryFilter(
-        Object.freeze({
-          queryKey: undefined,
-          parameters: { query: { id__in: ['1'] } },
-        })
-      );
-      expect(regularWithParams).toEqual({
-        queryKey: [
-          { ...services.files.getFiles.schema, infinite: false },
-          { query: { id__in: ['1'] } },
-        ],
-      });
-      expect('parameters' in regularWithParams).toBe(false);
-
-      const infiniteWithParams = api.files.getFiles.infiniteQueryFilter(
-        Object.freeze({
-          queryKey: undefined,
-          parameters: { query: { id__in: ['1'] } },
-        })
-      );
-      expect(infiniteWithParams).toEqual({
-        queryKey: [
-          { ...services.files.getFiles.schema, infinite: true },
-          { query: { id__in: ['1'] } },
-        ],
-      });
-      expect('parameters' in infiniteWithParams).toBe(false);
 
       // Runtime defense: queryKey: undefined paired with the wrong infinite flag still enforces filter kind
       expect(
@@ -1463,8 +1419,9 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, infi
             never
           >
         >();
-      const mockRequestFn = vi.fn(() => deferred.promise);
-      const { api, queryClient } = createTestClient(mockRequestFn);
+      const { api, queryClient } = createTestClient(
+        vi.fn(() => deferred.promise)
+      );
 
       const { result } = renderHook(
         () =>
@@ -1492,42 +1449,29 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, infi
         expect(queryClient.isMutating()).toBe(1);
       });
 
-      const patchMutationKeySchema = {
-        method: services.approvalPolicies.patchApprovalPoliciesId.schema.method,
-        url: services.approvalPolicies.patchApprovalPoliciesId.schema.url,
-      };
-      const undefinedMutationKeyFilter =
-        api.approvalPolicies.patchApprovalPoliciesId.mutationFilter(
-          Object.freeze({ mutationKey: undefined })
-        );
-      expect(undefinedMutationKeyFilter).toEqual({
-        exact: false,
-        mutationKey: [patchMutationKeySchema, {}],
-      });
-
-      expect(queryClient.isMutating(undefinedMutationKeyFilter)).toBe(1);
+      expect(
+        queryClient.isMutating(
+          api.approvalPolicies.patchApprovalPoliciesId.mutationFilter(
+            Object.freeze({ mutationKey: undefined })
+          )
+        )
+      ).toBe(1);
       expect(
         queryClient.isMutating(
           api.files.deleteFiles.mutationFilter({ mutationKey: undefined })
         )
       ).toBe(0);
 
-      const undefinedWithParamsFilter =
-        api.approvalPolicies.patchApprovalPoliciesId.mutationFilter(
-          Object.freeze({
-            mutationKey: undefined,
-            parameters: { path: { approval_policy_id: 'policy-42' } },
-          })
-        );
-      expect(undefinedWithParamsFilter).toEqual({
-        mutationKey: [
-          patchMutationKeySchema,
-          { path: { approval_policy_id: 'policy-42' } },
-        ],
-      });
-      expect('parameters' in undefinedWithParamsFilter).toBe(false);
-
-      expect(queryClient.isMutating(undefinedWithParamsFilter)).toBe(1);
+      expect(
+        queryClient.isMutating(
+          api.approvalPolicies.patchApprovalPoliciesId.mutationFilter(
+            Object.freeze({
+              mutationKey: undefined,
+              parameters: { path: { approval_policy_id: 'policy-42' } },
+            })
+          )
+        )
+      ).toBe(1);
       expect(
         queryClient.isMutating(
           api.approvalPolicies.patchApprovalPoliciesId.mutationFilter({

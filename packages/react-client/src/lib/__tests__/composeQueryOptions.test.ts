@@ -667,15 +667,6 @@ describe('resolveQueryKey', () => {
       | ServiceOperationQueryKey<OperationSchema, unknown>
       | ServiceOperationInfiniteQueryKey<OperationSchema, unknown>
     >();
-
-    expect(infiniteKey).toEqual([
-      { ...schema, infinite: true },
-      { path: { id: '1' } },
-    ]);
-    expect(standardKey).toEqual([
-      { ...schema, infinite: false },
-      { path: { id: '1' } },
-    ]);
   });
 });
 

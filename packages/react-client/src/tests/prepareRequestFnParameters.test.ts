@@ -24,8 +24,7 @@ describe('prepareRequestFnParameters', () => {
       query: { expand: true },
       header: { 'x-trace': '1' },
     });
-    expect(result.parameters).not.toBeUndefined();
-    expect('body' in result.parameters!).toBe(false);
+    expect(result.parameters).not.toHaveProperty('body');
     expect(result.body).toEqual(jsonBody);
   });
 
@@ -51,7 +50,7 @@ describe('prepareRequestFnParameters', () => {
     expect(result.parameters).toEqual({
       query: { limit: 10, sort: 'asc', cursor: 'p2' },
     });
-    expect('body' in result.parameters!).toBe(false);
+    expect(result.parameters).not.toHaveProperty('body');
     expect(result.body).toEqual({
       filter: 'active',
       offset: 20,
@@ -62,50 +61,21 @@ describe('prepareRequestFnParameters', () => {
 
   it('preserves original JSON object or BodyInit body by reference when pageParam has no body', () => {
     const jsonBody = { filter: 'active' };
-    const jsonResult = prepareRequestFnParameters(
-      {
-        query: { limit: 10 },
-        body: jsonBody,
-      },
-      {
-        query: { cursor: 'p2' },
-      },
-      true
-    );
-
-    expect(jsonResult.parameters).toEqual({
-      query: { limit: 10, cursor: 'p2' },
-    });
-    expect(jsonResult.body).toBe(jsonBody);
-
-    const textBody = 'raw-payload';
-    const textResult = prepareRequestFnParameters(
-      {
-        query: { limit: 10 },
-        body: textBody,
-      },
-      {
-        query: { cursor: 'p2' },
-      },
-      true
-    );
-
-    expect(textResult.body).toBe(textBody);
-
     const formDataBody = new FormData();
     formDataBody.append('field', 'value');
-    const formDataResult = prepareRequestFnParameters(
-      {
-        query: { limit: 10 },
-        body: formDataBody,
-      },
-      {
-        query: { cursor: 'p2' },
-      },
-      true
-    );
 
-    expect(formDataResult.body).toBe(formDataBody);
+    for (const body of [jsonBody, 'raw-payload', formDataBody]) {
+      const result = prepareRequestFnParameters(
+        { query: { limit: 10 }, body },
+        { query: { cursor: 'p2' } },
+        true
+      );
+
+      expect(result.parameters).toEqual({
+        query: { limit: 10, cursor: 'p2' },
+      });
+      expect(result.body).toBe(body);
+    }
   });
 
   it('handles non-object queryParams and pageParam safely', () => {
@@ -144,33 +114,12 @@ describe('prepareRequestFnParameters', () => {
     formData.append('name', 'Alice');
     const blob = new Blob(['hello'], { type: 'text/plain' });
 
-    expect(
-      prepareRequestFnParameters({ body: 'plain text' }, undefined, false)
-    ).toEqual({
-      parameters: {},
-      body: 'plain text',
-    });
-
-    expect(
-      prepareRequestFnParameters({ body: formData }, undefined, false)
-    ).toEqual({
-      parameters: {},
-      body: formData,
-    });
-
-    expect(
-      prepareRequestFnParameters({ body: blob }, undefined, false)
-    ).toEqual({
-      parameters: {},
-      body: blob,
-    });
-
-    expect(
-      prepareRequestFnParameters({ body: null }, undefined, false)
-    ).toEqual({
-      parameters: {},
-      body: null,
-    });
+    for (const body of ['plain text', formData, blob, null]) {
+      expect(prepareRequestFnParameters({ body }, undefined, false)).toEqual({
+        parameters: {},
+        body,
+      });
+    }
 
     expect(
       prepareRequestFnParameters({ query: { page: 1 } }, undefined, false)
