@@ -7,7 +7,7 @@ type QraftMutationParametersVariables = RequestFnInfo['parameters'] & {
   readonly body?: RequestFnInfo['body'];
 };
 
-export type QraftMutationVariables =
+type QraftMutationVariables =
   | QraftMutationParametersVariables
   | RequestFnInfo['body'];
 

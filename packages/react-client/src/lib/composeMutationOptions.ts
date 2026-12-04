@@ -18,18 +18,18 @@ export type ResolvedMutationKey =
   | ServiceOperationMutationKey<OperationSchema, unknown>
   | ServiceOperationMutationKey<OperationSchema, undefined>;
 
-export interface ResolveMutationFnOptions {
+interface ResolveMutationFnOptions {
   mutationFn?: MutationFunction<any, any>;
   requestFn?: CreateAPIBasicClientOptions['requestFn'];
   baseUrl?: string | undefined;
 }
 
-export interface ComposeMutationOptionsInput
+interface ComposeMutationOptionsInput
   extends BaseMutationOptions, ResolveMutationFnOptions {
   mutationKey?: ResolvedMutationKey;
 }
 
-export type ComposeMutationOptionsArgs = [
+type ComposeMutationOptionsArgs = [
   parameters?: OperationParameters | void,
   options?: ComposeMutationOptionsInput | void,
 ];
