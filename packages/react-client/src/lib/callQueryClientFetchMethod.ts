@@ -24,7 +24,7 @@ export function callQueryClientFetchMethod<QFMethod extends QueryKeyMethods>(
 
   if (queryKey && parameters) {
     throw new Error(
-      'callQueryClientMethodWithQueryKey: options.queryKey and options.parameters are mutually exclusive'
+      'callQueryClientFetchMethod: options.queryKey and options.parameters are mutually exclusive'
     );
   }
 
