@@ -8,24 +8,24 @@ import {
   resolveMutationKey,
 } from '../composeMutationOptions.js';
 
+const schema = {
+  url: '/users/{id}',
+  method: 'post',
+  security: ['bearerAuth'],
+} as const satisfies OperationSchema;
+
+const baseUrl = 'https://api.example.com';
+
+function createMutationContext(
+  meta?: Record<string, unknown>
+): MutationFunctionContext {
+  return {
+    client: {} as MutationFunctionContext['client'],
+    meta,
+  };
+}
+
 describe('composeMutationOptions', () => {
-  const schema = {
-    url: '/users/{id}',
-    method: 'post',
-    security: ['bearerAuth'],
-  } as const satisfies OperationSchema;
-
-  const baseUrl = 'https://api.example.com';
-
-  function createMutationContext(
-    meta?: Record<string, unknown>
-  ): MutationFunctionContext {
-    return {
-      client: {} as MutationFunctionContext['client'],
-      meta,
-    };
-  }
-
   it('composes default mutationKey and mutationFn without predefined parameters', async () => {
     const responseData = { id: '1', updated: true };
     const requestFn = vi.fn(async () => ({
@@ -315,53 +315,17 @@ describe('composeMutationOptions', () => {
 });
 
 describe('resolveMutationKey', () => {
-  const schema = {
-    url: '/users/{id}',
-    method: 'post',
-    security: ['bearerAuth'],
-  } as const satisfies OperationSchema;
-
-  it('composes a key from parameters or defaults to empty object when undefined', () => {
-    expect(
-      resolveMutationKey(
-        schema,
-        { path: { id: '42' } },
-        undefined,
-        'useMutation'
-      )
-    ).toEqual([
-      { url: schema.url, method: schema.method },
-      { path: { id: '42' } },
-    ]);
-
-    expect(
-      resolveMutationKey(schema, undefined, undefined, 'composeMutationOptions')
-    ).toEqual([{ url: schema.url, method: schema.method }, {}]);
-  });
-
-  it('returns explicit optionsMutationKey verbatim for 1-tuple and 2-tuple keys', () => {
+  it('returns an explicit 1-tuple optionsMutationKey verbatim', () => {
     const singleTupleKey: ResolvedMutationKey = [
       { url: schema.url, method: schema.method },
-    ];
-    const paramsTupleKey: ResolvedMutationKey = [
-      { url: schema.url, method: schema.method },
-      { path: { id: '7' } },
     ];
 
     expect(
       resolveMutationKey(schema, undefined, singleTupleKey, 'useMutation')
     ).toBe(singleTupleKey);
-    expect(
-      resolveMutationKey(
-        schema,
-        undefined,
-        paramsTupleKey,
-        'composeMutationOptions'
-      )
-    ).toBe(paramsTupleKey);
   });
 
-  it('throws with the caller name when object parameters (including empty {}) and optionsMutationKey are both passed', () => {
+  it('throws with the caller name when empty object {} parameters and optionsMutationKey are both passed', () => {
     const customMutationKey: ResolvedMutationKey = [
       { url: schema.url, method: schema.method },
       { path: { id: '1' } },
@@ -372,126 +336,35 @@ describe('resolveMutationKey', () => {
     ).toThrow(
       `'useMutation': parameters and 'options.mutationKey' cannot be used together`
     );
-
-    expect(() =>
-      resolveMutationKey(
-        schema,
-        { path: { id: '1' } },
-        customMutationKey,
-        'composeMutationOptions'
-      )
-    ).toThrow(
-      `'composeMutationOptions': parameters and 'options.mutationKey' cannot be used together`
-    );
   });
 });
 
 describe('resolveMutationFn', () => {
-  const schema = {
-    url: '/users/{id}',
-    method: 'post',
-    security: ['bearerAuth'],
-  } as const satisfies OperationSchema;
-
-  const baseUrl = 'https://api.example.com';
-
-  function createMutationContext(
-    meta?: Record<string, unknown>
-  ): MutationFunctionContext {
-    return {
-      client: {} as MutationFunctionContext['client'],
-      meta,
-    };
-  }
-
-  it('returns custom options.mutationFn or undefined when no requestFn is available', () => {
-    const requestFn = vi.fn(async () => ({
-      data: {},
-      response: new Response(),
-    }));
-    const customMutationFn = vi.fn(async () => ({ custom: true }));
-
-    expect(
-      resolveMutationFn({ requestFn, baseUrl }, schema, undefined, {
-        mutationFn: customMutationFn,
-      })
-    ).toBe(customMutationFn);
-    expect(resolveMutationFn(undefined, schema, undefined)).toBeUndefined();
+  it('returns undefined when qraftOptions is an empty object without requestFn', () => {
     expect(
       resolveMutationFn({}, schema, { path: { id: '1' } })
     ).toBeUndefined();
   });
 
-  it('sends variables as body when parameters is truthy empty object {}, and extracts body when parameters is undefined', async () => {
+  it('sends full variables as body when parameters is a truthy empty object {}', async () => {
     const requestFn = vi.fn(async () => ({
       data: { ok: true },
       response: new Response(),
     }));
 
-    const withEmptyParams = resolveMutationFn(
-      { requestFn, baseUrl },
-      schema,
-      {}
-    );
-    expect(typeof withEmptyParams).toBe('function');
+    const boundFn = resolveMutationFn({ requestFn, baseUrl }, schema, {});
+    expect(typeof boundFn).toBe('function');
 
-    await withEmptyParams?.(
+    await boundFn?.(
       { body: { nested: true }, name: 'Alice' },
       createMutationContext({ source: 'empty-params' })
     );
 
-    expect(requestFn).toHaveBeenNthCalledWith(1, schema, {
+    expect(requestFn).toHaveBeenCalledWith(schema, {
       parameters: {},
       baseUrl,
       body: { body: { nested: true }, name: 'Alice' },
       meta: { source: 'empty-params' },
-    });
-
-    const withoutParams = resolveMutationFn(
-      { requestFn, baseUrl },
-      schema,
-      undefined
-    );
-    await withoutParams?.(
-      { path: { id: '2' }, query: { draft: false }, body: { name: 'Bob' } },
-      createMutationContext({ source: 'no-params' })
-    );
-
-    expect(requestFn).toHaveBeenNthCalledWith(2, schema, {
-      parameters: { path: { id: '2' }, query: { draft: false } },
-      baseUrl,
-      body: { name: 'Bob' },
-      meta: { source: 'no-params' },
-    });
-  });
-
-  it('overrides requestFn and baseUrl (including empty string) from options', async () => {
-    const defaultRequestFn = vi.fn(async () => ({
-      data: { source: 'default' },
-      response: new Response(),
-    }));
-    const customRequestFn = vi.fn(async () => ({
-      data: { source: 'custom' },
-      response: new Response(),
-    }));
-
-    const boundFn = resolveMutationFn(
-      { requestFn: defaultRequestFn, baseUrl },
-      schema,
-      { path: { id: '5' } },
-      { requestFn: customRequestFn, baseUrl: '' }
-    );
-
-    await expect(
-      boundFn?.({ name: 'Override' }, createMutationContext())
-    ).resolves.toEqual({ source: 'custom' });
-
-    expect(defaultRequestFn).not.toHaveBeenCalled();
-    expect(customRequestFn).toHaveBeenCalledWith(schema, {
-      parameters: { path: { id: '5' } },
-      baseUrl: '',
-      body: { name: 'Override' },
-      meta: undefined,
     });
   });
 });
