@@ -1,13 +1,13 @@
 import type { OperationSchema } from '../lib/requestFn.js';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
-import { callQueryClientMethodWithQueryKey } from '../lib/callQueryClientFetchMethod.js';
+import { callQueryClientFetchMethod } from '../lib/callQueryClientFetchMethod.js';
 
 export const infiniteQuery: <TData = unknown>(
   qraftOptions: CreateAPIQueryClientOptions,
   schema: OperationSchema,
   args: [options?: Record<string, unknown>]
 ) => Promise<TData> = (qraftOptions, schema, args) => {
-  return callQueryClientMethodWithQueryKey(
+  return callQueryClientFetchMethod(
     qraftOptions,
     'infiniteQuery',
     schema,

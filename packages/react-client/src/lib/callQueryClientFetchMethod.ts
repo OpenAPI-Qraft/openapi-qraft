@@ -13,9 +13,7 @@ import { composeQueryOptions } from './composeQueryOptions.js';
  * @returns Promise returned by the underlying `QueryClient` fetch method.
  * @throws {Error} When both `options.queryKey` and `options.parameters`, or both `options.queryFn` and `options.requestFn`, are provided.
  */
-export function callQueryClientMethodWithQueryKey<
-  QFMethod extends QueryKeyMethods,
->(
+export function callQueryClientFetchMethod<QFMethod extends QueryKeyMethods>(
   qraftOptions: CreateAPIQueryClientOptions,
   queryFilterMethod: QFMethod,
   schema: OperationSchema,
