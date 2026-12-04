@@ -59,12 +59,21 @@ describe('prepareRequestFnParameters', () => {
     });
   });
 
-  it('preserves original JSON object or BodyInit body by reference when pageParam has no body', () => {
-    const jsonBody = { filter: 'active' };
-    const formDataBody = new FormData();
-    formDataBody.append('field', 'value');
-
-    for (const body of [jsonBody, 'raw-payload', formDataBody]) {
+  it.each([
+    { label: 'JSON object', createBody: () => ({ filter: 'active' }) },
+    { label: 'string', createBody: () => 'raw-payload' },
+    {
+      label: 'FormData',
+      createBody: () => {
+        const formData = new FormData();
+        formData.append('field', 'value');
+        return formData;
+      },
+    },
+  ])(
+    'preserves original $label body by reference when pageParam has no body',
+    ({ createBody }) => {
+      const body = createBody();
       const result = prepareRequestFnParameters(
         { query: { limit: 10 }, body },
         { query: { cursor: 'p2' } },
@@ -76,7 +85,7 @@ describe('prepareRequestFnParameters', () => {
       });
       expect(result.body).toBe(body);
     }
-  });
+  );
 
   it('handles non-object queryParams and pageParam safely', () => {
     expect(prepareRequestFnParameters(undefined, undefined, false)).toEqual({
@@ -109,18 +118,31 @@ describe('prepareRequestFnParameters', () => {
     });
   });
 
-  it('handles BodyInit, null, and undefined bodies for non-infinite queries', () => {
-    const formData = new FormData();
-    formData.append('name', 'Alice');
-    const blob = new Blob(['hello'], { type: 'text/plain' });
+  it.each([
+    { label: 'string', createBody: () => 'plain text' },
+    {
+      label: 'FormData',
+      createBody: () => {
+        const formData = new FormData();
+        formData.append('name', 'Alice');
+        return formData;
+      },
+    },
+    {
+      label: 'Blob',
+      createBody: () => new Blob(['hello'], { type: 'text/plain' }),
+    },
+    { label: 'null', createBody: () => null },
+  ])('handles $label body for non-infinite queries', ({ createBody }) => {
+    const body = createBody();
 
-    for (const body of ['plain text', formData, blob, null]) {
-      expect(prepareRequestFnParameters({ body }, undefined, false)).toEqual({
-        parameters: {},
-        body,
-      });
-    }
+    expect(prepareRequestFnParameters({ body }, undefined, false)).toEqual({
+      parameters: {},
+      body,
+    });
+  });
 
+  it('returns undefined body when omitted for non-infinite queries', () => {
     expect(
       prepareRequestFnParameters({ query: { page: 1 } }, undefined, false)
     ).toEqual({
