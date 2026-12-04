@@ -1,13 +1,13 @@
 import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
-import { callQueryClientMethodWithQueryKey } from '../lib/callQueryClientFetchMethod.js';
+import { callQueryClientFetchMethod } from '../lib/callQueryClientFetchMethod.js';
 
 describe('callQueryClientFetchMethod', () => {
   it('should throw and error when parameters and queryKey are both provided', () => {
     const queryClient = new QueryClient();
 
     expect(() => {
-      callQueryClientMethodWithQueryKey(
+      callQueryClientFetchMethod(
         {
           queryClient,
           requestFn: () => Promise.resolve({} as never),
@@ -39,7 +39,7 @@ describe('callQueryClientFetchMethod', () => {
     const queryClient = new QueryClient();
 
     expect(() => {
-      callQueryClientMethodWithQueryKey(
+      callQueryClientFetchMethod(
         {
           queryClient,
           requestFn: () => Promise.resolve({} as never),
@@ -76,7 +76,7 @@ describe('callQueryClientFetchMethod', () => {
     const schema = { url: '/items/{id}', method: 'get' } as const;
     const parameters = { path: { id: '42' } };
 
-    const result = await callQueryClientMethodWithQueryKey(
+    const result = await callQueryClientFetchMethod(
       {
         queryClient,
         requestFn: () => Promise.resolve({} as never),
