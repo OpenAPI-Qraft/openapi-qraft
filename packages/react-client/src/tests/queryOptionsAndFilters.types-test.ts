@@ -2,8 +2,12 @@ import type { CreateAPIQueryClientOptions } from '@openapi-qraft/react';
 import type {
   OperationError,
   OperationInfiniteData,
+  OperationSchema,
+  ServiceOperationInfiniteQueryKey,
+  ServiceOperationQueryKey,
 } from '@openapi-qraft/tanstack-query-react-types';
 import type { Mutation } from '@tanstack/react-query';
+import type { ComposedQueryOptions } from '../lib/composeQueryOptions.js';
 import {
   qraftAPIClient,
   qraftReactAPIClient,
@@ -858,3 +862,17 @@ utilityReactClient.approvalPolicies.getApprovalPoliciesId.queryOptions;
 utilityReactClient.files.getFiles.infiniteQueryOptions;
 // @ts-expect-error - utility react client lacks requestFn/baseUrl for mutationOptions
 utilityReactClient.approvalPolicies.patchApprovalPoliciesId.mutationOptions;
+
+// Direct callback return types narrow queryKey by infinite flag
+expectTypeOf(callbacks.queryOptions).returns.toEqualTypeOf<
+  ComposedQueryOptions<false>
+>();
+expectTypeOf<
+  ReturnType<typeof callbacks.queryOptions>['queryKey']
+>().toEqualTypeOf<ServiceOperationQueryKey<OperationSchema, unknown>>();
+expectTypeOf(callbacks.infiniteQueryOptions).returns.toEqualTypeOf<
+  ComposedQueryOptions<true>
+>();
+expectTypeOf<
+  ReturnType<typeof callbacks.infiniteQueryOptions>['queryKey']
+>().toEqualTypeOf<ServiceOperationInfiniteQueryKey<OperationSchema, unknown>>();

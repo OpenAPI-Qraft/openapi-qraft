@@ -7,12 +7,6 @@ type QueryParamsWithOptionalBody = RequestFnParameters & {
   readonly body?: RequestFnInfo['body'];
 };
 
-function isQueryParamsWithOptionalBody(
-  value: unknown
-): value is QueryParamsWithOptionalBody {
-  return typeof value === 'object' && value !== null;
-}
-
 /**
  * Prepares parameters and body for requestFn calls, handling infinite query logic.
  * @param queryParams - The query parameters that may contain body.
@@ -29,7 +23,7 @@ export function prepareRequestFnParameters(
   body: RequestFnInfo['body'];
 } {
   const queryRequestParameters: QueryParamsWithOptionalBody =
-    isQueryParamsWithOptionalBody(queryParams) ? queryParams : {};
+    typeof queryParams === 'object' && queryParams !== null ? queryParams : {};
   const { body, ...parameters } = queryRequestParameters;
 
   if (!infinite) {
@@ -39,24 +33,27 @@ export function prepareRequestFnParameters(
     };
   }
 
+  const pageRequestParameters: QueryParamsWithOptionalBody | undefined =
+    typeof pageParam === 'object' && pageParam !== null ? pageParam : undefined;
+
   return {
     parameters: shelfMerge<RequestFnInfo['parameters']>(
       2,
       parameters,
-      omitBodyFromPageParam(pageParam)
+      omitBodyFromPageParam(pageRequestParameters)
     ),
-    body: mergeBodyWithPageParam(body, pageParam),
+    body: mergeBodyWithPageParam(body, pageRequestParameters),
   };
 }
 
 /**
  * Removes body from pageParam if it exists.
- * @returns Page parameters without body, or undefined if pageParam is not an object.
+ * @returns Page parameters without body, or undefined when pageParam is undefined.
  */
 function omitBodyFromPageParam(
-  pageParam: unknown
+  pageParam: QueryParamsWithOptionalBody | undefined
 ): RequestFnInfo['parameters'] {
-  if (!isQueryParamsWithOptionalBody(pageParam)) {
+  if (!pageParam) {
     return undefined;
   }
 
@@ -74,9 +71,9 @@ function omitBodyFromPageParam(
  */
 function mergeBodyWithPageParam(
   body: RequestFnInfo['body'],
-  pageParam: unknown
+  pageParam: QueryParamsWithOptionalBody | undefined
 ): RequestFnInfo['body'] {
-  if (isQueryParamsWithOptionalBody(pageParam) && 'body' in pageParam) {
+  if (pageParam && 'body' in pageParam) {
     return shelfMerge<RequestFnInfo['body']>(1, body, pageParam.body);
   }
 
