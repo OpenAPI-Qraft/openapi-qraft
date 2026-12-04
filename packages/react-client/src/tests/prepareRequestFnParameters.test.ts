@@ -132,6 +132,11 @@ describe('prepareRequestFnParameters', () => {
       parameters: { query: { limit: 5 } },
       body: undefined,
     });
+
+    expect(prepareRequestFnParameters('invalid', 123, true)).toEqual({
+      parameters: {},
+      body: undefined,
+    });
   });
 
   it('handles BodyInit, null, and undefined bodies for non-infinite queries', () => {

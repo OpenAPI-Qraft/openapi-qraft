@@ -21,7 +21,7 @@ export function infiniteQueryOptions(
       DefaultError
     >['infiniteQueryOptions']
   >
-): ComposedQueryOptions {
+): ComposedQueryOptions<true> {
   return composeQueryOptions(
     qraftOptions,
     schema,

@@ -21,7 +21,7 @@ export function queryOptions(
       DefaultError
     >['queryOptions']
   >
-): ComposedQueryOptions {
+): ComposedQueryOptions<false> {
   return composeQueryOptions(
     qraftOptions,
     schema,
