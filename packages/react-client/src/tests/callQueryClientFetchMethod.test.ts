@@ -31,7 +31,7 @@ describe('callQueryClientFetchMethod', () => {
         ]
       );
     }).toThrow(
-      'callQueryClientMethodWithQueryKey: options.queryKey and options.parameters are mutually exclusive'
+      'callQueryClientFetchMethod: options.queryKey and options.parameters are mutually exclusive'
     );
   });
 
