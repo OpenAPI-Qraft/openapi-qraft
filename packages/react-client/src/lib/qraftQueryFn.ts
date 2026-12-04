@@ -1,10 +1,6 @@
-import type {
-  ServiceOperationInfiniteQueryKey,
-  ServiceOperationQueryKey,
-} from '@openapi-qraft/tanstack-query-react-types';
 import type { QueryFunctionContext } from '@tanstack/react-query';
 import type { CreateAPIBasicClientOptions } from '../qraftAPIClient.js';
-import type { OperationSchema } from './requestFn.js';
+import type { ResolvedQueryKey } from './composeQueryOptions.js';
 import { createQueryRequestFnInfo } from './createRequestFnInfo.js';
 import { prepareRequestFnParameters } from './prepareRequestFnParameters.js';
 import { requestFnResponseRejecter } from './requestFnResponseRejecter.js';
@@ -19,10 +15,7 @@ import { requestFnResponseResolver } from './requestFnResponseResolver.js';
 export function qraftQueryFn(
   requestFn: CreateAPIBasicClientOptions['requestFn'],
   baseUrl: CreateAPIBasicClientOptions['baseUrl'] | undefined,
-  context: QueryFunctionContext<
-    | ServiceOperationQueryKey<OperationSchema, unknown>
-    | ServiceOperationInfiniteQueryKey<OperationSchema, unknown>
-  >
+  context: QueryFunctionContext<ResolvedQueryKey>
 ) {
   const {
     queryKey: [queryKeySchema, queryParams],

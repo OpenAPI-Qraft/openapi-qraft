@@ -3,10 +3,7 @@ import type {
   ServiceOperationQueryKey,
 } from '@openapi-qraft/tanstack-query-react-types';
 import type { QueryFunction, QueryKey, SkipToken } from '@tanstack/react-query';
-import type {
-  CreateAPIBasicClientOptions,
-  CreateAPIQueryClientOptions,
-} from '../qraftAPIClient.js';
+import type { CreateAPIBasicClientOptions } from '../qraftAPIClient.js';
 import type { OperationSchema, RequestFnInfo } from './requestFn.js';
 import { skipToken } from '@tanstack/react-query';
 import { composeBaseQueryKey } from './composeBaseQueryKey.js';
@@ -182,7 +179,7 @@ export function resolveInitialPageParamDefault(
  * @internal
  */
 export function composeQueryOptions(
-  qraftOptions: Partial<CreateAPIQueryClientOptions> | undefined,
+  qraftOptions: Partial<CreateAPIBasicClientOptions> | undefined,
   schema: OperationSchema,
   args: ComposeQueryOptionsArgs,
   infinite: true
@@ -195,7 +192,7 @@ export function composeQueryOptions(
  * @internal
  */
 export function composeQueryOptions(
-  qraftOptions: Partial<CreateAPIQueryClientOptions> | undefined,
+  qraftOptions: Partial<CreateAPIBasicClientOptions> | undefined,
   schema: OperationSchema,
   args: ComposeQueryOptionsArgs,
   infinite: false
@@ -208,13 +205,13 @@ export function composeQueryOptions(
  * @internal
  */
 export function composeQueryOptions(
-  qraftOptions: Partial<CreateAPIQueryClientOptions> | undefined,
+  qraftOptions: Partial<CreateAPIBasicClientOptions> | undefined,
   schema: OperationSchema,
   args: ComposeQueryOptionsArgs,
   infinite: boolean
 ): ComposedQueryOptions;
 export function composeQueryOptions(
-  qraftOptions: Partial<CreateAPIQueryClientOptions> | undefined,
+  qraftOptions: Partial<CreateAPIBasicClientOptions> | undefined,
   schema: OperationSchema,
   args: ComposeQueryOptionsArgs,
   infinite: boolean

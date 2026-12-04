@@ -3,10 +3,7 @@ import type {
   MutationFunction,
   UseMutationOptions,
 } from '@tanstack/react-query';
-import type {
-  CreateAPIBasicClientOptions,
-  CreateAPIQueryClientOptions,
-} from '../qraftAPIClient.js';
+import type { CreateAPIBasicClientOptions } from '../qraftAPIClient.js';
 import type { OperationParameters } from './composeQueryOptions.js';
 import type { OperationSchema } from './requestFn.js';
 import { composeMutationKey } from './composeMutationKey.js';
@@ -102,7 +99,7 @@ export function resolveMutationFn(
  * @internal
  */
 export function composeMutationOptions(
-  qraftOptions: Partial<CreateAPIQueryClientOptions> | undefined,
+  qraftOptions: Partial<CreateAPIBasicClientOptions> | undefined,
   schema: OperationSchema,
   args: ComposeMutationOptionsArgs
 ): ComposedMutationOptions {
