@@ -52,7 +52,6 @@ export default function transform(
     j,
     root,
     filePath: resolvedFilePath,
-    source: fileInfo.source,
     config,
     analysis,
   });
@@ -84,13 +83,8 @@ export default function transform(
 }
 
 function isShimFile(
-  filePath: string | undefined,
+  resolvedFilePath: string,
   config: ResolvedCodemodConfig
 ): boolean {
-  if (!filePath) {
-    return false;
-  }
-  const resolvedFilePath = path.resolve(filePath);
-  const resolvedShimPath = path.resolve(config.cwd, config.shim.filePath);
-  return resolvedFilePath === resolvedShimPath;
+  return resolvedFilePath !== '' && resolvedFilePath === config.shim.filePath;
 }

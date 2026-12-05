@@ -37,6 +37,7 @@ export interface ScopeContextUsage {
   earliestStatement: BlockStatement['body'][number] | null;
   earliestDeclarator: VariableDeclarator | null;
   earliestStmtIndex: number;
+  readonly callPaths: ASTPath[];
 }
 
 /** Tracked `useQueryClient()` binding injected or reused in a React hook scope. */
@@ -50,7 +51,6 @@ export interface TransformContext {
   readonly j: JSCodeshift;
   readonly root: Collection;
   readonly filePath: string;
-  readonly source: string;
   readonly config: ResolvedCodemodConfig;
   readonly analysis: ClientAnalysis;
   readonly usedShims: Set<ShimName>;
@@ -92,7 +92,6 @@ export function createTransformContext(params: {
   readonly j: JSCodeshift;
   readonly root: Collection;
   readonly filePath: string;
-  readonly source: string;
   readonly config: ResolvedCodemodConfig;
   readonly analysis: ClientAnalysis;
 }): TransformContext {
@@ -104,7 +103,6 @@ export function createTransformContext(params: {
     j: params.j,
     root: params.root,
     filePath: params.filePath,
-    source: params.source,
     config: params.config,
     analysis: params.analysis,
     usedShims,

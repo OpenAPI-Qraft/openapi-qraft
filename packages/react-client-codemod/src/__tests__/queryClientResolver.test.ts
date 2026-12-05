@@ -33,7 +33,6 @@ function setupContext(
     j,
     root,
     filePath,
-    source,
     config,
     analysis,
   });
@@ -370,6 +369,42 @@ describe('queryClientResolver', () => {
         /\/\/ TODO\(qraft\): check queryClient/g
       );
       expect(commentMatches).toHaveLength(2);
+    });
+
+    it('reuses equivalent pre-existing import specifiers (such as .js extension) without duplicating or marking injected', () => {
+      const source = [
+        "import { queryClient } from '@/lib/queryClient.js';",
+        'export async function refreshPet(petId: number) {',
+        '  await api.pet.getPetById.invalidateQueries({ parameters: { path: { petId } } });',
+        '}',
+      ].join('\n');
+
+      const { ctx, root, analysis } = setupContext(source, {
+        clients: [
+          {
+            names: ['api'],
+            queryClient: {
+              source: 'import',
+              importFrom: '@/lib/queryClient',
+              importName: 'queryClient',
+              comment: 'TODO(qraft): check queryClient',
+            },
+          },
+        ],
+      });
+
+      const res = resolveQueryClientForImperative(ctx, analysis.calls[0]);
+      expect(res).toMatchObject({ resolved: true, source: 'imported' });
+      if (res.resolved) {
+        expect(j(res.expression).toSource()).toBe('queryClient');
+      }
+      expect(ctx.injectedQueryClientImports.size).toBe(0);
+
+      const printed = printSource({ j, root }, source);
+      expect(
+        printed.match(/from '@\/lib\/queryClient(?:\.js)?'/g)
+      ).toHaveLength(1);
+      expect(printed).toContain('// TODO(qraft): check queryClient');
     });
 
     it('returns noQueryClientConfigured outside React when no scope/import exists and attaches idempotent TODO', () => {
