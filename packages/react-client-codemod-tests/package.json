@@ -1,0 +1,47 @@
+{
+  "name": "@openapi-qraft/react-client-codemod-tests",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Integration, typed snapshot, and runtime equivalence tests for @openapi-qraft/react-client-codemod",
+  "type": "module",
+  "sideEffects": false,
+  "scripts": {
+    "codegen": "openapi-qraft --redocly redocly.yaml && openapi-qraft --redocly redocly.nodenext.yaml",
+    "test": "vitest run",
+    "typecheck": "yarn typecheck:bundler && yarn typecheck:nodenext",
+    "typecheck:bundler": "tsc --project tsconfig.json --noEmit",
+    "typecheck:nodenext": "tsc --project src/nodenext/tsconfig.json --noEmit",
+    "lint": "eslint --max-warnings 0"
+  },
+  "devDependencies": {
+    "@openapi-qraft/cli": "workspace:*",
+    "@openapi-qraft/eslint-config": "workspace:*",
+    "@openapi-qraft/openapi-typescript-plugin": "workspace:*",
+    "@openapi-qraft/react": "workspace:*",
+    "@openapi-qraft/react-client-codemod": "workspace:*",
+    "@openapi-qraft/tanstack-query-react-plugin": "workspace:*",
+    "@openapi-qraft/tanstack-query-react-types": "workspace:*",
+    "@openapi-qraft/test-fixtures": "workspace:*",
+    "@tanstack/react-query": "^5.108.4",
+    "@testing-library/dom": "^10.4.1",
+    "@testing-library/react": "^16.3.2",
+    "@types/jscodeshift": "^0.11.11",
+    "@types/node": "^22.19.17",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "eslint": "^10.2.0",
+    "jscodeshift": "^17.3.0",
+    "jsdom": "^29.0.2",
+    "msw": "^2.13.2",
+    "react": "^19.2.5",
+    "react-dom": "^19.2.5",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.4"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/OpenAPI-Qraft/openapi-qraft.git",
+    "directory": "packages/react-client-codemod-tests"
+  }
+}

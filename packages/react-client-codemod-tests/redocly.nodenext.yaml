@@ -1,0 +1,40 @@
+x-openapi-qraft:
+  plugin:
+    tanstack-query-react: true
+    openapi-typescript: true
+
+rules:
+  operation-operationId-unique:
+    severity: 'error'
+
+apis:
+  api:
+    root: ../test-fixtures/openapi.json
+    x-openapi-qraft:
+      output-dir: src/nodenext/generated/api
+      clean: true
+      enum-values: true
+      explicit-import-extensions: '.js'
+      openapi-types-file-name: openapi.ts
+      filter-services:
+        - '/approval_policies/**'
+        - '/entities/**'
+        - '/files/**'
+        - '!/internal/**'
+      operation-predefined-parameters:
+        '/approval_policies/{approval_policy_id}/**': 'header.x-monite-entity-id'
+        '/entities/{entity_id}/documents': 'header.x-monite-version'
+      operation-name-modifier:
+        - '/files/list:[a-zA-Z]+List ==> findAll'
+      create-api-client-fn:
+        createAPIClient:
+          filename: create-api-client
+          services: all
+          callbacks: all
+          optionsFn: none
+        createContextAPIClient:
+          filename: create-context-api-client
+          services: all
+          callbacks: all
+          context: APIClientContext
+          optionsFn: none
