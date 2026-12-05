@@ -48,6 +48,33 @@
         "global-jsdom"
       ]
     },
+    "packages/react-client-codemod": {
+      "project": [
+        "src/**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx}",
+        "!src/**/__snapshots__/**",
+        "!src/__tests__/**",
+        "!src/**/fixtures/**"
+      ],
+      "ignore": [
+        "src/**/__snapshots__/**",
+        "src/**/fixtures/**",
+        "eslint.config.js"
+      ]
+    },
+    "packages/react-client-codemod-tests": {
+      "entry": ["src/*/fixtures/**/*.{ts,tsx}"],
+      "project": [
+        "src/**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx}",
+        "!src/*/generated/**",
+        "!src/*/snapshots/**"
+      ],
+      "ignore": ["eslint.config.js"],
+      "ignoreDependencies": [
+        "@openapi-qraft/openapi-typescript-plugin",
+        "@openapi-qraft/tanstack-query-react-plugin",
+        "@openapi-qraft/test-fixtures"
+      ]
+    },
     "packages/tanstack-query-react-plugin": {
       "project": [
         "src/**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx}",

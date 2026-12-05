@@ -1,62 +1,71 @@
-import type transformer from '../migrate-to-v2.6.0-codemod.js';
-import path from 'node:path';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import jscodeshiftModule from 'jscodeshift';
 import { describe, expect, it } from 'vitest';
+import transformer from '../transforms/migrate-to-v2.6.0-codemod.js';
 
 describe('migrate-to-v2.6.0-codemod', () => {
-  const transformPath = path.resolve('./src/migrate-to-v2.6.0-codemod.ts');
-  const genericsFixturePath =
-    './src/tests/fixtures/migrate-to-v2.6.0-codemod/generics.tsx';
-  const otherImportsFixturePath =
-    './src/tests/fixtures/migrate-to-v2.6.0-codemod/other-imports.tsx';
-  const mixedImportsFixturePath =
-    './src/tests/fixtures/migrate-to-v2.6.0-codemod/mixed-imports.tsx';
-  const customPackageFixturePath =
-    './src/tests/fixtures/migrate-to-v2.6.0-codemod/custom-package.tsx';
+  const transformPath = fileURLToPath(
+    new URL('../transforms/migrate-to-v2.6.0-codemod.ts', import.meta.url)
+  );
+  const genericsFixturePath = fileURLToPath(
+    new URL(
+      './fixtures/migrate-to-v2.6.0-codemod/generics.tsx',
+      import.meta.url
+    )
+  );
+  const otherImportsFixturePath = fileURLToPath(
+    new URL(
+      './fixtures/migrate-to-v2.6.0-codemod/other-imports.tsx',
+      import.meta.url
+    )
+  );
+  const mixedImportsFixturePath = fileURLToPath(
+    new URL(
+      './fixtures/migrate-to-v2.6.0-codemod/mixed-imports.tsx',
+      import.meta.url
+    )
+  );
+  const customPackageFixturePath = fileURLToPath(
+    new URL(
+      './fixtures/migrate-to-v2.6.0-codemod/custom-package.tsx',
+      import.meta.url
+    )
+  );
 
-  it('removes generics from API client', async () => {
-    const fs = await import('node:fs');
-    const jscodeshiftModule = await import('jscodeshift');
+  it('removes generics from API client', () => {
     const jscodeshift = jscodeshiftModule.withParser('tsx');
-    const transformerFunction = await import(transformPath).then(
-      (module) => module.default as typeof transformer
-    );
 
     expect(
-      transformerFunction(
+      transformer(
         {
           source: fs.readFileSync(genericsFixturePath, 'utf-8'),
           path: genericsFixturePath,
         },
-        // @ts-expect-error - wrong types
         {
           jscodeshift,
           j: jscodeshift,
           stats: () => {},
+          report: () => {},
         },
         {}
       )
     ).toMatchSnapshot('generics fixture');
   });
 
-  it('does not modify files where qraftAPIClient is imported from another package', async () => {
-    const fs = await import('node:fs');
-    const jscodeshiftModule = await import('jscodeshift');
+  it('does not modify files where qraftAPIClient is imported from another package', () => {
     const jscodeshift = jscodeshiftModule.withParser('tsx');
-    const transformerFunction = await import(transformPath).then(
-      (module) => module.default as typeof transformer
-    );
-
     const source = fs.readFileSync(otherImportsFixturePath, 'utf-8');
-    const result = transformerFunction(
+    const result = transformer(
       {
         source,
         path: otherImportsFixturePath,
       },
-      // @ts-expect-error - wrong types
       {
         jscodeshift,
         j: jscodeshift,
         stats: () => {},
+        report: () => {},
       },
       {}
     );
@@ -66,51 +75,41 @@ describe('migrate-to-v2.6.0-codemod', () => {
     expect(result).toMatchSnapshot('other imports fixture');
   });
 
-  it('correctly handles mixed imports', async () => {
-    const fs = await import('node:fs');
-    const jscodeshiftModule = await import('jscodeshift');
+  it('correctly handles mixed imports', () => {
     const jscodeshift = jscodeshiftModule.withParser('tsx');
-    const transformerFunction = await import(transformPath).then(
-      (module) => module.default as typeof transformer
-    );
 
     expect(
-      transformerFunction(
+      transformer(
         {
           source: fs.readFileSync(mixedImportsFixturePath, 'utf-8'),
           path: mixedImportsFixturePath,
         },
-        // @ts-expect-error - wrong types
         {
           jscodeshift,
           j: jscodeshift,
           stats: () => {},
+          report: () => {},
         },
         {}
       )
     ).toMatchSnapshot('mixed imports fixture');
   });
 
-  it('supports custom package name option', async () => {
-    const fs = await import('node:fs');
-    const jscodeshiftModule = await import('jscodeshift');
+  it('supports custom package name option', () => {
     const jscodeshift = jscodeshiftModule.withParser('tsx');
-    const transformerFunction = await import(transformPath).then(
-      (module) => module.default as typeof transformer
-    );
 
     // Check that code is not modified with default settings (not our package)
     const source = fs.readFileSync(customPackageFixturePath, 'utf-8');
-    const defaultResult = transformerFunction(
+    const defaultResult = transformer(
       {
         source,
         path: customPackageFixturePath,
       },
-      // @ts-expect-error - wrong types
       {
         jscodeshift,
         j: jscodeshift,
         stats: () => {},
+        report: () => {},
       },
       {}
     );
@@ -119,16 +118,16 @@ describe('migrate-to-v2.6.0-codemod', () => {
     expect(defaultResult).toEqual(source);
 
     // Check that code is modified when correct package name is specified
-    const customResult = transformerFunction(
+    const customResult = transformer(
       {
         source,
         path: customPackageFixturePath,
       },
-      // @ts-expect-error - wrong types
       {
         jscodeshift,
         j: jscodeshift,
         stats: () => {},
+        report: () => {},
       },
       {
         packageName: '@custom/package',
