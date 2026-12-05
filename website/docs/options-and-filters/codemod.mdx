@@ -20,11 +20,35 @@ The codemod bundle (`migrate-to-options-and-filters.cjs`) is self-contained insi
 - Ensure `@tanstack/react-query` v5 is a direct dependency in any package where migrated hooks and `useQueryClient` imports are introduced.
 - Start from a clean Git working tree so you can review or revert codemod edits cleanly.
 
+### 1. Create `qraft-codemod.json`
+
+The codemod requires an explicit `--config` JSON file with a non-empty `clients` array—there are no implicit `api` / `qraft` variable fallbacks. Each entry in `clients` is self-contained and declares how to detect the client, whether it uses React Context, and how `QueryClient` is resolved for it:
+
+```json title="qraft-codemod.json"
+{
+  "$schema": "./node_modules/@openapi-qraft/react/dist/codemods/migrate-to-options-and-filters.schema.json",
+  "clients": [
+    {
+      "modules": [
+        {
+          "filePath": "./src/api/client.ts",
+          "importSpecifiers": ["@/api/client"],
+          "export": "api"
+        }
+      ]
+    }
+  ]
+}
+```
+
+### 2. Preview & Apply
+
 Preview all changes first without modifying files on disk using `--dry`:
 
 ```bash
 npx jscodeshift@latest --dry --extensions=tsx,ts --parser=tsx \
   -t ./node_modules/@openapi-qraft/react/dist/codemods/migrate-to-options-and-filters.cjs \
+  --config=./qraft-codemod.json \
   ./src/
 ```
 
@@ -33,11 +57,12 @@ When you are ready to apply the migration, run without `--dry`:
 ```bash
 npx jscodeshift@latest --extensions=tsx,ts --parser=tsx \
   -t ./node_modules/@openapi-qraft/react/dist/codemods/migrate-to-options-and-filters.cjs \
+  --config=./qraft-codemod.json \
   ./src/
 ```
 
 :::tip Single-Pass Transformation Groups
-By default, the codemod migrates all four groups (`hooks`, `fetch`, `filters`, `cache`) in a single pass. Use `--transforms` when you want to roll out one group at a time.
+By default, the codemod migrates all four groups (`hooks`, `fetch`, `filters`, `cache`) in a single pass. Pass `--transforms=hooks` (or set `transforms` in `qraft-codemod.json`) when you want to roll out one group at a time.
 :::
 
 <Tabs>
@@ -145,258 +170,489 @@ By default, the codemod migrates all four groups (`hooks`, `fetch`, `filters`, `
 | `filters` | `isMutating` | `queryClient.isMutating(op.mutationFilter(...))` |
 | `cache` | `getQueryData`, `setQueryData`, `getQueryState` | `queryClient.<method>(op.getQueryKey(...), ...)` (or existing `QueryKey` passed straight through) |
 | `cache` | `getInfiniteQueryData`, `setInfiniteQueryData`, `getInfiniteQueryState` | `queryClient.getQueryData` / `setQueryData` / `getQueryState(op.getInfiniteQueryKey(...), ...)` |
-| `cache` _(TODO only)_ | `getQueriesData`, `setQueriesData`, `getMutationCache` | Kept untouched to preserve type inference; annotated when `--mark-unmigrated-todo` is enabled |
+| `cache` _(TODO only)_ | `getQueriesData`, `setQueriesData`, `getMutationCache` | Kept untouched to preserve type inference; annotated when `markUnmigratedTodo` is enabled |
 
 :::note Group Membership Details
-- **`useIsFetching` belongs to `filters` (not `hooks`)** because it shares query filter semantics (`--unscoped-filter-mode`, `queryFilter`, `infiniteQueryFilter`, and `qraftShimQueryFilter`). By contrast, `useIsMutating` and `useMutationState` belong to `hooks`.
-- **`getQueriesData`, `setQueriesData`, and `getMutationCache` belong to `cache`**, so `--mark-unmigrated-todo` (`markUnmigratedTodo`) only inserts `TODO` comments above them when `cache` is enabled in `--transforms` (`transforms`).
+- **`useIsFetching` belongs to `filters` (not `hooks`)** because it shares query filter semantics (`unscopedFilterMode`, `queryFilter`, `infiniteQueryFilter`, and `qraftShimQueryFilter`). By contrast, `useIsMutating` and `useMutationState` belong to `hooks`.
+- **`getQueriesData`, `setQueriesData`, and `getMutationCache` belong to `cache`**, so `markUnmigratedTodo: true` only inserts `TODO` comments above them when `cache` is enabled in `transforms`.
 :::
 
-## Common Workflows
+## Configuration Recipes & Before / After Examples
 
-### SPA Client Module & Custom `QueryClient`
-
-If your application exports a pre-created client from a module (regardless of the local import name used across files) or passes `QueryClient` without `<QueryClientProvider>`, point the codemod directly to that module and `QueryClient` import:
-
-```bash
-npx jscodeshift@latest --extensions=tsx,ts --parser=tsx \
-  -t ./node_modules/@openapi-qraft/react/dist/codemods/migrate-to-options-and-filters.cjs \
-  --redocly=./redocly.yaml \
-  --client-modules="./src/api/client.ts:@/api/client#default" \
-  --react-query-client=import \
-  --pass-query-client-to-hooks \
-  --query-client-import="@/lib/queryClient:queryClient" \
-  ./src/
-```
-
-### Context-Based API Clients
-
-When `redocly.yaml` configures `create-api-client-fn` with `context: APIClientContext` (or `clientFactories`, `contextClients`, or `clientModules[].context` is set in `--config`), zero-argument Context clients (`const api = createAPIClient()`) and built-in `qraftReactAPIClient(services, callbacks, APIClientContext)` calls are migrated automatically. For `qraftReactAPIClient(services, callbacks, APIClientContext)`, the 3rd argument is treated as a Context client when it is a known context name—either declared via `createContext(...)` / `React.createContext(...)` in the same file, or configured as `contextName` in `redocly.yaml`, `clientFactories`, `contextClients`, or `clientModules[].context`:
-
-- Inside React components and custom hooks, the codemod injects `const apiOptions = useContext(APIClientContext)` (reusing an existing `useContext(...)` binding when present) and creates an options-capable client via `createAPIClient(apiOptions!)` or `qraftReactAPIClient(services, callbacks, apiOptions!)`.
-- For scopes that only call filter or cache-key methods (`queryFilter`, `infiniteQueryFilter`, `mutationFilter`, `getQueryKey`, `getInfiniteQueryKey`, `.schema`), the codemod avoids injecting `createAPIClient(apiOptions!)` (and omits `useContext(...)` under `--context-query-client=provider`), because Context clients already expose those helpers directly.
-- Once all remaining runtime references in scope are migrated, unused non-exported `const api = createAPIClient()` / `qraftReactAPIClient(...)` declarations are removed automatically.
-
-Choose how Context-based clients supply `QueryClient`:
-
-- `--context-query-client=provider` _(default)_: native hooks read `QueryClient` from `<QueryClientProvider>`, and imperative calls use `useQueryClient()` or `--query-client-import`.
-- `--context-query-client=apiOptions`: native hooks receive `apiOptions!.queryClient` as their second argument, and imperative calls run on `apiOptions!.queryClient`.
-
-## How Clients & `QueryClient` Are Resolved
-
-### Client Detection Priority
-
-The codemod detects Qraft API clients in each file using the following priority order:
-
-1. **`clientModules`** (`--client-modules` / `clientModules`): Matches imports pointing to configured module paths (extension-agnostic and `/index`-agnostic) or `importSpecifiers`, regardless of the local import identifier name.
-2. **`contextClients`** (`contextClients`): Matches named or default imports matching `clientName`, plus unshadowed ambient references when `importFrom` is set.
-3. **Factory calls, aliases, and destructuring**: Matches calls to `createAPIClient`, `qraftAPIClient`, `qraftReactAPIClient`, and configured `clientFactories` (including `useMemo`-wrapped factory calls, namespace imports like `apiFactory.createAPIClient()`, inline factory calls, local aliases, and destructured service or operation variables).
-4. **`clientNames` fallback** (`--client-names` / `clientNames`): Matches imported or ambient identifiers (`["api", "qraft"]` by default when `clientModules` is empty). Configuring `--client-modules` or `clientModules` disables this default `api,qraft` fallback (`[]`) unless `--client-names` or `clientNames` is also explicitly configured.
-
-### `QueryClient` Resolution Priority
-
-- **Context clients with `--context-query-client=apiOptions`** (inside React components/hooks): Uses `apiOptions!.queryClient` for both imperative calls and the second argument to migrated native hooks.
-- **Inside React components and custom hooks** (for imperative `fetch`, `filters`, and `cache` calls, and for native hooks when `--pass-query-client-to-hooks` is enabled):
-  1. An in-scope `queryClient` variable, parameter, or non-configured import visible before the call (also matching `queryClient.importName` when customized).
-  2. The configured shared import when `--react-query-client=import` (`queryClient.inReact: "import"`) and `--query-client-import` (`queryClient.importFrom`) are set.
-  3. An existing `useQueryClient()` declaration in the component/hook, or an injected `const queryClient = useQueryClient()` at the top of the component/hook.
-- **Outside React** (plain TypeScript helpers, route loaders, module-level callbacks):
-  1. An in-scope `queryClient` variable, parameter, or import visible before the call.
-  2. The configured `--query-client-import` (`queryClient.importFrom`).
-  3. Leaves the call untouched with a `TODO(@openapi-qraft/codemod)` comment.
-
-## Configuration & CLI Options
-
-Configuration sources merge in the following precedence order:
-
-1. CLI flags passed to `jscodeshift`
-2. JSON configuration file (`--config`)
-3. `x-openapi-qraft` metadata in `redocly.yaml` (`--redocly`)
-4. Built-in defaults
-
-:::note Relative Path Resolution
-- Paths in JSON config (`redocly`, `clientModules[].filePath`, and `shim.filePath`) resolve relative to the **directory containing the JSON config file**.
-- Paths passed via CLI flags (`--config`, `--redocly`, `--client-modules`, `--shim-path`) resolve relative to the current working directory (`cwd`).
-- `output-dir` / `o` in `redocly.yaml` resolves relative to the directory containing `redocly.yaml`. (`clientFactories[].outputDir` in JSON is populated automatically as an absolute path from `redocly.yaml`, or can be set manually as an absolute directory path to disambiguate relative factory imports.)
-:::
-
-### Options Reference
-
-| CLI Flag | JSON Config Key | Default | Description |
-|---|---|---|---|
-| `--transforms` | `transforms` | `hooks,fetch,filters,cache` | Transform groups to apply (`hooks`, `fetch`, `filters`, `cache`). |
-| `--client-modules` | `clientModules` | `—` | Pre-created client module selectors. Disables the default `api,qraft` name fallback unless `--client-names` / `clientNames` is also set. Context metadata (`context`) requires JSON config. |
-| `--client-names` | `clientNames` | `api,qraft` _(when `clientModules` is empty; `[]` otherwise)_ | Client root variable names to match as fallback identifiers. Pass `--client-names=""` or `"clientNames": []` to explicitly disable the `["api", "qraft"]` fallback even when `clientModules` is empty. |
-| `—` | `clientFactories` | `[{ name: "createAPIClient" }]` | Factory functions recognized alongside `createAPIClient`, `qraftAPIClient`, and `qraftReactAPIClient`. Merged by `name` with `redocly.yaml`. |
-| `—` | `contextClients` | `[]` | Imported or ambient Context-hooks client variables mapped to `factoryName` and `contextName`. |
-| `--redocly` | `redocly` | `—` | Path to `redocly.yaml` (not auto-loaded unless configured; pass `--redocly` to search standard filenames, or `--redocly=false` to disable `config.redocly`). |
-| `--config` | `—` | `—` | Path to a JSON configuration file (for example `./qraft-codemod.json`). |
-| `--cwd` | `—` | `process.cwd()` | Overrides the working directory used to resolve relative CLI paths (`--config`, `--redocly`, `--client-modules`, `--shim-path`), bare `--redocly` discovery, and the default shim output path. |
-| `--context-query-client` | `contextQueryClient` | `provider` | How Context-based clients supply `QueryClient`: `"provider"` or `"apiOptions"`. |
-| `--context-comment` | `contextComment` | `—` | Optional marker comment inserted above generated `useContext(...)` statements. |
-| `--react-query-client` | `queryClient.inReact` | `hook` | How imperative calls inside React resolve `QueryClient` when none is in scope: `"hook"` (`useQueryClient()`) or `"import"`. |
-| `--pass-query-client-to-hooks` | `queryClient.passToHooks` | `false` | Pass the resolved `queryClient` as the second argument to all migrated native TanStack Query hooks. |
-| `--query-client-import` | `queryClient.importFrom`, `queryClient.importName`, `queryClient.isDefault` | `importName: "queryClient"`, `isDefault: false` | Shared `QueryClient` module for `inReact: "import"` and non-React files. |
-| `--query-client-comment` | `queryClient.comment` | `—` | Optional marker comment placed above imported `QueryClient` calls or injected `useQueryClient()` declarations. |
-| `--unscoped-filter-mode` | `unscopedFilterMode` | `schema` | How filter calls without arguments (such as `api.op.invalidateQueries()`) are migrated: `"schema"`, `"schema-todo"`, `"queryFilter-todo"`, or `"queryFilter"`. |
-| `--shim-path` | `shim.filePath` | `<output-dir>/qraft-migration-shims.ts` or `./src/qraft-migration-shims.ts` | Output file path where temporary migration shims are written when needed. |
-| `--shim-import` | `shim.importFrom` | _(relative path)_ | Optional module specifier (such as `@/api/qraft-migration-shims`) for importing generated shims instead of computing a relative path. |
-| `--shim-file-header` | `shim.fileHeader` | _(neutral comment)_ | Custom header prepended to `qraft-migration-shims.ts` (pass `""` to omit the header completely). |
-| `--mark-unmigrated-todo` | `markUnmigratedTodo` | `false` | Insert `TODO(@openapi-qraft/codemod)` comments above `getQueriesData`, `setQueriesData`, and `getMutationCache` when `cache` is enabled in `transforms`. |
-
-### CLI Flag Syntax Details
-
-#### `--redocly`
-
-`redocly.yaml` is **not** auto-loaded unless you pass `--redocly` or set `redocly` in `--config`:
-
-- Passing bare `--redocly` searches `cwd` for `redocly.yaml`, `redocly.yml`, and `.redocly.yaml` (in that order) and throws an error if none exist.
-- Passing `--redocly=false` disables a `redocly` path inherited from `--config`.
-- Extracted `x-openapi-qraft` metadata includes `output-dir` (`o`, whose first entry sets the default shim directory and tags factories with `outputDir`), `create-api-client-fn` (including `context`), and `explicit-import-extensions` (`.js`, `.ts`, or `true`, which normalizes to `.js` to append explicit extensions to generated relative shim imports for NodeNext/ESM codebases).
-
-#### `--client-modules`
-
-- Accepts comma-separated values or repeated `--client-modules` flags.
-- Supports a filesystem path followed by one or more colon-separated module aliases, plus an optional `#` export selector:
-  - `./src/api/client.ts:@/api/client:~/api/client#api` (file path + two aliases + named export `api`)
-  - `./src/api/client.ts#default` (default export only)
-  - `@/api/client#default` (alias only, default export)
-  - `#api/client#default` or `./src/api/client.ts:#api/client#petApi` (Node subpath imports starting with `#`)
-  - `#*`, `#both`, or omitting `#...` defaults to `exportKind: "both"` (matches both default and named exports, excluding `queryClient`, known Contexts, and factory functions).
-- Configuring `--client-modules` disables the default `api,qraft` `--client-names` fallback unless `--client-names` is also explicitly passed.
-- CLI `--client-modules` cannot attach `context` metadata; use JSON `clientModules[].context` for pre-created Context-hooks client modules.
-
-#### `--query-client-import`
-
-Supported formats for `--query-client-import`:
-
-- `<module>` — named import `queryClient` (for example `@/lib/queryClient`)
-- `<module>:<name>` or `<module>#<name>` — named import `<name>` (for example `@/lib/queryClient:myClient` or `@/lib/queryClient#myClient`)
-- `<module>:default` or `<module>#default` — default import bound locally to `queryClient`
-- `default:<module>` — default import bound locally to `queryClient`
-- `default:<module>:<localName>` — default import bound locally to `<localName>` (for example `default:@/lib/qc:appQueryClient`)
-
-#### `--unscoped-filter-mode`
-
-Legacy `api.op.invalidateQueries()` called with no arguments (or `undefined`) matched **both** regular and infinite queries, whereas `api.op.queryFilter()` targets only regular queries (`infinite: false`). Choose how the codemod migrates calls without filter arguments:
-
-- `schema` _(default)_: Emits `{ queryKey: [api.op.schema] }`, which omits `infinite` and preserves the exact legacy match across regular and infinite queries on all client tiers.
-- `schema-todo`: Emits `{ queryKey: [api.op.schema] }` with a `TODO` comment so you can later narrow to `queryFilter()` or `infiniteQueryFilter()`.
-- `queryFilter-todo`: Emits `api.op.queryFilter()` with a `TODO` comment noting that infinite queries are excluded.
-- `queryFilter`: Emits `api.op.queryFilter()` without a comment.
-
-### JSON Configuration (`--config`)
-
-Save reusable project settings in a JSON file (for example `qraft-codemod.json`) and run with `--config=./qraft-codemod.json`. Choose the recipe that matches your client setup:
+Pick the scenario below that matches how your application creates and imports API clients:
 
 <Tabs>
   <TabItem value="spa" label="SPA Client Module" default>
+    Use `clients[].modules` when your app exports a pre-created client instance from a module—every import of that module is migrated regardless of the local variable name. Set `queryClient.source: "import"` and `passToHooks: true` when your app passes a shared `QueryClient` without `<QueryClientProvider>`.
+
     ```json title="qraft-codemod.json"
     {
-      "clientModules": [
+      "clients": [
         {
-          "filePath": "./src/api/client.ts",
-          "importSpecifiers": ["@/api/client"],
-          "exportKind": "named",
-          "exportName": "api"
+          "modules": [
+            {
+              "filePath": "./src/api/client.ts",
+              "importSpecifiers": ["@/api/client"],
+              "export": "default"
+            }
+          ],
+          "queryClient": {
+            "source": "import",
+            "passToHooks": true,
+            "importFrom": "@/lib/queryClient",
+            "importName": "queryClient"
+          }
+        }
+      ]
+    }
+    ```
+
+    ```tsx title="Before — src/features/pets/PetCard.tsx"
+    import petsHttp from '@/api/client';
+
+    export function PetCard({ petId }: { petId: number }) {
+      const { data } = petsHttp.pet.getPetById.useQuery({ path: { petId } });
+      const cached = petsHttp.pet.getPetById.getQueryData({ path: { petId } });
+
+      const refresh = async () => {
+        await petsHttp.pet.getPetById.fetchQuery({
+          parameters: { path: { petId } },
+        });
+        await petsHttp.pet.findPetsByStatus.invalidateQueries({
+          parameters: { query: { status: 'available' } },
+        });
+      };
+
+      return <button onClick={() => void refresh()}>{data?.name ?? cached?.name}</button>;
+    }
+    ```
+
+    ```tsx title="After — src/features/pets/PetCard.tsx"
+    import { useQuery } from '@tanstack/react-query';
+    import { queryClient } from '@/lib/queryClient';
+    import petsHttp from '@/api/client';
+
+    export function PetCard({ petId }: { petId: number }) {
+      const { data } = useQuery(
+        petsHttp.pet.getPetById.queryOptions({ path: { petId } }),
+        queryClient
+      );
+      const cached = queryClient.getQueryData(
+        petsHttp.pet.getPetById.getQueryKey({ path: { petId } })
+      );
+
+      const refresh = async () => {
+        await queryClient.fetchQuery(
+          petsHttp.pet.getPetById.queryOptions({ path: { petId } })
+        );
+        await queryClient.invalidateQueries(
+          petsHttp.pet.findPetsByStatus.queryFilter({
+            parameters: { query: { status: 'available' } },
+          })
+        );
+      };
+
+      return <button onClick={() => void refresh()}>{data?.name ?? cached?.name}</button>;
+    }
+    ```
+  </TabItem>
+
+  <TabItem value="context" label="Context Client">
+    Use `factory` + `context` + `importFrom` for zero-argument Context clients (`const api = createAPIClient()`). Add `modules` when a module exports a pre-created Context client, or `names` when it is imported by variable name across barrel files. Set `queryClient.source: "context"` when `QueryClient` comes from `APIClientContext` instead of `<QueryClientProvider>`.
+
+    ```json title="qraft-codemod.json"
+    {
+      "clients": [
+        {
+          "factory": "createAPIClient",
+          "context": "APIClientContext",
+          "importFrom": "@/api",
+          "modules": [
+            {
+              "filePath": "./src/api/context-client.ts",
+              "importSpecifiers": ["@/api/context-client"],
+              "export": "api"
+            }
+          ],
+          "queryClient": {
+            "source": "useQueryClient"
+          }
+        }
+      ]
+    }
+    ```
+
+    ```tsx title="Before — src/features/pets/PetDetails.tsx"
+    import { api } from '@/api/context-client';
+
+    export function PetDetails({ petId }: { petId: number }) {
+      const { data } = api.pet.getPetById.useQuery({ path: { petId } });
+
+      const ensurePet = () =>
+        api.pet.getPetById.ensureQueryData({ parameters: { path: { petId } } });
+
+      return <button onMouseEnter={() => void ensurePet()}>{data?.name}</button>;
+    }
+    ```
+
+    ```tsx title="After (queryClient.source: 'useQueryClient', default) — src/features/pets/PetDetails.tsx"
+    import { useContext } from 'react';
+    import { useQuery, useQueryClient } from '@tanstack/react-query';
+    import { APIClientContext, createAPIClient } from '@/api';
+
+    export function PetDetails({ petId }: { petId: number }) {
+      const queryClient = useQueryClient();
+      const apiOptions = useContext(APIClientContext);
+      const apiClient = createAPIClient(apiOptions!);
+
+      const { data } = useQuery(
+        apiClient.pet.getPetById.queryOptions({ path: { petId } })
+      );
+
+      const ensurePet = () =>
+        queryClient.ensureQueryData(
+          apiClient.pet.getPetById.queryOptions({ path: { petId } })
+        );
+
+      return <button onMouseEnter={() => void ensurePet()}>{data?.name}</button>;
+    }
+    ```
+
+    ```tsx title="After (queryClient.source: 'context') — src/features/pets/PetDetails.tsx"
+    import { useContext } from 'react';
+    import { useQuery } from '@tanstack/react-query';
+    import { APIClientContext, createAPIClient } from '@/api';
+
+    export function PetDetails({ petId }: { petId: number }) {
+      const apiOptions = useContext(APIClientContext);
+      const apiClient = createAPIClient(apiOptions!);
+
+      const { data } = useQuery(
+        apiClient.pet.getPetById.queryOptions({ path: { petId } }),
+        apiOptions!.queryClient
+      );
+
+      const ensurePet = () =>
+        apiOptions!.queryClient.ensureQueryData(
+          apiClient.pet.getPetById.queryOptions({ path: { petId } })
+        );
+
+      return <button onMouseEnter={() => void ensurePet()}>{data?.name}</button>;
+    }
+    ```
+  </TabItem>
+
+  <TabItem value="multi-api" label="Multi-API (outputDir & Aliases)">
+    When multiple generated APIs export the same factory name (`createAPIClient`), the codemod disambiguates them in two ways:
+
+    - **TypeScript path alias imports** (`import { createAPIClient } from '@/api/store'`): matched directly by `importFrom` (`outputDir` is not needed).
+    - **Relative imports** (`import { createAPIClient } from '../../api/pets'`): matched by `outputDir` (resolved relative to the JSON config directory).
+
+    Unused local `const petsClient = createAPIClient()` declarations are removed automatically.
+
+    ```json title="qraft-codemod.json"
+    {
+      "clients": [
+        {
+          "factory": "createAPIClient",
+          "context": "PetsClientContext",
+          "importFrom": "@/api/pets",
+          "outputDir": "./src/api/pets"
+        },
+        {
+          "factory": "createAPIClient",
+          "context": "StoreClientContext",
+          "importFrom": "@/api/store"
+        }
+      ]
+    }
+    ```
+
+    ```tsx title="Before (relative import) — src/features/pets/PetsWidget.tsx"
+    import { createAPIClient } from '../../api/pets';
+
+    const petsClient = createAPIClient();
+
+    export function PetsWidget() {
+      const { data } = petsClient.pet.findPetsByStatus.useQuery();
+      return <div>{data?.length}</div>;
+    }
+    ```
+
+    ```tsx title="After (relative import) — src/features/pets/PetsWidget.tsx"
+    import { useContext } from 'react';
+    import { useQuery } from '@tanstack/react-query';
+    import { PetsClientContext } from '@/api/pets';
+    import { createAPIClient } from '../../api/pets';
+
+    export function PetsWidget() {
+      const apiOptions = useContext(PetsClientContext);
+      const apiClient = createAPIClient(apiOptions!);
+      const { data } = useQuery(apiClient.pet.findPetsByStatus.queryOptions());
+      return <div>{data?.length}</div>;
+    }
+    ```
+
+    ```tsx title="Before (alias import) — src/features/store/StoreWidget.tsx"
+    import { createAPIClient } from '@/api/store';
+
+    const storeClient = createAPIClient();
+
+    export function StoreWidget() {
+      const { data } = storeClient.store.getInventory.useQuery();
+      return <div>{data?.available}</div>;
+    }
+    ```
+
+    ```tsx title="After (alias import) — src/features/store/StoreWidget.tsx"
+    import { useContext } from 'react';
+    import { useQuery } from '@tanstack/react-query';
+    import { StoreClientContext, createAPIClient } from '@/api/store';
+
+    export function StoreWidget() {
+      const apiOptions = useContext(StoreClientContext);
+      const apiClient = createAPIClient(apiOptions!);
+      const { data } = useQuery(apiClient.store.getInventory.queryOptions());
+      return <div>{data?.available}</div>;
+    }
+    ```
+  </TabItem>
+
+  <TabItem value="names-non-react" label="By Variable Names & Non-React">
+    Use `names` when a client is imported through multiple barrel re-exports under consistent identifier names (`petApi`, `storeApi`). Setting `queryClient.importFrom` with the default `source: "useQueryClient"` keeps `useQueryClient()` inside React components while using the configured import in plain TypeScript files outside React.
+
+    ```json title="qraft-codemod.json"
+    {
+      "clients": [
+        {
+          "names": ["petApi", "storeApi"],
+          "queryClient": {
+            "importFrom": "@/lib/queryClient"
+          }
+        }
+      ]
+    }
+    ```
+
+    ```ts title="Before — src/features/pets/loaders.ts"
+    import { petApi } from '@/anywhere';
+
+    export async function preloadPet(petId: number) {
+      const pet = await petApi.pet.getPetById.query({
+        parameters: { path: { petId } },
+      });
+      petApi.pet.getPetById.setQueryData({ path: { petId } }, pet);
+      return pet;
+    }
+    ```
+
+    ```ts title="After — src/features/pets/loaders.ts"
+    import { queryClient } from '@/lib/queryClient';
+    import { petApi } from '@/anywhere';
+
+    export async function preloadPet(petId: number) {
+      const pet = await queryClient.query(
+        petApi.pet.getPetById.queryOptions({ path: { petId } })
+      );
+      queryClient.setQueryData(
+        petApi.pet.getPetById.getQueryKey({ path: { petId } }),
+        pet
+      );
+      return pet;
+    }
+    ```
+  </TabItem>
+
+  <TabItem value="combined" label="Combined Multi-Client">
+    Each entry in `clients` configures its own detection rules, optional Context metadata, and independent `queryClient` resolution:
+
+    ```json title="qraft-codemod.json"
+    {
+      "$schema": "./node_modules/@openapi-qraft/react/dist/codemods/migrate-to-options-and-filters.schema.json",
+      "transforms": ["hooks", "fetch", "filters", "cache"],
+      "clients": [
+        {
+          "modules": [
+            {
+              "filePath": "./src/api/client.ts",
+              "importSpecifiers": ["@/api/client"],
+              "export": "default"
+            }
+          ],
+          "queryClient": {
+            "source": "useQueryClient",
+            "importFrom": "@/lib/queryClient"
+          }
+        },
+        {
+          "factory": "createAPIClient",
+          "context": "PetsClientContext",
+          "importFrom": "@/api/pets",
+          "outputDir": "./src/api/pets"
+        },
+        {
+          "factory": "createBillingClient",
+          "context": "BillingContext",
+          "contextComment": "TODO(qraft-migration): replace with useBillingApiOptions()",
+          "importFrom": "@/api/billing",
+          "names": ["billingApi"],
+          "queryClient": {
+            "source": "context"
+          }
+        },
+        {
+          "factory": "createStoreClient",
+          "queryClient": {
+            "source": "import",
+            "passToHooks": true,
+            "importFrom": "@/lib/storeQueryClient",
+            "importName": "storeQueryClient"
+          }
+        },
+        {
+          "names": ["legacyApi"]
         }
       ],
-      "queryClient": {
-        "inReact": "import",
-        "passToHooks": true,
-        "importFrom": "@/lib/queryClient",
-        "importName": "queryClient",
-        "isDefault": false
-      },
+      "unscopedFilterMode": "schema",
       "shim": {
         "filePath": "./src/api/qraft-migration-shims.ts",
         "importFrom": "@/api/qraft-migration-shims",
+        "importExtension": ".js",
         "fileHeader": "/* eslint-disable */"
-      }
-    }
-    ```
-  </TabItem>
-  <TabItem value="context" label="Context Client">
-    ```json title="qraft-codemod.json"
-    {
-      "clientModules": [
-        {
-          "filePath": "./src/api/context-client.ts",
-          "importSpecifiers": ["@/api/context-client"],
-          "exportKind": "default",
-          "context": {
-            "factoryName": "createAPIClient",
-            "contextName": "APIClientContext",
-            "importFrom": "@/api"
-          }
-        }
-      ],
-      "contextQueryClient": "provider",
-      "contextComment": "TODO(qraft-migration): replace with custom API options hook"
-    }
-    ```
-  </TabItem>
-  <TabItem value="multi-api" label="Multi-API with redocly.yaml">
-    ```json title="qraft-codemod.json"
-    {
-      "redocly": "./redocly.yaml",
-      "transforms": ["hooks", "fetch", "filters", "cache"],
-      "clientNames": ["petApi", "storeApi"],
-      "clientFactories": [
-        {
-          "name": "createPetClient",
-          "contextName": "PetClientContext",
-          "importFrom": "@/api/pets"
-        },
-        {
-          "name": "createStoreClient",
-          "importFrom": "@/api/store"
-        }
-      ],
-      "unscopedFilterMode": "schema-todo",
-      "markUnmigratedTodo": true
+      },
+      "markUnmigratedTodo": false
     }
     ```
   </TabItem>
 </Tabs>
 
-#### Choosing Between `clientFactories`, `contextClients`, and `clientModules[].context`
+## How Options Affect Output
 
-- **`clientFactories`**: Use when files invoke a generated or custom client factory directly (such as `const api = createAPIClient()`). Entries merge with `redocly.yaml` by `name` (preserving `redocly`'s `outputDir` when omitted in JSON). `createAPIClient`, `qraftAPIClient`, and `qraftReactAPIClient` are recognized automatically.
-- **`contextClients`**: Use when files import an already-created Context-hooks client by variable name (`import { api } from '@/api'`) without configuring the module path, or reference an ambient Context client with `importFrom` set.
-- **`clientModules[].context`**: Use when a dedicated module exports a pre-created Context-hooks client (such as `export default createAPIClient()`), so every import of that module is recognized regardless of local alias (`import myApi from '@/api/client'`) and migrated using `factoryName`, `contextName`, and `importFrom`.
+### `clients[].queryClient` (`source` & `passToHooks`)
 
-#### JSON Schema Reference
+Given this React component input:
+
+```tsx
+const { data } = api.pet.getPetById.useQuery({ path: { petId } });
+const cached = api.pet.getPetById.getQueryData({ path: { petId } });
+```
+
+| `clients[].queryClient` | Generated Output |
+|---|---|
+| `{ source: "useQueryClient", passToHooks: false }` _(default)_ | Injects `const queryClient = useQueryClient();`, leaves `useQuery(api.pet.getPetById.queryOptions({ path: { petId } }))` without a second argument, and uses `queryClient.getQueryData(...)`. |
+| `{ source: "useQueryClient", passToHooks: true }` | Injects `const queryClient = useQueryClient();` and passes it as the second argument: `useQuery(api.pet.getPetById.queryOptions({ path: { petId } }), queryClient)`. |
+| `{ source: "import", importFrom: "@/lib/queryClient", passToHooks: true }` | Imports `queryClient` from `@/lib/queryClient`, passes it to `useQuery(..., queryClient)`, and uses it on `queryClient.getQueryData(...)` without calling `useQueryClient()`. |
+| `{ source: "context" }` _(Context clients only)_ | Uses `apiOptions!.queryClient` from `useContext(...)` for both `useQuery(..., apiOptions!.queryClient)` and `apiOptions!.queryClient.getQueryData(...)`. |
+
+### `unscopedFilterMode`
+
+Legacy `api.op.invalidateQueries()` called with no arguments (or `undefined`) matched **both** regular and infinite queries, whereas `api.op.queryFilter()` targets only regular queries (`infinite: false`). Given `await api.pet.findPetsByStatus.invalidateQueries();`:
+
+| Mode | Generated Output | When to Use |
+|---|---|---|
+| `"schema"` _(default)_ | `await queryClient.invalidateQueries({ queryKey: [api.pet.findPetsByStatus.schema] });` | Exact legacy behavior across both regular and infinite queries on all client tiers. |
+| `"schema-todo"` | Same as `"schema"` with a `// TODO(@openapi-qraft/codemod): ...` comment. | Safe default migration while flagging sites to narrow later to `queryFilter()` or `infiniteQueryFilter()`. |
+| `"queryFilter-todo"` | `await queryClient.invalidateQueries(api.pet.findPetsByStatus.queryFilter());` with a `TODO` comment. | Prefer `queryFilter()` and review flagged sites for infinite queries. |
+| `"queryFilter"` | `await queryClient.invalidateQueries(api.pet.findPetsByStatus.queryFilter());` | Your codebase does not mix regular and infinite queries on the same endpoint. |
+
+### Static vs Dynamic Arguments (When Shims Appear)
+
+The codemod only imports a helper from `qraft-migration-shims.ts` when an argument cannot be classified statically:
+
+```ts
+// Before
+api.pet.getPetById.getQueryData({ path: { petId } }); // static parameters object
+api.pet.getPetById.getQueryData(existingKey);         // array literal or *.getQueryKey()
+api.pet.getPetById.getQueryData(paramsOrKey);         // unknown variable
+
+// After
+queryClient.getQueryData(api.pet.getPetById.getQueryKey({ path: { petId } }));
+queryClient.getQueryData(existingKey);
+queryClient.getQueryData(
+  api.pet.getPetById.getQueryKey(qraftShimQueryParams(paramsOrKey))
+);
+```
+
+### Context-Based API Clients Details
+
+When an entry in `clients` sets `context` (or when `qraftReactAPIClient(services, callbacks, APIClientContext)` is called with a known context name—either declared via `createContext(...)` / `React.createContext(...)` in the same file, or configured via `clients[].context`):
+
+- Inside React components and custom hooks, the codemod injects `const apiOptions = useContext(APIClientContext)` (reusing an existing `useContext(...)` binding when present) and creates an options-capable client via `createAPIClient(apiOptions!)` or `qraftReactAPIClient(services, callbacks, apiOptions!)`.
+- For scopes that only call filter or cache-key methods (`queryFilter`, `infiniteQueryFilter`, `mutationFilter`, `getQueryKey`, `getInfiniteQueryKey`, `.schema`), the codemod avoids injecting `createAPIClient(apiOptions!)` (and omits `useContext(...)` unless `queryClient.source` is `"context"`), because Context clients already expose those helpers directly.
+- Once all remaining runtime references in scope are migrated, unused non-exported `const api = createAPIClient()` / `qraftReactAPIClient(...)` declarations are removed automatically.
+
+## How Clients & `QueryClient` Are Resolved
+
+### Client Detection Priority
+
+The codemod detects Qraft API clients in each file using the following priority order (using only entries declared in `clients`, plus built-in `qraftAPIClient` and `qraftReactAPIClient` factory calls):
+
+1. **Module selectors** (`clients[].modules`): Matches imports pointing to configured module paths (extension-agnostic and `/index`-agnostic) or `importSpecifiers`, regardless of the local import identifier name.
+2. **Context-configured names** (`clients[].names` on entries with `context`): Matches named or default imports matching any configured name, plus unshadowed ambient references when `importFrom` is set.
+3. **Factory calls, aliases, and destructuring**: Matches calls to configured `clients[].factory` entries as well as built-in `qraftAPIClient` and `qraftReactAPIClient` (including `useMemo`-wrapped factory calls, namespace imports like `apiFactory.createAPIClient()`, inline factory calls, local aliases, and destructured service or operation variables).
+4. **Plain variable names** (`clients[].names` on non-Context entries): Matches imported or ambient identifiers explicitly listed in `clients[].names`.
+
+### `QueryClient` Resolution Priority
+
+Resolved independently per client using that client's `clients[].queryClient` (defaulting to `{ source: "useQueryClient" }`):
+
+- **Context clients with `queryClient.source: "context"`** (inside React components/hooks): Uses `apiOptions!.queryClient` for both imperative calls and the second argument to migrated native hooks.
+- **Inside React components and custom hooks** (for imperative `fetch`, `filters`, and `cache` calls, and for native hooks when `queryClient.passToHooks` is `true`):
+  1. An in-scope `queryClient` variable, parameter, or non-configured import visible before the call (also matching `queryClient.importName` when customized).
+  2. The configured shared import when `queryClient.source` is `"import"`.
+  3. An existing `useQueryClient()` declaration in the component/hook, or an injected `const queryClient = useQueryClient()` at the top of the component/hook.
+- **Outside React** (plain TypeScript helpers, route loaders, module-level callbacks):
+  1. An in-scope `queryClient` variable, parameter, or import visible before the call.
+  2. The client's configured `queryClient.importFrom`.
+  3. Leaves the call untouched with a `TODO(@openapi-qraft/codemod)` comment.
+
+## Configuration & CLI Reference
+
+All migration settings live in the JSON config file passed via `--config`. Only minimal execution flags are accepted on the CLI:
+
+### CLI Flags
+
+| CLI Flag | Required | Default | Description |
+|---|---|---|---|
+| `--config` | **Yes** | `—` | Path to the JSON configuration file (for example `./qraft-codemod.json`). Resolved relative to `--cwd` / `process.cwd()`. |
+| `--transforms` | No | `config.transforms` or `hooks,fetch,filters,cache` | Comma-separated transform groups to run (`hooks`, `fetch`, `filters`, `cache`). Overrides `transforms` from `--config` for incremental rollouts. |
+| `--cwd` | No | `process.cwd()` | Overrides the working directory used to resolve `--config` and the default shim output path. |
+| `--dry` | No | `false` | Built-in `jscodeshift` flag; previews transforms without writing source files or `qraft-migration-shims.ts`. |
+
+:::note Relative Path Resolution
+- Paths inside `qraft-codemod.json` (`clients[].outputDir`, `clients[].modules[].filePath`, and `shim.filePath`) resolve relative to the **directory containing the JSON config file**.
+- `--config` resolves relative to `--cwd` (or `process.cwd()`).
+:::
+
+### JSON Configuration Schema (`qraft-codemod.json`)
+
+Add `"$schema": "./node_modules/@openapi-qraft/react/dist/codemods/migrate-to-options-and-filters.schema.json"` at the top of `qraft-codemod.json` for offline editor autocomplete and validation matched to your installed `@openapi-qraft/react` version (also browsable via [`unpkg`](https://unpkg.com/@openapi-qraft/react/dist/codemods/migrate-to-options-and-filters.schema.json)).
 
 | Field | Type | Description |
 |---|---|---|
-| `redocly` | `string` | Path to `redocly.yaml` resolved relative to the JSON config directory. |
-| `transforms` | `("hooks" \| "fetch" \| "filters" \| "cache")[]` | Active transform groups. |
-| `clientNames` | `string[]` | Fallback client root variable names (defaults to `["api", "qraft"]` when `clientModules` is empty, `[]` otherwise). |
-| `clientFactories[].name` | `string` _(required)_ | Exported factory function name. |
-| `clientFactories[].contextName` | `string` | React Context identifier used by zero-argument Context calls to this factory. |
-| `clientFactories[].importFrom` | `string` | Module specifier used to import the factory and Context if not already in scope. |
-| `clientFactories[].outputDir` | `string` | Optional absolute output directory path used to disambiguate relative factory imports when multiple factories share the same `name`. |
-| `contextClients[].clientName` | `string` _(required)_ | Exported/ambient client variable name. |
-| `contextClients[].factoryName` | `string` _(required)_ | Factory function name for creating an options-capable client (`createAPIClient(apiOptions!)`). |
-| `contextClients[].contextName` | `string` _(required)_ | React Context identifier passed to `useContext(...)`. |
-| `contextClients[].importFrom` | `string` | Module specifier for importing `factoryName` and `contextName`, and enabling ambient fallback matching. |
-| `clientModules[].filePath` | `string` | Module file path resolved relative to the JSON config directory. |
-| `clientModules[].importSpecifiers` | `string[]` | Path aliases or package specifiers matching imports of the client module. |
-| `clientModules[].exportKind` | `"default" \| "named" \| "both"` | Which exports match from this module (default `"both"`). `exportName` is ignored when `exportKind` is `"default"`. |
-| `clientModules[].exportName` | `string` | Specific named export to match when `exportKind` is `"named"` or `"both"`. |
-| `clientModules[].context` | `{ factoryName, contextName, importFrom? }` | Attaches Context-hooks metadata to a pre-created client module (`importFrom` defaults to the module import source). |
-| `contextComment` | `string` | Marker comment placed above injected `useContext(...)` statements. |
-| `contextQueryClient` | `"provider" \| "apiOptions"` | Source of `QueryClient` for Context-based clients (default `"provider"`). |
-| `queryClient.inReact` | `"hook" \| "import"` | Resolution strategy inside React when no `queryClient` is in scope (default `"hook"`). |
-| `queryClient.passToHooks` | `boolean` | Pass resolved `queryClient` as the second argument to migrated native hooks (default `false`). |
-| `queryClient.importFrom` | `string` | Module specifier for shared `QueryClient` imports. |
-| `queryClient.importName` | `string` | Exported identifier name (or local name for default imports), default `"queryClient"`. |
-| `queryClient.isDefault` | `boolean` | Whether `queryClient.importFrom` exports `QueryClient` as the default export (default `false`). |
-| `queryClient.comment` | `string` | Marker comment placed above imported `QueryClient` calls or injected `useQueryClient()` declarations. |
+| `$schema` | `string` | Optional JSON Schema path or URL for IDE validation and autocomplete (ignored by the codemod). |
+| `clients` | `ClientConfig[]` _(required, non-empty)_ | Explicit list of API client definitions to migrate. Each entry must configure at least one detector (`modules`, `factory`, or `names`). |
+| `clients[].factory` | `string` | Exported factory function name (such as `"createAPIClient"` or `"createPetClient"`). |
+| `clients[].context` | `string` | React Context identifier used by zero-argument Context calls to this client (for example `"APIClientContext"`). |
+| `clients[].contextComment` | `string` | Optional marker comment placed above generated `useContext(...)` statements for this client (only valid when `clients[].context` is set). |
+| `clients[].importFrom` | `string` | Module specifier used to match TypeScript path alias imports of `factory` and to import `factory` and `context` when not already in scope (also enables ambient matching for `names` on Context clients). |
+| `clients[].outputDir` | `string` | Optional directory path (resolved relative to the JSON config directory) used to disambiguate relative factory imports when multiple clients share the same `factory` name. |
+| `clients[].modules[].filePath` | `string` | Module file path (resolved relative to the JSON config directory) for a pre-created client instance. |
+| `clients[].modules[].importSpecifiers` | `string[]` | Path aliases or package specifiers matching imports of the pre-created client module. |
+| `clients[].modules[].export` | `"default" \| "*" \| string` | Export selector for this module: `"default"` (default export only), `"*"` (default and named exports, the default), or a specific named export such as `"api"`. |
+| `clients[].names` | `string[]` | Imported or ambient variable names bound to this client. |
+| `clients[].queryClient` | `ClientQueryClientConfig` | Per-client `QueryClient` resolution config (discriminated union on `source`; defaults to `{ source: "useQueryClient" }`). |
+| `clients[].queryClient.source` | `"useQueryClient" \| "import" \| "context"` | Where React components resolve `QueryClient` when none is in scope (default `"useQueryClient"`). `"import"` requires `importFrom`; `"context"` is only valid when `clients[].context` is set and disallows `passToHooks`. |
+| `clients[].queryClient.passToHooks` | `boolean` | Pass resolved `queryClient` as the second argument to migrated native hooks (default `false`; disallowed when `source` is `"context"`). |
+| `clients[].queryClient.importFrom` | `string` | Module specifier for shared `QueryClient` imports (required when `source` is `"import"`; optional non-React fallback otherwise). |
+| `clients[].queryClient.importName` | `string` | Exported identifier name (or local name for default imports), default `"queryClient"`. |
+| `clients[].queryClient.isDefault` | `boolean` | Whether `importFrom` exports `QueryClient` as the default export (default `false`). |
+| `clients[].queryClient.comment` | `string` | Marker comment placed above imported `QueryClient` calls or injected `useQueryClient()` declarations. |
+| `transforms` | `("hooks" \| "fetch" \| "filters" \| "cache")[]` | Active transform groups (default `["hooks", "fetch", "filters", "cache"]`). |
 | `unscopedFilterMode` | `"schema" \| "schema-todo" \| "queryFilter-todo" \| "queryFilter"` | Filter strategy for zero-argument filter calls (default `"schema"`). |
-| `shim.filePath` | `string` | Output path for `qraft-migration-shims.ts` resolved relative to the JSON config directory. |
-| `shim.importFrom` | `string` | Explicit module specifier (such as a tsconfig path alias) for importing shims. |
+| `shim.filePath` | `string` | Output path for `qraft-migration-shims.ts` resolved relative to the JSON config directory (default `./src/qraft-migration-shims.ts`). |
+| `shim.importFrom` | `string` | Explicit module specifier (such as a tsconfig path alias) for importing shims instead of computing a relative path. |
+| `shim.importExtension` | `".js" \| ".ts" \| ""` | Explicit extension appended to generated relative shim imports when `shim.importFrom` is unset (default `""`). Use `".js"` for NodeNext / ESM TypeScript projects. |
 | `shim.fileHeader` | `string` | Header prepended to generated `qraft-migration-shims.ts` (`""` omits the header). |
 | `markUnmigratedTodo` | `boolean` | Annotate intentionally skipped `cache` methods (`getQueriesData`, `setQueriesData`, `getMutationCache`) with `TODO` comments (default `false`). |
 
@@ -407,29 +663,9 @@ When dynamic arguments cannot be split statically (for example, variables passed
 - **Lazy & atomic creation**: The shim file is created only if at least one transformed file imports a shim, using exclusive creation (`flag: 'wx'`) so parallel `jscodeshift` workers never overwrite an existing file.
 - **Dry-run safe**: Running with `--dry` never writes `qraft-migration-shims.ts`.
 - **Self-skipping**: The codemod automatically skips transforming `qraft-migration-shims.ts` itself even when it lives inside `./src/`.
-- **Safe across codegen**: Placing shims in `<output-dir>/qraft-migration-shims.ts` survives `openapi-qraft --clean`, which cleans only `services/`.
+- **Safe across codegen**: Placing shims in `<output-dir>/qraft-migration-shims.ts` (via `shim.filePath`) survives `openapi-qraft --clean`, which cleans only `services/`.
 - **Static `useQueries` / `useSuspenseQueries` need no shims**: Static array literals and inline `.map(item => ({ ... }))` callbacks (including block bodies returning static options objects) migrate directly to `op.queryOptions(...)` without emitting any shim; `qraftShimSplitQueryOptions` is only emitted for dynamic arrays, spreads, or non-static items.
-- **Configurable header**: Generated shim files start with a neutral comment by default (no linter-specific directives). Override it with `--shim-file-header` or `shim.fileHeader`, or pass `""` to omit the header completely.
-
-```bash
-# ESLint projects
-npx jscodeshift@latest --extensions=tsx,ts --parser=tsx \
-  -t ./node_modules/@openapi-qraft/react/dist/codemods/migrate-to-options-and-filters.cjs \
-  --shim-file-header='/* eslint-disable */' \
-  ./src/
-
-# Biome projects
-npx jscodeshift@latest --extensions=tsx,ts --parser=tsx \
-  -t ./node_modules/@openapi-qraft/react/dist/codemods/migrate-to-options-and-filters.cjs \
-  --shim-file-header='// biome-ignore-all lint: temporary migration shims' \
-  ./src/
-
-# Omit header completely
-npx jscodeshift@latest --extensions=tsx,ts --parser=tsx \
-  -t ./node_modules/@openapi-qraft/react/dist/codemods/migrate-to-options-and-filters.cjs \
-  --shim-file-header="" \
-  ./src/
-```
+- **Configurable header**: Generated shim files start with a neutral comment by default (no linter-specific directives). Override it with `shim.fileHeader` in `qraft-codemod.json` (for example `"/* eslint-disable */"` for ESLint or `"// biome-ignore-all lint: temporary migration shims"` for Biome), or set `""` to omit the header completely.
 
 ### Generated Shim Helpers
 
@@ -462,9 +698,9 @@ When a call cannot be transformed safely or requires a manual choice, the codemo
 
 - **`getQueriesData`, `setQueriesData`, and `getMutationCache`** _(intentionally skipped)_:
   - Native `queryClient.getQueriesData(filter)` and `setQueriesData(filter, updater)` do not infer `TData` from `queryFilter`, and `queryClient.getMutationCache().findAll(mutationFilter)` returns untyped `Mutation[]` (see [`mutationFilter(...)`](./mutationFilter.mdx)).
-  - Pass `--mark-unmigrated-todo` (with `cache` enabled in `--transforms`) to insert `// TODO(@openapi-qraft/codemod): <method> was kept intentionally to preserve Qraft type inference`.
+  - Set `markUnmigratedTodo: true` (with `cache` enabled in `transforms`) to insert `// TODO(@openapi-qraft/codemod): <method> was kept intentionally to preserve Qraft type inference`.
 - **Non-React imperative calls without a `QueryClient`**:
-  - When a non-React function calls `fetch`, `filters`, or `cache` methods with no `queryClient` in scope and no `--query-client-import` configured, the call stays unchanged with `// TODO(@openapi-qraft/codemod): provide QueryClient via --query-client-import to migrate <method>`.
+  - When a non-React function calls `fetch`, `filters`, or `cache` methods with no `queryClient` in scope and no `clients[].queryClient.importFrom` configured, the call stays unchanged with `// TODO(@openapi-qraft/codemod): configure clients[].queryClient.importFrom to migrate <method>`.
 - **Spread arguments (`...args`) or missing `useQueries` arguments**:
   - Direct hooks (`useQuery`, `useSuspenseQuery`, `useInfiniteQuery`, `useSuspenseInfiniteQuery`, `useMutation`, `useIsMutating`) forward `...args` directly to `op.queryOptions(...args)`, `op.infiniteQueryOptions(...args)`, `op.mutationOptions(...args)`, or `op.mutationFilter(...args)`.
   - When the first argument is a spread on `useMutationState`, `useQueries`, `useSuspenseQueries`, or `fetch`, `filters`, and `cache` methods (or when `useQueries` / `useSuspenseQueries` arguments cannot be analyzed statically), the call stays unchanged with `// TODO(@openapi-qraft/codemod): could not transform spread arguments passed to <method>` (or `// TODO(@openapi-qraft/codemod): could not statically transform <useQueries|useSuspenseQueries> arguments`).
@@ -473,8 +709,8 @@ When a call cannot be transformed safely or requires a manual choice, the codemo
   - 2-argument generics `<TPageParam, TQueryFnData>` drop the 2nd type argument (`infiniteQueryOptions<TPageParam>(...)`) and insert `// TODO(@openapi-qraft/codemod): dropped 2nd type argument (TQueryFnData) when migrating <method> to infiniteQueryOptions; infiniteQueryOptions accepts <TPageParam, TData>`.
 - **Context client calls outside React components or custom hooks**:
   - When a Context-based client calls an `*Options`-requiring method outside a React component or custom hook, the call stays unchanged with `// TODO(@openapi-qraft/codemod): cannot inject useContext(<ContextName>) for <method> outside a React component or custom hook`.
-  - Non-`*Options` imperative methods (such as `filters` and `cache` calls) outside React fall back to standard non-React `QueryClient` resolution (an in-scope `queryClient` variable, then `--query-client-import`, or `// TODO(@openapi-qraft/codemod): provide QueryClient via --query-client-import to migrate <method>`).
+  - Non-`*Options` imperative methods (such as `filters` and `cache` calls) outside React fall back to standard non-React `QueryClient` resolution (an in-scope `queryClient` variable, then `clients[].queryClient.importFrom`, or `// TODO(@openapi-qraft/codemod): configure clients[].queryClient.importFrom to migrate <method>`).
 - **Context client calls with missing Context metadata**:
-  - When a Context-hooks client lacks resolvable Context metadata (such as `qraftReactAPIClient(...args, callbacks, Ctx)` with spread arguments), the call stays unchanged with `// TODO(@openapi-qraft/codemod): cannot resolve Context client metadata for <method>; configure contextClients or clientFactories with contextName and factory arguments`.
-- **Unscoped filter calls (`--unscoped-filter-mode=schema-todo` / `queryFilter-todo`)**:
+  - When a Context-hooks client lacks resolvable Context metadata (such as `qraftReactAPIClient(...args, callbacks, Ctx)` with spread arguments), the call stays unchanged with `// TODO(@openapi-qraft/codemod): cannot resolve Context client metadata for <method>; configure clients with factory, context, and importFrom`.
+- **Unscoped filter calls (`unscopedFilterMode: "schema-todo"` / `"queryFilter-todo"`)**:
   - Migrates zero-argument filter calls and adds `// TODO(@openapi-qraft/codemod): <method>() matched both regular and infinite queries via [op.schema]; ...` (`schema-todo`) or `// TODO(@openapi-qraft/codemod): <method>() was migrated to queryFilter() which only matches regular queries (not infinite); ...` (`queryFilter-todo`).
