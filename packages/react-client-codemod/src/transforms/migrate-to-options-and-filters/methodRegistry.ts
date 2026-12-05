@@ -7,6 +7,7 @@ import type {
   TransformGroup,
 } from '../../config/types.js';
 import type { TransformContext } from './transformContext.js';
+import { addTodo } from '../../ast/codemod.js';
 import { annotateUnmigratedCall, transformCacheCall } from './cacheMethods.js';
 import { transformFetchCall } from './fetchMethods.js';
 import { transformFilterCall } from './filters.js';
@@ -131,5 +132,12 @@ export function dispatchCallTransform(
   if (!entry) {
     return;
   }
-  entry.transform(ctx, call);
+  const transformed = entry.transform(ctx, call);
+  if (transformed && call.isOptional && !entry.requiresMarkUnmigratedTodo) {
+    addTodo(
+      ctx.j,
+      call.callPath,
+      `migrated optional-chained ${call.methodName} call; verify whether optional chaining is still needed because the outer call no longer short-circuits`
+    );
+  }
 }

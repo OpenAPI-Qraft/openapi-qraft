@@ -323,6 +323,7 @@ describe('migrate-to-options-and-filters (Checkpoint 5: fetchMethods)', () => {
     expect(fs.existsSync(shimPath)).toBe(false);
     expect(output).toMatchInlineSnapshot(`
       "export async function staticFetch(queryClient: QueryClient, petId: number) {
+        // TODO(@openapi-qraft/codemod): migrated optional-chained fetchQuery call; verify whether optional chaining is still needed because the outer call no longer short-circuits
         const a = await queryClient.fetchQuery(api.pet.getPetById?.queryOptions({ path: { petId } }));
         const b = await queryClient.fetchInfiniteQuery({
           ...api.posts.getPosts.infiniteQueryOptions<MyPageParam>({ query: {} }),

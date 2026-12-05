@@ -1293,6 +1293,7 @@ describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)',
         const getPet = pet.getPetById;
 
         export function ShadowAndDepths({ api: shadowedApi, useQuery }: any) {
+          // TODO(@openapi-qraft/codemod): migrated optional-chained useQuery call; verify whether optional chaining is still needed because the outer call no longer short-circuits
           const a = useQuery2(client!.pet?.getPetById.queryOptions({ path: { petId: 1 } }));
           const b = useQuery2(pet.getPetById.queryOptions({ path: { petId: 2 } }));
           const c = useQuery2(getPet.queryOptions({ path: { petId: 3 } }));
