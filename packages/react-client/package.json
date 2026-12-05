@@ -27,6 +27,7 @@
     "@openapi-qraft/eslint-config": "workspace:*",
     "@openapi-qraft/eslint-plugin-query": "workspace:*",
     "@openapi-qraft/openapi-typescript-plugin": "workspace:^",
+    "@openapi-qraft/react-client-codemod": "workspace:*",
     "@openapi-qraft/rollup-config": "workspace:*",
     "@openapi-qraft/tanstack-query-react-plugin": "workspace:*",
     "@openapi-qraft/test-fixtures": "workspace:*",
