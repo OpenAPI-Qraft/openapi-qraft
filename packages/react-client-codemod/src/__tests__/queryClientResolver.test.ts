@@ -2,6 +2,7 @@ import type { ASTPath } from 'jscodeshift';
 import type { FunctionNode } from '../ast/codemod.js';
 import type { CodemodUserConfig } from '../config/types.js';
 import type { QueryClientResolution } from '../transforms/migrate-to-options-and-filters/queryClientResolver.js';
+import path from 'node:path';
 import jscodeshiftModule from 'jscodeshift';
 import { describe, expect, it } from 'vitest';
 import { analyzeClients } from '../ast/clientDetector.js';
@@ -16,7 +17,7 @@ import {
   createTransformContext,
   resolveCallHookScope,
 } from '../transforms/migrate-to-options-and-filters/transformContext.js';
-import { writeTempConfig } from './testUtils.js';
+import { createTempDir, writeTempConfig } from './testUtils.js';
 
 const j = jscodeshiftModule.withParser('tsx');
 
@@ -490,6 +491,98 @@ describe('queryClientResolver', () => {
         "import { fallbackQC } from '@/lib/fallbackQC';"
       );
       expect(printed).toContain('// TODO(qraft): check fallbackQC');
+    });
+
+    it('resolves relative queryClient.importFrom against configDir when configDir differs from cwd', () => {
+      const cwd = createTempDir('qraft-qc-resolver-cwd-');
+      const configDir = path.join(cwd, 'apps', 'web');
+      const filePath = path.join(
+        configDir,
+        'src',
+        'features',
+        'pets',
+        'PetCard.tsx'
+      );
+      const configPath = writeTempConfig(
+        {
+          clients: [
+            {
+              names: ['api'],
+              queryClient: {
+                source: 'import',
+                importFrom: './src/lib/queryClient',
+                importName: 'queryClient',
+                comment: 'TODO(qraft): check queryClient',
+              },
+            },
+          ],
+        },
+        { dir: configDir }
+      );
+      const config = loadCodemodConfig({ config: configPath }, { cwd });
+
+      expect(config.cwd).toBe(cwd);
+      expect(config.configDir).toBe(configDir);
+
+      // Case A: default importName matching via checkProgramStatementsForQueryClient + findVisibleConfiguredImport
+      const sourceDefaultName = [
+        "import { queryClient } from '../../lib/queryClient.js';",
+        'export async function refreshPet(petId: number) {',
+        '  await api.pet.getPetById.invalidateQueries({ parameters: { path: { petId } } });',
+        '}',
+      ].join('\n');
+      const rootA = j(sourceDefaultName);
+      const analysisA = analyzeClients({ j, root: rootA }, filePath, config);
+      const ctxA = createTransformContext({
+        j,
+        root: rootA,
+        filePath,
+        config,
+        analysis: analysisA,
+      });
+
+      const resA = resolveQueryClientForImperative(ctxA, analysisA.calls[0]);
+      expect(resA).toMatchObject({ resolved: true, source: 'imported' });
+      if (resA.resolved) {
+        expect(j(resA.expression).toSource()).toBe('queryClient');
+      }
+      expect(ctxA.injectedQueryClientImports.size).toBe(0);
+      const printedA = printSource({ j, root: rootA }, sourceDefaultName);
+      expect(
+        printedA.match(/from '\.\.\/\.\.\/lib\/queryClient\.js'/g)
+      ).toHaveLength(1);
+      expect(printedA).not.toContain("'./src/lib/queryClient'");
+      expect(printedA).toContain('// TODO(qraft): check queryClient');
+
+      // Case B: aliased import matching via findVisibleConfiguredImport
+      const sourceAliased = [
+        "import { queryClient as existingQc } from '../../lib/queryClient.js';",
+        'export async function refreshPet(petId: number) {',
+        '  await api.pet.getPetById.invalidateQueries({ parameters: { path: { petId } } });',
+        '}',
+      ].join('\n');
+      const rootB = j(sourceAliased);
+      const analysisB = analyzeClients({ j, root: rootB }, filePath, config);
+      const ctxB = createTransformContext({
+        j,
+        root: rootB,
+        filePath,
+        config,
+        analysis: analysisB,
+      });
+
+      const resB = resolveQueryClientForImperative(ctxB, analysisB.calls[0]);
+      expect(resB).toMatchObject({ resolved: true, source: 'imported' });
+      if (resB.resolved) {
+        expect(j(resB.expression).toSource()).toBe('existingQc');
+      }
+      expect(ctxB.injectedQueryClientImports.size).toBe(0);
+      const printedB = printSource({ j, root: rootB }, sourceAliased);
+      expect(
+        printedB.match(/from '\.\.\/\.\.\/lib\/queryClient\.js'/g)
+      ).toHaveLength(1);
+      expect(printedB).not.toContain("'./src/lib/queryClient'");
+      expect(printedB).toContain('// TODO(qraft): check queryClient');
     });
 
     it('isolates per-client QueryClient resolution when multiple clients share a React component', () => {
