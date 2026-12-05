@@ -16,8 +16,6 @@
   "include": ["src/**/*"],
   "exclude": [
     "**/node_modules",
-    "**/.*/",
-    "src/tests/fixtures/migrate-to-v2-codemod/**/*",
-    "src/tests/fixtures/migrate-to-v2.6.0-codemod/**/*"
+    "**/.*/"
   ]
 }
