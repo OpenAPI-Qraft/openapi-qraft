@@ -425,9 +425,11 @@ describe('migrate-to-options-and-filters (Checkpoint 5: filters)', () => {
     expect(output).toMatchInlineSnapshot(`
       "import { qraftShimQueryFilter } from '../../qraft-migration-shims';
       export async function optionalInvalidate(queryClient: QueryClient, filtersVar: any) {
+        // TODO(@openapi-qraft/codemod): migrated optional-chained invalidateQueries call; verify whether optional chaining is still needed because the outer call no longer short-circuits
         await queryClient.invalidateQueries({
           queryKey: [api?.pet?.getPetById?.schema]
         });
+        // TODO(@openapi-qraft/codemod): migrated optional-chained invalidateQueries call; verify whether optional chaining is still needed because the outer call no longer short-circuits
         await queryClient.invalidateQueries(qraftShimQueryFilter(api?.pet?.getPetById?.schema, filtersVar));
       }"
     `);
