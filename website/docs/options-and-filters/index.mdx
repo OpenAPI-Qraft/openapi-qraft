@@ -245,6 +245,10 @@ If your app provides `requestFn` and `baseUrl` via a generated React Context, re
 
 ## Gradual Migration
 
+:::info Automated Migration Codemod
+Use the built-in [`migrate-to-options-and-filters` codemod](./codemod.mdx) to automate migrating legacy hooks, `QueryClient` fetch methods, query and mutation filters, and cache helpers in a single pass.
+:::
+
 When using the default `callbacks:all` configuration, the new options and filter factories coexist in the same generated client alongside legacy `use*` hooks and `QueryClient` wrapper methods. You can migrate incrementally component by component without rewriting existing code.
 
 | Legacy Qraft Method | Native TanStack Query + Qraft Factory |
@@ -291,3 +295,4 @@ await Promise.all([
 - [`infiniteQueryFilter(...)`](./infiniteQueryFilter.mdx) — Infinite query filters, typed `OperationInfiniteData` `predicate`
 - [`mutationFilter(...)`](./mutationFilter.mdx) — Mutation filters for `useIsMutating`, `useMutationState`, and `MutationCache`
 - [`DataTag` Query Keys](./data-tag.mdx) — Automatic data and error type inference on native `QueryClient` cache methods
+- [Migration Codemod](./codemod.mdx) — Automated `jscodeshift` codemod for migrating legacy hooks, fetch methods, filters, and cache calls

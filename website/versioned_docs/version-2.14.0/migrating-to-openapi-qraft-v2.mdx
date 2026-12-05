@@ -63,7 +63,7 @@ to automate most of the migration process.
 Run this command in your project root to apply the migrations:
 
 ```bash
-npx jscodeshift@latest --extensions=tsx,ts --parser=tsx -t https://raw.githubusercontent.com/OpenAPI-Qraft/openapi-qraft/main/packages/react-client/src/migrate-to-v2-codemod.ts ./src/
+npx jscodeshift@latest --extensions=tsx,ts --parser=tsx -t https://raw.githubusercontent.com/OpenAPI-Qraft/openapi-qraft/refs/tags/@openapi-qraft/react@2.14.2/packages/react-client/src/migrate-to-v2-codemod.ts ./src/
 ```
 
 This command will transform all `.tsx` and `.ts` files in your `src` directory.
