@@ -36,7 +36,7 @@ export function reportOperationFailure(
   const message =
     reason === 'missingHookScope'
       ? `cannot inject useContext(${call.context?.contextName ?? 'APIClientContext'}) for ${call.methodName} outside a React component or custom hook`
-      : `cannot resolve Context client metadata for ${call.methodName}; configure contextClients or clientFactories with contextName and factory arguments`;
+      : `cannot resolve Context client metadata for ${call.methodName}; configure clients with factory, context, and importFrom`;
 
   if (addTodo(ctx.j, call.callPath, message)) {
     ctx.markModified();

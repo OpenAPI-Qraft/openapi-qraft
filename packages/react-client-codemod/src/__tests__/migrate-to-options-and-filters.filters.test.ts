@@ -96,7 +96,10 @@ describe('migrate-to-options-and-filters (Checkpoint 5: filters)', () => {
     `;
 
     const output = runAndVerifyIdempotent(source, undefined, {
-      'unscoped-filter-mode': 'schema-todo',
+      codemodConfig: {
+        clients: [{ names: ['api', 'qraft'] }],
+        unscopedFilterMode: 'schema-todo',
+      },
     });
     expect(output).not.toContain('qraft-migration-shims');
     expect(output).toMatchInlineSnapshot(`
@@ -122,7 +125,10 @@ describe('migrate-to-options-and-filters (Checkpoint 5: filters)', () => {
     `;
 
     const output = runAndVerifyIdempotent(source, undefined, {
-      'unscoped-filter-mode': 'queryFilter-todo',
+      codemodConfig: {
+        clients: [{ names: ['api', 'qraft'] }],
+        unscopedFilterMode: 'queryFilter-todo',
+      },
     });
     expect(output).not.toContain('qraft-migration-shims');
     expect(output).toMatchInlineSnapshot(`
@@ -144,7 +150,10 @@ describe('migrate-to-options-and-filters (Checkpoint 5: filters)', () => {
     `;
 
     const output = runAndVerifyIdempotent(source, undefined, {
-      'unscoped-filter-mode': 'queryFilter',
+      codemodConfig: {
+        clients: [{ names: ['api', 'qraft'] }],
+        unscopedFilterMode: 'queryFilter',
+      },
     });
     expect(output).not.toContain('TODO(@openapi-qraft/codemod)');
     expect(output).not.toContain('qraft-migration-shims');
@@ -323,7 +332,7 @@ describe('migrate-to-options-and-filters (Checkpoint 5: filters)', () => {
     `);
   });
 
-  it('passes useQueryClient() to useIsFetching under pass-query-client-to-hooks', () => {
+  it('passes useQueryClient() to useIsFetching under queryClient.passToHooks', () => {
     const source = dedent`
       export function FetchingBadge({ petId }: { petId: number }) {
         const a = api.pet.getPetById.useIsFetching({ infinite: false, parameters: { path: { petId } } });
@@ -334,7 +343,14 @@ describe('migrate-to-options-and-filters (Checkpoint 5: filters)', () => {
 
     const output = runAndVerifyIdempotent(source, undefined, {
       transforms: 'filters',
-      'pass-query-client-to-hooks': true,
+      codemodConfig: {
+        clients: [
+          {
+            names: ['api'],
+            queryClient: { passToHooks: true },
+          },
+        ],
+      },
     });
     expect(output).not.toContain('qraft-migration-shims');
     expect(output).toMatchInlineSnapshot(`
@@ -352,7 +368,7 @@ describe('migrate-to-options-and-filters (Checkpoint 5: filters)', () => {
     `);
   });
 
-  it('migrates qraftReactAPIClient Context useIsFetching with contextQueryClient: apiOptions', () => {
+  it('migrates qraftReactAPIClient Context useIsFetching with queryClient.source: context', () => {
     const source = dedent`
       import { createContext } from 'react';
       import { qraftReactAPIClient, type CreateAPIQueryClientOptions } from '@openapi-qraft/react';
@@ -367,7 +383,15 @@ describe('migrate-to-options-and-filters (Checkpoint 5: filters)', () => {
 
     const output = runAndVerifyIdempotent(source, undefined, {
       transforms: 'filters',
-      'context-query-client': 'apiOptions',
+      codemodConfig: {
+        clients: [
+          {
+            factory: 'qraftReactAPIClient',
+            context: 'MyContext',
+            queryClient: { source: 'context' },
+          },
+        ],
+      },
     });
     expect(output).not.toContain('createAPIClient');
     expect(output).not.toContain('useQueryClient');

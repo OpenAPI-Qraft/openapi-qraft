@@ -70,7 +70,7 @@ const METHOD_REGISTRY: ReadonlyMap<QraftOperationMethod, MethodTransformEntry> =
       'getInfiniteQueryState',
       { group: 'cache', transform: transformCacheCall },
     ],
-    // Intentionally unmigrated methods annotated under `--mark-unmigrated-todo`
+    // Intentionally unmigrated methods annotated under `markUnmigratedTodo`
     [
       'getQueriesData',
       {
@@ -98,8 +98,8 @@ const METHOD_REGISTRY: ReadonlyMap<QraftOperationMethod, MethodTransformEntry> =
   ]);
 
 /**
- * Checks whether `call` is enabled by the active `--transforms` and
- * `--mark-unmigrated-todo` configuration.
+ * Checks whether `call` is enabled by the active `transforms` and
+ * `markUnmigratedTodo` configuration.
  *
  * @returns `true` if `call` should be dispatched in this run.
  */

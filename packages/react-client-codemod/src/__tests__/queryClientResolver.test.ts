@@ -1,5 +1,6 @@
-import type { ASTPath, Options } from 'jscodeshift';
+import type { ASTPath } from 'jscodeshift';
 import type { FunctionNode } from '../ast/codemod.js';
+import type { CodemodUserConfig } from '../config/types.js';
 import type { QueryClientResolution } from '../transforms/migrate-to-options-and-filters/queryClientResolver.js';
 import jscodeshiftModule from 'jscodeshift';
 import { describe, expect, it } from 'vitest';
@@ -15,15 +16,17 @@ import {
   createTransformContext,
   resolveCallHookScope,
 } from '../transforms/migrate-to-options-and-filters/transformContext.js';
+import { writeTempConfig } from './testUtils.js';
 
 const j = jscodeshiftModule.withParser('tsx');
 
 function setupContext(
   source: string,
-  options: Options = {},
+  userConfig: CodemodUserConfig = { clients: [{ names: ['api', 'qraft'] }] },
   filePath = '/repo/src/features/pets/PetCard.tsx'
 ) {
-  const config = loadCodemodConfig(options, { cwd: '/repo' });
+  const configPath = writeTempConfig(userConfig);
+  const config = loadCodemodConfig({ config: configPath }, { cwd: '/repo' });
   const root = j(source);
   const analysis = analyzeClients({ j, root }, filePath, config);
   const ctx = createTransformContext({
@@ -53,7 +56,7 @@ describe('queryClientResolver', () => {
       expect(ctx.isModified()).toBe(false);
     });
 
-    it('resolves apiOptions!.queryClient for Context clients when contextQueryClient is apiOptions', () => {
+    it('resolves apiOptions!.queryClient for Context clients when queryClient.source is context', () => {
       const source = [
         "import { createAPIClient } from '@/api';",
         'const api = createAPIClient();',
@@ -61,39 +64,21 @@ describe('queryClientResolver', () => {
         '  return api.pet.getPetById.useQuery({ path: { petId } });',
         '}',
       ].join('\n');
-      const { ctx, root } = setupContext(source, {
-        'context-query-client': 'apiOptions',
-        'context-comment': 'TODO(qraft): check context',
-        config: undefined,
-      });
-      // Configure factory contextName via custom config object override
-      const customConfig = {
-        ...ctx.config,
-        clientFactories: [
+      const { ctx, root, analysis } = setupContext(source, {
+        clients: [
           {
-            name: 'createAPIClient',
-            contextName: 'APIClientContext',
+            factory: 'createAPIClient',
+            context: 'APIClientContext',
+            contextComment: 'TODO(qraft): check context',
             importFrom: '@/api',
+            queryClient: { source: 'context' },
           },
         ],
-      };
-      const reAnalysis = analyzeClients(
-        { j, root },
-        ctx.filePath,
-        customConfig
-      );
-      const reCtx = createTransformContext({
-        j,
-        root,
-        filePath: ctx.filePath,
-        source,
-        config: customConfig,
-        analysis: reAnalysis,
       });
 
-      const call = reAnalysis.calls[0];
+      const call = analysis.calls[0];
       const hookScope = resolveCallHookScope(j, call);
-      const expr = resolveQueryClientForHook(reCtx, call, hookScope);
+      const expr = resolveQueryClientForHook(ctx, call, hookScope);
 
       expect(expr).not.toBeNull();
       expect(j(expr!).toSource()).toBe('apiOptions!.queryClient');
@@ -126,8 +111,16 @@ describe('queryClientResolver', () => {
       ].join('\n');
 
       const { ctx, root, analysis } = setupContext(source, {
-        'pass-query-client-to-hooks': true,
-        'query-client-comment': 'TODO(qraft): verify hook QueryClient',
+        clients: [
+          {
+            names: ['api'],
+            queryClient: {
+              source: 'useQueryClient',
+              passToHooks: true,
+              comment: 'TODO(qraft): verify hook QueryClient',
+            },
+          },
+        ],
       });
 
       const [callExisting, callConcise, callTdz] = analysis.calls;
@@ -159,7 +152,7 @@ describe('queryClientResolver', () => {
       expect(printed).toContain('// TODO(qraft): verify hook QueryClient');
     });
 
-    it('imports named or default queryClient in import mode with passToHooks and falls back to hook when importFrom is unset', () => {
+    it('imports named or default queryClient in import mode with passToHooks', () => {
       const source = [
         'export function PetCard({ petId }: { petId: number }) {',
         '  return api.pet.getPetById.useQuery({ path: { petId } });',
@@ -168,10 +161,18 @@ describe('queryClientResolver', () => {
 
       // Named import + comment
       const namedSetup = setupContext(source, {
-        'react-query-client': 'import',
-        'query-client-import': '@/lib/queryClient:sharedClient',
-        'pass-query-client-to-hooks': true,
-        'query-client-comment': 'TODO(qraft): shared client',
+        clients: [
+          {
+            names: ['api'],
+            queryClient: {
+              source: 'import',
+              importFrom: '@/lib/queryClient',
+              importName: 'sharedClient',
+              passToHooks: true,
+              comment: 'TODO(qraft): shared client',
+            },
+          },
+        ],
       });
       const namedExpr = resolveQueryClientForHook(
         namedSetup.ctx,
@@ -187,9 +188,18 @@ describe('queryClientResolver', () => {
 
       // Default import
       const defaultSetup = setupContext(source, {
-        'react-query-client': 'import',
-        'query-client-import': 'default:@/lib/qc:appClient',
-        'pass-query-client-to-hooks': true,
+        clients: [
+          {
+            names: ['api'],
+            queryClient: {
+              source: 'import',
+              importFrom: '@/lib/qc',
+              importName: 'appClient',
+              isDefault: true,
+              passToHooks: true,
+            },
+          },
+        ],
       });
       const defaultExpr = resolveQueryClientForHook(
         defaultSetup.ctx,
@@ -199,21 +209,6 @@ describe('queryClientResolver', () => {
       expect(j(defaultExpr!).toSource()).toBe('appClient');
       expect(printSource({ j, root: defaultSetup.root }, source)).toContain(
         "import appClient from '@/lib/qc';"
-      );
-
-      // Missing importFrom falls back to useQueryClient()
-      const fallbackSetup = setupContext(source, {
-        'react-query-client': 'import',
-        'pass-query-client-to-hooks': true,
-      });
-      const fallbackExpr = resolveQueryClientForHook(
-        fallbackSetup.ctx,
-        fallbackSetup.analysis.calls[0],
-        resolveCallHookScope(j, fallbackSetup.analysis.calls[0])
-      );
-      expect(j(fallbackExpr!).toSource()).toBe('queryClient');
-      expect(printSource({ j, root: fallbackSetup.root }, source)).toContain(
-        'const queryClient = useQueryClient();'
       );
     });
 
@@ -227,7 +222,15 @@ describe('queryClientResolver', () => {
       ].join('\n');
 
       const { ctx, analysis } = setupContext(source, {
-        'pass-query-client-to-hooks': true,
+        clients: [
+          {
+            names: ['api'],
+            queryClient: {
+              source: 'useQueryClient',
+              passToHooks: true,
+            },
+          },
+        ],
       });
       const call = analysis.calls[0];
       const expr = resolveQueryClientForHook(
@@ -256,8 +259,15 @@ describe('queryClientResolver', () => {
       ].join('\n');
 
       const { ctx, root, analysis } = setupContext(source, {
-        'query-client-import': '@/lib/queryClient',
-        'query-client-comment': 'TODO(qraft): should not appear',
+        clients: [
+          {
+            names: ['api'],
+            queryClient: {
+              importFrom: '@/lib/queryClient',
+              comment: 'TODO(qraft): should not appear',
+            },
+          },
+        ],
       });
 
       const res1: QueryClientResolution = resolveQueryClientForImperative(
@@ -336,9 +346,17 @@ describe('queryClientResolver', () => {
       ].join('\n');
 
       const { ctx, root, analysis } = setupContext(source, {
-        'react-query-client': 'import',
-        'query-client-import': '@/lib/queryClient:queryClient',
-        'query-client-comment': 'TODO(qraft): check queryClient',
+        clients: [
+          {
+            names: ['api'],
+            queryClient: {
+              source: 'import',
+              importFrom: '@/lib/queryClient',
+              importName: 'queryClient',
+              comment: 'TODO(qraft): check queryClient',
+            },
+          },
+        ],
       });
 
       const res1 = resolveQueryClientForImperative(ctx, analysis.calls[0]);
@@ -376,11 +394,11 @@ describe('queryClientResolver', () => {
 
       const printed = printSource({ j, root }, source);
       expect(printed).toContain(
-        '// TODO(@openapi-qraft/codemod): provide QueryClient via --query-client-import to migrate fetchQuery'
+        '// TODO(@openapi-qraft/codemod): configure clients[].queryClient.importFrom to migrate fetchQuery'
       );
     });
 
-    it('resolves Context apiOptions!.queryClient for imperative calls inside React when configured', () => {
+    it('resolves Context apiOptions!.queryClient inside React and falls back to importFrom outside React', () => {
       const source = [
         "import { createAPIClient } from '@/api';",
         'const api = createAPIClient();',
@@ -388,46 +406,130 @@ describe('queryClientResolver', () => {
         '  const onSave = () => api.pet.findPetsByStatus.invalidateQueries();',
         '  return onSave;',
         '}',
+        'export function prefetchOutside(petId: number) {',
+        '  return api.pet.getPetById.invalidateQueries({ parameters: { path: { petId } } });',
+        '}',
       ].join('\n');
 
-      const base = setupContext(source, {
-        'context-query-client': 'apiOptions',
-      });
-      const customConfig = {
-        ...base.ctx.config,
-        clientFactories: [
+      const { ctx, root, analysis } = setupContext(source, {
+        clients: [
           {
-            name: 'createAPIClient',
-            contextName: 'APIClientContext',
+            factory: 'createAPIClient',
+            context: 'APIClientContext',
             importFrom: '@/api',
+            queryClient: {
+              source: 'context',
+              importFrom: '@/lib/fallbackQC',
+              importName: 'fallbackQC',
+              comment: 'TODO(qraft): check fallbackQC',
+            },
           },
         ],
-      };
-      const analysis = analyzeClients(
-        { j, root: base.root },
-        base.ctx.filePath,
-        customConfig
-      );
-      const ctx = createTransformContext({
-        j,
-        root: base.root,
-        filePath: base.ctx.filePath,
-        source,
-        config: customConfig,
-        analysis,
       });
 
-      const res = resolveQueryClientForImperative(ctx, analysis.calls[0]);
-      expect(res.resolved).toBe(true);
-      if (res.resolved) {
-        expect(res.source).toBe('contextApiOptions');
-        expect(j(res.expression).toSource()).toBe('apiOptions!.queryClient');
+      const resReact = resolveQueryClientForImperative(ctx, analysis.calls[0]);
+      expect(resReact.resolved).toBe(true);
+      if (resReact.resolved) {
+        expect(resReact.source).toBe('contextApiOptions');
+        expect(j(resReact.expression).toSource()).toBe(
+          'apiOptions!.queryClient'
+        );
       }
       const hookScope = findHookScope(
         j,
         analysis.calls[0].callPath
       ) as ASTPath<FunctionNode>;
       expect(hookScope).not.toBeNull();
+
+      const resOutside = resolveQueryClientForImperative(
+        ctx,
+        analysis.calls[1]
+      );
+      expect(resOutside.resolved).toBe(true);
+      if (resOutside.resolved) {
+        expect(resOutside.source).toBe('imported');
+        expect(j(resOutside.expression).toSource()).toBe('fallbackQC');
+      }
+      const printed = printSource({ j, root }, source);
+      expect(printed).toContain(
+        "import { fallbackQC } from '@/lib/fallbackQC';"
+      );
+      expect(printed).toContain('// TODO(qraft): check fallbackQC');
+    });
+
+    it('isolates per-client QueryClient resolution when multiple clients share a React component', () => {
+      const config: CodemodUserConfig = {
+        clients: [
+          {
+            names: ['petsApi'],
+            queryClient: { source: 'useQueryClient' },
+          },
+          {
+            names: ['storeApi'],
+            queryClient: {
+              source: 'import',
+              importFrom: '@/lib/storeQueryClient',
+              importName: 'queryClient',
+            },
+          },
+        ],
+      };
+
+      // Order 1: useQueryClient client first, import client second
+      const useHookFirstSource = [
+        'export function MultiClientA() {',
+        '  const a = petsApi.pet.findPetsByStatus.getQueryData();',
+        '  const b = storeApi.store.getInventory.getQueryData();',
+        '  return [a, b];',
+        '}',
+      ].join('\n');
+      const firstSetup = setupContext(useHookFirstSource, config);
+      const resA1 = resolveQueryClientForImperative(
+        firstSetup.ctx,
+        firstSetup.analysis.calls[0]
+      );
+      const resA2 = resolveQueryClientForImperative(
+        firstSetup.ctx,
+        firstSetup.analysis.calls[1]
+      );
+      expect(resA1).toMatchObject({ resolved: true, source: 'reactHook' });
+      expect(resA2).toMatchObject({ resolved: true, source: 'imported' });
+      const printedA = printSource(
+        { j, root: firstSetup.root },
+        useHookFirstSource
+      );
+      expect(printedA).toContain('const queryClient = useQueryClient();');
+      expect(printedA).toContain(
+        "import { queryClient as queryClient2 } from '@/lib/storeQueryClient';"
+      );
+
+      // Order 2: import client first, useQueryClient client second
+      const importFirstSource = [
+        'export function MultiClientB() {',
+        '  const a = storeApi.store.getInventory.getQueryData();',
+        '  const b = petsApi.pet.findPetsByStatus.getQueryData();',
+        '  return [a, b];',
+        '}',
+      ].join('\n');
+      const secondSetup = setupContext(importFirstSource, config);
+      const resB1 = resolveQueryClientForImperative(
+        secondSetup.ctx,
+        secondSetup.analysis.calls[0]
+      );
+      const resB2 = resolveQueryClientForImperative(
+        secondSetup.ctx,
+        secondSetup.analysis.calls[1]
+      );
+      expect(resB1).toMatchObject({ resolved: true, source: 'imported' });
+      expect(resB2).toMatchObject({ resolved: true, source: 'reactHook' });
+      const printedB = printSource(
+        { j, root: secondSetup.root },
+        importFirstSource
+      );
+      expect(printedB).toContain(
+        "import { queryClient } from '@/lib/storeQueryClient';"
+      );
+      expect(printedB).toContain('const queryClient = useQueryClient();');
     });
 
     it('reuses lexical queryClient declared in ClassMethod params and CatchClause params', () => {

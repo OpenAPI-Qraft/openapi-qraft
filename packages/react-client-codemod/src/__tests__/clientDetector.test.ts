@@ -8,7 +8,10 @@ import type {
   QraftOperationMethod,
   ResolvedClientContext,
 } from '../ast/clientDetector.js';
-import type { ResolvedCodemodConfig } from '../config/types.js';
+import type {
+  CodemodUserConfig,
+  ResolvedCodemodConfig,
+} from '../config/types.js';
 import path from 'node:path';
 import jscodeshiftModule from 'jscodeshift';
 import { describe, expect, it } from 'vitest';
@@ -21,26 +24,27 @@ import {
   MODERN_QRAFT_METHODS,
 } from '../ast/clientDetector.js';
 import { loadCodemodConfig } from '../config/loadConfig.js';
+import { DEFAULT_CLIENT_QUERY_CLIENT_CONFIG } from '../config/types.js';
+import { writeTempConfig } from './testUtils.js';
 
 const j = jscodeshiftModule.withParser('tsx');
 
 function createConfig(
-  overrides: Partial<ResolvedCodemodConfig> = {}
+  userConfig: CodemodUserConfig = { clients: [{ names: ['api', 'qraft'] }] },
+  cwd = '/repo'
 ): ResolvedCodemodConfig {
-  const base = loadCodemodConfig({}, { cwd: '/repo' });
-  return {
-    ...base,
-    ...overrides,
-  };
+  const configPath = writeTempConfig(userConfig);
+  return loadCodemodConfig({ config: configPath }, { cwd });
 }
 
 function detect(
   source: string,
   filePath = '/repo/src/features/pets/PetCard.tsx',
-  configOverrides: Partial<ResolvedCodemodConfig> = {}
+  userConfig: CodemodUserConfig = { clients: [{ names: ['api', 'qraft'] }] },
+  cwd = '/repo'
 ): ClientAnalysis {
   const root = j(source);
-  const config = createConfig(configOverrides);
+  const config = createConfig(userConfig, cwd);
   return analyzeClients({ j, root }, filePath, config);
 }
 
@@ -67,7 +71,7 @@ function summarizeCall(call: DetectedClientCall): {
 }
 
 describe('ast/clientDetector', () => {
-  describe('module path matching & clientModules', () => {
+  describe('module path matching & clients[].modules', () => {
     it('canonicalizes extensions and /index segments cleanly', () => {
       expect(canonicalModulePath('/repo/src/api/client.ts')).toBe(
         '/repo/src/api/client'
@@ -85,8 +89,8 @@ describe('ast/clientDetector', () => {
       const preCreated = {
         filePath: '/repo/src/api/client/index.ts',
         importSpecifiers: ['@/api/client'],
-        exportKind: 'both' as const,
-      };
+        export: '*',
+      } as const;
       const file = '/repo/src/features/pets/PetCard.tsx';
 
       expect(
@@ -109,12 +113,12 @@ describe('ast/clientDetector', () => {
         matchesPreCreatedModule('client', '/repo/src/api/other.ts', {
           filePath: '/repo/src/api/client.ts',
           importSpecifiers: [],
-          exportKind: 'both',
+          export: '*',
         })
       ).toBe(false);
     });
 
-    it('detects clientModules with default, named, alias, and context configs while rejecting third-party api', () => {
+    it('detects clients[].modules with export default, named, alias, and context configs while rejecting third-party api', () => {
       const source = [
         "import petClient from '../../api/client.js';",
         "import { api as namedAlias, queryClient, APIClientContext } from '@/api/named';",
@@ -130,30 +134,35 @@ describe('ast/clientDetector', () => {
         '}',
       ].join('\n');
 
-      const config = loadCodemodConfig(
-        {
-          'client-modules': [
-            './src/api/client.ts#default',
-            './src/api/named.tsx:@/api/named#api',
-          ],
-        },
-        { cwd: '/repo' }
-      );
-
-      // Add a preCreated context client directly as in JSON config
       const analysis = detect(source, '/repo/src/features/pets/PetCard.tsx', {
-        ...config,
-        clientModules: [
-          ...config.clientModules,
+        clients: [
           {
-            filePath: path.resolve('/repo', './src/api/context-client.mjs'),
-            importSpecifiers: [],
-            exportKind: 'default',
-            context: {
-              factoryName: 'createAPIClient',
-              contextName: 'APIClientContext',
-              importFrom: '@/api',
+            modules: [
+              { filePath: '/repo/src/api/client.ts', export: 'default' },
+              {
+                filePath: '/repo/src/api/named.tsx',
+                importSpecifiers: ['@/api/named'],
+                export: 'api',
+              },
+            ],
+            queryClient: {
+              source: 'import',
+              importFrom: '@/lib/petsQC',
+              importName: 'petsQC',
             },
+          },
+          {
+            factory: 'createAPIClient',
+            context: 'APIClientContext',
+            contextComment: 'check pets context',
+            importFrom: '@/api',
+            modules: [
+              {
+                filePath: '/repo/src/api/context-client.mjs',
+                export: 'default',
+              },
+            ],
+            queryClient: { source: 'context' },
           },
         ],
       });
@@ -168,6 +177,8 @@ describe('ast/clientDetector', () => {
             source: summary.source,
             segments: summary.segments,
             context: summary.context?.contextName,
+            contextComment: summary.context?.comment,
+            qcSource: c.queryClient.source,
           };
         })
       ).toEqual([
@@ -177,6 +188,8 @@ describe('ast/clientDetector', () => {
           source: 'preCreatedClient',
           segments: ['pet', 'getPetById'],
           context: undefined,
+          contextComment: undefined,
+          qcSource: 'import',
         },
         {
           method: 'useMutation',
@@ -184,6 +197,8 @@ describe('ast/clientDetector', () => {
           source: 'preCreatedClient',
           segments: ['pet', 'updatePet'],
           context: undefined,
+          contextComment: undefined,
+          qcSource: 'import',
         },
         {
           method: 'useQuery',
@@ -191,38 +206,85 @@ describe('ast/clientDetector', () => {
           source: 'preCreatedClient',
           segments: ['pet', 'findPetsByStatus'],
           context: 'APIClientContext',
+          contextComment: 'check pets context',
+          qcSource: 'context',
         },
       ]);
     });
 
-    it('skips factory/context/queryClient helpers when exportName is omitted on named clientModules', () => {
+    it('skips factory/context/queryClient helpers when export is "*" on clients[].modules', () => {
       const source = [
-        "import { petApi, createAPIClient, queryClient, APIClientContext } from './client';",
-        'petApi.pet.getPetById.fetchQuery({ parameters: { path: { petId: 1 } } });',
-        'queryClient.pet.getPetById.fetchQuery();',
+        "import petDefault, { petApi, createAPIClient, customQC, APIClientContext } from './client';",
+        'petDefault.pet.getPetById.fetchQuery({ parameters: { path: { petId: 1 } } });',
+        'petApi.pet.getPetById.fetchQuery({ parameters: { path: { petId: 2 } } });',
+        'customQC.pet.getPetById.fetchQuery();',
+        'APIClientContext.pet.getPetById.fetchQuery();',
       ].join('\n');
 
       const analysis = detect(source, '/repo/src/service.ts', {
-        clientNames: [],
-        clientFactories: [
-          { name: 'createAPIClient', contextName: 'APIClientContext' },
-        ],
-        clientModules: [
+        clients: [
           {
-            filePath: '/repo/src/client.ts',
-            importSpecifiers: [],
-            exportKind: 'named',
+            factory: 'createAPIClient',
+            context: 'APIClientContext',
+            modules: [
+              {
+                filePath: '/repo/src/client.ts',
+              },
+            ],
+            queryClient: {
+              source: 'import',
+              importFrom: '@/lib/qc',
+              importName: 'customQC',
+            },
+          },
+        ],
+      });
+
+      expect(analysis.calls).toHaveLength(2);
+      expect(analysis.calls.map((c) => c.binding?.localName)).toEqual([
+        'petDefault',
+        'petApi',
+      ]);
+      expect(analysis.calls.every((c) => c.clientKind === 'context')).toBe(
+        true
+      );
+    });
+
+    it('rejects named imports when export is "default" and rejects default imports when export is named', () => {
+      const source = [
+        "import defaultFromNamed, { namedFromDefault } from './clients';",
+        'defaultFromNamed.pet.getPetById.useQuery();',
+        'namedFromDefault.pet.getPetById.useQuery();',
+      ].join('\n');
+
+      const analysis = detect(source, '/repo/src/Test.tsx', {
+        clients: [
+          {
+            modules: [
+              {
+                filePath: '/repo/src/clients.ts',
+                export: 'default',
+              },
+            ],
+          },
+          {
+            modules: [
+              {
+                filePath: '/repo/src/other.ts',
+                export: 'api',
+              },
+            ],
           },
         ],
       });
 
       expect(analysis.calls).toHaveLength(1);
-      expect(analysis.calls[0].binding?.localName).toBe('petApi');
+      expect(analysis.calls[0].binding?.localName).toBe('defaultFromNamed');
     });
   });
 
-  describe('clientNames, aliases, and contextClients', () => {
-    it('supports import aliases for clientNames and contextClients, plus ambient clientNames', () => {
+  describe('clients[].names, aliases, and Context clients', () => {
+    it('supports import aliases for plain and Context clients[].names, plus ambient names', () => {
       const source = [
         "import { api as petApi } from './pet-api';",
         "import { ctxApi as customCtx } from './ctx-instance';",
@@ -238,18 +300,22 @@ describe('ast/clientDetector', () => {
       ].join('\n');
 
       const analysis = detect(source, '/repo/src/Test.tsx', {
-        clientNames: ['api', 'qraft'],
-        contextClients: [
+        clients: [
           {
-            clientName: 'ctxApi',
-            factoryName: 'createCtxClient',
-            contextName: 'MyAPIClientContext',
-            importFrom: '@/api',
+            names: ['api', 'qraft'],
           },
           {
-            clientName: 'defaultCtxApi',
-            factoryName: 'createAPIClient',
-            contextName: 'APIClientContext',
+            factory: 'createCtxClient',
+            context: 'MyAPIClientContext',
+            contextComment: 'custom comment',
+            importFrom: '@/api',
+            names: ['ctxApi'],
+            queryClient: { source: 'context' },
+          },
+          {
+            factory: 'createAPIClient',
+            context: 'APIClientContext',
+            names: ['defaultCtxApi'],
           },
         ],
       });
@@ -259,10 +325,16 @@ describe('ast/clientDetector', () => {
       expect(analysis.calls[0].clientKind).toBe('regular');
       expect(analysis.calls[1].binding?.localName).toBe('customCtx');
       expect(analysis.calls[1].clientKind).toBe('context');
+      expect(analysis.calls[1].queryClient).toEqual({
+        source: 'context',
+        importName: 'queryClient',
+        isDefault: false,
+      });
       expect(analysis.calls[1].context).toEqual({
         factoryName: 'createCtxClient',
         contextName: 'MyAPIClientContext',
         importFrom: '@/api',
+        comment: 'custom comment',
       });
       expect(analysis.calls[2].binding?.localName).toBe('defaultCtxApi');
       expect(analysis.calls[2].clientKind).toBe('context');
@@ -282,15 +354,17 @@ describe('ast/clientDetector', () => {
       expect(analysis.calls[0].rootSource).toBe('clientName');
     });
 
-    it('prevents ambient contextClients from overriding local factories, unrelated imports, or local objects (C-B4)', () => {
-      const contextClients = [
-        {
-          clientName: 'api',
-          factoryName: 'createAPIClient',
-          contextName: 'APIClientContext',
-          importFrom: '@/api',
-        },
-      ];
+    it('prevents ambient Context clients[].names from overriding local factories, unrelated imports, or local objects (C-B4)', () => {
+      const userConfig: CodemodUserConfig = {
+        clients: [
+          {
+            factory: 'createAPIClient',
+            context: 'APIClientContext',
+            importFrom: '@/api',
+            names: ['api'],
+          },
+        ],
+      };
 
       const localFactorySource = [
         "import { createAPIClient } from '@/api';",
@@ -300,7 +374,7 @@ describe('ast/clientDetector', () => {
       const localFactoryAnalysis = detect(
         localFactorySource,
         '/repo/src/LocalFactory.tsx',
-        { contextClients }
+        userConfig
       );
       expect(localFactoryAnalysis.calls).toHaveLength(1);
       expect(localFactoryAnalysis.calls[0].clientKind).toBe('regular');
@@ -311,9 +385,8 @@ describe('ast/clientDetector', () => {
         'api.pet.getPetById.useQuery();',
       ].join('\n');
       expect(
-        detect(unrelatedImportSource, '/repo/src/Unrelated.tsx', {
-          contextClients,
-        }).calls
+        detect(unrelatedImportSource, '/repo/src/Unrelated.tsx', userConfig)
+          .calls
       ).toHaveLength(0);
 
       const localObjectSource = [
@@ -321,8 +394,7 @@ describe('ast/clientDetector', () => {
         'api.pet.getPetById.useQuery();',
       ].join('\n');
       expect(
-        detect(localObjectSource, '/repo/src/LocalObj.tsx', { contextClients })
-          .calls
+        detect(localObjectSource, '/repo/src/LocalObj.tsx', userConfig).calls
       ).toHaveLength(0);
 
       const ambientSource = [
@@ -332,11 +404,51 @@ describe('ast/clientDetector', () => {
       const ambientAnalysis = detect(
         ambientSource,
         '/repo/src/AmbientCtx.tsx',
-        { contextClients }
+        userConfig
       );
       expect(ambientAnalysis.calls).toHaveLength(1);
       expect(ambientAnalysis.calls[0].clientKind).toBe('context');
       expect(ambientAnalysis.calls[0].rootSource).toBe('contextClientAmbient');
+    });
+
+    it('enforces client detection priority: modules > Context names > factory/alias > plain names', () => {
+      const source = [
+        "import api from './spa-client';",
+        "import { ctxApi } from './ctx-barrel';",
+        'api.pet.getPetById.useQuery();',
+        'ctxApi.pet.getPetById.useQuery();',
+      ].join('\n');
+
+      const analysis = detect(source, '/repo/src/Priority.tsx', {
+        clients: [
+          {
+            // Priority 4 plain name should not override Priority 1 module or Priority 2 context name
+            names: ['api', 'ctxApi'],
+            queryClient: { source: 'import', importFrom: '@/lib/wrong' },
+          },
+          {
+            modules: [
+              { filePath: '/repo/src/spa-client.ts', export: 'default' },
+            ],
+            queryClient: { source: 'useQueryClient', passToHooks: true },
+          },
+          {
+            factory: 'createCtxClient',
+            context: 'CtxClientContext',
+            importFrom: '@/ctx',
+            names: ['ctxApi'],
+            queryClient: { source: 'context' },
+          },
+        ],
+      });
+
+      expect(analysis.calls).toHaveLength(2);
+      expect(analysis.calls[0].rootSource).toBe('preCreatedClient');
+      expect(analysis.calls[0].clientKind).toBe('regular');
+      expect(analysis.calls[0].queryClient.source).toBe('useQueryClient');
+      expect(analysis.calls[1].rootSource).toBe('contextClient');
+      expect(analysis.calls[1].clientKind).toBe('context');
+      expect(analysis.calls[1].queryClient.source).toBe('context');
     });
 
     it('excludes namespace imports, TS enums, and TS namespaces from ambient clientNames (E8)', () => {
@@ -350,7 +462,7 @@ describe('ast/clientDetector', () => {
       ].join('\n');
 
       const analysis = detect(source, '/repo/src/Exclusions.tsx', {
-        clientNames: ['api', 'qraft', 'customClient'],
+        clients: [{ names: ['api', 'qraft', 'customClient'] }],
       });
       expect(analysis.calls).toHaveLength(0);
 
@@ -360,13 +472,13 @@ describe('ast/clientDetector', () => {
         'client.pet.getPetById.useQuery();',
       ].join('\n');
       const nsAnalysis = detect(nsFactorySource, '/repo/src/NsFactory.tsx', {
-        clientNames: ['api'],
+        clients: [{ factory: 'createAPIClient', names: ['api'] }],
       });
       expect(nsAnalysis.calls).toHaveLength(1);
       expect(nsAnalysis.calls[0].rootSource).toBe('factory');
     });
 
-    it('resolves relative filePath against process.cwd() rather than config.cwd for clientModules (E13)', () => {
+    it('resolves relative filePath against process.cwd() rather than config.cwd for modules (E13)', () => {
       const absTarget = path.resolve(
         process.cwd(),
         'packages/react-client-codemod/src/__tests__/virtual-feature/PetCard.tsx'
@@ -382,32 +494,70 @@ describe('ast/clientDetector', () => {
         'petClient.pet.getPetById.useQuery();',
       ].join('\n');
 
-      const analysis = detect(source, relFromProcessCwd, {
-        cwd: '/completely/unrelated/root',
-        clientNames: [],
-        clientModules: [
-          {
-            filePath: clientFileAbs,
-            importSpecifiers: [],
-            exportKind: 'default',
-          },
-        ],
-      });
+      const analysis = detect(
+        source,
+        relFromProcessCwd,
+        {
+          clients: [
+            {
+              modules: [
+                {
+                  filePath: clientFileAbs,
+                  export: 'default',
+                },
+              ],
+            },
+          ],
+        },
+        '/completely/unrelated/root'
+      );
       expect(analysis.calls).toHaveLength(1);
       expect(analysis.calls[0].rootSource).toBe('preCreatedClient');
     });
   });
 
   describe('local factory calls, inline chains, and multi-API disambiguation', () => {
-    it('distinguishes regular vs context factory calls including useMemo, namespace, and builtin factories', () => {
+    it('does not auto-detect unconfigured createAPIClient while keeping built-in qraftAPIClient and qraftReactAPIClient with default queryClient', () => {
+      const source = [
+        "import { createContext } from 'react';",
+        "import { qraftAPIClient, qraftReactAPIClient } from '@openapi-qraft/react';",
+        'const LocalContext = createContext(undefined);',
+        'const customApi = createAPIClient(opts);',
+        'const builtinRegular = qraftAPIClient(services, callbacks, opts);',
+        'const builtinContext = qraftReactAPIClient(services, callbacks, LocalContext);',
+        'customApi.pet.getPetById.useQuery();',
+        'builtinRegular.pet.getPetById.fetchQuery();',
+        'builtinContext.pet.getPetById.useQuery();',
+      ].join('\n');
+
+      const analysis = detect(source, '/repo/src/Builtins.tsx', {
+        clients: [{ names: ['otherClient'] }],
+      });
+
+      expect(analysis.calls).toHaveLength(2);
+      expect(analysis.calls[0].binding?.localName).toBe('builtinRegular');
+      expect(analysis.calls[0].clientKind).toBe('regular');
+      expect(analysis.calls[0].queryClient).toEqual(
+        DEFAULT_CLIENT_QUERY_CLIENT_CONFIG
+      );
+      expect(analysis.calls[1].binding?.localName).toBe('builtinContext');
+      expect(analysis.calls[1].clientKind).toBe('context');
+      expect(analysis.calls[1].queryClient).toEqual(
+        DEFAULT_CLIENT_QUERY_CLIENT_CONFIG
+      );
+    });
+
+    it('distinguishes regular vs context factory calls including useMemo, namespace, importFrom alias, outputDir, and builtins', () => {
       const source = [
         "import { createContext, useMemo } from 'react';",
         "import { qraftAPIClient, qraftReactAPIClient } from '@openapi-qraft/react';",
         "import { createAPIClient as makeClient } from './pets-api';",
+        "import { createAPIClient as makeBillingClient } from '@/api/billing';",
         "import * as storeMod from './store-api';",
         '',
         'const LocalContext = createContext(undefined);',
         'const ctxClient = makeClient();',
+        'const billingCtx = makeBillingClient();',
         'const regularClient = makeClient(apiOptions);',
         'const qraftRegular = qraftAPIClient(services, callbacks, apiOptions);',
         'const qraftCtx = qraftReactAPIClient(services, callbacks, LocalContext);',
@@ -416,6 +566,7 @@ describe('ast/clientDetector', () => {
         'export function View() {',
         '  const memoClient = useMemo(() => makeClient(apiOptions), []);',
         '  ctxClient.pet.getPetById.useQuery();',
+        '  billingCtx.billing.getInvoice.useQuery();',
         '  regularClient.pet.getPetById.useQuery();',
         '  qraftRegular.pet.getPetById.fetchQuery();',
         '  qraftCtx.pet.getPetById.useQuery();',
@@ -427,27 +578,41 @@ describe('ast/clientDetector', () => {
       ].join('\n');
 
       const analysis = detect(source, '/repo/src/View.tsx', {
-        clientNames: [],
-        clientFactories: [
+        clients: [
           {
-            name: 'createAPIClient',
-            contextName: 'PetsAPIClientContext',
+            factory: 'createAPIClient',
+            context: 'PetsAPIClientContext',
+            contextComment: 'pets ctx',
             outputDir: '/repo/src/pets-api',
+            queryClient: { source: 'useQueryClient', passToHooks: true },
           },
           {
-            name: 'createAPIClient',
-            contextName: 'StoreAPIClientContext',
+            factory: 'createAPIClient',
+            context: 'StoreAPIClientContext',
             outputDir: '/repo/src/store-api',
+            queryClient: { source: 'context' },
+          },
+          {
+            factory: 'createAPIClient',
+            context: 'BillingClientContext',
+            importFrom: '@/api/billing',
+            queryClient: {
+              source: 'import',
+              importFrom: '@/lib/billingQC',
+              importName: 'billingQC',
+            },
           },
         ],
       });
 
-      expect(analysis.calls).toHaveLength(8);
+      expect(analysis.calls).toHaveLength(9);
       expect(
         analysis.calls.map((call) => ({
           kind: call.clientKind,
           source: call.rootSource,
           contextName: call.context?.contextName,
+          contextComment: call.context?.comment,
+          qcSource: call.queryClient.source,
           method: call.methodName,
         }))
       ).toEqual([
@@ -455,48 +620,72 @@ describe('ast/clientDetector', () => {
           kind: 'context',
           source: 'factory',
           contextName: 'PetsAPIClientContext',
+          contextComment: 'pets ctx',
+          qcSource: 'useQueryClient',
+          method: 'useQuery',
+        },
+        {
+          kind: 'context',
+          source: 'factory',
+          contextName: 'BillingClientContext',
+          contextComment: undefined,
+          qcSource: 'import',
           method: 'useQuery',
         },
         {
           kind: 'regular',
           source: 'factory',
           contextName: undefined,
+          contextComment: undefined,
+          qcSource: 'useQueryClient',
           method: 'useQuery',
         },
         {
           kind: 'regular',
           source: 'factory',
           contextName: undefined,
+          contextComment: undefined,
+          qcSource: 'useQueryClient',
           method: 'fetchQuery',
         },
         {
           kind: 'context',
           source: 'factory',
           contextName: 'LocalContext',
+          contextComment: undefined,
+          qcSource: 'useQueryClient',
           method: 'useQuery',
         },
         {
           kind: 'context',
           source: 'factory',
           contextName: 'StoreAPIClientContext',
+          contextComment: undefined,
+          qcSource: 'context',
           method: 'useQuery',
         },
         {
           kind: 'regular',
           source: 'factory',
           contextName: undefined,
+          contextComment: undefined,
+          qcSource: 'useQueryClient',
           method: 'useQuery',
         },
         {
           kind: 'regular',
           source: 'inlineFactory',
           contextName: undefined,
+          contextComment: undefined,
+          qcSource: 'useQueryClient',
           method: 'setQueryData',
         },
         {
           kind: 'context',
           source: 'inlineFactory',
           contextName: 'PetsAPIClientContext',
+          contextComment: 'pets ctx',
+          qcSource: 'useQueryClient',
           method: 'useQuery',
         },
       ]);
@@ -504,7 +693,7 @@ describe('ast/clientDetector', () => {
       expect(analysis.calls[0].binding?.declaratorPath).toBeDefined();
     });
 
-    it('treats zero-arg factory calls without contextName as regular clients', () => {
+    it('treats zero-arg factory calls without context as regular clients', () => {
       const source = [
         'const utilApi = createAPIClient();',
         'utilApi.pet.getPetById.getQueryKey();',
@@ -512,7 +701,7 @@ describe('ast/clientDetector', () => {
       ].join('\n');
 
       const analysis = detect(source, '/repo/src/Util.tsx', {
-        clientFactories: [{ name: 'createAPIClient' }],
+        clients: [{ factory: 'createAPIClient' }],
       });
       expect(analysis.calls).toHaveLength(1);
       expect(analysis.calls[0].clientKind).toBe('regular');
@@ -520,7 +709,7 @@ describe('ast/clientDetector', () => {
   });
 
   describe('aliases, destructuring, proxy depths, optional chaining, and non-null assertions', () => {
-    it('tracks destructuring, transitive aliases, all 3 proxy depths, !, and ?.', () => {
+    it('tracks destructuring, transitive aliases, all 3 proxy depths, !, and ?., propagating queryClient', () => {
       const source = [
         'const ctxApi = createAPIClient();',
         'const { pet } = ctxApi;',
@@ -546,8 +735,20 @@ describe('ast/clientDetector', () => {
       ].join('\n');
 
       const analysis = detect(source, '/repo/src/Details.tsx', {
-        clientFactories: [
-          { name: 'createAPIClient', contextName: 'APIClientContext' },
+        clients: [
+          {
+            factory: 'createAPIClient',
+            context: 'APIClientContext',
+            queryClient: { source: 'context' },
+          },
+          {
+            names: ['api'],
+            queryClient: {
+              source: 'import',
+              importFrom: '@/lib/qc',
+              importName: 'qc',
+            },
+          },
         ],
       });
 
@@ -559,6 +760,7 @@ describe('ast/clientDetector', () => {
           fullSegments: c.fullSegments,
           isOptional: c.isOptional,
           kind: c.clientKind,
+          qcSource: c.queryClient.source,
         }))
       ).toEqual([
         {
@@ -567,6 +769,7 @@ describe('ast/clientDetector', () => {
           fullSegments: ['pet', 'getPetById'],
           isOptional: false,
           kind: 'regular',
+          qcSource: 'import',
         },
         {
           depth: 2,
@@ -574,6 +777,7 @@ describe('ast/clientDetector', () => {
           fullSegments: ['pet', 'getPetById'],
           isOptional: false,
           kind: 'context',
+          qcSource: 'context',
         },
         {
           depth: 2,
@@ -581,6 +785,7 @@ describe('ast/clientDetector', () => {
           fullSegments: ['pet', 'getPetById'],
           isOptional: true,
           kind: 'regular',
+          qcSource: 'import',
         },
         {
           depth: 1,
@@ -588,6 +793,7 @@ describe('ast/clientDetector', () => {
           fullSegments: ['pet', 'getPetById'],
           isOptional: false,
           kind: 'regular',
+          qcSource: 'import',
         },
         {
           depth: 1,
@@ -595,6 +801,7 @@ describe('ast/clientDetector', () => {
           fullSegments: ['pet', 'getPetById'],
           isOptional: false,
           kind: 'context',
+          qcSource: 'context',
         },
         {
           depth: 1,
@@ -602,6 +809,7 @@ describe('ast/clientDetector', () => {
           fullSegments: ['pet', 'updatePet'],
           isOptional: false,
           kind: 'regular',
+          qcSource: 'import',
         },
         {
           depth: 1,
@@ -609,6 +817,7 @@ describe('ast/clientDetector', () => {
           fullSegments: ['pet', 'findPetsByStatus'],
           isOptional: false,
           kind: 'regular',
+          qcSource: 'context',
         },
       ]);
     });
@@ -653,8 +862,14 @@ describe('ast/clientDetector', () => {
       ].join('\n');
 
       const analysis = detect(source, '/repo/src/Shadow.tsx', {
-        clientFactories: [
-          { name: 'createAPIClient', contextName: 'APIClientContext' },
+        clients: [
+          {
+            factory: 'createAPIClient',
+            context: 'APIClientContext',
+          },
+          {
+            names: ['api'],
+          },
         ],
       });
 
@@ -666,25 +881,21 @@ describe('ast/clientDetector', () => {
           fullSegments: c.fullSegments,
         }))
       ).toEqual([
-        // ShadowDestructure: `localPet` uses unshadowed outer `api`
         {
           name: 'localPet',
           kind: 'regular',
           fullSegments: ['pet', 'getPetById'],
         },
-        // ShadowBlock: `scopedClient` inside first `if`
         {
           name: 'scopedClient',
           kind: 'regular',
           fullSegments: ['pet', 'getPetById'],
         },
-        // ShadowBlock: inner `const ctxApi = createAPIClient(overrideOpts)` overrides outer context client
         {
           name: 'ctxApi',
           kind: 'regular',
           fullSegments: ['pet', 'getPetById'],
         },
-        // ShadowBlock: outer return still sees outer context client
         {
           name: 'ctxApi',
           kind: 'context',

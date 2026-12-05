@@ -216,7 +216,14 @@ describe('migrate-to-options-and-filters (Checkpoint 5: cacheMethods)', () => {
     const output = runAndVerifyIdempotent(
       source,
       path.join(cwd, 'src', 'readCache.tsx'),
-      { cwd, dry: false, 'shim-path': shimPath }
+      {
+        cwd,
+        dry: false,
+        codemodConfig: {
+          clients: [{ names: ['api', 'qraft'] }],
+          shim: { filePath: shimPath },
+        },
+      }
     );
     expect(output).not.toContain('qraft-migration-shims');
     expect(fs.existsSync(shimPath)).toBe(false);
@@ -230,7 +237,7 @@ describe('migrate-to-options-and-filters (Checkpoint 5: cacheMethods)', () => {
     `);
   });
 
-  it('keeps getQueriesData, setQueriesData, and getMutationCache untouched by default and marks idempotent TODOs under --mark-unmigrated-todo', () => {
+  it('keeps getQueriesData, setQueriesData, and getMutationCache untouched by default and marks idempotent TODOs under markUnmigratedTodo', () => {
     const source = dedent`
       export function unmigratedCalls(petId: number) {
         const list = api.pet.getPetById.getQueriesData({ parameters: { path: { petId } } });
@@ -243,7 +250,10 @@ describe('migrate-to-options-and-filters (Checkpoint 5: cacheMethods)', () => {
     expect(runTransform(source)).toBeUndefined();
 
     const marked = runAndVerifyIdempotent(source, undefined, {
-      'mark-unmigrated-todo': true,
+      codemodConfig: {
+        clients: [{ names: ['api', 'qraft'] }],
+        markUnmigratedTodo: true,
+      },
     });
     expect(marked).not.toContain('useQueryClient');
     expect(marked).not.toContain('qraft-migration-shims');

@@ -1,3 +1,4 @@
+import type { CodemodUserConfig } from '../config/types.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,6 +13,7 @@ import {
   dedent,
   runAndVerifyIdempotent,
   runTransform,
+  writeTempConfig,
 } from './testUtils.js';
 
 function compileTransformToCommonJs(outDir: string): string {
@@ -69,11 +71,21 @@ describe('migrate-to-options-and-filters (Checkpoint 5: end-to-end integration)'
       }
     `;
 
-    // Spec §4 Example 2: react-query-client=import + query-client-import + comment
+    // QueryClient source: import + comment
     const importedOutput = runAndVerifyIdempotent(sharedSource, undefined, {
-      'react-query-client': 'import',
-      'query-client-import': '@/lib/queryClient:queryClient',
-      'query-client-comment': 'TODO(qraft): check queryClient',
+      codemodConfig: {
+        clients: [
+          {
+            names: ['api'],
+            queryClient: {
+              source: 'import',
+              importFrom: '@/lib/queryClient',
+              importName: 'queryClient',
+              comment: 'TODO(qraft): check queryClient',
+            },
+          },
+        ],
+      },
     });
     expect(importedOutput).toContain(
       "import { queryClient } from '@/lib/queryClient';"
@@ -84,11 +96,22 @@ describe('migrate-to-options-and-filters (Checkpoint 5: end-to-end integration)'
     );
     expect(commentMatches).toHaveLength(2);
 
-    // Default import outside React + hook inside React when react-query-client=hook
+    // Default import outside React + hook inside React when source: useQueryClient
     const mixedOutput = runAndVerifyIdempotent(sharedSource, undefined, {
-      'react-query-client': 'hook',
-      'query-client-import': 'default:@/lib/queryClient:sharedClient',
-      'query-client-comment': 'TODO(qraft): verify QueryClient',
+      codemodConfig: {
+        clients: [
+          {
+            names: ['api'],
+            queryClient: {
+              source: 'useQueryClient',
+              importFrom: '@/lib/queryClient',
+              importName: 'sharedClient',
+              isDefault: true,
+              comment: 'TODO(qraft): verify QueryClient',
+            },
+          },
+        ],
+      },
     });
     expect(mixedOutput).toContain(
       "import sharedClient from '@/lib/queryClient';"
@@ -105,8 +128,17 @@ describe('migrate-to-options-and-filters (Checkpoint 5: end-to-end integration)'
       }
     `;
     const scopeOut = runAndVerifyIdempotent(scopeSource, undefined, {
-      'query-client-import': '@/lib/queryClient',
-      'query-client-comment': 'TODO(qraft): should not appear',
+      codemodConfig: {
+        clients: [
+          {
+            names: ['api'],
+            queryClient: {
+              importFrom: '@/lib/queryClient',
+              comment: 'TODO(qraft): should not appear',
+            },
+          },
+        ],
+      },
     });
     expect(scopeOut).not.toContain('@/lib/queryClient');
     expect(scopeOut).not.toContain('should not appear');
@@ -126,34 +158,40 @@ describe('migrate-to-options-and-filters (Checkpoint 5: end-to-end integration)'
     `;
     const missingOut = runAndVerifyIdempotent(missingOutsideSource);
     expect(missingOut).toContain(
-      '// TODO(@openapi-qraft/codemod): provide QueryClient via --query-client-import to migrate fetchQuery'
+      '// TODO(@openapi-qraft/codemod): configure clients[].queryClient.importFrom to migrate fetchQuery'
     );
     expect(missingOut).toContain(
-      '// TODO(@openapi-qraft/codemod): provide QueryClient via --query-client-import to migrate invalidateQueries'
+      '// TODO(@openapi-qraft/codemod): configure clients[].queryClient.importFrom to migrate invalidateQueries'
     );
     expect(missingOut).toContain(
-      '// TODO(@openapi-qraft/codemod): provide QueryClient via --query-client-import to migrate getQueryData'
+      '// TODO(@openapi-qraft/codemod): configure clients[].queryClient.importFrom to migrate getQueryData'
     );
     expect(missingOut).not.toContain('qraft-migration-shims');
     expect(missingOut).not.toContain('useQueryClient');
   });
 
-  it('combines hooks and imperative calls for Context clients under provider and apiOptions modes', () => {
+  it('combines hooks and imperative calls for Context clients under useQueryClient and context QueryClient strategies', () => {
     const cwd = createTempDir('qraft-codemod-int-');
-    const configPath = path.join(cwd, 'codemod.json');
-    fs.writeFileSync(
-      configPath,
-      JSON.stringify({
-        clientFactories: [
-          {
-            name: 'createAPIClient',
-            contextName: 'APIClientContext',
-            importFrom: '@/api',
-          },
-        ],
-      }),
-      'utf-8'
-    );
+    const createContextConfigPath = (
+      queryClient: NonNullable<
+        CodemodUserConfig['clients'][number]['queryClient']
+      >,
+      contextComment?: string
+    ) =>
+      writeTempConfig(
+        {
+          clients: [
+            {
+              factory: 'createAPIClient',
+              context: 'APIClientContext',
+              ...(contextComment !== undefined ? { contextComment } : {}),
+              importFrom: '@/api',
+              queryClient,
+            },
+          ],
+        },
+        { dir: cwd }
+      );
 
     const combinedSource = dedent`
       import { createAPIClient } from '@/api';
@@ -186,10 +224,10 @@ describe('migrate-to-options-and-filters (Checkpoint 5: end-to-end integration)'
       path.join(cwd, 'src', 'PetEditor.tsx'),
       {
         cwd,
-        config: configPath,
-        'context-comment':
-          'TODO(qraft-migration): replace with custom API options hook',
-        'context-query-client': 'provider',
+        config: createContextConfigPath(
+          { source: 'useQueryClient' },
+          'TODO(qraft-migration): replace with custom API options hook'
+        ),
       }
     );
     expect(providerOut).not.toContain('const api = createAPIClient();');
@@ -218,10 +256,10 @@ describe('migrate-to-options-and-filters (Checkpoint 5: end-to-end integration)'
       path.join(cwd, 'src', 'PetEditor.tsx'),
       {
         cwd,
-        config: configPath,
-        'context-comment':
-          'TODO(qraft-migration): replace with custom API options hook',
-        'context-query-client': 'apiOptions',
+        config: createContextConfigPath(
+          { source: 'context' },
+          'TODO(qraft-migration): replace with custom API options hook'
+        ),
       }
     );
     expect(apiOptionsOut).not.toContain('useQueryClient');
@@ -257,8 +295,7 @@ describe('migrate-to-options-and-filters (Checkpoint 5: end-to-end integration)'
       path.join(cwd, 'src', 'FilterAndOutside.tsx'),
       {
         cwd,
-        config: configPath,
-        'context-query-client': 'apiOptions',
+        config: createContextConfigPath({ source: 'context' }),
       }
     );
     expect(filterAndOutsideOut).toContain('const api = createAPIClient();');
@@ -304,7 +341,10 @@ describe('migrate-to-options-and-filters (Checkpoint 5: end-to-end integration)'
 
     const onlyFetch = runAndVerifyIdempotent(mixedSource, undefined, {
       transforms: 'fetch',
-      'mark-unmigrated-todo': true,
+      codemodConfig: {
+        clients: [{ names: ['api'] }],
+        markUnmigratedTodo: true,
+      },
     });
     expect(onlyFetch).toContain('api.pet.getPetById.useQuery');
     expect(onlyFetch).toContain('queryClient.fetchQuery(');
@@ -314,7 +354,10 @@ describe('migrate-to-options-and-filters (Checkpoint 5: end-to-end integration)'
 
     const onlyCache = runAndVerifyIdempotent(mixedSource, undefined, {
       transforms: 'cache',
-      'mark-unmigrated-todo': true,
+      codemodConfig: {
+        clients: [{ names: ['api'] }],
+        markUnmigratedTodo: true,
+      },
     });
     expect(onlyCache).toContain('api.pet.getPetById.useQuery');
     expect(onlyCache).toContain('api.pet.getPetById.fetchQuery(');
@@ -365,15 +408,34 @@ describe('migrate-to-options-and-filters (Checkpoint 5: end-to-end integration)'
         'utf-8'
       );
 
+      const configPath = writeTempConfig(
+        {
+          clients: [
+            {
+              modules: [
+                {
+                  filePath: './src/features/pets/api.ts',
+                  export: 'api',
+                },
+              ],
+            },
+          ],
+          shim: {
+            filePath: './src/api/qraft-migration-shims.ts',
+            importFrom: '@/api/qraft-migration-shims',
+          },
+          markUnmigratedTodo: true,
+        },
+        { dir: workspaceDir }
+      );
+
       const dryRes = await run(compiledTransformPath, [fixtureCopyPath], {
         dry: true,
         print: false,
         verbose: 0,
         babel: false,
         cwd: workspaceDir,
-        'shim-path': shimPath,
-        'shim-import': '@/api/qraft-migration-shims',
-        'mark-unmigrated-todo': true,
+        config: configPath,
       });
       expect(dryRes).toMatchObject({ error: 0, nochange: 0, ok: 1, skip: 0 });
       expect(fs.existsSync(shimPath)).toBe(false);
@@ -384,9 +446,7 @@ describe('migrate-to-options-and-filters (Checkpoint 5: end-to-end integration)'
         verbose: 0,
         babel: false,
         cwd: workspaceDir,
-        'shim-path': shimPath,
-        'shim-import': '@/api/qraft-migration-shims',
-        'mark-unmigrated-todo': true,
+        config: configPath,
       });
       expect(writeRes).toMatchObject({ error: 0, nochange: 0, ok: 1, skip: 0 });
       expect(fs.existsSync(shimPath)).toBe(true);
@@ -405,9 +465,7 @@ describe('migrate-to-options-and-filters (Checkpoint 5: end-to-end integration)'
         verbose: 0,
         babel: false,
         cwd: workspaceDir,
-        'shim-path': shimPath,
-        'shim-import': '@/api/qraft-migration-shims',
-        'mark-unmigrated-todo': true,
+        config: configPath,
       });
       expect(secondRes).toMatchObject({
         error: 0,
@@ -440,19 +498,17 @@ describe('migrate-to-options-and-filters (Checkpoint 5: end-to-end integration)'
     `);
   });
 
-  it('emits .js shim imports when redocly.yaml enables explicit-import-extensions: .js', () => {
+  it('emits .js shim imports when shim.importExtension is ".js"', () => {
     const cwd = createTempDir('qraft-codemod-int-');
-    fs.writeFileSync(
-      path.join(cwd, 'redocly.yaml'),
-      dedent`
-        apis:
-          pets:
-            root: ./openapi.json
-            x-openapi-qraft:
-              output-dir: ./src/api
-              explicit-import-extensions: '.js'
-      `,
-      'utf-8'
+    const configPath = writeTempConfig(
+      {
+        clients: [{ names: ['api'] }],
+        shim: {
+          filePath: './src/api/qraft-migration-shims.ts',
+          importExtension: '.js',
+        },
+      },
+      { dir: cwd }
     );
 
     const source = dedent`
@@ -464,14 +520,14 @@ describe('migrate-to-options-and-filters (Checkpoint 5: end-to-end integration)'
     const output = runAndVerifyIdempotent(
       source,
       path.join(cwd, 'src', 'api', 'PetQueries.tsx'),
-      { cwd, redocly: './redocly.yaml' }
+      { cwd, config: configPath }
     );
     expect(output).toContain(
       "import { qraftShimSplitQueryOptions } from './qraft-migration-shims.js';"
     );
   });
 
-  it('forwards --shim-file-header and JSON shim.fileHeader when creating qraft-migration-shims.ts', () => {
+  it('forwards JSON shim.fileHeader when creating qraft-migration-shims.ts', () => {
     const cwd = createTempDir('qraft-codemod-int-');
     const source = dedent`
       import { api } from './api';
@@ -481,39 +537,37 @@ describe('migrate-to-options-and-filters (Checkpoint 5: end-to-end integration)'
     `;
     const filePath = path.join(cwd, 'src', 'ReadCached.tsx');
 
-    const configPath = path.join(cwd, 'qraft-codemod.json');
-    fs.writeFileSync(
-      configPath,
-      JSON.stringify({
-        shim: {
-          fileHeader: '/* eslint-disable */',
-        },
-      }),
-      'utf-8'
-    );
-
-    const jsonShimPath = path.join(cwd, 'src', 'json-shims.ts');
-    const jsonOut = runTransform(source, filePath, {
+    const eslintShimPath = path.join(cwd, 'src', 'json-shims.ts');
+    const eslintOut = runTransform(source, filePath, {
       cwd,
       dry: false,
-      config: configPath,
-      'shim-path': jsonShimPath,
+      codemodConfig: {
+        clients: [{ names: ['api'] }],
+        shim: {
+          filePath: eslintShimPath,
+          fileHeader: '/* eslint-disable */',
+        },
+      },
     });
-    expect(jsonOut).toBeDefined();
-    expect(fs.readFileSync(jsonShimPath, 'utf-8')).toBe(
+    expect(eslintOut).toBeDefined();
+    expect(fs.readFileSync(eslintShimPath, 'utf-8')).toBe(
       renderShimFileSource('/* eslint-disable */')
     );
 
-    const cliShimPath = path.join(cwd, 'src', 'cli-shims.ts');
-    const cliOut = runTransform(source, filePath, {
+    const biomeShimPath = path.join(cwd, 'src', 'biome-shims.ts');
+    const biomeOut = runTransform(source, filePath, {
       cwd,
       dry: false,
-      config: configPath,
-      'shim-path': cliShimPath,
-      'shim-file-header': '// biome-ignore-all lint: temporary migration shims',
+      codemodConfig: {
+        clients: [{ names: ['api'] }],
+        shim: {
+          filePath: biomeShimPath,
+          fileHeader: '// biome-ignore-all lint: temporary migration shims',
+        },
+      },
     });
-    expect(cliOut).toBeDefined();
-    expect(fs.readFileSync(cliShimPath, 'utf-8')).toBe(
+    expect(biomeOut).toBeDefined();
+    expect(fs.readFileSync(biomeShimPath, 'utf-8')).toBe(
       renderShimFileSource(
         '// biome-ignore-all lint: temporary migration shims'
       )
@@ -523,9 +577,13 @@ describe('migrate-to-options-and-filters (Checkpoint 5: end-to-end integration)'
     const emptyOut = runTransform(source, filePath, {
       cwd,
       dry: false,
-      config: configPath,
-      'shim-path': emptyShimPath,
-      'shim-file-header': '',
+      codemodConfig: {
+        clients: [{ names: ['api'] }],
+        shim: {
+          filePath: emptyShimPath,
+          fileHeader: '',
+        },
+      },
     });
     expect(emptyOut).toBeDefined();
     const emptyContent = fs.readFileSync(emptyShimPath, 'utf-8');
@@ -533,5 +591,213 @@ describe('migrate-to-options-and-filters (Checkpoint 5: end-to-end integration)'
     expect(emptyContent.startsWith('type RegularOperationQueryKeyTuple')).toBe(
       true
     );
+  });
+
+  it('migrates multiple clients in one file with independent queryClient strategies and contextComment values', () => {
+    const cwd = createTempDir('qraft-codemod-int-');
+    const configPath = writeTempConfig(
+      {
+        clients: [
+          {
+            modules: [
+              {
+                filePath: './src/api/pets-client.ts',
+                importSpecifiers: ['@/api/pets-client'],
+                export: 'default',
+              },
+            ],
+            queryClient: {
+              source: 'useQueryClient',
+            },
+          },
+          {
+            names: ['storeApi'],
+            queryClient: {
+              source: 'import',
+              passToHooks: true,
+              importFrom: '@/lib/storeQueryClient',
+              importName: 'queryClient',
+              comment: 'TODO(qraft): verify store QueryClient',
+            },
+          },
+          {
+            factory: 'createBillingClient',
+            context: 'BillingContext',
+            contextComment: 'TODO(qraft): replace with useBillingApiOptions()',
+            importFrom: '@/api/billing',
+            queryClient: {
+              source: 'context',
+            },
+          },
+        ],
+      },
+      { dir: cwd }
+    );
+
+    const source = dedent`
+      import petsClient from '@/api/pets-client';
+      import { storeApi } from '@/api/store';
+      import { createBillingClient } from '@/api/billing';
+
+      const billingApi = createBillingClient();
+
+      export function MultiDashboard({ petId }: { petId: number }) {
+        const storeRes = storeApi.store.getInventory.useQuery();
+        const storeCached = storeApi.store.getInventory.getQueryData();
+        const petCached = petsClient.pet.getPetById.getQueryData({ path: { petId } });
+        const billingRes = billingApi.billing.getInvoice.useQuery();
+        const billingCached = billingApi.billing.getInvoice.getQueryData();
+        return { storeRes, storeCached, petCached, billingRes, billingCached };
+      }
+    `;
+
+    const output = runAndVerifyIdempotent(
+      source,
+      path.join(cwd, 'src', 'features', 'MultiDashboard.tsx'),
+      { cwd, config: configPath }
+    );
+
+    expect(output).not.toContain('const billingApi = createBillingClient();');
+    expect(output).toMatchInlineSnapshot(`
+      "import petsClient from '@/api/pets-client';
+      import { storeApi } from '@/api/store';
+      import { createBillingClient, BillingContext } from '@/api/billing';
+      import { queryClient } from '@/lib/storeQueryClient';
+      import { useQuery, useQueryClient } from '@tanstack/react-query';
+      import { useContext } from 'react';
+
+      export function MultiDashboard({ petId }: { petId: number }) {
+        // TODO(qraft): replace with useBillingApiOptions()
+        const apiOptions = useContext(BillingContext);
+
+        const apiClient = createBillingClient(apiOptions!);
+        const queryClient2 = useQueryClient();
+        // TODO(qraft): verify store QueryClient
+        const storeRes = useQuery(storeApi.store.getInventory.queryOptions(), queryClient);
+        // TODO(qraft): verify store QueryClient
+        const storeCached = queryClient.getQueryData(storeApi.store.getInventory.getQueryKey());
+        const petCached = queryClient2.getQueryData(petsClient.pet.getPetById.getQueryKey({ path: { petId } }));
+        const billingRes = useQuery(apiClient.billing.getInvoice.queryOptions(), apiOptions!.queryClient);
+        const billingCached = apiOptions!.queryClient.getQueryData(apiClient.billing.getInvoice.getQueryKey());
+        return { storeRes, storeCached, petCached, billingRes, billingCached };
+      }"
+    `);
+
+    const reverseOrderSource = dedent`
+      import petsClient from '@/api/pets-client';
+      import { storeApi } from '@/api/store';
+
+      export function ReverseMultiDashboard({ petId }: { petId: number }) {
+        const petCached = petsClient.pet.getPetById.getQueryData({ path: { petId } });
+        const storeRes = storeApi.store.getInventory.useQuery();
+        const storeCached = storeApi.store.getInventory.getQueryData();
+        return { petCached, storeRes, storeCached };
+      }
+    `;
+
+    const reverseOutput = runAndVerifyIdempotent(
+      reverseOrderSource,
+      path.join(cwd, 'src', 'features', 'ReverseMultiDashboard.tsx'),
+      { cwd, config: configPath }
+    );
+    expect(reverseOutput).toMatchInlineSnapshot(`
+      "import petsClient from '@/api/pets-client';
+      import { storeApi } from '@/api/store';
+      import { useQueryClient, useQuery } from '@tanstack/react-query';
+      import { queryClient as queryClient2 } from '@/lib/storeQueryClient';
+
+      export function ReverseMultiDashboard({ petId }: { petId: number }) {
+        const queryClient = useQueryClient();
+        const petCached = queryClient.getQueryData(petsClient.pet.getPetById.getQueryKey({ path: { petId } }));
+        // TODO(qraft): verify store QueryClient
+        const storeRes = useQuery(storeApi.store.getInventory.queryOptions(), queryClient2);
+        // TODO(qraft): verify store QueryClient
+        const storeCached = queryClient2.getQueryData(storeApi.store.getInventory.getQueryKey());
+        return { petCached, storeRes, storeCached };
+      }"
+    `);
+  });
+
+  it('disambiguates multiple clients sharing createAPIClient via outputDir and importFrom', () => {
+    const cwd = createTempDir('qraft-codemod-int-');
+    const configPath = writeTempConfig(
+      {
+        clients: [
+          {
+            factory: 'createAPIClient',
+            context: 'PetsClientContext',
+            importFrom: '@/api/pets',
+            outputDir: './src/api/pets',
+          },
+          {
+            factory: 'createAPIClient',
+            context: 'StoreClientContext',
+            importFrom: '@/api/store',
+          },
+        ],
+      },
+      { dir: cwd }
+    );
+
+    const petsSource = dedent`
+      import { createAPIClient } from '../../api/pets';
+
+      const petsClient = createAPIClient();
+
+      export function PetsWidget() {
+        const { data } = petsClient.pet.findPetsByStatus.useQuery();
+        return <div>{data?.length}</div>;
+      }
+    `;
+
+    const petsOut = runAndVerifyIdempotent(
+      petsSource,
+      path.join(cwd, 'src', 'features', 'pets', 'PetsWidget.tsx'),
+      { cwd, config: configPath }
+    );
+    expect(petsOut).not.toContain('const petsClient = createAPIClient();');
+    expect(petsOut).toContain(
+      "import { PetsClientContext } from '@/api/pets';"
+    );
+    expect(petsOut).toContain(
+      'const apiOptions = useContext(PetsClientContext);'
+    );
+    expect(petsOut).toContain(
+      'const apiClient = createAPIClient(apiOptions!);'
+    );
+
+    const storeSource = dedent`
+      import { createAPIClient } from '@/api/store';
+
+      const storeClient = createAPIClient();
+
+      export function StoreWidget() {
+        const { data } = storeClient.store.getInventory.useQuery();
+        return <div>{data?.available}</div>;
+      }
+    `;
+
+    const storeOut = runAndVerifyIdempotent(
+      storeSource,
+      path.join(cwd, 'src', 'features', 'store', 'StoreWidget.tsx'),
+      { cwd, config: configPath }
+    );
+    expect(storeOut).not.toContain('const storeClient = createAPIClient();');
+    expect(storeOut).toContain(
+      "import { createAPIClient, StoreClientContext } from '@/api/store';"
+    );
+    expect(storeOut).toContain(
+      'const apiOptions = useContext(StoreClientContext);'
+    );
+  });
+
+  it('fails fast when --config is omitted in runTransform', () => {
+    expect(() =>
+      runTransform(
+        'export function A() { return api.pet.getPetById.useQuery(); }',
+        undefined,
+        { config: undefined }
+      )
+    ).toThrow(/--config is required/);
   });
 });

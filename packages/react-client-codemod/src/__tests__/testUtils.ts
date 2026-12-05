@@ -1,4 +1,5 @@
 import type { Options } from 'jscodeshift';
+import type { CodemodUserConfig } from '../config/types.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -10,10 +11,43 @@ type TemplatePart =
   | { readonly kind: 'static'; readonly text: string }
   | { readonly kind: 'value'; readonly text: string };
 
+/** Options accepted by {@link runTransform} and {@link runAndVerifyIdempotent}. */
+export interface TestTransformOptions {
+  readonly codemodConfig?: CodemodUserConfig;
+  readonly config?: string;
+  readonly transforms?: string | readonly string[];
+  readonly cwd?: string;
+  readonly dry?: boolean;
+}
+
 const jscodeshift = jscodeshiftModule.withParser('tsx');
 
 const DEFAULT_TEST_CWD = '/repo';
 const DEFAULT_TEST_FILE_PATH = '/repo/src/features/pets/PetCard.tsx';
+const DEFAULT_TEST_CODEMOD_CONFIG: CodemodUserConfig = {
+  clients: [{ names: ['api', 'qraft'] }],
+};
+
+/**
+ * Writes a JSON codemod configuration object to disk for tests and returns its path.
+ *
+ * @param config - JSON configuration payload to serialize.
+ * @param options - Optional target directory (defaults to a fresh temporary directory) and file name.
+ * @returns Absolute path to the written JSON configuration file.
+ */
+export function writeTempConfig(
+  config: CodemodUserConfig | Record<string, unknown>,
+  options?: {
+    readonly dir?: string;
+    readonly fileName?: string;
+  }
+): string {
+  const dir = options?.dir ?? createTempDir('qraft-codemod-config-');
+  fs.mkdirSync(dir, { recursive: true });
+  const configPath = path.join(dir, options?.fileName ?? 'qraft-codemod.json');
+  fs.writeFileSync(configPath, JSON.stringify(config, null, 2), 'utf-8');
+  return configPath;
+}
 
 /**
  * Runs the `migrate-to-options-and-filters` jscodeshift transform on an
@@ -21,13 +55,13 @@ const DEFAULT_TEST_FILE_PATH = '/repo/src/features/pets/PetCard.tsx';
  *
  * @param source - Source code to transform.
  * @param filePath - Virtual or absolute file path passed in `fileInfo.path`. Defaults to `'/repo/src/features/pets/PetCard.tsx'`.
- * @param options - Codemod CLI/options overrides. Defaults to `{ cwd: '/repo', dry: true }`.
+ * @param options - Codemod CLI/config overrides. Defaults to `{ cwd: '/repo', dry: true }` with `{ clients: [{ names: ['api', 'qraft'] }] }`.
  * @returns The transformed source string when modified, or `undefined` when untouched.
  */
 export function runTransform(
   source: string,
   filePath: string = DEFAULT_TEST_FILE_PATH,
-  options: Options = {}
+  options: TestTransformOptions = {}
 ): string | undefined {
   return transform(
     { source, path: filePath },
@@ -37,11 +71,7 @@ export function runTransform(
       stats: () => {},
       report: () => {},
     },
-    {
-      cwd: DEFAULT_TEST_CWD,
-      dry: true,
-      ...options,
-    }
+    buildJscodeshiftOptions(options)
   );
 }
 
@@ -51,7 +81,7 @@ export function runTransform(
  *
  * @param source - Source code to transform.
  * @param filePath - Virtual or absolute file path passed in `fileInfo.path`. Defaults to `'/repo/src/features/pets/PetCard.tsx'`.
- * @param options - Codemod CLI/options overrides. Defaults to `{ cwd: '/repo', dry: true }`.
+ * @param options - Codemod CLI/config overrides. Defaults to `{ cwd: '/repo', dry: true }` with `{ clients: [{ names: ['api', 'qraft'] }] }`.
  * @returns The transformed source string produced by the first pass.
  * @throws If the first pass returns `undefined` or the second pass modifies the output.
  * @remarks The second pass intentionally runs on the raw `recast` output without any external formatting normalization.
@@ -59,15 +89,28 @@ export function runTransform(
 export function runAndVerifyIdempotent(
   source: string,
   filePath: string = DEFAULT_TEST_FILE_PATH,
-  options: Options = {}
+  options: TestTransformOptions = {}
 ): string {
-  const transformed = runTransform(source, filePath, options);
+  const jscodeshiftOptions = buildJscodeshiftOptions(options);
+  const runWithResolvedOptions = (inputSource: string) =>
+    transform(
+      { source: inputSource, path: filePath },
+      {
+        jscodeshift,
+        j: jscodeshift,
+        stats: () => {},
+        report: () => {},
+      },
+      jscodeshiftOptions
+    );
+
+  const transformed = runWithResolvedOptions(source);
   expect(transformed).toBeDefined();
   if (transformed === undefined) {
     throw new Error('Expected codemod transform to modify the source file.');
   }
 
-  const secondPass = runTransform(transformed, filePath, options);
+  const secondPass = runWithResolvedOptions(transformed);
   expect(secondPass).toBeUndefined();
 
   return transformed;
@@ -117,6 +160,27 @@ export function dedent(
 
   const minIndent = getMinimumIndent(lines);
   return lines.map((line) => renderTemplateLine(line, minIndent)).join('\n');
+}
+
+function buildJscodeshiftOptions(options: TestTransformOptions): Options {
+  const configPath =
+    'config' in options
+      ? options.config
+      : writeTempConfig(options.codemodConfig ?? DEFAULT_TEST_CODEMOD_CONFIG);
+
+  const transformsOption =
+    options.transforms !== undefined
+      ? Array.isArray(options.transforms)
+        ? options.transforms.join(',')
+        : options.transforms
+      : undefined;
+
+  return {
+    cwd: options.cwd ?? DEFAULT_TEST_CWD,
+    dry: options.dry ?? true,
+    ...(configPath !== undefined ? { config: configPath } : {}),
+    ...(transformsOption !== undefined ? { transforms: transformsOption } : {}),
+  };
 }
 
 function parseTemplateLines(

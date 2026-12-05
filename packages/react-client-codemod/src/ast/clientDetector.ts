@@ -7,12 +7,15 @@ import type {
   OptionalCallExpression,
 } from 'jscodeshift';
 import type {
-  ClientFactoryConfig,
-  ResolvedClientModuleConfig,
+  ClientModuleExportSelector,
+  ResolvedClientConfig,
+  ResolvedClientModuleSelector,
+  ResolvedClientQueryClientConfig,
   ResolvedCodemodConfig,
 } from '../config/types.js';
 import type { Codemod, ExpressionKind } from './codemod.js';
 import path from 'node:path';
+import { DEFAULT_CLIENT_QUERY_CLIENT_CONFIG } from '../config/types.js';
 import {
   getImportedName,
   isInside,
@@ -159,10 +162,11 @@ export type ClientRootSource =
 
 /** Context metadata associated with a Context-hooks API client. */
 export interface ResolvedClientContext {
-  readonly factoryName: string;
+  readonly factoryName?: string;
   readonly localFactoryName?: string;
   readonly contextName: string;
   readonly importFrom?: string;
+  readonly comment?: string;
 }
 
 /** In-file binding pointing to a Qraft client, service subtree, or operation subtree. */
@@ -176,6 +180,7 @@ export interface ClientBinding {
   readonly maxRemainingSegments: 0 | 1 | 2;
   readonly segmentsFromRoot: readonly string[];
   readonly importSource?: string;
+  readonly queryClient: ResolvedClientQueryClientConfig;
   readonly context?: ResolvedClientContext;
 }
 
@@ -192,6 +197,7 @@ export interface DetectedClientCall {
   readonly clientKind: ClientKind;
   readonly rootSource: ClientRootSource;
   readonly binding: ClientBinding | null;
+  readonly queryClient: ResolvedClientQueryClientConfig;
   readonly context?: ResolvedClientContext;
 }
 
@@ -210,7 +216,9 @@ interface FactoryDescriptor {
   readonly name: string;
   readonly localName: string;
   readonly contextName?: string;
+  readonly contextComment?: string;
   readonly importFrom?: string;
+  readonly queryClient: ResolvedClientQueryClientConfig;
   readonly isBuiltin: false | 'qraftAPIClient' | 'qraftReactAPIClient';
 }
 
@@ -221,12 +229,13 @@ interface NamespaceImportInfo {
 
 interface AnalyzedFactoryCall {
   readonly kind: ClientKind;
+  readonly queryClient: ResolvedClientQueryClientConfig;
   readonly context?: ResolvedClientContext;
 }
 
 interface CollectedBindingsState {
   readonly bindings: ClientBinding[];
-  readonly clientFactories: readonly ClientFactoryConfig[];
+  readonly factoryClients: readonly ResolvedClientConfig[];
   readonly currentFileDir: string;
   readonly importedFactories: ReadonlyMap<string, FactoryDescriptor>;
   readonly ambientFactories: ReadonlyMap<string, FactoryDescriptor>;
@@ -277,7 +286,7 @@ export function canonicalModulePath(modulePath: string): string {
 export function matchesPreCreatedModule(
   importSource: string,
   currentFilePath: string,
-  preCreated: ResolvedClientModuleConfig
+  preCreated: ResolvedClientModuleSelector
 ): boolean {
   if (preCreated.filePath && isRelativeOrAbsolutePath(importSource)) {
     const resolvedImport = path.resolve(
@@ -379,33 +388,60 @@ function collectInitialState(
   currentFileAbsPath: string,
   config: ResolvedCodemodConfig
 ): CollectedBindingsState {
+  const factoryClients = config.clients.filter(
+    (client) => client.factory !== undefined
+  );
+  const moduleClients = config.clients.filter(
+    (client) => client.modules.length > 0
+  );
+  const contextNameClients = config.clients.filter(
+    (client) => client.context !== undefined && client.names.length > 0
+  );
+  const plainNameClients = config.clients.filter(
+    (client) => client.context === undefined && client.names.length > 0
+  );
+
   const importedFactories = new Map<string, FactoryDescriptor>();
   const ambientFactories = new Map<string, FactoryDescriptor>();
   const namespaceImports = new Map<string, NamespaceImportInfo>();
   const unrelatedImportedLocals = new Set<string>();
   const knownContextNames = collectKnownContextNames(j, root, config);
 
-  for (const factory of config.clientFactories) {
-    if (!ambientFactories.has(factory.name)) {
-      ambientFactories.set(factory.name, {
-        name: factory.name,
-        localName: factory.name,
-        ...(factory.contextName ? { contextName: factory.contextName } : {}),
-        ...(factory.importFrom ? { importFrom: factory.importFrom } : {}),
-        isBuiltin: false,
-      });
-    }
+  for (const client of factoryClients) {
+    const factoryName = client.factory;
+    if (!factoryName || ambientFactories.has(factoryName)) continue;
+
+    ambientFactories.set(factoryName, {
+      name: factoryName,
+      localName: factoryName,
+      ...(client.context !== undefined ? { contextName: client.context } : {}),
+      ...(client.contextComment !== undefined
+        ? { contextComment: client.contextComment }
+        : {}),
+      ...(client.importFrom !== undefined
+        ? { importFrom: client.importFrom }
+        : {}),
+      queryClient: client.queryClient,
+      isBuiltin: toBuiltinFactoryKind(factoryName),
+    });
   }
-  ambientFactories.set('qraftAPIClient', {
-    name: 'qraftAPIClient',
-    localName: 'qraftAPIClient',
-    isBuiltin: 'qraftAPIClient',
-  });
-  ambientFactories.set('qraftReactAPIClient', {
-    name: 'qraftReactAPIClient',
-    localName: 'qraftReactAPIClient',
-    isBuiltin: 'qraftReactAPIClient',
-  });
+
+  if (!ambientFactories.has('qraftAPIClient')) {
+    ambientFactories.set('qraftAPIClient', {
+      name: 'qraftAPIClient',
+      localName: 'qraftAPIClient',
+      queryClient: DEFAULT_CLIENT_QUERY_CLIENT_CONFIG,
+      isBuiltin: 'qraftAPIClient',
+    });
+  }
+  if (!ambientFactories.has('qraftReactAPIClient')) {
+    ambientFactories.set('qraftReactAPIClient', {
+      name: 'qraftReactAPIClient',
+      localName: 'qraftReactAPIClient',
+      queryClient: DEFAULT_CLIENT_QUERY_CLIENT_CONFIG,
+      isBuiltin: 'qraftReactAPIClient',
+    });
+  }
 
   const bindings: ClientBinding[] = [];
   const boundAtProgram = new Map<string, ClientBinding>();
@@ -457,33 +493,49 @@ function collectInitialState(
         ? specifier.local.name
         : importedName;
 
-      if (
-        importedName === 'qraftAPIClient' ||
-        importedName === 'qraftReactAPIClient'
-      ) {
+      const builtinKind = toBuiltinFactoryKind(importedName);
+      if (builtinKind !== false) {
+        const matchedBuiltin = selectClientForFactoryImport(
+          factoryClients,
+          importedName,
+          importSource,
+          currentFileDir
+        );
         importedFactories.set(localName, {
           name: importedName,
           localName,
-          importFrom: importSource,
-          isBuiltin: importedName,
+          ...(matchedBuiltin?.context !== undefined
+            ? { contextName: matchedBuiltin.context }
+            : {}),
+          ...(matchedBuiltin?.contextComment !== undefined
+            ? { contextComment: matchedBuiltin.contextComment }
+            : {}),
+          importFrom: matchedBuiltin?.importFrom ?? importSource,
+          queryClient:
+            matchedBuiltin?.queryClient ?? DEFAULT_CLIENT_QUERY_CLIENT_CONFIG,
+          isBuiltin: builtinKind,
         });
         continue;
       }
 
-      const matchedFactory = selectFactoryForImport(
-        config.clientFactories,
+      const matchedClient = selectClientForFactoryImport(
+        factoryClients,
         importedName,
         importSource,
         currentFileDir
       );
-      if (matchedFactory) {
+      if (matchedClient?.factory) {
         importedFactories.set(localName, {
-          name: matchedFactory.name,
+          name: matchedClient.factory,
           localName,
-          ...(matchedFactory.contextName
-            ? { contextName: matchedFactory.contextName }
+          ...(matchedClient.context !== undefined
+            ? { contextName: matchedClient.context }
             : {}),
-          importFrom: matchedFactory.importFrom ?? importSource,
+          ...(matchedClient.contextComment !== undefined
+            ? { contextComment: matchedClient.contextComment }
+            : {}),
+          importFrom: matchedClient.importFrom ?? importSource,
+          queryClient: matchedClient.queryClient,
           isBuiltin: false,
         });
       }
@@ -491,216 +543,201 @@ function collectInitialState(
   }
 
   const excludedAutoNamedExports = new Set<string>([
-    config.queryClient.importName,
     'queryClient',
+    'qraftAPIClient',
+    'qraftReactAPIClient',
     ...knownContextNames,
     ...importedFactories.keys(),
-    ...config.clientFactories.map((factory) => factory.name),
   ]);
+  for (const client of config.clients) {
+    excludedAutoNamedExports.add(client.queryClient.importName);
+    if (client.factory) {
+      excludedAutoNamedExports.add(client.factory);
+    }
+  }
 
-  // Step 2: Match clientModules (highest priority)
+  // Step 2 (Priority 1): Match clients[].modules
   for (const importPath of nonTypeImports) {
     const importSource = importPath.node.source.value;
     if (typeof importSource !== 'string') continue;
 
-    for (const preCreated of config.clientModules) {
-      if (
-        !matchesPreCreatedModule(importSource, currentFileAbsPath, preCreated)
-      ) {
-        continue;
-      }
-
-      for (const specifier of importPath.node.specifiers ?? []) {
-        if (j.ImportDefaultSpecifier.check(specifier)) {
-          if (
-            (preCreated.exportKind === 'default' ||
-              preCreated.exportKind === 'both') &&
-            j.Identifier.check(specifier.local)
-          ) {
-            registerProgramBinding(
-              buildPreCreatedBinding(
-                specifier.local.name,
-                programPath,
-                importSource,
-                preCreated
-              ),
-              true
-            );
-          }
-          continue;
-        }
-
+    for (const client of moduleClients) {
+      for (const selector of client.modules) {
         if (
-          !j.ImportSpecifier.check(specifier) ||
-          hasTypeImportKind(specifier)
+          !matchesPreCreatedModule(importSource, currentFileAbsPath, selector)
         ) {
           continue;
         }
 
-        const importedName = getImportedName(j, specifier);
-        if (!importedName) continue;
-        const localName = j.Identifier.check(specifier.local)
-          ? specifier.local.name
-          : importedName;
+        for (const specifier of importPath.node.specifiers ?? []) {
+          if (j.ImportDefaultSpecifier.check(specifier)) {
+            if (
+              (selector.export === 'default' || selector.export === '*') &&
+              j.Identifier.check(specifier.local)
+            ) {
+              registerProgramBinding(
+                buildPreCreatedBinding(
+                  specifier.local.name,
+                  programPath,
+                  importSource,
+                  client
+                ),
+                false
+              );
+            }
+            continue;
+          }
 
-        if (importedName === 'default') {
           if (
-            preCreated.exportKind === 'default' ||
-            preCreated.exportKind === 'both'
+            !j.ImportSpecifier.check(specifier) ||
+            hasTypeImportKind(specifier)
+          ) {
+            continue;
+          }
+
+          const importedName = getImportedName(j, specifier);
+          if (!importedName) continue;
+          const localName = j.Identifier.check(specifier.local)
+            ? specifier.local.name
+            : importedName;
+
+          if (
+            matchesModuleExportSelector(
+              importedName,
+              selector.export,
+              excludedAutoNamedExports
+            )
           ) {
             registerProgramBinding(
               buildPreCreatedBinding(
                 localName,
                 programPath,
                 importSource,
-                preCreated
+                client
               ),
-              true
+              false
             );
           }
-          continue;
-        }
-
-        if (
-          preCreated.exportKind !== 'named' &&
-          preCreated.exportKind !== 'both'
-        ) {
-          continue;
-        }
-
-        const matchesName = preCreated.exportName
-          ? importedName === preCreated.exportName
-          : !excludedAutoNamedExports.has(importedName);
-
-        if (matchesName) {
-          registerProgramBinding(
-            buildPreCreatedBinding(
-              localName,
-              programPath,
-              importSource,
-              preCreated
-            ),
-            true
-          );
         }
       }
     }
   }
 
-  // Step 3a: Match imported contextClients
-  const matchedContextClients = new Set<
-    ResolvedCodemodConfig['contextClients'][number]
+  // Step 3a (Priority 2): Match imported clients[].names on Context-configured entries
+  const matchedContextClientNames = new Map<
+    ResolvedClientConfig,
+    Set<string>
   >();
-  for (const contextClient of config.contextClients) {
+  for (const client of contextNameClients) {
+    const clientNames = new Set(client.names);
     for (const importPath of nonTypeImports) {
       const importSource = importPath.node.source.value;
       if (typeof importSource !== 'string') continue;
 
       for (const specifier of importPath.node.specifiers ?? []) {
+        let matchedKey: string | undefined;
+        let localName: string | undefined;
+
         if (
           j.ImportSpecifier.check(specifier) &&
           !hasTypeImportKind(specifier)
         ) {
           const importedName = getImportedName(j, specifier);
-          if (importedName === contextClient.clientName) {
-            const localName = j.Identifier.check(specifier.local)
+          if (importedName && clientNames.has(importedName)) {
+            matchedKey = importedName;
+            localName = j.Identifier.check(specifier.local)
               ? specifier.local.name
               : importedName;
-            const existing = boundAtProgram.get(localName);
-            if (
-              !existing ||
-              existing.source !== 'preCreatedClient' ||
-              existing.kind !== 'context'
-            ) {
-              registerProgramBinding(
-                {
-                  localName,
-                  source: 'contextClient',
-                  kind: 'context',
-                  scope: programPath,
-                  declarator: null,
-                  maxRemainingSegments: 2,
-                  segmentsFromRoot: [],
-                  importSource,
-                  context: {
-                    factoryName: contextClient.factoryName,
-                    contextName: contextClient.contextName,
-                    importFrom: contextClient.importFrom ?? importSource,
-                  },
-                },
-                true
-              );
-            }
-            matchedContextClients.add(contextClient);
           }
         } else if (
           j.ImportDefaultSpecifier.check(specifier) &&
           j.Identifier.check(specifier.local) &&
-          specifier.local.name === contextClient.clientName
+          clientNames.has(specifier.local.name)
         ) {
-          const existing = boundAtProgram.get(specifier.local.name);
-          if (
-            !existing ||
-            existing.source !== 'preCreatedClient' ||
-            existing.kind !== 'context'
-          ) {
-            registerProgramBinding(
-              {
-                localName: specifier.local.name,
-                source: 'contextClient',
-                kind: 'context',
-                scope: programPath,
-                declarator: null,
-                maxRemainingSegments: 2,
-                segmentsFromRoot: [],
-                importSource,
-                context: {
-                  factoryName: contextClient.factoryName,
-                  contextName: contextClient.contextName,
-                  importFrom: contextClient.importFrom ?? importSource,
-                },
-              },
-              true
-            );
-          }
-          matchedContextClients.add(contextClient);
+          matchedKey = specifier.local.name;
+          localName = specifier.local.name;
         }
+
+        if (!matchedKey || !localName || !client.context) continue;
+
+        if (!boundAtProgram.has(localName)) {
+          registerProgramBinding(
+            {
+              localName,
+              source: 'contextClient',
+              kind: 'context',
+              scope: programPath,
+              declarator: null,
+              maxRemainingSegments: 2,
+              segmentsFromRoot: [],
+              importSource,
+              queryClient: client.queryClient,
+              context: {
+                ...(client.factory !== undefined
+                  ? { factoryName: client.factory }
+                  : {}),
+                contextName: client.context,
+                importFrom: client.importFrom ?? importSource,
+                ...(client.contextComment !== undefined
+                  ? { comment: client.contextComment }
+                  : {}),
+              },
+            },
+            false
+          );
+        }
+
+        let matchedForClient = matchedContextClientNames.get(client);
+        if (!matchedForClient) {
+          matchedForClient = new Set();
+          matchedContextClientNames.set(client, matchedForClient);
+        }
+        matchedForClient.add(matchedKey);
       }
     }
   }
 
-  // Step 4a: Match clientNames imports & record unrelated imported locals
-  const clientNameSet = new Set(config.clientNames);
+  // Step 4a (Priority 4 imported): Match clients[].names on non-Context entries & record unrelated imports
+  const plainNameToClient = new Map<string, ResolvedClientConfig>();
+  for (const client of plainNameClients) {
+    for (const name of client.names) {
+      if (!plainNameToClient.has(name)) {
+        plainNameToClient.set(name, client);
+      }
+    }
+  }
+
   for (const importPath of nonTypeImports) {
     const importSource = importPath.node.source.value;
     if (typeof importSource !== 'string') continue;
 
     for (const specifier of importPath.node.specifiers ?? []) {
       if (j.ImportDefaultSpecifier.check(specifier)) {
-        if (j.Identifier.check(specifier.local)) {
-          const localName = specifier.local.name;
-          if (clientNameSet.has(localName)) {
-            if (!boundAtProgram.has(localName)) {
-              registerProgramBinding(
-                {
-                  localName,
-                  source: 'clientName',
-                  kind: 'regular',
-                  scope: programPath,
-                  declarator: null,
-                  maxRemainingSegments: 2,
-                  segmentsFromRoot: [],
-                  importSource,
-                },
-                false
-              );
-            }
-          } else if (
-            !boundAtProgram.has(localName) &&
-            !importedFactories.has(localName)
-          ) {
-            unrelatedImportedLocals.add(localName);
+        if (!j.Identifier.check(specifier.local)) continue;
+        const localName = specifier.local.name;
+        const matchedClient = plainNameToClient.get(localName);
+        if (matchedClient) {
+          if (!boundAtProgram.has(localName)) {
+            registerProgramBinding(
+              {
+                localName,
+                source: 'clientName',
+                kind: 'regular',
+                scope: programPath,
+                declarator: null,
+                maxRemainingSegments: 2,
+                segmentsFromRoot: [],
+                importSource,
+                queryClient: matchedClient.queryClient,
+              },
+              false
+            );
           }
+        } else if (
+          !boundAtProgram.has(localName) &&
+          !importedFactories.has(localName)
+        ) {
+          unrelatedImportedLocals.add(localName);
         }
         continue;
       }
@@ -715,7 +752,8 @@ function collectInitialState(
         : importedName;
       if (!localName || !importedName) continue;
 
-      if (clientNameSet.has(importedName)) {
+      const matchedClient = plainNameToClient.get(importedName);
+      if (matchedClient) {
         if (!boundAtProgram.has(localName)) {
           registerProgramBinding(
             {
@@ -727,6 +765,7 @@ function collectInitialState(
               maxRemainingSegments: 2,
               segmentsFromRoot: [],
               importSource,
+              queryClient: matchedClient.queryClient,
             },
             false
           );
@@ -745,38 +784,48 @@ function collectInitialState(
     programPath
   );
 
-  // Step 3b: Register ambient contextClients fallbacks (excluding real local/imported bindings)
-  for (const contextClient of config.contextClients) {
-    if (
-      matchedContextClients.has(contextClient) ||
-      !contextClient.importFrom ||
-      boundAtProgram.has(contextClient.clientName) ||
-      unrelatedImportedLocals.has(contextClient.clientName) ||
-      topLevelNonClientNames.has(contextClient.clientName)
-    ) {
-      continue;
-    }
-    registerProgramBinding(
-      {
-        localName: contextClient.clientName,
-        source: 'contextClientAmbient',
-        kind: 'context',
-        scope: programPath,
-        declarator: null,
-        maxRemainingSegments: 2,
-        segmentsFromRoot: [],
-        context: {
-          factoryName: contextClient.factoryName,
-          contextName: contextClient.contextName,
-          importFrom: contextClient.importFrom,
+  // Step 3b: Register ambient Context-client fallbacks (when importFrom is configured)
+  for (const client of contextNameClients) {
+    if (!client.importFrom || !client.context) continue;
+    const matchedForClient = matchedContextClientNames.get(client);
+
+    for (const clientName of client.names) {
+      if (
+        matchedForClient?.has(clientName) ||
+        boundAtProgram.has(clientName) ||
+        unrelatedImportedLocals.has(clientName) ||
+        topLevelNonClientNames.has(clientName)
+      ) {
+        continue;
+      }
+      registerProgramBinding(
+        {
+          localName: clientName,
+          source: 'contextClientAmbient',
+          kind: 'context',
+          scope: programPath,
+          declarator: null,
+          maxRemainingSegments: 2,
+          segmentsFromRoot: [],
+          queryClient: client.queryClient,
+          context: {
+            ...(client.factory !== undefined
+              ? { factoryName: client.factory }
+              : {}),
+            contextName: client.context,
+            importFrom: client.importFrom,
+            ...(client.contextComment !== undefined
+              ? { comment: client.contextComment }
+              : {}),
+          },
         },
-      },
-      false
-    );
+        false
+      );
+    }
   }
 
-  // Step 4b: Register ambient clientNames fallbacks
-  for (const clientName of config.clientNames) {
+  // Step 4b: Register ambient plain variable-name fallbacks
+  for (const [clientName, client] of plainNameToClient) {
     if (
       boundAtProgram.has(clientName) ||
       unrelatedImportedLocals.has(clientName) ||
@@ -793,6 +842,7 @@ function collectInitialState(
         declarator: null,
         maxRemainingSegments: 2,
         segmentsFromRoot: [],
+        queryClient: client.queryClient,
       },
       false
     );
@@ -800,7 +850,7 @@ function collectInitialState(
 
   return {
     bindings,
-    clientFactories: config.clientFactories,
+    factoryClients,
     currentFileDir,
     importedFactories,
     ambientFactories,
@@ -810,13 +860,42 @@ function collectInitialState(
   };
 }
 
+function toBuiltinFactoryKind(
+  factoryName: string
+): false | 'qraftAPIClient' | 'qraftReactAPIClient' {
+  if (
+    factoryName === 'qraftAPIClient' ||
+    factoryName === 'qraftReactAPIClient'
+  ) {
+    return factoryName;
+  }
+  return false;
+}
+
+function matchesModuleExportSelector(
+  importedName: string,
+  selector: ClientModuleExportSelector,
+  excludedAutoNamedExports: ReadonlySet<string>
+): boolean {
+  if (importedName === 'default') {
+    return selector === 'default' || selector === '*';
+  }
+  if (selector === 'default') {
+    return false;
+  }
+  if (selector === '*') {
+    return !excludedAutoNamedExports.has(importedName);
+  }
+  return importedName === selector;
+}
+
 function buildPreCreatedBinding(
   localName: string,
   scope: ASTPath,
   importSource: string,
-  preCreated: ResolvedClientModuleConfig
+  client: ResolvedClientConfig
 ): ClientBinding {
-  if (preCreated.context) {
+  if (client.context !== undefined) {
     return {
       localName,
       source: 'preCreatedClient',
@@ -826,10 +905,16 @@ function buildPreCreatedBinding(
       maxRemainingSegments: 2,
       segmentsFromRoot: [],
       importSource,
+      queryClient: client.queryClient,
       context: {
-        factoryName: preCreated.context.factoryName,
-        contextName: preCreated.context.contextName,
-        importFrom: preCreated.context.importFrom ?? importSource,
+        ...(client.factory !== undefined
+          ? { factoryName: client.factory }
+          : {}),
+        contextName: client.context,
+        importFrom: client.importFrom ?? importSource,
+        ...(client.contextComment !== undefined
+          ? { comment: client.contextComment }
+          : {}),
       },
     };
   }
@@ -842,6 +927,7 @@ function buildPreCreatedBinding(
     maxRemainingSegments: 2,
     segmentsFromRoot: [],
     importSource,
+    queryClient: client.queryClient,
   };
 }
 
@@ -851,15 +937,9 @@ function collectKnownContextNames(
   config: ResolvedCodemodConfig
 ): Set<string> {
   const names = new Set<string>();
-  for (const factory of config.clientFactories) {
-    if (factory.contextName) names.add(factory.contextName);
-  }
-  for (const contextClient of config.contextClients) {
-    names.add(contextClient.contextName);
-  }
-  for (const preCreated of config.clientModules) {
-    if (preCreated.context?.contextName) {
-      names.add(preCreated.context.contextName);
+  for (const client of config.clients) {
+    if (client.context) {
+      names.add(client.context);
     }
   }
 
@@ -922,14 +1002,14 @@ function collectTopLevelNonClientDeclarations(
   return names;
 }
 
-function selectFactoryForImport(
-  factories: readonly ClientFactoryConfig[],
+function selectClientForFactoryImport(
+  factoryClients: readonly ResolvedClientConfig[],
   importedName: string,
   importSource: string,
   currentFileDir: string
-): ClientFactoryConfig | undefined {
-  const candidates = factories.filter(
-    (factory) => factory.name === importedName
+): ResolvedClientConfig | undefined {
+  const candidates = factoryClients.filter(
+    (client) => client.factory === importedName
   );
   if (candidates.length === 0) return undefined;
   if (candidates.length === 1) return candidates[0];
@@ -943,14 +1023,13 @@ function selectFactoryForImport(
 
   for (const candidate of candidates) {
     let score = 0;
-    if (candidate.importFrom) {
-      if (
-        importSource === candidate.importFrom ||
+    if (
+      candidate.importFrom &&
+      (importSource === candidate.importFrom ||
         canonicalModulePath(importSource) ===
-          canonicalModulePath(candidate.importFrom)
-      ) {
-        score = 3;
-      }
+          canonicalModulePath(candidate.importFrom))
+    ) {
+      score = 3;
     }
     if (score === 0 && candidate.outputDir && resolvedImport) {
       const canonicalOutputDir = canonicalModulePath(candidate.outputDir);
@@ -972,6 +1051,29 @@ function selectFactoryForImport(
   }
 
   return bestCandidate;
+}
+
+function findQraftReactClientForContext(
+  factoryClients: readonly ResolvedClientConfig[],
+  contextName: string,
+  importFrom: string | undefined
+): ResolvedClientConfig | undefined {
+  const candidates = factoryClients.filter(
+    (client) =>
+      client.factory === 'qraftReactAPIClient' && client.context === contextName
+  );
+  if (candidates.length === 0) return undefined;
+  if (!importFrom) return candidates[0];
+
+  return (
+    candidates.find(
+      (candidate) =>
+        candidate.importFrom === importFrom ||
+        (candidate.importFrom !== undefined &&
+          canonicalModulePath(candidate.importFrom) ===
+            canonicalModulePath(importFrom))
+    ) ?? candidates[0]
+  );
 }
 
 function collectFactoryDeclarators(
@@ -1027,6 +1129,7 @@ function collectFactoryDeclarators(
         declaratorPath,
         maxRemainingSegments,
         segmentsFromRoot: segments,
+        queryClient: factoryInfo.queryClient,
         ...(factoryInfo.context ? { context: factoryInfo.context } : {}),
       },
       state.bindings
@@ -1074,6 +1177,7 @@ function resolveAliasFixedPoint(
             readonly kind: ClientKind;
             readonly maxRemainingSegments: 0 | 1 | 2;
             readonly segmentsFromRoot: readonly string[];
+            readonly queryClient: ResolvedClientQueryClientConfig;
             readonly context?: ResolvedClientContext;
           }
         | undefined;
@@ -1100,6 +1204,7 @@ function resolveAliasFixedPoint(
           kind: factoryCall.kind,
           maxRemainingSegments: 2,
           segmentsFromRoot: [],
+          queryClient: factoryCall.queryClient,
           ...(factoryCall.context ? { context: factoryCall.context } : {}),
         };
       }
@@ -1123,6 +1228,7 @@ function resolveAliasFixedPoint(
           declaratorPath,
           maxRemainingSegments: nextRemaining,
           segmentsFromRoot: nextSegments,
+          queryClient: baseBinding.queryClient,
           ...(baseBinding.context ? { context: baseBinding.context } : {}),
         },
         state.bindings,
@@ -1265,6 +1371,7 @@ function matchClientCall(
       clientKind: binding.kind,
       rootSource: binding.source,
       binding,
+      queryClient: binding.queryClient,
       ...(binding.context ? { context: binding.context } : {}),
     };
   }
@@ -1291,6 +1398,7 @@ function matchClientCall(
       clientKind: factoryInfo.kind,
       rootSource: 'inlineFactory',
       binding: null,
+      queryClient: factoryInfo.queryClient,
       ...(factoryInfo.context ? { context: factoryInfo.context } : {}),
     };
   }
@@ -1346,29 +1454,47 @@ function analyzeFactoryCall(
     }
 
     const factoryName = calleePath.node.property.name;
-    if (
-      factoryName === 'qraftAPIClient' ||
-      factoryName === 'qraftReactAPIClient'
-    ) {
-      descriptor = {
-        name: factoryName,
-        localName: factoryName,
-        importFrom: nsInfo.importSource,
-        isBuiltin: factoryName,
-      };
-    } else {
-      const matched = selectFactoryForImport(
-        state.clientFactories,
+    const builtinKind = toBuiltinFactoryKind(factoryName);
+    if (builtinKind !== false) {
+      const matchedBuiltin = selectClientForFactoryImport(
+        state.factoryClients,
         factoryName,
         nsInfo.importSource,
         state.currentFileDir
       );
-      if (matched) {
+      descriptor = {
+        name: factoryName,
+        localName: factoryName,
+        ...(matchedBuiltin?.context !== undefined
+          ? { contextName: matchedBuiltin.context }
+          : {}),
+        ...(matchedBuiltin?.contextComment !== undefined
+          ? { contextComment: matchedBuiltin.contextComment }
+          : {}),
+        importFrom: matchedBuiltin?.importFrom ?? nsInfo.importSource,
+        queryClient:
+          matchedBuiltin?.queryClient ?? DEFAULT_CLIENT_QUERY_CLIENT_CONFIG,
+        isBuiltin: builtinKind,
+      };
+    } else {
+      const matchedClient = selectClientForFactoryImport(
+        state.factoryClients,
+        factoryName,
+        nsInfo.importSource,
+        state.currentFileDir
+      );
+      if (matchedClient?.factory) {
         descriptor = {
-          name: matched.name,
+          name: matchedClient.factory,
           localName: factoryName,
-          ...(matched.contextName ? { contextName: matched.contextName } : {}),
-          importFrom: matched.importFrom ?? nsInfo.importSource,
+          ...(matchedClient.context !== undefined
+            ? { contextName: matchedClient.context }
+            : {}),
+          ...(matchedClient.contextComment !== undefined
+            ? { contextComment: matchedClient.contextComment }
+            : {}),
+          importFrom: matchedClient.importFrom ?? nsInfo.importSource,
+          queryClient: matchedClient.queryClient,
           isBuiltin: false,
         };
       }
@@ -1380,7 +1506,7 @@ function analyzeFactoryCall(
   const args = callPath.node.arguments;
 
   if (descriptor.isBuiltin === 'qraftAPIClient') {
-    return { kind: 'regular' };
+    return { kind: 'regular', queryClient: descriptor.queryClient };
   }
 
   if (descriptor.isBuiltin === 'qraftReactAPIClient') {
@@ -1391,35 +1517,47 @@ function analyzeFactoryCall(
         j.Identifier.check(unwrappedArg) &&
         state.knownContextNames.has(unwrappedArg.name)
       ) {
+        const matchedClient = findQraftReactClientForContext(
+          state.factoryClients,
+          unwrappedArg.name,
+          descriptor.importFrom
+        );
+        const contextComment =
+          matchedClient?.contextComment ?? descriptor.contextComment;
+        const importFrom = matchedClient?.importFrom ?? descriptor.importFrom;
         return {
           kind: 'context',
+          queryClient: matchedClient?.queryClient ?? descriptor.queryClient,
           context: {
             factoryName: descriptor.name,
             localFactoryName: descriptor.localName,
             contextName: unwrappedArg.name,
-            ...(descriptor.importFrom
-              ? { importFrom: descriptor.importFrom }
-              : {}),
+            ...(importFrom ? { importFrom } : {}),
+            ...(contextComment ? { comment: contextComment } : {}),
           },
         };
       }
     }
-    return { kind: 'regular' };
+    return { kind: 'regular', queryClient: descriptor.queryClient };
   }
 
   if (descriptor.contextName && isZeroArgContextCall(j, args)) {
     return {
       kind: 'context',
+      queryClient: descriptor.queryClient,
       context: {
         factoryName: descriptor.name,
         localFactoryName: descriptor.localName,
         contextName: descriptor.contextName,
         ...(descriptor.importFrom ? { importFrom: descriptor.importFrom } : {}),
+        ...(descriptor.contextComment
+          ? { comment: descriptor.contextComment }
+          : {}),
       },
     };
   }
 
-  return { kind: 'regular' };
+  return { kind: 'regular', queryClient: descriptor.queryClient };
 }
 
 function isZeroArgContextCall(

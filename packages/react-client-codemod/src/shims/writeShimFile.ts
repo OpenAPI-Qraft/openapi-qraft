@@ -1,7 +1,4 @@
-import type {
-  ExplicitImportExtension,
-  ResolvedShimConfig,
-} from '../config/types.js';
+import type { ShimImportExtension } from '../config/types.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { renderShimFileSource } from './shimTemplate.js';
@@ -20,8 +17,11 @@ export type WriteShimFileResult = 'created' | 'exists' | 'skipped';
 /** Options for computing the import specifier pointing to the migration shim file. */
 export interface ResolveShimImportSpecifierOptions {
   readonly sourceFilePath: string;
-  readonly shim: ResolvedShimConfig;
-  readonly explicitImportExtensions?: ExplicitImportExtension;
+  readonly shim: {
+    readonly filePath: string;
+    readonly importFrom?: string;
+    readonly importExtension?: ShimImportExtension;
+  };
   readonly cwd?: string;
 }
 
@@ -66,7 +66,7 @@ export function writeShimFile(
  * Computes the module import specifier for `qraft-migration-shims` from a transformed source file.
  *
  * Returns `shim.importFrom` verbatim when configured; otherwise computes a POSIX relative path
- * from `dirname(sourceFilePath)` to `shim.filePath` with the configured `explicitImportExtensions`.
+ * from `dirname(sourceFilePath)` to `shim.filePath` with the configured `shim.importExtension`.
  *
  * @returns Module specifier suitable for an ES `import` declaration.
  */
@@ -93,7 +93,7 @@ export function resolveShimImportSpecifier(
 
   const withExtension = applyImportExtension(
     posixRelative,
-    options.explicitImportExtensions ?? ''
+    options.shim.importExtension ?? ''
   );
 
   if (
@@ -111,7 +111,7 @@ export function resolveShimImportSpecifier(
 
 function applyImportExtension(
   posixPath: string,
-  extension: ExplicitImportExtension
+  extension: ShimImportExtension
 ): string {
   if (posixPath.endsWith('.mts')) {
     if (extension === '.js') {

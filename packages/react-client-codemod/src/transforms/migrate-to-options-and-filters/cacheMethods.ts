@@ -154,7 +154,7 @@ export function transformCacheCall(
 /**
  * Adds a deduplicated `TODO` comment above intentionally unmigrated methods
  * (`getQueriesData`, `setQueriesData`, `getMutationCache`) when
- * `--mark-unmigrated-todo` is enabled.
+ * `markUnmigratedTodo` is enabled.
  *
  * @returns `true` if a new comment was inserted, `false` if already present.
  */
