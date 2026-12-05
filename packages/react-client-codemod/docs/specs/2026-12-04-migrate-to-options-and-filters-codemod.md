@@ -246,8 +246,8 @@ Native `@tanstack/react-query` hooks and methods (unlike legacy `api.op.*`) do n
 ### 4.1. Inside a React Component or Custom Hook (`findHookScope`)
 
 1. If `queryClient.source === "context"` and the client is a Context-hooks client → use `apiOptions!.queryClient` (as the 2nd argument to hooks and receiver for imperative methods).
-2. Otherwise, if a `queryClient` (or `client.queryClient.importName`) variable/parameter, a non-configured `QueryClient` import, or an existing `useQueryClient()` declarator (bound to any variable name) is already in `scope` → reuse it.
-3. Otherwise, if `queryClient.source === "import"` → import `queryClient` from `importFrom` (required for `source: "import"`) and insert `queryClient.comment` above each call site if configured.
+2. Otherwise, if `queryClient.source === "import"` → import `queryClient` from `importFrom` (required for `source: "import"`, aliasing if shadowed by an in-scope variable such as `useQueryClient()`) and insert `queryClient.comment` above each call site if configured.
+3. Otherwise, if a `queryClient` (or `client.queryClient.importName`) variable/parameter, a non-configured `QueryClient` import, or an existing `useQueryClient()` declarator (bound to any variable name) is already in `scope` → reuse it.
 4. Otherwise (`queryClient.source === "useQueryClient"`, default) → for imperative methods, inject `const queryClient = useQueryClient();` at the top of the component/hook body (+ import `useQueryClient` from `@tanstack/react-query`), placing `queryClient.comment` once above the injected declaration if configured.
 5. When **`queryClient.passToHooks: true`** (valid for `source: "useQueryClient"` and `source: "import"`, disallowed for `source: "context"`) is enabled, the resolved `queryClient` is also passed **as the 2nd argument to all native `@tanstack/react-query` hooks** (`useQuery`, `useSuspenseQuery`, `useInfiniteQuery`, `useSuspenseInfiniteQuery`, `useQueries`, `useSuspenseQueries`, `useMutation`, `useIsFetching`, `useIsMutating`, `useMutationState`).
 

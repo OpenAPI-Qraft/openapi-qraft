@@ -138,6 +138,15 @@ function resolveStrategyQueryClient(
   const { j } = ctx;
   const queryClientConfig = call.queryClient;
 
+  if (queryClientConfig.source === 'import') {
+    return resolveImportedQueryClient(
+      ctx,
+      call.callPath,
+      queryClientConfig,
+      queryClientConfig.importFrom
+    );
+  }
+
   const scopeMatch = findQueryClientInScope(
     ctx,
     call.callPath,
@@ -150,15 +159,6 @@ function resolveStrategyQueryClient(
       expression: j.identifier(scopeMatch),
       source: 'scope',
     };
-  }
-
-  if (queryClientConfig.source === 'import') {
-    return resolveImportedQueryClient(
-      ctx,
-      call.callPath,
-      queryClientConfig,
-      queryClientConfig.importFrom
-    );
   }
 
   if (hookScope) {
