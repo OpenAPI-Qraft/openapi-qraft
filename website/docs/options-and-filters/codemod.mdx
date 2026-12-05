@@ -394,6 +394,33 @@ Pick the scenario below that matches how your application creates and imports AP
     }
     ```
 
+    ```tsx title="Before (alias import via importSpecifiers) — src/features/pets/PetBadge.tsx"
+    import { createAPIClient } from '@/api/pets/create-api-client';
+
+    const petsClient = createAPIClient();
+
+    export function PetBadge({ petId }: { petId: number }) {
+      const { data } = petsClient.pet.getPetById.useQuery({ path: { petId } });
+      return <span>{data?.name}</span>;
+    }
+    ```
+
+    ```tsx title="After (alias import via importSpecifiers) — src/features/pets/PetBadge.tsx"
+    import { useContext } from 'react';
+    import { useQuery } from '@tanstack/react-query';
+    import { PetsClientContext } from '@/api/pets';
+    import { createAPIClient } from '@/api/pets/create-api-client';
+
+    export function PetBadge({ petId }: { petId: number }) {
+      const apiOptions = useContext(PetsClientContext);
+      const apiClient = createAPIClient(apiOptions!);
+      const { data } = useQuery(
+        apiClient.pet.getPetById.queryOptions({ path: { petId } })
+      );
+      return <span>{data?.name}</span>;
+    }
+    ```
+
     ```tsx title="Before (alias import) — src/features/store/StoreWidget.tsx"
     import { createAPIClient } from '@/api/store';
 
@@ -489,6 +516,7 @@ Pick the scenario below that matches how your application creates and imports AP
           "factory": "createAPIClient",
           "context": "PetsClientContext",
           "importFrom": "@/api/pets",
+          "importSpecifiers": ["@/api/pets/create-api-client"],
           "outputDir": "./src/api/pets"
         },
         {
