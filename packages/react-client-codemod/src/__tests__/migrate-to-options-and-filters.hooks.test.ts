@@ -938,6 +938,74 @@ describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)',
       `);
     });
 
+    it('does not reuse useContext or createAPIClient declarators when shadowed by an inner scope around the call', () => {
+      const cwd = createTempDir('qraft-codemod-hooks-');
+      const configPath = writeTempConfig(
+        createContextConfig({ queryClient: { source: 'context' } }),
+        { dir: cwd }
+      );
+
+      const source = dedent`
+        import { useContext } from 'react';
+        import { APIClientContext, createAPIClient } from '@/api';
+        const api = createAPIClient();
+        export function ShadowedUseContext({ petId }: { petId: number }) {
+          const opts = useContext(APIClientContext);
+          const onClick = (opts: any) => {
+            void api.pet.getPetById.invalidateQueries({ parameters: { path: { petId } } });
+            return opts;
+          };
+          return [opts, onClick];
+        }
+        export function ShadowedFactoryClient({ petId }: { petId: number }) {
+          const opts = useContext(APIClientContext);
+          const apiClient = createAPIClient(opts!);
+          {
+            const apiClient = otherClient;
+            const res = api.pet.getPetById.useQuery({ path: { petId } });
+            return [res, apiClient];
+          }
+        }
+      `;
+
+      const output = runAndVerifyIdempotent(
+        source,
+        path.join(cwd, 'src', 'ShadowedContext.tsx'),
+        { cwd, config: configPath }
+      );
+
+      expect(output).toMatchInlineSnapshot(`
+        "import { useContext } from 'react';
+        import { APIClientContext, createAPIClient } from '@/api';
+        import { useQuery } from '@tanstack/react-query';
+        const api = createAPIClient();
+        export function ShadowedUseContext({ petId }: { petId: number }) {
+          const apiOptions = useContext(APIClientContext);
+          const opts = useContext(APIClientContext);
+          const onClick = (opts: any) => {
+            void apiOptions!.queryClient.invalidateQueries(api.pet.getPetById.queryFilter({
+              parameters: { path: { petId } }
+            }));
+            return opts;
+          };
+          return [opts, onClick];
+        }
+        export function ShadowedFactoryClient({ petId }: { petId: number }) {
+          const opts = useContext(APIClientContext);
+          const apiClient2 = createAPIClient(opts!);
+          const apiClient = createAPIClient(opts!);
+          {
+            const apiClient = otherClient;
+            const res = useQuery(
+              apiClient2.pet.getPetById.queryOptions({ path: { petId } }),
+              opts!.queryClient
+            );
+            return [res, apiClient];
+          }
+        }"
+      `);
+    });
+
     it('annotates spread and empty args on useMutationState and useQueries without leaking imports or useContext (E1)', () => {
       const source = dedent`
         const ctxApi = qraftReactAPIClient(services, callbacks, UnknownCtx);

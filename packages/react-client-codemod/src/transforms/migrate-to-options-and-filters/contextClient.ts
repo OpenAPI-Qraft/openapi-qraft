@@ -35,6 +35,11 @@ import {
   resolveCallHookScope,
 } from './transformContext.js';
 
+type ContextClientCall = Extract<
+  DetectedClientCall,
+  { readonly clientKind: 'context' }
+>;
+
 /**
  * Precomputes which React hook/component scopes require an `apiClient = createAPIClient(apiOptions!)`
  * binding because at least one `*Options`-requiring call in that scope uses the Context client.
@@ -49,7 +54,7 @@ export function precomputeContextApiClientScopes(
 ): void {
   const { j } = ctx;
   for (const call of enabledCalls) {
-    if (call.clientKind !== 'context' || !call.context) {
+    if (call.clientKind !== 'context') {
       continue;
     }
 
@@ -63,33 +68,11 @@ export function precomputeContextApiClientScopes(
       ctx.contextScopeUsages.set(hookScope.node, usages);
     }
 
-    let stmtIndex = -1;
-    let statement: BlockStatement['body'][number] | null = null;
-    let declarator: VariableDeclarator | null = null;
-
-    if (j.BlockStatement.check(hookScope.node.body)) {
-      const bodyPath = hookScope.get('body', 'body') as ASTPath;
-      const statements = hookScope.node.body.body;
-      stmtIndex = statements.findIndex((_, index) =>
-        isInside(call.callPath, bodyPath.get(index) as ASTPath)
-      );
-      if (stmtIndex !== -1) {
-        statement = statements[stmtIndex] ?? null;
-        if (statement && j.VariableDeclaration.check(statement)) {
-          const declsPath = bodyPath.get(stmtIndex, 'declarations') as ASTPath;
-          for (let i = 0; i < statement.declarations.length; i++) {
-            const candidate = statement.declarations[i];
-            if (
-              j.VariableDeclarator.check(candidate) &&
-              isInside(call.callPath, declsPath.get(i) as ASTPath)
-            ) {
-              declarator = candidate;
-              break;
-            }
-          }
-        }
-      }
-    }
+    const { stmtIndex, statement, declarator } = locateInHookScopeBody(
+      j,
+      hookScope,
+      call.callPath
+    );
 
     const existing = usages.get(key);
     const needsApiClient =
@@ -101,8 +84,10 @@ export function precomputeContextApiClientScopes(
         earliestStatement: statement,
         earliestDeclarator: declarator,
         earliestStmtIndex: stmtIndex,
+        callPaths: [call.callPath],
       });
     } else {
+      existing.callPaths.push(call.callPath);
       if (needsApiClient) {
         existing.requiresApiClient = true;
       }
@@ -123,18 +108,14 @@ export function precomputeContextApiClientScopes(
  * Ensures `const apiOptions = useContext(APIClientContext)` (or an existing equivalent
  * declaration) is present at the top of `hookScope` and returns its local variable name.
  *
- * @returns Local identifier name holding the context options, or `null` if context metadata is missing.
+ * @returns Local identifier name holding the context options.
  */
 export function ensureContextOptions(
   ctx: TransformContext,
-  call: DetectedClientCall,
+  call: ContextClientCall,
   hookScope: ASTPath<FunctionNode>
-): string | null {
+): string {
   const context = call.context;
-  if (!context) {
-    return null;
-  }
-
   const key = contextKeyOf(context);
   let scopeHandles = ctx.contextScopes.get(hookScope.node);
   const existingHandle = scopeHandles?.get(key);
@@ -153,12 +134,15 @@ export function ensureContextOptions(
 
   const usage = ctx.contextScopeUsages.get(hookScope.node)?.get(key);
   const cutoff = resolveCutoffStatement(j, hookScope, usage, call.callPath);
+  const targetCallPaths =
+    usage && usage.callPaths.length > 0 ? usage.callPaths : [call.callPath];
 
   const existingUseContext = findExistingUseContextDeclarator(
     ctx,
     hookScope,
     contextLocalName,
-    cutoff
+    cutoff,
+    targetCallPaths
   );
 
   if (existingUseContext) {
@@ -237,10 +221,6 @@ export function resolveOperationExpression(
     return { ok: true, operationNode: call.operationNode };
   }
 
-  if (!call.context) {
-    return { ok: false, reason: 'missingContextMetadata' };
-  }
-
   const key = contextKeyOf(call.context);
   const scopeRequiresClient =
     hookScope !== null &&
@@ -306,12 +286,13 @@ export function buildContextQueryClientExpression(
  */
 export function cleanupUnusedContextClients(ctx: TransformContext): void {
   const { j, analysis } = ctx;
-  const visitedDeclarators = new Set<unknown>();
+  const visitedDeclarators = new Set<VariableDeclarator>();
 
   for (const binding of analysis.bindings) {
     if (
       binding.kind !== 'context' ||
       binding.source !== 'factory' ||
+      !binding.declarator ||
       !binding.declaratorPath
     ) {
       continue;
@@ -331,10 +312,13 @@ export function cleanupUnusedContextClients(ctx: TransformContext): void {
     }
 
     const declarationPath = declaratorPath.parent;
+    const declarationNode = declarationPath?.node;
     if (
       !declarationPath ||
-      !j.VariableDeclaration.check(declarationPath.node) ||
-      !declarationPath.node.declarations.includes(declaratorPath.node as never)
+      !j.VariableDeclaration.check(declarationNode) ||
+      !declarationNode.declarations.some(
+        (declaration) => declaration === declaratorPath.node
+      )
     ) {
       continue;
     }
@@ -368,7 +352,7 @@ export function cleanupUnusedContextClients(ctx: TransformContext): void {
       continue;
     }
 
-    if (declarationPath.node.declarations.length === 1) {
+    if (declarationNode.declarations.length === 1) {
       j(declarationPath).remove();
     } else {
       j(declaratorPath).remove();
@@ -383,14 +367,14 @@ function contextKeyOf(context: ResolvedClientContext): string {
 
 function ensureContextApiClient(
   ctx: TransformContext,
-  call: DetectedClientCall,
+  call: ContextClientCall,
   hookScope: ASTPath<FunctionNode>
 ): {
   readonly optionsVarName: string;
   readonly clientVarName: string;
 } | null {
   const context = call.context;
-  if (!context?.factoryName) {
+  if (!context.factoryName) {
     return null;
   }
   const factoryName = context.factoryName;
@@ -405,9 +389,6 @@ function ensureContextApiClient(
   }
 
   const optionsVarName = ensureContextOptions(ctx, call, hookScope);
-  if (!optionsVarName) {
-    return null;
-  }
 
   const key = contextKeyOf(context);
   const handle = ctx.contextScopes.get(hookScope.node)?.get(key);
@@ -433,14 +414,17 @@ function ensureContextApiClient(
 
   const usage = ctx.contextScopeUsages.get(hookScope.node)?.get(key);
   const cutoff = resolveCutoffStatement(j, hookScope, usage, call.callPath);
+  const targetCallPaths =
+    usage && usage.callPaths.length > 0 ? usage.callPaths : [call.callPath];
 
   const existingClientVar = findExistingFactoryClientDeclarator(
     j,
     hookScope,
     factoryLocalName,
     optionsVarName,
-    factoryName === 'qraftReactAPIClient',
-    cutoff
+    factoryName === 'qraftReactAPIClient' ? 2 : 0,
+    cutoff,
+    targetCallPaths
   );
   if (existingClientVar) {
     handle.clientVarName = existingClientVar;
@@ -497,47 +481,17 @@ function resolveContextIdentifier(
   bindingImportSource: string | undefined,
   at: ASTPath
 ): string {
-  const { j, root } = ctx;
-
   if (context.factoryName === 'qraftReactAPIClient') {
     return context.contextName;
   }
 
-  const candidateSources = collectCandidateModuleSources(
-    context.importFrom,
-    bindingImportSource
+  return resolveValueIdentifier(
+    ctx,
+    context.contextName,
+    collectCandidateModuleSources(context.importFrom, bindingImportSource),
+    context.importFrom ?? bindingImportSource,
+    at
   );
-
-  for (const source of candidateSources) {
-    const importedLocal = findExistingNamedValueImport(
-      j,
-      root,
-      source,
-      context.contextName,
-      at
-    );
-    if (importedLocal) {
-      return importedLocal;
-    }
-  }
-
-  if (hasVisibleTopLevelValueDeclaration(j, root, at, context.contextName)) {
-    return context.contextName;
-  }
-
-  const primarySource = context.importFrom ?? bindingImportSource;
-  if (primarySource) {
-    return ensureNamedImport(
-      { j, root },
-      {
-        source: primarySource,
-        name: context.contextName,
-        at,
-      }
-    );
-  }
-
-  return context.contextName;
 }
 
 function resolveFactoryIdentifier(
@@ -556,17 +510,36 @@ function resolveFactoryIdentifier(
     return context.localFactoryName;
   }
 
-  const candidateSources = collectCandidateModuleSources(
-    context.importFrom,
-    bindingImportSource
+  const primarySource =
+    context.importFrom ??
+    (factoryName === 'qraftReactAPIClient'
+      ? '@openapi-qraft/react'
+      : bindingImportSource);
+
+  return resolveValueIdentifier(
+    ctx,
+    factoryName,
+    collectCandidateModuleSources(context.importFrom, bindingImportSource),
+    primarySource,
+    at
   );
+}
+
+function resolveValueIdentifier(
+  ctx: TransformContext,
+  exportedName: string,
+  candidateSources: readonly string[],
+  primarySource: string | undefined,
+  at: ASTPath
+): string {
+  const { j, root } = ctx;
 
   for (const source of candidateSources) {
     const importedLocal = findExistingNamedValueImport(
       j,
       root,
       source,
-      factoryName,
+      exportedName,
       at
     );
     if (importedLocal) {
@@ -574,28 +547,22 @@ function resolveFactoryIdentifier(
     }
   }
 
-  if (hasVisibleTopLevelValueDeclaration(j, root, at, factoryName)) {
-    return factoryName;
+  if (hasVisibleTopLevelValueDeclaration(j, root, at, exportedName)) {
+    return exportedName;
   }
-
-  const primarySource =
-    context.importFrom ??
-    (factoryName === 'qraftReactAPIClient'
-      ? '@openapi-qraft/react'
-      : bindingImportSource);
 
   if (primarySource) {
     return ensureNamedImport(
       { j, root },
       {
         source: primarySource,
-        name: factoryName,
+        name: exportedName,
         at,
       }
     );
   }
 
-  return factoryName;
+  return exportedName;
 }
 
 function collectCandidateModuleSources(
@@ -632,10 +599,7 @@ function findExistingNamedValueImport(
         continue;
       }
 
-      const importedName = getImportedName(
-        j,
-        specifier as { readonly imported: ASTNode }
-      );
+      const importedName = getImportedName(j, specifier);
       if (importedName !== exportedName) continue;
 
       const localName = j.Identifier.check(specifier.local)
@@ -665,9 +629,7 @@ function hasVisibleTopLevelValueDeclaration(
   name: string
 ): boolean {
   const programPath = root.paths()[0] as ASTPath | undefined;
-  const body =
-    (root.find(j.Program).nodes()[0]?.body as readonly unknown[] | undefined) ??
-    [];
+  const body = root.find(j.Program).nodes()[0]?.body ?? [];
 
   let declaredAsValue = false;
   for (const rawStatement of body) {
@@ -732,6 +694,47 @@ function isVisibleIdentifierAt(
   );
 }
 
+function locateInHookScopeBody(
+  j: JSCodeshift,
+  hookScope: ASTPath<FunctionNode>,
+  targetPath: ASTPath
+): {
+  readonly stmtIndex: number;
+  readonly statement: BlockStatement['body'][number] | null;
+  readonly declarator: VariableDeclarator | null;
+} {
+  if (!j.BlockStatement.check(hookScope.node.body)) {
+    return { stmtIndex: -1, statement: null, declarator: null };
+  }
+
+  const bodyPath = hookScope.get('body', 'body') as ASTPath;
+  const statements = hookScope.node.body.body;
+  const stmtIndex = statements.findIndex((_, index) =>
+    isInside(targetPath, bodyPath.get(index) as ASTPath)
+  );
+  if (stmtIndex === -1) {
+    return { stmtIndex: -1, statement: null, declarator: null };
+  }
+
+  const statement = statements[stmtIndex] ?? null;
+  let declarator: VariableDeclarator | null = null;
+  if (statement && j.VariableDeclaration.check(statement)) {
+    const declsPath = bodyPath.get(stmtIndex, 'declarations') as ASTPath;
+    for (let i = 0; i < statement.declarations.length; i++) {
+      const candidate = statement.declarations[i];
+      if (
+        j.VariableDeclarator.check(candidate) &&
+        isInside(targetPath, declsPath.get(i) as ASTPath)
+      ) {
+        declarator = candidate;
+        break;
+      }
+    }
+  }
+
+  return { stmtIndex, statement, declarator };
+}
+
 function resolveCutoffStatement(
   j: JSCodeshift,
   hookScope: ASTPath<FunctionNode>,
@@ -745,9 +748,8 @@ function resolveCutoffStatement(
     return { stmtIndex: -1, declarator: null };
   }
 
-  const statements = hookScope.node.body.body;
   if (usage?.earliestStatement) {
-    const liveIndex = statements.indexOf(usage.earliestStatement);
+    const liveIndex = hookScope.node.body.body.indexOf(usage.earliestStatement);
     if (liveIndex !== -1) {
       return {
         stmtIndex: liveIndex,
@@ -756,31 +758,12 @@ function resolveCutoffStatement(
     }
   }
 
-  const bodyPath = hookScope.get('body', 'body') as ASTPath;
-  const fallbackIndex = statements.findIndex((_, index) =>
-    isInside(fallbackCallPath, bodyPath.get(index) as ASTPath)
+  const { stmtIndex, declarator } = locateInHookScopeBody(
+    j,
+    hookScope,
+    fallbackCallPath
   );
-  if (fallbackIndex === -1) {
-    return { stmtIndex: -1, declarator: null };
-  }
-
-  const stmt = statements[fallbackIndex];
-  let declarator: VariableDeclarator | null = null;
-  if (j.VariableDeclaration.check(stmt)) {
-    const declsPath = bodyPath.get(fallbackIndex, 'declarations') as ASTPath;
-    for (let i = 0; i < stmt.declarations.length; i++) {
-      const candidate = stmt.declarations[i];
-      if (
-        j.VariableDeclarator.check(candidate) &&
-        isInside(fallbackCallPath, declsPath.get(i) as ASTPath)
-      ) {
-        declarator = candidate;
-        break;
-      }
-    }
-  }
-
-  return { stmtIndex: fallbackIndex, declarator };
+  return { stmtIndex, declarator };
 }
 
 function findExistingUseContextDeclarator(
@@ -790,7 +773,8 @@ function findExistingUseContextDeclarator(
   cutoff: {
     readonly stmtIndex: number;
     readonly declarator: VariableDeclarator | null;
-  }
+  },
+  callPaths: readonly ASTPath[]
 ): {
   readonly varName: string;
   readonly declaration: VariableDeclaration;
@@ -885,13 +869,24 @@ function findExistingUseContextDeclarator(
 
       const arg0 = unwrapExpression(j, init.arguments[0]);
       if (j.Identifier.check(arg0) && arg0.name === contextLocalName) {
+        const candidateName = declarator.id.name;
+        const isCandidateShadowed = callPaths.some((callPath) =>
+          isShadowed(j, callPath, {
+            scope: hookScope,
+            name: candidateName,
+            declarator,
+          })
+        );
+        if (isCandidateShadowed) {
+          continue;
+        }
         const declaratorPath = bodyPath.get(
           stmtIndex,
           'declarations',
           declIndex
         ) as ASTPath;
         return {
-          varName: declarator.id.name,
+          varName: candidateName,
           declaration: statement,
           declaratorPath,
         };
@@ -907,11 +902,12 @@ function findExistingFactoryClientDeclarator(
   hookScope: ASTPath<FunctionNode>,
   factoryLocalName: string,
   optionsVarName: string,
-  isBuiltinReactFactory: boolean,
+  optionsArgIndex: 0 | 2,
   cutoff: {
     readonly stmtIndex: number;
     readonly declarator: VariableDeclarator | null;
-  }
+  },
+  callPaths: readonly ASTPath[]
 ): string | null {
   if (!j.BlockStatement.check(hookScope.node.body) || cutoff.stmtIndex === -1) {
     return null;
@@ -955,9 +951,7 @@ function findExistingFactoryClientDeclarator(
         continue;
       }
 
-      const targetArg = isBuiltinReactFactory
-        ? init.arguments[2]
-        : init.arguments[0];
+      const targetArg = init.arguments[optionsArgIndex];
       if (!targetArg || !j.Node.check(targetArg)) continue;
 
       const unwrappedArg = unwrapExpression(j, targetArg);
@@ -965,7 +959,18 @@ function findExistingFactoryClientDeclarator(
         j.Identifier.check(unwrappedArg) &&
         unwrappedArg.name === optionsVarName
       ) {
-        return declarator.id.name;
+        const candidateName = declarator.id.name;
+        const isCandidateShadowed = callPaths.some((callPath) =>
+          isShadowed(j, callPath, {
+            scope: hookScope,
+            name: candidateName,
+            declarator,
+          })
+        );
+        if (isCandidateShadowed) {
+          continue;
+        }
+        return candidateName;
       }
     }
   }
@@ -1147,16 +1152,6 @@ function rewriteOperationChainRoot(
 ): ExpressionKind {
   const cloned = cloneAstNode(operationNode);
   const rootReplacement = j.identifier(clientVarName);
-
-  const unwrappedRoot = unwrapExpression(j, cloned);
-  if (unwrappedRoot === cloned) {
-    if (
-      !j.MemberExpression.check(cloned) &&
-      !j.OptionalMemberExpression.check(cloned)
-    ) {
-      return rootReplacement;
-    }
-  }
 
   let current: ASTNode = cloned;
   while (true) {

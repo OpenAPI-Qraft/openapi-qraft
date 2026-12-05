@@ -250,6 +250,28 @@ describe('ast/clientDetector', () => {
       );
     });
 
+    it('does not allow an aliased factory import to exclude a matching pre-created module export', () => {
+      const source = [
+        "import { createAPIClient as api } from '@/other-api';",
+        "import { api as petsClient, createAPIClient } from './client';",
+        'petsClient.pet.getPetById.fetchQuery({ parameters: { path: { petId: 1 } } });',
+        'createAPIClient.pet.getPetById.fetchQuery({ parameters: { path: { petId: 2 } } });',
+      ].join('\n');
+
+      const analysis = detect(source, '/repo/src/service.ts', {
+        clients: [
+          {
+            factory: 'createAPIClient',
+            modules: [{ filePath: '/repo/src/client.ts' }],
+          },
+        ],
+      });
+
+      expect(analysis.calls).toHaveLength(1);
+      expect(analysis.calls[0].binding?.localName).toBe('petsClient');
+      expect(analysis.calls[0].rootSource).toBe('preCreatedClient');
+    });
+
     it('rejects named imports when export is "default" and rejects default imports when export is named', () => {
       const source = [
         "import defaultFromNamed, { namedFromDefault } from './clients';",
@@ -705,6 +727,19 @@ describe('ast/clientDetector', () => {
       });
       expect(analysis.calls).toHaveLength(1);
       expect(analysis.calls[0].clientKind).toBe('regular');
+    });
+
+    it('ignores dynamic computed member access on factory calls when collecting bindings', () => {
+      const source = [
+        'const bad = createAPIClient()[dynamicKey];',
+        'bad.pet.getPetById.useQuery();',
+      ].join('\n');
+
+      const analysis = detect(source, '/repo/src/DynamicFactoryMember.tsx', {
+        clients: [{ factory: 'createAPIClient' }],
+      });
+      expect(analysis.bindings).toHaveLength(0);
+      expect(analysis.calls).toHaveLength(0);
     });
   });
 

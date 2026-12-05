@@ -4,6 +4,8 @@ import type {
   ClientModuleSelector,
   ClientQueryClientConfig,
   CodemodUserConfig,
+  ContextQueryClientStrategyConfig,
+  ImportQueryClientStrategyConfig,
   ResolvedClientConfig,
   ResolvedClientModuleSelector,
   ResolvedClientQueryClientConfig,
@@ -13,6 +15,7 @@ import type {
   ShimUserConfig,
   TransformGroup,
   UnscopedFilterMode,
+  UseQueryClientStrategyConfig,
 } from './types.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -40,64 +43,57 @@ const VALID_QUERY_CLIENT_SOURCES = [
   'context',
 ] as const;
 
-const ROOT_CONFIG_KEYS: ReadonlySet<string> = new Set([
-  '$schema',
-  'clients',
-  'transforms',
-  'unscopedFilterMode',
-  'shim',
-  'markUnmigratedTodo',
-]);
+const ROOT_CONFIG_KEYS = keySet<CodemodUserConfig>({
+  $schema: true,
+  clients: true,
+  transforms: true,
+  unscopedFilterMode: true,
+  shim: true,
+  markUnmigratedTodo: true,
+});
 
-const CLIENT_CONFIG_KEYS: ReadonlySet<string> = new Set([
-  'factory',
-  'context',
-  'contextComment',
-  'importFrom',
-  'outputDir',
-  'modules',
-  'names',
-  'queryClient',
-]);
+const CLIENT_CONFIG_KEYS = keySet<ClientConfig>({
+  factory: true,
+  context: true,
+  contextComment: true,
+  importFrom: true,
+  outputDir: true,
+  modules: true,
+  names: true,
+  queryClient: true,
+});
 
-const CLIENT_MODULE_KEYS: ReadonlySet<string> = new Set([
-  'filePath',
-  'importSpecifiers',
-  'export',
-]);
+const CLIENT_MODULE_KEYS = keySet<ClientModuleSelector>({
+  filePath: true,
+  importSpecifiers: true,
+  export: true,
+});
 
-const USE_QUERY_CLIENT_KEYS: ReadonlySet<string> = new Set([
-  'source',
-  'passToHooks',
-  'importFrom',
-  'importName',
-  'isDefault',
-  'comment',
-]);
+const QUERY_CLIENT_KEYS_WITH_PASS_TO_HOOKS = keySet<
+  UseQueryClientStrategyConfig & ImportQueryClientStrategyConfig
+>({
+  source: true,
+  passToHooks: true,
+  importFrom: true,
+  importName: true,
+  isDefault: true,
+  comment: true,
+});
 
-const IMPORT_QUERY_CLIENT_KEYS: ReadonlySet<string> = new Set([
-  'source',
-  'importFrom',
-  'importName',
-  'isDefault',
-  'passToHooks',
-  'comment',
-]);
+const CONTEXT_QUERY_CLIENT_KEYS = keySet<ContextQueryClientStrategyConfig>({
+  source: true,
+  importFrom: true,
+  importName: true,
+  isDefault: true,
+  comment: true,
+});
 
-const CONTEXT_QUERY_CLIENT_KEYS: ReadonlySet<string> = new Set([
-  'source',
-  'importFrom',
-  'importName',
-  'isDefault',
-  'comment',
-]);
-
-const SHIM_CONFIG_KEYS: ReadonlySet<string> = new Set([
-  'filePath',
-  'importFrom',
-  'importExtension',
-  'fileHeader',
-]);
+const SHIM_CONFIG_KEYS = keySet<ShimUserConfig>({
+  filePath: true,
+  importFrom: true,
+  importExtension: true,
+  fileHeader: true,
+});
 
 /**
  * Loads, validates, and normalizes codemod configuration from the required
@@ -212,7 +208,6 @@ function validateUserConfig(
   const unscopedFilterMode = readOptionalEnum(
     raw,
     'unscopedFilterMode',
-    isUnscopedFilterMode,
     VALID_UNSCOPED_FILTER_MODES,
     configPath
   );
@@ -377,67 +372,60 @@ function validateClientQueryClientConfig(
   }
 
   const source =
-    readOptionalEnum(
-      raw,
-      'source',
-      isQueryClientSource,
-      VALID_QUERY_CLIENT_SOURCES,
-      location
-    ) ?? 'useQueryClient';
+    readOptionalEnum(raw, 'source', VALID_QUERY_CLIENT_SOURCES, location) ??
+    'useQueryClient';
 
   if (source === 'context') {
-    if (Object.prototype.hasOwnProperty.call(raw, 'passToHooks')) {
+    if (Object.hasOwn(raw, 'passToHooks')) {
       throw new Error(
         `Invalid configuration in ${location}: "passToHooks" is not allowed when "source" is "context".`
       );
     }
     assertKnownKeys(raw, CONTEXT_QUERY_CLIENT_KEYS, location);
-    const importFrom = readOptionalNonEmptyString(raw, 'importFrom', location);
-    const importName = readOptionalNonEmptyString(raw, 'importName', location);
-    const isDefault = readOptionalBoolean(raw, 'isDefault', location);
-    const comment = readOptionalString(raw, 'comment', location);
-
-    return {
-      source: 'context',
-      ...(importFrom !== undefined ? { importFrom } : {}),
-      ...(importName !== undefined ? { importName } : {}),
-      ...(isDefault !== undefined ? { isDefault } : {}),
-      ...(comment !== undefined ? { comment } : {}),
-    };
+  } else {
+    assertKnownKeys(raw, QUERY_CLIENT_KEYS_WITH_PASS_TO_HOOKS, location);
   }
 
-  if (source === 'import') {
-    assertKnownKeys(raw, IMPORT_QUERY_CLIENT_KEYS, location);
-    const importFrom = readRequiredNonEmptyString(raw, 'importFrom', location);
-    const importName = readOptionalNonEmptyString(raw, 'importName', location);
-    const isDefault = readOptionalBoolean(raw, 'isDefault', location);
-    const passToHooks = readOptionalBoolean(raw, 'passToHooks', location);
-    const comment = readOptionalString(raw, 'comment', location);
-
-    return {
-      source: 'import',
-      importFrom,
-      ...(importName !== undefined ? { importName } : {}),
-      ...(isDefault !== undefined ? { isDefault } : {}),
-      ...(passToHooks !== undefined ? { passToHooks } : {}),
-      ...(comment !== undefined ? { comment } : {}),
-    };
-  }
-
-  assertKnownKeys(raw, USE_QUERY_CLIENT_KEYS, location);
-  const passToHooks = readOptionalBoolean(raw, 'passToHooks', location);
   const importFrom = readOptionalNonEmptyString(raw, 'importFrom', location);
   const importName = readOptionalNonEmptyString(raw, 'importName', location);
   const isDefault = readOptionalBoolean(raw, 'isDefault', location);
   const comment = readOptionalString(raw, 'comment', location);
 
-  return {
-    ...(raw.source !== undefined ? { source: 'useQueryClient' as const } : {}),
-    ...(passToHooks !== undefined ? { passToHooks } : {}),
-    ...(importFrom !== undefined ? { importFrom } : {}),
+  const common = {
     ...(importName !== undefined ? { importName } : {}),
     ...(isDefault !== undefined ? { isDefault } : {}),
     ...(comment !== undefined ? { comment } : {}),
+  };
+
+  if (source === 'context') {
+    return {
+      source,
+      ...(importFrom !== undefined ? { importFrom } : {}),
+      ...common,
+    };
+  }
+
+  const passToHooks = readOptionalBoolean(raw, 'passToHooks', location);
+
+  if (source === 'import') {
+    if (importFrom === undefined) {
+      throw new Error(
+        `Invalid configuration in ${location}: "importFrom" must be a non-empty string.`
+      );
+    }
+    return {
+      source,
+      importFrom,
+      ...(passToHooks !== undefined ? { passToHooks } : {}),
+      ...common,
+    };
+  }
+
+  return {
+    ...(raw.source !== undefined ? { source } : {}),
+    ...(passToHooks !== undefined ? { passToHooks } : {}),
+    ...(importFrom !== undefined ? { importFrom } : {}),
+    ...common,
   };
 }
 
@@ -461,7 +449,6 @@ function validateShimUserConfig(
   const importExtension = readOptionalEnum(
     raw,
     'importExtension',
-    isShimImportExtension,
     VALID_SHIM_IMPORT_EXTENSIONS,
     location
   );
@@ -515,12 +502,8 @@ function resolveClientConfig(
     export: selector.export ?? '*',
   }));
 
-  const contextComment = normalizeComment(client.contextComment);
-
-  return {
+  const base = {
     ...(client.factory !== undefined ? { factory: client.factory } : {}),
-    ...(client.context !== undefined ? { context: client.context } : {}),
-    ...(contextComment !== undefined ? { contextComment } : {}),
     ...(client.importFrom !== undefined
       ? { importFrom: client.importFrom }
       : {}),
@@ -529,7 +512,28 @@ function resolveClientConfig(
       : {}),
     modules,
     names: [...(client.names ?? [])],
-    queryClient: resolveClientQueryClientConfig(client.queryClient),
+  };
+  const queryClient = resolveClientQueryClientConfig(client.queryClient);
+
+  if (client.context !== undefined) {
+    const contextComment = normalizeComment(client.contextComment);
+    return {
+      ...base,
+      context: client.context,
+      ...(contextComment !== undefined ? { contextComment } : {}),
+      queryClient,
+    };
+  }
+
+  if (queryClient.source === 'context') {
+    throw new Error(
+      'Invalid client configuration: "queryClient.source: \\"context\\"" requires "context" to be set.'
+    );
+  }
+
+  return {
+    ...base,
+    queryClient,
   };
 }
 
@@ -618,20 +622,6 @@ function assertKnownKeys(
   }
 }
 
-function readRequiredNonEmptyString(
-  obj: Record<string, unknown>,
-  key: string,
-  location: string
-): string {
-  const value = obj[key];
-  if (typeof value !== 'string' || !value.trim()) {
-    throw new Error(
-      `Invalid configuration in ${location}: "${key}" must be a non-empty string.`
-    );
-  }
-  return value;
-}
-
 function readOptionalNonEmptyString(
   obj: Record<string, unknown>,
   key: string,
@@ -692,22 +682,26 @@ function readOptionalNonEmptyStringArray(
   if (value === undefined) {
     return undefined;
   }
-  if (
-    !Array.isArray(value) ||
-    value.length === 0 ||
-    value.some((item) => typeof item !== 'string' || !item.trim())
-  ) {
+  if (!Array.isArray(value) || value.length === 0) {
     throw new Error(
       `Invalid configuration in ${location}: "${key}" must be a non-empty array of non-empty strings.`
     );
   }
-  return [...value];
+  const result: string[] = [];
+  for (const item of value) {
+    if (typeof item !== 'string' || !item.trim()) {
+      throw new Error(
+        `Invalid configuration in ${location}: "${key}" must be a non-empty array of non-empty strings.`
+      );
+    }
+    result.push(item);
+  }
+  return result;
 }
 
 function readOptionalEnum<T extends string>(
   obj: Record<string, unknown>,
   key: string,
-  guard: (value: unknown) => value is T,
   allowed: readonly T[],
   location: string
 ): T | undefined {
@@ -715,7 +709,7 @@ function readOptionalEnum<T extends string>(
   if (value === undefined) {
     return undefined;
   }
-  if (!guard(value)) {
+  if (!isOneOf(allowed, value)) {
     throw new Error(
       `Invalid configuration in ${location}: "${key}" must be one of: ${allowed.map((entry) => JSON.stringify(entry)).join(', ')}.`
     );
@@ -727,7 +721,7 @@ function validateTransformGroup(
   value: unknown,
   source: string
 ): TransformGroup {
-  if (isTransformGroup(value)) {
+  if (isOneOf(ALL_TRANSFORM_GROUPS, value)) {
     return value;
   }
   throw new Error(
@@ -769,34 +763,17 @@ function normalizeCommaSeparatedStrings(
   return result;
 }
 
-function isTransformGroup(value: unknown): value is TransformGroup {
-  return (
-    value === 'hooks' ||
-    value === 'fetch' ||
-    value === 'filters' ||
-    value === 'cache'
-  );
+function keySet<T extends object>(
+  keys: Record<keyof T, true>
+): ReadonlySet<string> {
+  return new Set(Object.keys(keys));
 }
 
-function isUnscopedFilterMode(value: unknown): value is UnscopedFilterMode {
-  return (
-    value === 'schema' ||
-    value === 'schema-todo' ||
-    value === 'queryFilter-todo' ||
-    value === 'queryFilter'
-  );
-}
-
-function isShimImportExtension(value: unknown): value is ShimImportExtension {
-  return value === '.js' || value === '.ts' || value === '';
-}
-
-function isQueryClientSource(
+function isOneOf<T extends string>(
+  allowed: readonly T[],
   value: unknown
-): value is (typeof VALID_QUERY_CLIENT_SOURCES)[number] {
-  return (
-    value === 'useQueryClient' || value === 'import' || value === 'context'
-  );
+): value is T {
+  return typeof value === 'string' && allowed.some((entry) => entry === value);
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

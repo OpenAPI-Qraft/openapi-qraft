@@ -98,13 +98,15 @@ export type ResolvedClientQueryClientConfig =
     };
 
 /** Default per-client `QueryClient` strategy applied when `clients[].queryClient` is omitted or for built-in factory calls. */
-export const DEFAULT_CLIENT_QUERY_CLIENT_CONFIG: ResolvedClientQueryClientConfig =
-  {
-    source: 'useQueryClient',
-    passToHooks: false,
-    importName: 'queryClient',
-    isDefault: false,
-  };
+export const DEFAULT_CLIENT_QUERY_CLIENT_CONFIG: Extract<
+  ResolvedClientQueryClientConfig,
+  { readonly source: 'useQueryClient' }
+> = {
+  source: 'useQueryClient',
+  passToHooks: false,
+  importName: 'queryClient',
+  isDefault: false,
+};
 
 /** Self-contained configuration for a single OpenAPI Qraft API client. */
 export interface ClientConfig {
@@ -118,17 +120,29 @@ export interface ClientConfig {
   readonly queryClient?: ClientQueryClientConfig;
 }
 
-/** Normalized self-contained configuration for a single OpenAPI Qraft API client. */
-export interface ResolvedClientConfig {
+interface ResolvedClientConfigBase {
   readonly factory?: string;
-  readonly context?: string;
-  readonly contextComment?: string;
   readonly importFrom?: string;
   readonly outputDir?: string;
   readonly modules: readonly ResolvedClientModuleSelector[];
   readonly names: readonly string[];
-  readonly queryClient: ResolvedClientQueryClientConfig;
 }
+
+/** Normalized self-contained configuration for a single OpenAPI Qraft API client. */
+export type ResolvedClientConfig =
+  | (ResolvedClientConfigBase & {
+      readonly context: string;
+      readonly contextComment?: string;
+      readonly queryClient: ResolvedClientQueryClientConfig;
+    })
+  | (ResolvedClientConfigBase & {
+      readonly context?: undefined;
+      readonly contextComment?: never;
+      readonly queryClient: Exclude<
+        ResolvedClientQueryClientConfig,
+        { readonly source: 'context' }
+      >;
+    });
 
 /** User-supplied shim output, import location, extension, and header in JSON config. */
 export interface ShimUserConfig {

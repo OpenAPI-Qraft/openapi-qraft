@@ -5,6 +5,7 @@ import type {
   Identifier,
   JSCodeshift,
   OptionalCallExpression,
+  VariableDeclarator,
 } from 'jscodeshift';
 import type {
   ClientModuleExportSelector,
@@ -81,7 +82,7 @@ export type QraftOperationMethod =
   | 'getInfiniteQueryKey'
   | 'getMutationKey';
 
-const METHOD_CATEGORY_MAP = new Map<string, QraftMethodCategory>([
+const METHOD_CATEGORY_MAP = new Map<QraftOperationMethod, QraftMethodCategory>([
   // React hooks
   ['useQuery', 'hook'],
   ['useSuspenseQuery', 'hook'],
@@ -133,6 +134,19 @@ const METHOD_CATEGORY_MAP = new Map<string, QraftMethodCategory>([
   ['getMutationKey', 'modern'],
 ]);
 
+const METHOD_LOOKUP = new Map<
+  string,
+  {
+    readonly methodName: QraftOperationMethod;
+    readonly category: QraftMethodCategory;
+  }
+>(
+  Array.from(METHOD_CATEGORY_MAP, ([methodName, category]) => [
+    methodName,
+    { methodName, category },
+  ])
+);
+
 /** Set of all legacy Qraft proxy operation methods targeted by the codemod. */
 export const LEGACY_QRAFT_METHODS: ReadonlySet<string> = new Set(
   Array.from(METHOD_CATEGORY_MAP.entries())
@@ -169,23 +183,48 @@ export interface ResolvedClientContext {
   readonly comment?: string;
 }
 
-/** In-file binding pointing to a Qraft client, service subtree, or operation subtree. */
-export interface ClientBinding {
+type ContextRole =
+  | { readonly kind: 'regular'; readonly context?: undefined }
+  | { readonly kind: 'context'; readonly context: ResolvedClientContext };
+
+type DetectedClientCallRole =
+  | { readonly clientKind: 'regular'; readonly context?: undefined }
+  | {
+      readonly clientKind: 'context';
+      readonly context: ResolvedClientContext;
+    };
+
+type ResolvedContextClientConfig = Extract<
+  ResolvedClientConfig,
+  { readonly context: string }
+>;
+
+interface ClientBindingBase {
   readonly localName: string;
   readonly source: ClientRootSource;
-  readonly kind: ClientKind;
   readonly scope: ASTPath;
-  readonly declarator: unknown;
-  readonly declaratorPath?: ASTPath;
+  readonly declarator: VariableDeclarator | null;
+  readonly declaratorPath?: ASTPath<VariableDeclarator>;
   readonly maxRemainingSegments: 0 | 1 | 2;
   readonly segmentsFromRoot: readonly string[];
   readonly importSource?: string;
   readonly queryClient: ResolvedClientQueryClientConfig;
-  readonly context?: ResolvedClientContext;
 }
 
-/** A Qraft proxy method call detected within a file. */
-export interface DetectedClientCall {
+/** In-file binding pointing to a Qraft client, service subtree, or operation subtree. */
+export type ClientBinding = ClientBindingBase & ContextRole;
+
+type ClientBindingTemplate =
+  | (Omit<ClientBindingBase, 'localName'> & {
+      readonly kind: 'regular';
+      readonly context?: undefined;
+    })
+  | (Omit<ClientBindingBase, 'localName'> & {
+      readonly kind: 'context';
+      readonly context: ResolvedClientContext;
+    });
+
+interface DetectedClientCallBase {
   readonly callPath: ASTPath<CallExpression | OptionalCallExpression>;
   readonly operationNode: ExpressionKind;
   readonly methodName: QraftOperationMethod;
@@ -194,12 +233,14 @@ export interface DetectedClientCall {
   readonly callSegments: readonly string[];
   readonly fullSegments: readonly string[];
   readonly isOptional: boolean;
-  readonly clientKind: ClientKind;
   readonly rootSource: ClientRootSource;
   readonly binding: ClientBinding | null;
   readonly queryClient: ResolvedClientQueryClientConfig;
-  readonly context?: ResolvedClientContext;
 }
+
+/** A Qraft proxy method call detected within a file. */
+export type DetectedClientCall = DetectedClientCallBase &
+  DetectedClientCallRole;
 
 /** File-level Qraft client analysis result with helpers for transforms. */
 export interface ClientAnalysis {
@@ -227,11 +268,9 @@ interface NamespaceImportInfo {
   readonly importSource: string;
 }
 
-interface AnalyzedFactoryCall {
-  readonly kind: ClientKind;
+type AnalyzedFactoryCall = {
   readonly queryClient: ResolvedClientQueryClientConfig;
-  readonly context?: ResolvedClientContext;
-}
+} & ContextRole;
 
 interface CollectedBindingsState {
   readonly bindings: ClientBinding[];
@@ -255,7 +294,14 @@ const MAX_ALIAS_PASSES = 6;
 export function getQraftMethodCategory(
   methodName: string
 ): QraftMethodCategory | null {
-  return METHOD_CATEGORY_MAP.get(methodName) ?? null;
+  return lookupQraftMethod(methodName)?.category ?? null;
+}
+
+function lookupQraftMethod(methodName: string): {
+  readonly methodName: QraftOperationMethod;
+  readonly category: QraftMethodCategory;
+} | null {
+  return METHOD_LOOKUP.get(methodName) ?? null;
 }
 
 /**
@@ -394,9 +440,9 @@ function collectInitialState(
   const moduleClients = config.clients.filter(
     (client) => client.modules.length > 0
   );
-  const contextNameClients = config.clients.filter(
-    (client) => client.context !== undefined && client.names.length > 0
-  );
+  const contextNameClients = config.clients
+    .filter((client) => client.context !== undefined)
+    .filter((client) => client.names.length > 0);
   const plainNameClients = config.clients.filter(
     (client) => client.context === undefined && client.names.length > 0
   );
@@ -446,15 +492,9 @@ function collectInitialState(
   const bindings: ClientBinding[] = [];
   const boundAtProgram = new Map<string, ClientBinding>();
 
-  const registerProgramBinding = (
-    binding: ClientBinding,
-    replaceIfExisting: boolean
-  ) => {
-    const existing = boundAtProgram.get(binding.localName);
-    if (existing) {
-      if (!replaceIfExisting) return;
-      const idx = bindings.indexOf(existing);
-      if (idx !== -1) bindings.splice(idx, 1);
+  const registerProgramBinding = (binding: ClientBinding) => {
+    if (boundAtProgram.has(binding.localName)) {
+      return;
     }
     boundAtProgram.set(binding.localName, binding);
     bindings.push(binding);
@@ -493,51 +533,15 @@ function collectInitialState(
         ? specifier.local.name
         : importedName;
 
-      const builtinKind = toBuiltinFactoryKind(importedName);
-      if (builtinKind !== false) {
-        const matchedBuiltin = selectClientForFactoryImport(
-          factoryClients,
-          importedName,
-          importSource,
-          currentFileDir
-        );
-        importedFactories.set(localName, {
-          name: importedName,
-          localName,
-          ...(matchedBuiltin?.context !== undefined
-            ? { contextName: matchedBuiltin.context }
-            : {}),
-          ...(matchedBuiltin?.contextComment !== undefined
-            ? { contextComment: matchedBuiltin.contextComment }
-            : {}),
-          importFrom: matchedBuiltin?.importFrom ?? importSource,
-          queryClient:
-            matchedBuiltin?.queryClient ?? DEFAULT_CLIENT_QUERY_CLIENT_CONFIG,
-          isBuiltin: builtinKind,
-        });
-        continue;
-      }
-
-      const matchedClient = selectClientForFactoryImport(
+      const descriptor = resolveFactoryDescriptor(
         factoryClients,
         importedName,
+        localName,
         importSource,
         currentFileDir
       );
-      if (matchedClient?.factory) {
-        importedFactories.set(localName, {
-          name: matchedClient.factory,
-          localName,
-          ...(matchedClient.context !== undefined
-            ? { contextName: matchedClient.context }
-            : {}),
-          ...(matchedClient.contextComment !== undefined
-            ? { contextComment: matchedClient.contextComment }
-            : {}),
-          importFrom: matchedClient.importFrom ?? importSource,
-          queryClient: matchedClient.queryClient,
-          isBuiltin: false,
-        });
+      if (descriptor) {
+        importedFactories.set(localName, descriptor);
       }
     }
   }
@@ -547,7 +551,6 @@ function collectInitialState(
     'qraftAPIClient',
     'qraftReactAPIClient',
     ...knownContextNames,
-    ...importedFactories.keys(),
   ]);
   for (const client of config.clients) {
     excludedAutoNamedExports.add(client.queryClient.importName);
@@ -581,8 +584,7 @@ function collectInitialState(
                   programPath,
                   importSource,
                   client
-                ),
-                false
+                )
               );
             }
             continue;
@@ -614,8 +616,7 @@ function collectInitialState(
                 programPath,
                 importSource,
                 client
-              ),
-              false
+              )
             );
           }
         }
@@ -625,7 +626,7 @@ function collectInitialState(
 
   // Step 3a (Priority 2): Match imported clients[].names on Context-configured entries
   const matchedContextClientNames = new Map<
-    ResolvedClientConfig,
+    ResolvedContextClientConfig,
     Set<string>
   >();
   for (const client of contextNameClients) {
@@ -658,34 +659,20 @@ function collectInitialState(
           localName = specifier.local.name;
         }
 
-        if (!matchedKey || !localName || !client.context) continue;
+        if (!matchedKey || !localName) continue;
 
-        if (!boundAtProgram.has(localName)) {
-          registerProgramBinding(
-            {
-              localName,
-              source: 'contextClient',
-              kind: 'context',
-              scope: programPath,
-              declarator: null,
-              maxRemainingSegments: 2,
-              segmentsFromRoot: [],
-              importSource,
-              queryClient: client.queryClient,
-              context: {
-                ...(client.factory !== undefined
-                  ? { factoryName: client.factory }
-                  : {}),
-                contextName: client.context,
-                importFrom: client.importFrom ?? importSource,
-                ...(client.contextComment !== undefined
-                  ? { comment: client.contextComment }
-                  : {}),
-              },
-            },
-            false
-          );
-        }
+        registerProgramBinding({
+          localName,
+          source: 'contextClient',
+          kind: 'context',
+          scope: programPath,
+          declarator: null,
+          maxRemainingSegments: 2,
+          segmentsFromRoot: [],
+          importSource,
+          queryClient: client.queryClient,
+          context: buildClientContext(client, importSource),
+        });
 
         let matchedForClient = matchedContextClientNames.get(client);
         if (!matchedForClient) {
@@ -717,22 +704,17 @@ function collectInitialState(
         const localName = specifier.local.name;
         const matchedClient = plainNameToClient.get(localName);
         if (matchedClient) {
-          if (!boundAtProgram.has(localName)) {
-            registerProgramBinding(
-              {
-                localName,
-                source: 'clientName',
-                kind: 'regular',
-                scope: programPath,
-                declarator: null,
-                maxRemainingSegments: 2,
-                segmentsFromRoot: [],
-                importSource,
-                queryClient: matchedClient.queryClient,
-              },
-              false
-            );
-          }
+          registerProgramBinding({
+            localName,
+            source: 'clientName',
+            kind: 'regular',
+            scope: programPath,
+            declarator: null,
+            maxRemainingSegments: 2,
+            segmentsFromRoot: [],
+            importSource,
+            queryClient: matchedClient.queryClient,
+          });
         } else if (
           !boundAtProgram.has(localName) &&
           !importedFactories.has(localName)
@@ -754,22 +736,17 @@ function collectInitialState(
 
       const matchedClient = plainNameToClient.get(importedName);
       if (matchedClient) {
-        if (!boundAtProgram.has(localName)) {
-          registerProgramBinding(
-            {
-              localName,
-              source: 'clientName',
-              kind: 'regular',
-              scope: programPath,
-              declarator: null,
-              maxRemainingSegments: 2,
-              segmentsFromRoot: [],
-              importSource,
-              queryClient: matchedClient.queryClient,
-            },
-            false
-          );
-        }
+        registerProgramBinding({
+          localName,
+          source: 'clientName',
+          kind: 'regular',
+          scope: programPath,
+          declarator: null,
+          maxRemainingSegments: 2,
+          segmentsFromRoot: [],
+          importSource,
+          queryClient: matchedClient.queryClient,
+        });
       } else if (
         !boundAtProgram.has(localName) &&
         !importedFactories.has(localName)
@@ -786,7 +763,7 @@ function collectInitialState(
 
   // Step 3b: Register ambient Context-client fallbacks (when importFrom is configured)
   for (const client of contextNameClients) {
-    if (!client.importFrom || !client.context) continue;
+    if (!client.importFrom) continue;
     const matchedForClient = matchedContextClientNames.get(client);
 
     for (const clientName of client.names) {
@@ -798,29 +775,17 @@ function collectInitialState(
       ) {
         continue;
       }
-      registerProgramBinding(
-        {
-          localName: clientName,
-          source: 'contextClientAmbient',
-          kind: 'context',
-          scope: programPath,
-          declarator: null,
-          maxRemainingSegments: 2,
-          segmentsFromRoot: [],
-          queryClient: client.queryClient,
-          context: {
-            ...(client.factory !== undefined
-              ? { factoryName: client.factory }
-              : {}),
-            contextName: client.context,
-            importFrom: client.importFrom,
-            ...(client.contextComment !== undefined
-              ? { comment: client.contextComment }
-              : {}),
-          },
-        },
-        false
-      );
+      registerProgramBinding({
+        localName: clientName,
+        source: 'contextClientAmbient',
+        kind: 'context',
+        scope: programPath,
+        declarator: null,
+        maxRemainingSegments: 2,
+        segmentsFromRoot: [],
+        queryClient: client.queryClient,
+        context: buildClientContext(client),
+      });
     }
   }
 
@@ -833,19 +798,16 @@ function collectInitialState(
     ) {
       continue;
     }
-    registerProgramBinding(
-      {
-        localName: clientName,
-        source: 'clientName',
-        kind: 'regular',
-        scope: programPath,
-        declarator: null,
-        maxRemainingSegments: 2,
-        segmentsFromRoot: [],
-        queryClient: client.queryClient,
-      },
-      false
-    );
+    registerProgramBinding({
+      localName: clientName,
+      source: 'clientName',
+      kind: 'regular',
+      scope: programPath,
+      declarator: null,
+      maxRemainingSegments: 2,
+      segmentsFromRoot: [],
+      queryClient: client.queryClient,
+    });
   }
 
   return {
@@ -906,16 +868,7 @@ function buildPreCreatedBinding(
       segmentsFromRoot: [],
       importSource,
       queryClient: client.queryClient,
-      context: {
-        ...(client.factory !== undefined
-          ? { factoryName: client.factory }
-          : {}),
-        contextName: client.context,
-        importFrom: client.importFrom ?? importSource,
-        ...(client.contextComment !== undefined
-          ? { comment: client.contextComment }
-          : {}),
-      },
+      context: buildClientContext(client, importSource),
     };
   }
   return {
@@ -928,6 +881,61 @@ function buildPreCreatedBinding(
     segmentsFromRoot: [],
     importSource,
     queryClient: client.queryClient,
+  };
+}
+
+function buildClientContext(
+  client: ResolvedContextClientConfig,
+  fallbackImportSource?: string
+): ResolvedClientContext {
+  const importFrom = client.importFrom ?? fallbackImportSource;
+  return {
+    ...(client.factory !== undefined ? { factoryName: client.factory } : {}),
+    contextName: client.context,
+    ...(importFrom !== undefined ? { importFrom } : {}),
+    ...(client.contextComment !== undefined
+      ? { comment: client.contextComment }
+      : {}),
+  };
+}
+
+function resolveFactoryDescriptor(
+  factoryClients: readonly ResolvedClientConfig[],
+  importedName: string,
+  localName: string,
+  importSource: string,
+  currentFileDir: string
+): FactoryDescriptor | undefined {
+  const builtinKind = toBuiltinFactoryKind(importedName);
+  const matchedClient = selectClientForFactoryImport(
+    factoryClients,
+    importedName,
+    importSource,
+    currentFileDir
+  );
+
+  if (builtinKind === false && !matchedClient?.factory) {
+    return undefined;
+  }
+
+  const name =
+    builtinKind !== false
+      ? importedName
+      : (matchedClient?.factory ?? importedName);
+
+  return {
+    name,
+    localName,
+    ...(matchedClient?.context !== undefined
+      ? { contextName: matchedClient.context }
+      : {}),
+    ...(matchedClient?.contextComment !== undefined
+      ? { contextComment: matchedClient.contextComment }
+      : {}),
+    importFrom: matchedClient?.importFrom ?? importSource,
+    queryClient:
+      matchedClient?.queryClient ?? DEFAULT_CLIENT_QUERY_CLIENT_CONFIG,
+    isBuiltin: builtinKind,
   };
 }
 
@@ -1092,7 +1100,9 @@ function collectFactoryDeclarators(
     const extracted = extractFactoryExpressionPath(j, initPath);
     if (!extracted) return;
 
-    const { segments, rootPath } = splitMemberChain(j, extracted);
+    const chain = splitMemberChain(j, extracted);
+    if (!chain.valid) return;
+    const { segments, rootPath } = chain;
     if (segments.length > 2) return;
     if (
       !j.CallExpression.check(rootPath.node) &&
@@ -1123,14 +1133,13 @@ function collectFactoryDeclarators(
       declaratorPath.node.id,
       {
         source: 'factory',
-        kind: factoryInfo.kind,
+        ...toContextRole(factoryInfo),
         scope,
         declarator: declaratorPath.node,
         declaratorPath,
         maxRemainingSegments,
         segmentsFromRoot: segments,
         queryClient: factoryInfo.queryClient,
-        ...(factoryInfo.context ? { context: factoryInfo.context } : {}),
       },
       state.bindings
     );
@@ -1147,11 +1156,11 @@ function resolveAliasFixedPoint(
   ) => AnalyzedFactoryCall | null
 ): void {
   const declarators = root.find(j.VariableDeclarator).paths();
-  const seenByName = new Map<string, Set<unknown>>();
+  const seenByName = new Map<string, Set<VariableDeclarator | null>>();
   for (const binding of state.bindings) {
     let seenDeclarators = seenByName.get(binding.localName);
     if (!seenDeclarators) {
-      seenDeclarators = new Set<unknown>();
+      seenDeclarators = new Set<VariableDeclarator | null>();
       seenByName.set(binding.localName, seenDeclarators);
     }
     seenDeclarators.add(binding.declarator);
@@ -1173,13 +1182,11 @@ function resolveAliasFixedPoint(
       const { segments, rootPath } = chain;
 
       let baseBinding:
-        | {
-            readonly kind: ClientKind;
+        | ({
             readonly maxRemainingSegments: 0 | 1 | 2;
             readonly segmentsFromRoot: readonly string[];
             readonly queryClient: ResolvedClientQueryClientConfig;
-            readonly context?: ResolvedClientContext;
-          }
+          } & ContextRole)
         | undefined;
 
       if (j.Identifier.check(rootPath.node)) {
@@ -1201,11 +1208,10 @@ function resolveAliasFixedPoint(
         );
         if (!factoryCall || segments.length > 2) continue;
         baseBinding = {
-          kind: factoryCall.kind,
+          ...toContextRole(factoryCall),
           maxRemainingSegments: 2,
           segmentsFromRoot: [],
           queryClient: factoryCall.queryClient,
-          ...(factoryCall.context ? { context: factoryCall.context } : {}),
         };
       }
 
@@ -1222,14 +1228,13 @@ function resolveAliasFixedPoint(
         declaratorPath.node.id,
         {
           source: 'alias',
-          kind: baseBinding.kind,
+          ...toContextRole(baseBinding),
           scope,
           declarator: declaratorPath.node,
           declaratorPath,
           maxRemainingSegments: nextRemaining,
           segmentsFromRoot: nextSegments,
           queryClient: baseBinding.queryClient,
-          ...(baseBinding.context ? { context: baseBinding.context } : {}),
         },
         state.bindings,
         seenByName
@@ -1249,15 +1254,15 @@ function resolveAliasFixedPoint(
 function bindTargetPattern(
   j: JSCodeshift,
   pattern: ASTNode,
-  base: Omit<ClientBinding, 'localName'>,
+  base: ClientBindingTemplate,
   bindings: ClientBinding[],
-  seenByName?: Map<string, Set<unknown>>
+  seenByName?: Map<string, Set<VariableDeclarator | null>>
 ): void {
   const pushBinding = (binding: ClientBinding) => {
     if (seenByName) {
       let seenDeclarators = seenByName.get(binding.localName);
       if (!seenDeclarators) {
-        seenDeclarators = new Set<unknown>();
+        seenDeclarators = new Set<VariableDeclarator | null>();
         seenByName.set(binding.localName, seenDeclarators);
       }
       if (seenDeclarators.has(binding.declarator)) return;
@@ -1324,14 +1329,15 @@ function matchClientCall(
     return null;
   }
 
-  const methodName = staticKeyName(j, {
+  const rawMethodName = staticKeyName(j, {
     key: calleeNode.property,
     computed: calleeNode.computed,
   });
-  if (!methodName) return null;
+  if (!rawMethodName) return null;
 
-  const category = getQraftMethodCategory(methodName);
-  if (!category) return null;
+  const methodInfo = lookupQraftMethod(rawMethodName);
+  if (!methodInfo) return null;
+  const { methodName, category } = methodInfo;
   if (category === 'modern' && !options?.includeModern) {
     return null;
   }
@@ -1362,17 +1368,16 @@ function matchClientCall(
     return {
       callPath,
       operationNode,
-      methodName: methodName as QraftOperationMethod,
+      methodName,
       category,
       callDepth: (callSegments.length + 1) as 1 | 2 | 3,
       callSegments,
       fullSegments: [...binding.segmentsFromRoot, ...callSegments],
       isOptional,
-      clientKind: binding.kind,
+      ...toCallContextRole(binding),
       rootSource: binding.source,
       binding,
       queryClient: binding.queryClient,
-      ...(binding.context ? { context: binding.context } : {}),
     };
   }
 
@@ -1389,21 +1394,32 @@ function matchClientCall(
     return {
       callPath,
       operationNode,
-      methodName: methodName as QraftOperationMethod,
+      methodName,
       category,
       callDepth: (callSegments.length + 1) as 1 | 2 | 3,
       callSegments,
       fullSegments: callSegments,
       isOptional,
-      clientKind: factoryInfo.kind,
+      ...toCallContextRole(factoryInfo),
       rootSource: 'inlineFactory',
       binding: null,
       queryClient: factoryInfo.queryClient,
-      ...(factoryInfo.context ? { context: factoryInfo.context } : {}),
     };
   }
 
   return null;
+}
+
+function toContextRole(role: ContextRole): ContextRole {
+  return role.kind === 'context'
+    ? { kind: 'context', context: role.context }
+    : { kind: 'regular' };
+}
+
+function toCallContextRole(role: ContextRole): DetectedClientCallRole {
+  return role.kind === 'context'
+    ? { clientKind: 'context', context: role.context }
+    : { clientKind: 'regular' };
 }
 
 function analyzeFactoryCall(
@@ -1454,51 +1470,13 @@ function analyzeFactoryCall(
     }
 
     const factoryName = calleePath.node.property.name;
-    const builtinKind = toBuiltinFactoryKind(factoryName);
-    if (builtinKind !== false) {
-      const matchedBuiltin = selectClientForFactoryImport(
-        state.factoryClients,
-        factoryName,
-        nsInfo.importSource,
-        state.currentFileDir
-      );
-      descriptor = {
-        name: factoryName,
-        localName: factoryName,
-        ...(matchedBuiltin?.context !== undefined
-          ? { contextName: matchedBuiltin.context }
-          : {}),
-        ...(matchedBuiltin?.contextComment !== undefined
-          ? { contextComment: matchedBuiltin.contextComment }
-          : {}),
-        importFrom: matchedBuiltin?.importFrom ?? nsInfo.importSource,
-        queryClient:
-          matchedBuiltin?.queryClient ?? DEFAULT_CLIENT_QUERY_CLIENT_CONFIG,
-        isBuiltin: builtinKind,
-      };
-    } else {
-      const matchedClient = selectClientForFactoryImport(
-        state.factoryClients,
-        factoryName,
-        nsInfo.importSource,
-        state.currentFileDir
-      );
-      if (matchedClient?.factory) {
-        descriptor = {
-          name: matchedClient.factory,
-          localName: factoryName,
-          ...(matchedClient.context !== undefined
-            ? { contextName: matchedClient.context }
-            : {}),
-          ...(matchedClient.contextComment !== undefined
-            ? { contextComment: matchedClient.contextComment }
-            : {}),
-          importFrom: matchedClient.importFrom ?? nsInfo.importSource,
-          queryClient: matchedClient.queryClient,
-          isBuiltin: false,
-        };
-      }
-    }
+    descriptor = resolveFactoryDescriptor(
+      state.factoryClients,
+      factoryName,
+      factoryName,
+      nsInfo.importSource,
+      state.currentFileDir
+    );
   }
 
   if (!descriptor) return null;
