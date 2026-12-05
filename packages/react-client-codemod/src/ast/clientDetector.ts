@@ -324,6 +324,23 @@ export function canonicalModulePath(modulePath: string): string {
 }
 
 /**
+ * Checks whether a module specifier is a relative or absolute filesystem path.
+ *
+ * @returns `true` if `specifier` is a relative path, POSIX/Windows rooted path, or drive-qualified path.
+ */
+export function isRelativeOrAbsolutePath(specifier: string): boolean {
+  return (
+    specifier === '.' ||
+    specifier === '..' ||
+    specifier.startsWith('./') ||
+    specifier.startsWith('../') ||
+    specifier.startsWith('/') ||
+    specifier.startsWith('\\') ||
+    /^[A-Za-z]:[\\/]/.test(specifier)
+  );
+}
+
+/**
  * Checks whether an import specifier in `currentFilePath` resolves to `preCreated`.
  *
  * Relative/filesystem specifiers are resolved against `dirname(currentFilePath)`
@@ -1030,10 +1047,12 @@ function selectClientForFactoryImport(
     : null;
 
   let bestScore = 0;
+  let bestOutputDirLength = 0;
   let bestCandidate: ResolvedClientConfig | undefined;
 
   for (const candidate of candidates) {
     let score = 0;
+    let outputDirLength = 0;
     const matchesImportSpecifier =
       (candidate.importFrom !== undefined &&
         matchesModuleSpecifier(
@@ -1054,6 +1073,7 @@ function selectClientForFactoryImport(
         resolvedImport.startsWith(`${canonicalOutputDir}/`)
       ) {
         score = 2;
+        outputDirLength = canonicalOutputDir.length;
       }
     } else if (
       !candidate.importFrom &&
@@ -1063,8 +1083,12 @@ function selectClientForFactoryImport(
       score = 1;
     }
 
-    if (score > bestScore) {
+    if (
+      score > bestScore ||
+      (score === 2 && bestScore === 2 && outputDirLength > bestOutputDirLength)
+    ) {
       bestScore = score;
+      bestOutputDirLength = outputDirLength;
       bestCandidate = candidate;
     }
   }
@@ -1820,16 +1844,5 @@ function matchesModuleSpecifier(
   return (
     importSource === specifier ||
     canonicalImport === canonicalModulePath(specifier)
-  );
-}
-
-function isRelativeOrAbsolutePath(specifier: string): boolean {
-  return (
-    specifier === '.' ||
-    specifier === '..' ||
-    specifier.startsWith('./') ||
-    specifier.startsWith('../') ||
-    specifier.startsWith('/') ||
-    /^[A-Za-z]:[\\/]/.test(specifier)
   );
 }
