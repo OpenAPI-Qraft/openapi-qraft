@@ -114,6 +114,7 @@ export interface ClientConfig {
   readonly context?: string;
   readonly contextComment?: string;
   readonly importFrom?: string;
+  readonly importSpecifiers?: readonly string[];
   readonly outputDir?: string;
   readonly modules?: readonly ClientModuleSelector[];
   readonly names?: readonly string[];
@@ -123,6 +124,7 @@ export interface ClientConfig {
 interface ResolvedClientConfigBase {
   readonly factory?: string;
   readonly importFrom?: string;
+  readonly importSpecifiers: readonly string[];
   readonly outputDir?: string;
   readonly modules: readonly ResolvedClientModuleSelector[];
   readonly names: readonly string[];
@@ -173,6 +175,7 @@ export interface CodemodUserConfig {
 /** Fully resolved and validated codemod configuration. */
 export interface ResolvedCodemodConfig {
   readonly cwd: string;
+  readonly configDir: string;
   readonly dry: boolean;
   readonly transforms: ReadonlySet<TransformGroup>;
   readonly clients: readonly ResolvedClientConfig[];

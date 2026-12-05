@@ -200,7 +200,8 @@
         { "required": ["names"] }
       ],
       "dependencies": {
-        "contextComment": ["context"]
+        "contextComment": ["context"],
+        "importSpecifiers": ["factory"]
       },
       "if": {
         "properties": {
@@ -236,6 +237,15 @@
           "type": "string",
           "minLength": 1,
           "description": "Module specifier used to match TypeScript path alias imports of factory and to import factory/context when not already in scope."
+        },
+        "importSpecifiers": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Additional path aliases or package specifiers matching imports of factory (for example both \"@/api/pets\" and \"@/api/pets/create-api-client\"; requires factory).",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
         },
         "outputDir": {
           "type": "string",

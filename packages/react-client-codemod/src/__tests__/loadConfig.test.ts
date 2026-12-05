@@ -47,10 +47,12 @@ describe('config/loadConfig', () => {
 
     expect(configPath).toBe(path.join(cwd, 'qraft-codemod.json'));
     expect(config.cwd).toBe(cwd);
+    expect(config.configDir).toBe(cwd);
     expect(config.dry).toBe(false);
     expect(Array.from(config.transforms)).toEqual([...ALL_TRANSFORM_GROUPS]);
     expect(config.clients).toEqual([
       {
+        importSpecifiers: [],
         modules: [],
         names: ['api'],
         queryClient: DEFAULT_CLIENT_QUERY_CLIENT_CONFIG,
@@ -97,6 +99,7 @@ describe('config/loadConfig', () => {
     });
 
     expect(resolvedViaCliCwd.cwd).toBe(cwd);
+    expect(resolvedViaCliCwd.configDir).toBe(configDir);
     expect(resolvedViaCliCwd.clients[0].outputDir).toBe(
       path.resolve(cwd, 'src/api/pets')
     );
@@ -205,6 +208,7 @@ describe('config/loadConfig', () => {
     });
 
     expect(config.clients[0]).toEqual({
+      importSpecifiers: [],
       modules: [
         {
           filePath: path.resolve(cwd, './src/api/client.ts'),
@@ -224,6 +228,7 @@ describe('config/loadConfig', () => {
     });
 
     expect(config.clients[1]).toEqual({
+      importSpecifiers: [],
       modules: [],
       names: ['storeApi'],
       queryClient: {
@@ -240,6 +245,7 @@ describe('config/loadConfig', () => {
       context: 'BillingContext',
       contextComment: 'TODO(qraft): check billing context',
       importFrom: '@/api/billing',
+      importSpecifiers: [],
       modules: [],
       names: [],
       queryClient: {
@@ -267,6 +273,34 @@ describe('config/loadConfig', () => {
 
     const config = loadCodemodConfig({ config: configPath }, { cwd });
     expect(config.shim.fileHeader).toBe('');
+  });
+
+  it('resolves valid clients[].importSpecifiers alongside factory', () => {
+    const cwd = createTempDir('qraft-codemod-config-');
+    const configPath = writeTempConfig(
+      {
+        clients: [
+          {
+            factory: 'createAPIClient',
+            context: 'PetsClientContext',
+            importFrom: '@/api/pets',
+            importSpecifiers: ['@/api/pets/create-api-client', '@acme/pets'],
+          },
+        ],
+      },
+      { dir: cwd }
+    );
+
+    const config = loadCodemodConfig({ config: configPath }, { cwd });
+    expect(config.clients[0]).toEqual({
+      factory: 'createAPIClient',
+      context: 'PetsClientContext',
+      importFrom: '@/api/pets',
+      importSpecifiers: ['@/api/pets/create-api-client', '@acme/pets'],
+      modules: [],
+      names: [],
+      queryClient: DEFAULT_CLIENT_QUERY_CLIENT_CONFIG,
+    });
   });
 
   it('supports --transforms override and --dry CLI flags only', () => {
@@ -482,6 +516,49 @@ describe('config/loadConfig', () => {
           clients: [{ modules: [{ filePath: './src/api.ts', export: '' }] }],
         })
       ).toThrow(/"export" must be a non-empty string/);
+
+      // Cross-field rules: importSpecifiers requires factory
+      expect(() =>
+        load({
+          clients: [
+            {
+              names: ['api'],
+              importSpecifiers: ['@/api/pets/create-api-client'],
+            },
+          ],
+        })
+      ).toThrow(/"importSpecifiers" requires "factory" to be set/);
+      expect(() =>
+        load({
+          clients: [
+            {
+              modules: [{ filePath: './src/api.ts' }],
+              importSpecifiers: ['@/api/pets/create-api-client'],
+            },
+          ],
+        })
+      ).toThrow(/"importSpecifiers" requires "factory" to be set/);
+      expect(() =>
+        load({
+          clients: [{ factory: 'createAPIClient', importSpecifiers: [] }],
+        })
+      ).toThrow(
+        /"importSpecifiers" must be a non-empty array of non-empty strings/
+      );
+      expect(() =>
+        load({
+          clients: [{ factory: 'createAPIClient', importSpecifiers: [''] }],
+        })
+      ).toThrow(
+        /"importSpecifiers" must be a non-empty array of non-empty strings/
+      );
+      expect(() =>
+        load({
+          clients: [{ factory: 'createAPIClient', importSpecifiers: ['   '] }],
+        })
+      ).toThrow(
+        /"importSpecifiers" must be a non-empty array of non-empty strings/
+      );
 
       // Cross-field rules: contextComment requires context (even empty string)
       expect(() =>

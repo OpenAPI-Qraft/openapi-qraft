@@ -25,7 +25,7 @@ import {
 } from '../ast/clientDetector.js';
 import { loadCodemodConfig } from '../config/loadConfig.js';
 import { DEFAULT_CLIENT_QUERY_CLIENT_CONFIG } from '../config/types.js';
-import { writeTempConfig } from './testUtils.js';
+import { runAndVerifyIdempotent, writeTempConfig } from './testUtils.js';
 
 const j = jscodeshiftModule.withParser('tsx');
 
@@ -740,6 +740,158 @@ describe('ast/clientDetector', () => {
       });
       expect(analysis.bindings).toHaveLength(0);
       expect(analysis.calls).toHaveLength(0);
+    });
+
+    it('matches clients[].importSpecifiers for direct-file aliases while generating Context imports from importFrom', () => {
+      const source = [
+        "import { createAPIClient } from '@/api/pets/create-api-client';",
+        '',
+        'const petsApi = createAPIClient();',
+        '',
+        'export function PetsWidget() {',
+        '  return petsApi.pet.findPetsByStatus.useQuery();',
+        '}',
+      ].join('\n');
+
+      const codemodConfig: CodemodUserConfig = {
+        clients: [
+          {
+            factory: 'createAPIClient',
+            context: 'PetsClientContext',
+            importFrom: '@/api/pets',
+            importSpecifiers: ['@/api/pets/create-api-client'],
+            outputDir: '/repo/src/api/pets',
+          },
+          {
+            factory: 'createAPIClient',
+            context: 'StoreClientContext',
+            importFrom: '@/api/store',
+          },
+        ],
+      };
+
+      const analysis = detect(
+        source,
+        '/repo/src/features/pets/PetsWidget.tsx',
+        codemodConfig
+      );
+      expect(analysis.calls).toHaveLength(1);
+      expect(analysis.calls[0].clientKind).toBe('context');
+      expect(analysis.calls[0].context?.contextName).toBe('PetsClientContext');
+      expect(analysis.calls[0].context?.importFrom).toBe('@/api/pets');
+
+      const output = runAndVerifyIdempotent(
+        source,
+        '/repo/src/features/pets/PetsWidget.tsx',
+        { codemodConfig }
+      );
+      expect(output).toContain(
+        "import { PetsClientContext } from '@/api/pets';"
+      );
+      expect(output).toContain(
+        "import { createAPIClient } from '@/api/pets/create-api-client';"
+      );
+      expect(output).toContain(
+        'const apiOptions = useContext(PetsClientContext);'
+      );
+      expect(output).toContain(
+        'const apiClient = createAPIClient(apiOptions!);'
+      );
+      expect(output).toContain(
+        'useQuery(apiClient.pet.findPetsByStatus.queryOptions())'
+      );
+    });
+
+    it('returns no match for multi-client factory imports from unrelated modules instead of falling back to candidates[0]', () => {
+      const source = [
+        "import { createAPIClient } from '@other/sdk';",
+        "import * as otherSdk from '@other/sdk';",
+        '',
+        'const otherApi = createAPIClient();',
+        'const nsApi = otherSdk.createAPIClient();',
+        'otherApi.pet.getPetById.useQuery();',
+        'nsApi.store.getInventory.useQuery();',
+      ].join('\n');
+
+      const analysis = detect(source, '/repo/src/UnrelatedFactory.tsx', {
+        clients: [
+          {
+            factory: 'createAPIClient',
+            context: 'PetsClientContext',
+            importSpecifiers: ['@/api/pets/create-api-client'],
+          },
+          {
+            factory: 'createAPIClient',
+            context: 'StoreClientContext',
+            importFrom: '@/api/store',
+            outputDir: '/repo/src/api/store',
+          },
+        ],
+      });
+
+      expect(analysis.bindings).toHaveLength(0);
+      expect(analysis.calls).toHaveLength(0);
+    });
+
+    it('supports wildcard fallback (score = 1) when one candidate lacks importFrom, importSpecifiers, and outputDir, and keeps single-candidate barrel matching', () => {
+      const wildcardSource = [
+        "import { createAPIClient } from '@/barrels/shared';",
+        'const sharedApi = createAPIClient();',
+        'sharedApi.pet.getPetById.useQuery();',
+      ].join('\n');
+
+      const wildcardAnalysis = detect(
+        wildcardSource,
+        '/repo/src/SharedWidget.tsx',
+        {
+          clients: [
+            {
+              factory: 'createAPIClient',
+              context: 'PetsClientContext',
+              importFrom: '@/api/pets',
+              importSpecifiers: ['@/api/pets/create-api-client'],
+              outputDir: '/repo/src/api/pets',
+            },
+            {
+              factory: 'createAPIClient',
+              context: 'FallbackClientContext',
+            },
+          ],
+        }
+      );
+
+      expect(wildcardAnalysis.calls).toHaveLength(1);
+      expect(wildcardAnalysis.calls[0].clientKind).toBe('context');
+      expect(wildcardAnalysis.calls[0].context?.contextName).toBe(
+        'FallbackClientContext'
+      );
+
+      const singleSource = [
+        "import { createAPIClient } from '@/custom-barrel';",
+        'const singleApi = createAPIClient();',
+        'singleApi.pet.getPetById.useQuery();',
+      ].join('\n');
+
+      const singleAnalysis = detect(
+        singleSource,
+        '/repo/src/SingleBarrelWidget.tsx',
+        {
+          clients: [
+            {
+              factory: 'createAPIClient',
+              context: 'SingleClientContext',
+              importFrom: '@/api/single',
+            },
+          ],
+        }
+      );
+
+      expect(singleAnalysis.calls).toHaveLength(1);
+      expect(singleAnalysis.calls[0].clientKind).toBe('context');
+      expect(singleAnalysis.calls[0].context?.contextName).toBe(
+        'SingleClientContext'
+      );
+      expect(singleAnalysis.calls[0].context?.importFrom).toBe('@/api/single');
     });
   });
 

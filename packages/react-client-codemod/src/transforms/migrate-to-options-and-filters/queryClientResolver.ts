@@ -218,7 +218,7 @@ function importConfiguredQueryClient(
     importFrom,
     queryClientConfig,
     at,
-    ctx.config.cwd,
+    ctx.config.configDir,
     ctx.filePath
   );
 
@@ -261,7 +261,7 @@ function findVisibleConfiguredImport(
   source: string,
   queryClientConfig: ResolvedClientQueryClientConfig,
   at: ASTPath,
-  cwd: string,
+  configDir: string,
   filePath: string
 ): string | null {
   const fileScope = root.paths()[0] as ASTPath | undefined;
@@ -270,7 +270,7 @@ function findVisibleConfiguredImport(
     if (importPath.node.importKind === 'type') continue;
     const importedSource = importPath.node.source.value;
     if (typeof importedSource !== 'string') continue;
-    if (!moduleSpecifiersMatch(importedSource, source, cwd, filePath)) {
+    if (!moduleSpecifiersMatch(importedSource, source, configDir, filePath)) {
       continue;
     }
 
@@ -766,7 +766,7 @@ function checkProgramStatementsForQueryClient(
         moduleSpecifiersMatch(
           source,
           queryClientConfig.importFrom,
-          config.cwd,
+          config.configDir,
           ctx.filePath
         );
 
@@ -917,18 +917,18 @@ function matchesConfiguredSpecifier(
 function moduleSpecifiersMatch(
   importedSource: string,
   configuredSource: string,
-  cwd: string,
+  configDir: string,
   filePath: string
 ): boolean {
   if (importedSource === configuredSource) {
     return true;
   }
-  const baseDir = filePath ? path.dirname(path.resolve(filePath)) : cwd;
+  const baseDir = filePath ? path.dirname(path.resolve(filePath)) : configDir;
   const resolvedImported = isRelativeOrAbsolute(importedSource)
     ? canonicalModulePath(path.resolve(baseDir, importedSource))
     : canonicalModulePath(importedSource);
   const resolvedConfigured = isRelativeOrAbsolute(configuredSource)
-    ? canonicalModulePath(path.resolve(cwd, configuredSource))
+    ? canonicalModulePath(path.resolve(configDir, configuredSource))
     : canonicalModulePath(configuredSource);
   return resolvedImported === resolvedConfigured;
 }
