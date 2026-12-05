@@ -17,7 +17,7 @@
 
 ### Hard Constraints
 
-- **No TypeScript Compiler API (`ts.createProgram`)** — syntactic parsing and AST transformation only, powered by `jscodeshift` + declarative configuration (CLI flags / JSON config / `redocly.yaml`).
+- **No TypeScript Compiler API (`ts.createProgram`)** — syntactic parsing and AST transformation only, powered by `jscodeshift` + strict declarative JSON configuration (`--config`) and minimal execution flags (`--transforms`, `--cwd`, `--dry`).
 - **No separate published `npx` package and no new runtime dependencies on `@openapi-qraft/react`** — the codemod lives in an internal private workspace package and is bundled with Rollup into `packages/react-client/dist/codemods/`.
 - **No new `exports` entries in `@openapi-qraft/react`** — following the existing v2 / v2.6.0 codemods, users run the bundle directly from `node_modules/@openapi-qraft/react/dist/codemods/...` via `npx jscodeshift@latest`.
 
@@ -31,8 +31,10 @@
 packages/
 ├── react-client-codemod/                     # "private": true, not published to npm
 │   ├── package.json                          # No runtime "dependencies"
-│   │                                         # devDependencies: jscodeshift, @types/jscodeshift, js-yaml, vitest, typescript, eslint, ...
+│   │                                         # devDependencies: jscodeshift, @types/jscodeshift, vitest, typescript, eslint, ...
 │   ├── docs/specs/                           # Design specification
+│   ├── schemas/                              # Published JSON Schema for qraft-codemod.json
+│   │   └── migrate-to-options-and-filters.schema.json
 │   └── src/
 │       ├── index.ts                          # Package entry point
 │       ├── ast/                              # Adapted layer from @trpc/upgrade (MIT)
@@ -40,7 +42,7 @@ packages/
 │       │   ├── clientDetector.ts             # AST client detection via config, aliases, and factories
 │       │   └── expressions.ts                # Expression unwrapping and AST helpers
 │       ├── config/
-│       │   ├── loadConfig.ts                 # CLI flag, JSON config, and redocly.yaml parsing
+│       │   ├── loadConfig.ts                 # Minimal CLI flag parsing & strict JSON config validation
 │       │   └── types.ts
 │       ├── shims/
 │       │   ├── shimTemplate.ts               # Template for generated qraft-migration-shims.ts
@@ -71,20 +73,21 @@ packages/
 └── react-client/
     ├── package.json                          # devDependencies: { "@openapi-qraft/react-client-codemod": "workspace:*" }
     │                                         # No changes to "dependencies" or "exports"
-    └── rollup.config.mjs                     # Bundles all 3 codemods into dist/codemods/*.cjs
+    └── rollup.config.mjs                     # Bundles all 3 codemods into dist/codemods/*.cjs + copies config JSON Schema
 ```
 
 ### 2.2. Build and Publishing
 
 Following the bundling pattern in [`packages/asyncapi-plugin/rollup.config.mjs`](../../../../packages/asyncapi-plugin/rollup.config.mjs), without `rollup-plugin-rename-node-modules` or a `_vendor` directory:
 
-- [`packages/react-client/rollup.config.mjs`](../../../../packages/react-client/rollup.config.mjs) adds a configuration to build three self-contained CommonJS single-file bundles (`format: 'commonjs'`, `external: [/^node:/]`):
+- [`packages/react-client/rollup.config.mjs`](../../../../packages/react-client/rollup.config.mjs) adds a configuration to build three self-contained CommonJS single-file bundles (`format: 'commonjs'`, `external: [/^node:/]`) and copy the JSON Schema:
   - `dist/codemods/migrate-to-options-and-filters.cjs` (`exports: 'named'`, prepended with `TRPC_UPGRADE_MIT_BANNER`)
+  - `dist/codemods/migrate-to-options-and-filters.schema.json` (copied from `packages/react-client-codemod/schemas/migrate-to-options-and-filters.schema.json` for editor autocomplete & validation)
   - `dist/codemods/migrate-to-v2-codemod.cjs` (`exports: 'auto'`)
   - `dist/codemods/migrate-to-v2.6.0-codemod.cjs` (`exports: 'auto'`)
 - `jscodeshift` itself is not bundled — the runner passes it as the first/second arguments to `transformer(file, api, options)`.
 - `packages/react-client/tsconfig.build.json` uses `"include": ["src/**/*"]` and excludes `src/tests/**/*`, so nothing from `packages/react-client-codemod` leaks into published `.d.ts` files.
-- `dist` is already listed in `"files"` in `packages/react-client/package.json`, so all `.cjs` bundles are automatically included in the `@openapi-qraft/react` npm package.
+- `dist` is already listed in `"files"` in `packages/react-client/package.json`, so all `.cjs` bundles and the `.schema.json` file are automatically included in the `@openapi-qraft/react` npm package.
 - **No** new entries are added to `"exports"` in `packages/react-client/package.json` (matching the legacy v2 / v2.6.0 codemods).
 - In the documentation (`website/docs/migrating-to-openapi-qraft-v2.mdx`, `website/docs/migrating-to-v2.6.0.mdx`, and `website/docs/options-and-filters/codemod.mdx`), run commands use the local bundle path inside `node_modules`:
 
@@ -92,6 +95,7 @@ Following the bundling pattern in [`packages/asyncapi-plugin/rollup.config.mjs`]
 # New codemod (options, filters, DataTag)
 npx jscodeshift@latest --extensions=tsx,ts --parser=tsx \
   -t ./node_modules/@openapi-qraft/react/dist/codemods/migrate-to-options-and-filters.cjs \
+  --config=./qraft-codemod.json \
   ./src/
 
 # Migrated legacy codemods (unified invocation format)
@@ -108,156 +112,117 @@ npx jscodeshift@latest --extensions=tsx,ts --parser=tsx \
 
 ## 3. Configuration, CLI Options, and AST Client Detection
 
-### 3.1. Configuration Sources
+### 3.1. Configuration Sources and CLI Flags
 
-Merge precedence: **`jscodeshift` CLI flags > JSON config (`--config`) > `redocly.yaml` (`--redocly`) > defaults**.
+All migration settings live in a required JSON configuration file passed via `--config` (no implicit `["api", "qraft"]` fallback, no zero-config mode, and no `redocly.yaml` parsing). Only four execution flags are accepted on the CLI:
 
-Extracted from `redocly.yaml` (supports both global `x-openapi-qraft` and per-API `apis.<name>.x-openapi-qraft`, including the `o` alias for `output-dir`; `--redocly` with no value auto-discovers `redocly.yaml` / `redocly.yml` / `.redocly.yaml`, and `--redocly=false` disables a JSON-configured `redocly` path):
+- `--config` (**required**): path to the JSON config file (e.g. `./qraft-codemod.json`), resolved relative to `--cwd` / `process.cwd()`.
+- `--transforms` (optional): comma-separated transform groups (`hooks`, `fetch`, `filters`, `cache`); overrides `config.transforms` for incremental rollouts.
+- `--cwd` (optional): overrides `process.cwd()` for resolving `--config` and the default `shim.filePath` (`./src/qraft-migration-shims.ts`).
+- `--dry` (optional): built-in `jscodeshift` flag; previews transforms without writing source files or `qraft-migration-shims.ts`.
 
-- `output-dir` (or `o`) — directory of the generated client (used for the default shim file path and import matching).
-- `create-api-client-fn` — generated factory names (default `createAPIClient`) and `context: <ContextName>` bindings for Context clients. If an `apis.<name>.x-openapi-qraft` entry specifies `output-dir` without `create-api-client-fn` and no global factories exist, a `{ name: 'createAPIClient', outputDir }` entry is synthesized.
-- `explicit-import-extensions` — import extension style (`.js` / `.ts` / none), stored as `explicitImportExtensions` and used when generating relative paths to shims and context modules.
+Relative paths inside the JSON config (`clients[].outputDir`, `clients[].modules[].filePath`, and explicit `shim.filePath`) resolve relative to the **directory containing the JSON config file**.
 
-> **Important note on `clean: true`:** in [`packages/tanstack-query-react-plugin/src/generateCode.ts`](../../../../packages/tanstack-query-react-plugin/src/generateCode.ts), `clean: true` cleans **only the `services/` subdirectory**, leaving the root of `output-dir` intact. Placing the generated shim file at `<output-dir>/qraft-migration-shims.ts` by default (or `./src/qraft-migration-shims.ts` when `redocly.yaml` is absent) is therefore safe: subsequent codegen runs will not overwrite it.
+> **Important note on `clean: true`:** in [`packages/tanstack-query-react-plugin/src/generateCode.ts`](../../../../packages/tanstack-query-react-plugin/src/generateCode.ts), `clean: true` cleans **only the `services/` subdirectory**, leaving the root of `output-dir` intact. Placing the generated shim file at `<output-dir>/qraft-migration-shims.ts` via `shim.filePath` (or keeping the default `./src/qraft-migration-shims.ts`) is therefore safe across subsequent codegen runs.
 
-### 3.2. Configuration Schema (`qraft-codemod.json` and CLI Options)
+### 3.2. Strict JSON Configuration Schema (`qraft-codemod.json`)
 
-Additional CLI-only flags: `--cwd` (base directory for resolving relative config/file paths), `--config` (path to JSON config file), and `--dry` (skip writing `qraft-migration-shims.ts`).
+The JSON config is strictly validated (`additionalProperties: false`, `minItems: 1`, `minLength: 1`, `uniqueItems: true` on `transforms`) in parity with [`schemas/migrate-to-options-and-filters.schema.json`](../../schemas/migrate-to-options-and-filters.schema.json). Only 5 top-level keys plus `$schema` are allowed:
 
 ```jsonc
 {
-  // Path to redocly.yaml (CLI: --redocly=./redocly.yaml, --redocly, or --redocly=false)
-  "redocly": "./redocly.yaml",
+  // Optional JSON Schema path or URL for editor autocomplete & validation (ignored by loader)
+  "$schema": "./node_modules/@openapi-qraft/react/dist/codemods/migrate-to-options-and-filters.schema.json",
 
-  // Groups to run (CLI: --transforms=hooks,fetch,filters,cache)
-  "transforms": ["hooks", "fetch", "filters", "cache"],
-
-  // Client variable names to match across files (CLI: --client-names=api,qraft)
-  // Defaults to ["api", "qraft"] only when `clientModules` is empty; defaults to [] when `clientModules` is non-empty
-  "clientNames": ["api", "qraft"],
-
-  // Client factories (merged with entries from redocly.yaml)
-  "clientFactories": [
+  // Required, non-empty array of self-contained API client definitions.
+  // Each entry must configure at least one detector: `modules`, `factory`, or `names`.
+  "clients": [
     {
-      "name": "createAPIClient",
-      // Optional generated output directory associated with this factory
+      // Pre-created client module selector(s) exporting an instance of this client
+      "modules": [
+        {
+          // Module file path resolved relative to the JSON config directory
+          "filePath": "./src/api/client.ts",
+          // Path aliases / package specifiers matching imports of this module
+          "importSpecifiers": ["@/api/client"],
+          // Export selector: "default" | "*" (default) | "<namedExport>"
+          "export": "default",
+        },
+      ],
+      // Per-client QueryClient resolution (discriminated union on `source`):
+      // - source?: "useQueryClient" (default) — passToHooks?, importFrom?, importName?, isDefault?, comment?
+      // - source: "import"                    — importFrom (required), importName?, isDefault?, passToHooks?, comment?
+      // - source: "context"                   — requires `context`, disallows `passToHooks`; optional non-React fallback importFrom?
+      "queryClient": {
+        "source": "import",
+        "passToHooks": true,
+        "importFrom": "@/lib/queryClient",
+        "importName": "queryClient",
+        "isDefault": false,
+        "comment": "TODO(qraft-migration): verify QueryClient instance",
+      },
+    },
+    {
+      // Exported factory function name
+      "factory": "createAPIClient",
+      // React Context identifier for zero-argument Context calls
+      "context": "APIClientContext",
+      // Optional marker comment placed above generated `useContext(...)` (only valid when `context` is set)
+      "contextComment": "TODO(qraft-migration): replace with custom API options hook",
+      // Module specifier for matching alias imports of `factory` and importing `factory`/`context`
+      "importFrom": "@/api",
+      // Optional directory path (resolved relative to configDir) to disambiguate relative factory imports
       "outputDir": "./src/api",
-      // When specified, zero-argument call `createAPIClient()` is treated as a Context hooks client
-      "contextName": "APIClientContext",
-      "importFrom": "@/api",
-    },
-  ],
-
-  // Explicit list of imported variables that are Context hooks clients
-  "contextClients": [
-    {
-      "clientName": "api",
-      "factoryName": "createAPIClient",
-      "contextName": "APIClientContext",
-      // Optional; defaults to the same module specifier from which `api` was imported
-      "importFrom": "@/api",
-    },
-  ],
-
-  // Pre-created SPA clients exported from a module (e.g. `src/api/client.ts`)
-  // (CLI shorthand: --client-modules="./src/api/client.ts#default", "./src/api/client.ts:@/api/client",
-  //  "@/api/client#default", `#<exportName>`, `#*`/`#both`; supports comma-separated or repeated flags)
-  "clientModules": [
-    {
-      // Optional target file path; relative imports from any file (`./client`, `../../api/client`) are resolved to it
-      "filePath": "./src/api/client.ts",
-      // Optional non-relative path aliases / package specifiers pointing to the same module
-      "importSpecifiers": ["@/api/client"],
-      // "default" | "named" | "both" (default: "both")
-      "exportKind": "default",
-      // Used when exportKind is "named" or "both" (optional; if omitted, matches non-excluded named exports)
-      "exportName": "api",
-      // Optional: when the pre-created client is a Context hooks client (`export default createAPIClient()`),
-      // specifies where to import the factory & React Context from (`importFrom` is optional)
-      "context": {
-        "factoryName": "createAPIClient",
-        "contextName": "APIClientContext",
-        "importFrom": "@/api",
+      // Optional imported or ambient variable names bound to this client
+      "names": ["api"],
+      "queryClient": {
+        "source": "context",
       },
     },
   ],
 
-  // Optional marker comment inserted above generated `useContext(...)` statements
-  // (CLI: --context-comment="TODO(qraft): ...")
-  "contextComment": "TODO(qraft-migration): replace with custom API options hook",
-
-  // Where Context-migrated hooks and methods get their QueryClient
-  // - "provider"   (default): hooks use <QueryClientProvider>, imperative methods follow `queryClient` config
-  // - "apiOptions": pass `apiOptions!.queryClient` as the 2nd arg to native hooks and call `apiOptions!.queryClient.<method>(...)`
-  // (CLI: --context-query-client=provider|apiOptions)
-  "contextQueryClient": "provider",
-
-  // Unified QueryClient resolution strategy (both inside React and outside React)
-  "queryClient": {
-    // Inside React components/hooks:
-    // - "hook"   (default): reuse `queryClient` in scope or inject `const queryClient = useQueryClient()`
-    // - "import": import shared `queryClient` from `importFrom` (useful for SPA)
-    // (CLI: --react-query-client=hook|import)
-    "inReact": "hook",
-
-    // Pass resolved `queryClient` as the 2nd argument to native React Query hooks
-    // (`useQuery(op.queryOptions(...), queryClient)`, etc.) — useful for SPAs without <QueryClientProvider>
-    // or with multiple QueryClient instances
-    // (CLI: --pass-query-client-to-hooks)
-    "passToHooks": false,
-
-    // Optional module specifier to import shared QueryClient from
-    // (CLI: --query-client-import="@/lib/queryClient:queryClient", "@/lib/queryClient#myClient",
-    //  "@/lib/queryClient#default", "@/lib/queryClient", "default:@/lib/queryClient", or "default:@/lib/queryClient:qc")
-    "importFrom": "@/lib/queryClient",
-    "importName": "queryClient",
-    "isDefault": false,
-
-    // Optional marker comment placed above injected `useQueryClient()` (under inReact: "hook")
-    // or above imperative calls / imported QueryClient usage (under inReact: "import" or outside React)
-    // (CLI: --query-client-comment="TODO(qraft): check QueryClient instance")
-    "comment": "TODO(qraft-migration): verify QueryClient instance",
-  },
+  // Active transform groups (overridable via --transforms=hooks,fetch,filters,cache)
+  "transforms": ["hooks", "fetch", "filters", "cache"],
 
   // Mode for filter methods called with no arguments / undefined (e.g. `api.op.invalidateQueries()`):
   // - "schema"           (default): `{ queryKey: [api.op.schema] }` (matches both regular & infinite 1-to-1)
   // - "schema-todo"      : `{ queryKey: [api.op.schema] }` + TODO comment
   // - "queryFilter-todo" : `api.op.queryFilter()` + TODO comment explaining infinite scope split
   // - "queryFilter"      : `api.op.queryFilter()` without comment
-  // (CLI: --unscoped-filter-mode=schema|schema-todo|queryFilter-todo|queryFilter)
   "unscopedFilterMode": "schema",
 
   // Where to write generated temporary migration shims
   "shim": {
-    // CLI: --shim-path=./src/api/qraft-migration-shims.ts
+    // Resolved relative to configDir when set (default: `./src/qraft-migration-shims.ts` relative to --cwd)
     "filePath": "./src/api/qraft-migration-shims.ts",
-    // CLI: --shim-import=@/api/qraft-migration-shims (optional; relative path used if omitted)
+    // Optional explicit module specifier (path alias) instead of a computed relative path
     "importFrom": "@/api/qraft-migration-shims",
-    // Optional custom header prepended to generated qraft-migration-shims.ts (CLI: --shim-file-header="...")
+    // Explicit extension appended to generated relative shim imports: ".js" | ".ts" | "" (default: "")
+    "importExtension": ".js",
+    // Optional custom header prepended to generated qraft-migration-shims.ts ("" omits the header)
     "fileHeader": "/* eslint-disable */",
   },
 
   // Whether to add TODO comments above intentionally unmigrated methods
-  // (`getQueriesData`, `setQueriesData`, `getMutationCache`)
-  // (CLI: --mark-unmigrated-todo)
+  // (`getQueriesData`, `setQueriesData`, `getMutationCache`) when `cache` is enabled
   "markUnmigratedTodo": false,
 }
 ```
 
 ### 3.3. Per-File AST Client Detector
 
-Unlike the legacy [`migrate-to-v2-codemod.ts`](../../src/transforms/migrate-to-v2-codemod.ts), which required an exact 4-identifier chain `a.b.c.d()`, the new detector operates on the file's local AST and binds to source modules:
+Unlike the legacy [`migrate-to-v2-codemod.ts`](../../src/transforms/migrate-to-v2-codemod.ts), which required an exact 4-identifier chain `a.b.c.d()`, the new detector operates on the file's local AST and binds each detected client to its `ResolvedClientConfig` (carrying per-client `queryClient` and optional `context` + `contextComment` metadata):
 
-1. Matches imports against `clientModules` (and `--client-modules`):
+1. **Module selectors** (`clients[].modules`):
    - Relative specifiers (`./client`, `../../api/client`, `./client.js`) are resolved via `node:path` (`path.resolve(dirname(fileInfo.path), specifier)` stripping `.js` / `.jsx` / `.mjs` / `.cjs` / `.ts` / `.tsx` / `.mts` / `.cts` extensions and `/index`) and compared against `filePath`.
    - Non-relative path aliases (`@/api/client`) are matched against `importSpecifiers`.
-   - Both default imports (`ImportDefaultSpecifier` and `import { default as petClient }`) and named imports (`ImportSpecifier`, including aliases like `import { api as petApi }`) are supported according to `exportKind` and `exportName`; when `exportName` is omitted for `named`/`both`, excluded non-client exports (`queryClient`, `config.queryClient.importName`, known Context names, factory names) are skipped — preventing false positives on identically named variables from third-party libraries.
-   - If a `clientModules` entry defines a `context` block, the imported variable is tagged with `context: { factoryName, contextName, importFrom }` metadata; `contextClient.ts` lazily imports `factoryName` and `contextName` from `context.importFrom` only in scopes that require `*Options` or `apiOptions!.queryClient`.
-2. Matches explicit `contextClients` entries (both imported and ambient identifiers with `importFrom`).
-3. Adds root names from `clientNames` (matching both imports with aliases and ambient identifiers, while excluding unrelated imports and top-level non-client declarations).
-4. Tracks local variables initialized by factory calls (`clientFactories`, `qraftAPIClient`, `qraftReactAPIClient`, namespace-imported `ns.createAPIClient()`, and `useMemo` / `React.useMemo`-wrapped factory calls), including chained segments and destructuring in declarators:
+   - Both default imports (`ImportDefaultSpecifier` and `import { default as petClient }`) and named imports (`ImportSpecifier`, including aliases like `import { api as petApi }`) are supported according to `export` (`"default"`, `"*"`, or a specific named export); under `"*"`, excluded non-client exports (`queryClient`, configured `queryClient.importName`, known Context names, factory names) are skipped.
+   - If the owning `clients[]` entry sets `context`, the binding is tagged with `context: { factoryName, contextName, importFrom, comment }` metadata; `contextClient.ts` lazily imports `factoryName` and `contextName` from `importFrom` only in scopes that require `*Options` or `apiOptions!.queryClient`.
+2. **Context-configured names** (`clients[].names` on entries with `context`): matches named or default imports matching any configured name, plus unshadowed ambient references when `importFrom` is set.
+3. **Factory calls, aliases, and destructuring**: tracks local variables initialized by configured `clients[].factory` entries (disambiguated by `importFrom` and `outputDir`) as well as built-in `qraftAPIClient` and `qraftReactAPIClient` (including namespace-imported `ns.createAPIClient()`, `useMemo` / `React.useMemo`-wrapped calls, chained segments, and destructuring):
    - `const client = createAPIClient(opts)` → regular client;
-   - `const api = createAPIClient()` (0 arguments or 1-arg `undefined` / `void 0` when the factory has `contextName`, or `qraftReactAPIClient(services, callbacks, Context)`) → Context-hooks client.
+   - `const api = createAPIClient()` (0 arguments or 1-arg `undefined` / `void 0` when the client has `context`, or `qraftReactAPIClient(services, callbacks, Context)`) → Context-hooks client.
+4. **Plain variable names** (`clients[].names` on non-Context entries): matches imported or ambient identifiers explicitly listed in `clients[].names`, excluding unrelated imports and top-level non-client declarations.
 5. Recognizes inline factory calls in chains: `createAPIClient(apiOptions!).pet.getPetById.setQueryData(...)`.
 6. Tracks local aliases and subtree destructuring within the same file:
    - `const { pet } = api; pet.getPetById.useQuery(...)`
@@ -270,23 +235,23 @@ Unlike the legacy [`migrate-to-v2-codemod.ts`](../../src/transforms/migrate-to-v
 
 ---
 
-## 4. Unified `QueryClient` Resolution Strategy
+## 4. Per-Client `QueryClient` Resolution Strategy
 
-Native `@tanstack/react-query` hooks and methods (unlike legacy `api.op.*`) do not embed a reference to `QueryClient`.
+Native `@tanstack/react-query` hooks and methods (unlike legacy `api.op.*`) do not embed a reference to `QueryClient`. Resolution is configured independently per client via `clients[].queryClient` (defaulting to `{ source: "useQueryClient" }`), and injected `useQueryClient()` declarations and `QueryClient` imports are tracked per client so multiple clients with different strategies in the same file do not cross-contaminate.
 
 ### 4.1. Inside a React Component or Custom Hook (`findHookScope`)
 
-1. If `contextQueryClient: "apiOptions"` and the client is a Context-hooks client → use `apiOptions!.queryClient` (as the 2nd argument to hooks and receiver for imperative methods).
-2. Otherwise, if a `queryClient` (or `config.queryClient.importName`) variable/parameter, a non-configured `QueryClient` import, or an existing `useQueryClient()` declarator (bound to any variable name) is already in `scope` → reuse it.
-3. Otherwise, if `queryClient.inReact === "import"` and `queryClient.importFrom` is set → import `queryClient` from the configured module (useful for SPAs with a single global `QueryClient`) and insert `queryClient.comment` above each call site if configured.
-4. Otherwise (`queryClient.inReact === "hook"`, default) → for imperative methods, inject `const queryClient = useQueryClient();` at the top of the component/hook body (+ import `useQueryClient` from `@tanstack/react-query`), placing `queryClient.comment` once above the injected declaration if configured.
-5. When **`queryClient.passToHooks: true`** (CLI: `--pass-query-client-to-hooks`) is enabled, the `queryClient` resolved via the same rules (from `scope`, from `importFrom` when `inReact: "import"`, or via injected `useQueryClient()` when `inReact: "hook"`) is also passed **as the 2nd argument to all native `@tanstack/react-query` hooks** (`useQuery`, `useSuspenseQuery`, `useInfiniteQuery`, `useSuspenseInfiniteQuery`, `useQueries`, `useSuspenseQueries`, `useMutation`, `useIsFetching`, `useIsMutating`, `useMutationState`). This enables migrating SPAs that omit `<QueryClientProvider>` or use multiple `QueryClient` instances.
+1. If `queryClient.source === "context"` and the client is a Context-hooks client → use `apiOptions!.queryClient` (as the 2nd argument to hooks and receiver for imperative methods).
+2. Otherwise, if a `queryClient` (or `client.queryClient.importName`) variable/parameter, a non-configured `QueryClient` import, or an existing `useQueryClient()` declarator (bound to any variable name) is already in `scope` → reuse it.
+3. Otherwise, if `queryClient.source === "import"` → import `queryClient` from `importFrom` (required for `source: "import"`) and insert `queryClient.comment` above each call site if configured.
+4. Otherwise (`queryClient.source === "useQueryClient"`, default) → for imperative methods, inject `const queryClient = useQueryClient();` at the top of the component/hook body (+ import `useQueryClient` from `@tanstack/react-query`), placing `queryClient.comment` once above the injected declaration if configured.
+5. When **`queryClient.passToHooks: true`** (valid for `source: "useQueryClient"` and `source: "import"`, disallowed for `source: "context"`) is enabled, the resolved `queryClient` is also passed **as the 2nd argument to all native `@tanstack/react-query` hooks** (`useQuery`, `useSuspenseQuery`, `useInfiniteQuery`, `useSuspenseInfiniteQuery`, `useQueries`, `useSuspenseQueries`, `useMutation`, `useIsFetching`, `useIsMutating`, `useMutationState`).
 
 ### 4.2. Outside React (Loaders, Service Functions, Stores, Handlers)
 
-1. If a `queryClient` (or `config.queryClient.importName`) variable/parameter already exists in the current lexical `scope` → reuse it.
-2. Otherwise, if `queryClient.importFrom` is set → import `queryClient` from the configured module via `ensureNamedImport` (or `ensureDefaultImport`); if `queryClient.comment` is set, insert that comment above the statement (so developers or agents can later find all sites with regex and pass an explicit argument if needed).
-3. Otherwise → the call is **left untransformed** (stays working), and `// TODO(@openapi-qraft/codemod): provide QueryClient via --query-client-import to migrate <method>` is inserted above it.
+1. If a `queryClient` (or `client.queryClient.importName`) variable/parameter already exists in the current lexical `scope` → reuse it.
+2. Otherwise, if `client.queryClient.importFrom` is set → import `queryClient` from the configured module via `ensureNamedImport` (or `ensureDefaultImport`); if `queryClient.comment` is set, insert that comment above the statement.
+3. Otherwise → the call is **left untransformed** (stays working), and `// TODO(@openapi-qraft/codemod): configure clients[].queryClient.importFrom to migrate <method>` is inserted above it.
 
 ### Example 1: SPA with Pre-Created `export default` Client and `queryClient.passToHooks: true`
 
@@ -301,7 +266,7 @@ export function PetCard({ petId }: { petId: number }) {
 }
 ```
 
-**After** _(with `clientModules` / `--client-modules="./src/api/client.ts#default"`, `queryClient.inReact: "import"`, `queryClient.passToHooks: true`, `queryClient.importFrom: "@/lib/queryClient"`):_
+**After** _(with `clients[0].modules: [{ filePath: "./src/api/client.ts", export: "default" }]`, `clients[0].queryClient: { source: "import", passToHooks: true, importFrom: "@/lib/queryClient" }`):_
 
 ```tsx
 import { queryClient } from '@/lib/queryClient';
@@ -317,7 +282,7 @@ export function PetCard({ petId }: { petId: number }) {
 }
 ```
 
-### Example 2: SPA with `queryClient.inReact: "import"` and `--query-client-comment` for Imperative Calls
+### Example 2: SPA with `queryClient.source: "import"` and `queryClient.comment` for Imperative Calls
 
 **Before:**
 
@@ -339,7 +304,7 @@ export function PetActions({ petId }: { petId: number }) {
 }
 ```
 
-**After** _(with `--react-query-client=import --query-client-import="@/lib/queryClient:queryClient" --query-client-comment="TODO(qraft): check queryClient"`)_:
+**After** _(with `clients[0].queryClient: { source: "import", importFrom: "@/lib/queryClient", importName: "queryClient", comment: "TODO(qraft): check queryClient" }`)_:
 
 ```tsx
 import { queryClient } from '@/lib/queryClient';
@@ -379,7 +344,7 @@ export function PetActions({ petId }: { petId: number }) {
 | `op.useMutation(params, opts)`              | `useMutation(op.mutationOptions(params, opts))`                   | `mutationOptions`      |
 | `op.useIsMutating(filters)`                 | `useIsMutating(op.mutationFilter(filters))`                       | `mutationFilter`       |
 
-When `queryClient.passToHooks: true` (or `contextQueryClient: "apiOptions"` for a Context client) is active, the resolved `queryClient` (from the `queryClient` strategy or `apiOptions!.queryClient`, respectively) is passed as the 2nd argument to all native hooks (`useQuery`, `useSuspenseQuery`, `useInfiniteQuery`, `useSuspenseInfiniteQuery`, `useQueries`, `useSuspenseQueries`, `useMutation`, `useIsFetching`, `useIsMutating`, `useMutationState`).
+When `clients[].queryClient.passToHooks: true` (or `clients[].queryClient.source: "context"` for a Context client) is active, the resolved `queryClient` (from the client's `queryClient` strategy or `apiOptions!.queryClient`, respectively) is passed as the 2nd argument to all native hooks (`useQuery`, `useSuspenseQuery`, `useInfiniteQuery`, `useSuspenseInfiniteQuery`, `useQueries`, `useSuspenseQueries`, `useMutation`, `useIsFetching`, `useIsMutating`, `useMutationState`).
 
 For `useInfiniteQuery` / `useSuspenseInfiniteQuery` with explicit type arguments, the 2nd type argument (`TQueryFnData`) is dropped when moving type args to `infiniteQueryOptions` (3 type args → `<T0, T2>`; 2 type args → `<T0>` with `// TODO(@openapi-qraft/codemod): dropped 2nd type argument (TQueryFnData) when migrating <methodName> to infiniteQueryOptions; infiniteQueryOptions accepts <TPageParam, TData>`).
 
@@ -535,22 +500,22 @@ const fromVar = useQueries({
 
 ---
 
-### 5.2. Context-Based API Client (`contextQueryClient`: `'provider'` | `'apiOptions'`)
+### 5.2. Context-Based API Client (`clients[].queryClient.source`: `'useQueryClient'` | `'import'` | `'context'`)
 
 A Context-hooks client (`const api = createAPIClient()`, created via `qraftReactAPIClient` with `Context`) does **not** expose `queryOptions`, `infiniteQueryOptions`, or `mutationOptions` (see [`qraftReactAPIClient.ts`](../../../../packages/react-client/src/qraftReactAPIClient.ts)), though it already exposes all filters and key helpers (`queryFilter`, `infiniteQueryFilter`, `mutationFilter`, `getQueryKey`, `getInfiniteQueryKey`).
 
 Migration rules for a Context client inside a component/hook:
 
 1. For calls that require `*Options` (the 7 hooks `useQuery`, `useSuspenseQuery`, `useInfiniteQuery`, `useSuspenseInfiniteQuery`, `useMutation`, `useQueries`, `useSuspenseQueries`, and the 8 `fetch*` methods), the following are injected at the top of the function body:
-   - optional marker comment (`contextComment`), if configured;
+   - optional marker comment (`clients[].contextComment`), if configured;
    - `const apiOptions = useContext(APIClientContext);`
-   - `const apiClient = createAPIClient(apiOptions!);` (or `qraftReactAPIClient(services, callbacks, apiOptions!)` for inline `qraftReactAPIClient` clients; collision-free names are picked via `uniqueName`, and existing `useContext(APIClientContext)` / `createAPIClient(apiOptions!)` bindings are reused).
+   - `const apiClient = createAPIClient(apiOptions!);` (or `qraftReactAPIClient(services, callbacks, apiOptions!)` for inline `qraftReactAPIClient` clients; collision-free names are picked via `uniqueName`, and existing unshadowed `useContext(APIClientContext)` / `createAPIClient(apiOptions!)` bindings are reused).
 2. Filters and cache key calls (`useIsFetching`, `useIsMutating`, `useMutationState`, `getQueryData`, etc.) do not need `apiOptions` to call `queryFilter`/`mutationFilter`/`getQueryKey` — they can remain on `api` (or switch to `apiClient` if `apiClient` is already created in the component).
 3. If the static `const api = createAPIClient()` binding is neither exported nor referenced anywhere in the file after migration, it is removed.
-4. `QueryClient` behavior is controlled by `contextQueryClient`:
-   - **`'provider'` (default):** native hooks get `QueryClient` from `<QueryClientProvider>`, while imperative methods get `queryClient` per Section 4 (`useQueryClient()` or `queryClient.importFrom`).
-   - **`'apiOptions'`:** `useContext(APIClientContext)` is injected even in filter/cache-only components so `apiOptions!.queryClient` can be passed as the 2nd argument to all native hooks (`useQuery`, `useSuspenseQuery`, `useInfiniteQuery`, `useSuspenseInfiniteQuery`, `useQueries`, `useSuspenseQueries`, `useMutation`, `useIsFetching`, `useIsMutating`, `useMutationState`) and used as the receiver for all imperative methods (without adding a `useQueryClient` import).
-5. Calls outside React or with missing Context metadata are left untransformed with a `TODO(@openapi-qraft/codemod)` comment.
+4. `QueryClient` behavior is controlled by `clients[].queryClient`:
+   - **`source: 'useQueryClient'` (default) / `'import'`:** native hooks get `QueryClient` from `<QueryClientProvider>` (or pass it as the 2nd arg when `passToHooks: true`), while imperative methods resolve `queryClient` per Section 4 (`useQueryClient()` or `importFrom`).
+   - **`source: 'context'`:** `useContext(APIClientContext)` is injected even in filter/cache-only components so `apiOptions!.queryClient` can be passed as the 2nd argument to all native hooks (`useQuery`, `useSuspenseQuery`, `useInfiniteQuery`, `useSuspenseInfiniteQuery`, `useQueries`, `useSuspenseQueries`, `useMutation`, `useIsFetching`, `useIsMutating`, `useMutationState`) and used as the receiver for all imperative methods (without adding a `useQueryClient` import).
+5. Calls outside React or with missing Context metadata are left untransformed with a `TODO(@openapi-qraft/codemod)` comment (`cannot resolve Context client metadata for <method>; configure clients with factory, context, and importFrom`).
 
 **Before:**
 
@@ -573,7 +538,7 @@ export function PetEditor({ petId }: { petId: number }) {
 }
 ```
 
-**After with `contextQueryClient: 'provider'` + `contextComment`:**
+**After with `queryClient: { source: 'useQueryClient' }` + `contextComment`:**
 
 ```tsx
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -604,7 +569,7 @@ export function PetEditor({ petId }: { petId: number }) {
 }
 ```
 
-**After with `contextQueryClient: 'apiOptions'` + `contextComment`:**
+**After with `queryClient: { source: 'context' }` + `contextComment`:**
 
 ```tsx
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -732,7 +697,7 @@ Methods:
 - On `QueryClient`: `invalidateQueries`, `cancelQueries`, `removeQueries`, `resetQueries`, `refetchQueries`, `isFetching`, `isMutating`
 - Hook: `useIsFetching` _(shares query-filter logic with the methods above)_
 
-#### Why `--unscoped-filter-mode=schema` is the Default Instead of `{ queryKey: op.getQueryKey(), exact: false }`
+#### Why `unscopedFilterMode: "schema"` is the Default Instead of `{ queryKey: op.getQueryKey(), exact: false }`
 
 Per [`composeQueryFilters.ts`](../../../../packages/react-client/src/lib/composeQueryFilters.ts) and [`composeBaseQueryKey.ts`](../../../../packages/react-client/src/lib/composeBaseQueryKey.ts):
 
@@ -744,7 +709,7 @@ Per [`composeQueryFilters.ts`](../../../../packages/react-client/src/lib/compose
 
 | Input First Argument (`filters`)                                                                                                                                                                     | Transformation Result                                                                                                                                                                                                                           |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| No arguments or `undefined`                                                                                                                                                                          | By `--unscoped-filter-mode`:<br>• **`schema` (default):** `{ queryKey: [op.schema] }`<br>• `schema-todo`: `{ queryKey: [op.schema] }` + `TODO`<br>• `queryFilter-todo`: `op.queryFilter()` + `TODO`<br>• `queryFilter`: `op.queryFilter()` |
+| No arguments or `undefined`                                                                                                                                                                          | By `unscopedFilterMode`:<br>• **`schema` (default):** `{ queryKey: [op.schema] }`<br>• `schema-todo`: `{ queryKey: [op.schema] }` + `TODO`<br>• `queryFilter-todo`: `op.queryFilter()` + `TODO`<br>• `queryFilter`: `op.queryFilter()` |
 | Object literal with `infinite: false`                                                                                                                                                                | `op.queryFilter(rest)` _(the `infinite` property is removed)_                                                                                                                                                                                   |
 | Object literal with `infinite: true`                                                                                                                                                                 | `op.infiniteQueryFilter(rest)` _(the `infinite` property is removed)_                                                                                                                                                                           |
 | Object literal **without** `infinite` and **without** `queryKey` (or `queryKey: undefined`)                                                                                                          | `op.queryFilter({ parameters, ...rest })` _(matches legacy `infinite: false` 1-to-1)_                                                                                                                                                           |
@@ -882,7 +847,7 @@ function usePetCache(petId: number, existingArg: PetParamsOrKey) {
 - `getQueriesData`, `setQueriesData` (native `queryClient.getQueriesData(filter)` does not infer `TData` from `queryFilter`).
 - `getMutationCache` (native `queryClient.getMutationCache().findAll(mutationFilter)` returns untyped `Mutation[]`, see [`mutationFilter.mdx`](../../../../website/docs/options-and-filters/mutationFilter.mdx)).
 
-By default, these calls are left untouched. When `--mark-unmigrated-todo` is passed (with `cache` enabled in `--transforms`), the following comment is inserted above them:
+By default, these calls are left untouched. When `markUnmigratedTodo: true` is set in `qraft-codemod.json` (with `cache` enabled in `transforms`), the following comment is inserted above them:
 `// TODO(@openapi-qraft/codemod): <method> was kept intentionally to preserve Qraft type inference`.
 
 ---
@@ -893,7 +858,7 @@ By default, these calls are left untouched. When `--mark-unmigrated-todo` is pas
 
 - The file is created **lazily** (only if at least one shim was actually inserted into a transformed file and `--dry` is not passed).
 - Writes are **atomic** via `fs.writeFileSync(shimPath, renderShimFileSource(fileHeader), { encoding: 'utf-8', flag: 'wx' })` (`EEXIST` is ignored) — safe under parallel `jscodeshift` workers.
-- By default, `DEFAULT_SHIM_FILE_HEADER` prepends a neutral JSDoc banner (configurable or suppressible via `--shim-file-header` / `shim.fileHeader`).
+- By default, `DEFAULT_SHIM_FILE_HEADER` prepends a neutral JSDoc banner (configurable or suppressible via `shim.fileHeader`), and relative shim import extensions are controlled via `shim.importExtension` (`".js"` | `".ts"` | `""`).
 - All shims carry a **`@deprecated`** JSDoc tag, `@returns`, and step-by-step removal instructions.
 
 ### 6.2. Design and Typing of the Shims
@@ -969,23 +934,23 @@ Not ported from `@trpc/upgrade`: `scanners.ts` (TypeScript Compiler API), `pkgmg
 Testing follows a multi-layered approach combining `@trpc/upgrade`'s methodology with Qraft's infrastructure (`Vitest` + `@testing-library/react` + `msw` + `tsc`):
 
 1. **Unit & Integration AST Tests (`packages/react-client-codemod`):**
-   - `src/__tests__/` contains unit and inline-snapshot tests for `hooks`, `fetch`, `filters`, `cache`, `clientDetector`, `loadConfig`, `queryClientResolver`, `codemod`, `shims.runtime`, `writeShimFile`, and `migrate-to-options-and-filters.integration` (including **idempotency**, 3 Proxy depth levels, destructuring, `?.` / `!`, shadowing, `--mark-unmigrated-todo`).
+   - `src/__tests__/` contains unit and inline-snapshot tests for `hooks`, `fetch`, `filters`, `cache`, `clientDetector`, `loadConfig`, `queryClientResolver`, `codemod`, `shims.runtime`, `writeShimFile`, and `migrate-to-options-and-filters.integration` (including **idempotency**, 3 Proxy depth levels, destructuring, `?.` / `!`, shadowing, `markUnmigratedTodo`, multi-client `queryClient` isolation).
    - Dedicated test suites and fixtures for the migrated `migrate-to-v2-codemod` and `migrate-to-v2.6.0-codemod`.
 2. **Typed Snapshot, Equivalence, and Typecheck Tests (`packages/react-client-codemod-tests`):**
-   - **Typed Snapshots (`src/migrate-to-options-and-filters.snapshots.test.ts`):** tests `src/bundler/` and `src/nodenext/` fixtures against generated clients.
+   - **Typed Snapshots (`src/migrate-to-options-and-filters.snapshots.test.ts`):** tests `src/bundler/` and `src/nodenext/` fixtures against generated clients using `--config` JSON files (`shim.importExtension: '.js'` for NodeNext).
    - **Runtime Equivalence (`src/migrate-to-options-and-filters.equivalence.test.tsx`):** runs the same `@testing-library/react` + `msw` scenarios on both original fixture components and post-transform snapshots (queries, `skipToken`, `initialPageParam`, invalidations, optimistic updates via shims, `Context`).
    - **Typecheck Tests (`tsc --noEmit` + `src/shims.typecheck.test.ts`):** typechecks both `Bundler` and `NodeNext` fixtures/snapshots/shims, validates `qraft-migration-shims.ts` under strict flags (`isolatedDeclarations`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`), and verifies the 2-step shim-removal `input` narrowing workflow.
-3. **E2E Verification of Built `.cjs` Bundles (`packages/react-client/src/tests/codemod-bundles.test.ts`):**
-   - Runs `jscodeshift/src/Runner` directly on the built `dist/codemods/migrate-to-options-and-filters.cjs`, `dist/codemods/migrate-to-v2-codemod.cjs`, and `dist/codemods/migrate-to-v2.6.0-codemod.cjs`, verifying `node:*` externals, `@trpc/upgrade` MIT banner, lazy atomic generation of `qraft-migration-shims.ts`, `--dry`, and idempotency in an isolated temp directory.
+3. **E2E Verification of Built `.cjs` Bundles & Schema (`packages/react-client/src/tests/codemod-bundles.test.ts`):**
+   - Runs `jscodeshift/src/Runner` directly on the built `dist/codemods/migrate-to-options-and-filters.cjs`, `dist/codemods/migrate-to-v2-codemod.cjs`, and `dist/codemods/migrate-to-v2.6.0-codemod.cjs`, verifying `node:*` externals, `@trpc/upgrade` MIT banner, bundled `dist/codemods/migrate-to-options-and-filters.schema.json` parity with the source schema, lazy atomic generation of `qraft-migration-shims.ts`, `--dry`, and idempotency in an isolated temp directory.
 
 ---
 
 ## 9. Finalized Architectural Decisions
 
-1. **Package and distribution:** private `packages/react-client-codemod`, bundled by Rollup into `packages/react-client/dist/codemods/*.cjs`; no new `dependencies` and no new `exports` entries on `@openapi-qraft/react`.
+1. **Package and distribution:** private `packages/react-client-codemod`, bundled by Rollup into `packages/react-client/dist/codemods/*.cjs` alongside `dist/codemods/migrate-to-options-and-filters.schema.json`; no new `dependencies` and no new `exports` entries on `@openapi-qraft/react`.
 2. **Legacy v2 / v2.6.0 codemods:** moved into `packages/react-client-codemod`, bundled into the same `dist/codemods/` directory directly from `@openapi-qraft/react-client-codemod/transforms/*` (legacy source re-exports in `packages/react-client/src/` removed), with documentation updated from raw GitHub URLs to `./node_modules/@openapi-qraft/react/dist/codemods/...`.
-3. **Analysis without TypeScript Compiler API:** entry points are resolved from `redocly.yaml`, JSON config, CLI flags (`--cwd`, `--config`, `--dry`, etc.), pre-created client module descriptors (`clientModules` / `--client-modules` supporting `export default`, named exports, relative paths, and path aliases), and the per-file AST client detector.
-4. **Unified `queryClient` + Context configuration:** supports `queryClient.inReact: 'hook' | 'import'`, `queryClient.passToHooks`, global import outside React with optional marker comment, as well as `contextQueryClient: 'provider' | 'apiOptions'` and `contextComment`.
+3. **Analysis without TypeScript Compiler API:** entry points are resolved strictly from the required `--config` JSON file (validated 1-to-1 against `migrate-to-options-and-filters.schema.json`, with only `--config`, `--transforms`, `--cwd`, and `--dry` on the CLI), self-contained `clients[]` descriptors (`modules`, `factory`, `names`, `outputDir`, `importFrom`), and the per-file AST client detector.
+4. **Per-client `queryClient` + Context configuration:** each entry in `clients[]` configures its own `queryClient` discriminated union (`source: 'useQueryClient' | 'import' | 'context'`, `passToHooks`, `importFrom`, `importName`, `isDefault`, `comment`) and optional `context` / `contextComment`, with multi-client isolation in shared files and components.
 5. **Unscoped filters:** `unscopedFilterMode` defaults to `'schema'` (`{ queryKey: [op.schema] }`), preserving the exact scope for both regular and infinite queries 1-to-1.
-6. **Typed `@deprecated` shims:** structural tuple matching without depending on `AnyDataTag`, preserving `DataTag` and overloads (`...qraftShimSplitQueryOptions`), supporting `input` narrowing for controlled manual or agent-assisted shim removal, and configurable file header via `--shim-file-header` / `shim.fileHeader`.
-7. **Scope:** all 4 groups (`hooks`, `fetch`, `filters`, `cache`) are implemented in a single initiative; `getQueriesData`, `setQueriesData`, and `getMutationCache` are left unmigrated by default (optionally annotated with `TODO` via `--mark-unmigrated-todo`). Typed snapshot, equivalence, and strict `tsc` checks live in `packages/react-client-codemod-tests`.
+6. **Typed `@deprecated` shims:** structural tuple matching without depending on `AnyDataTag`, preserving `DataTag` and overloads (`...qraftShimSplitQueryOptions`), supporting `input` narrowing for controlled manual or agent-assisted shim removal, and configurable file header / import extension via `shim.fileHeader` and `shim.importExtension`.
+7. **Scope:** all 4 groups (`hooks`, `fetch`, `filters`, `cache`) are implemented in a single initiative; `getQueriesData`, `setQueriesData`, and `getMutationCache` are left unmigrated by default (optionally annotated with `TODO` via `markUnmigratedTodo: true`). Typed snapshot, equivalence, and strict `tsc` checks live in `packages/react-client-codemod-tests`.
