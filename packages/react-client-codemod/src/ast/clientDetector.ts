@@ -352,10 +352,8 @@ export function matchesPreCreatedModule(
   }
 
   const canonicalImport = canonicalModulePath(importSource);
-  return preCreated.importSpecifiers.some(
-    (specifier) =>
-      importSource === specifier ||
-      canonicalImport === canonicalModulePath(specifier)
+  return preCreated.importSpecifiers.some((specifier) =>
+    matchesModuleSpecifier(importSource, canonicalImport, specifier)
   );
 }
 
@@ -1022,24 +1020,30 @@ function selectClientForFactoryImport(
   if (candidates.length === 0) return undefined;
   if (candidates.length === 1) return candidates[0];
 
+  const canonicalImport = canonicalModulePath(importSource);
   const resolvedImport = isRelativeOrAbsolutePath(importSource)
     ? canonicalModulePath(path.resolve(currentFileDir, importSource))
     : null;
 
-  let bestScore = -1;
-  let bestCandidate = candidates[0];
+  let bestScore = 0;
+  let bestCandidate: ResolvedClientConfig | undefined;
 
   for (const candidate of candidates) {
     let score = 0;
-    if (
-      candidate.importFrom &&
-      (importSource === candidate.importFrom ||
-        canonicalModulePath(importSource) ===
-          canonicalModulePath(candidate.importFrom))
-    ) {
+    const matchesImportSpecifier =
+      (candidate.importFrom !== undefined &&
+        matchesModuleSpecifier(
+          importSource,
+          canonicalImport,
+          candidate.importFrom
+        )) ||
+      candidate.importSpecifiers.some((specifier) =>
+        matchesModuleSpecifier(importSource, canonicalImport, specifier)
+      );
+
+    if (matchesImportSpecifier) {
       score = 3;
-    }
-    if (score === 0 && candidate.outputDir && resolvedImport) {
+    } else if (candidate.outputDir && resolvedImport) {
       const canonicalOutputDir = canonicalModulePath(candidate.outputDir);
       if (
         resolvedImport === canonicalOutputDir ||
@@ -1047,8 +1051,11 @@ function selectClientForFactoryImport(
       ) {
         score = 2;
       }
-    }
-    if (score === 0 && !candidate.importFrom && !candidate.outputDir) {
+    } else if (
+      !candidate.importFrom &&
+      candidate.importSpecifiers.length === 0 &&
+      !candidate.outputDir
+    ) {
       score = 1;
     }
 
@@ -1764,6 +1771,17 @@ function unwrapPath(j: JSCodeshift, targetPath: ASTPath): ASTPath {
 
 function hasTypeImportKind(node: unknown): boolean {
   return (node as { importKind?: string | null }).importKind === 'type';
+}
+
+function matchesModuleSpecifier(
+  importSource: string,
+  canonicalImport: string,
+  specifier: string
+): boolean {
+  return (
+    importSource === specifier ||
+    canonicalImport === canonicalModulePath(specifier)
+  );
 }
 
 function isRelativeOrAbsolutePath(specifier: string): boolean {

@@ -57,6 +57,7 @@ const CLIENT_CONFIG_KEYS = keySet<ClientConfig>({
   context: true,
   contextComment: true,
   importFrom: true,
+  importSpecifiers: true,
   outputDir: true,
   modules: true,
   names: true,
@@ -121,6 +122,7 @@ export function loadCodemodConfig(
 
   return {
     cwd,
+    configDir,
     dry,
     transforms,
     clients,
@@ -269,6 +271,11 @@ function validateClientConfig(item: unknown, location: string): ClientConfig {
   const context = readOptionalNonEmptyString(item, 'context', location);
   const contextComment = readOptionalString(item, 'contextComment', location);
   const importFrom = readOptionalNonEmptyString(item, 'importFrom', location);
+  const importSpecifiers = readOptionalNonEmptyStringArray(
+    item,
+    'importSpecifiers',
+    location
+  );
   const outputDir = readOptionalNonEmptyString(item, 'outputDir', location);
   const modules = validateClientModules(item.modules, location);
   const names = readOptionalNonEmptyStringArray(item, 'names', location);
@@ -280,6 +287,12 @@ function validateClientConfig(item: unknown, location: string): ClientConfig {
   if (modules === undefined && factory === undefined && names === undefined) {
     throw new Error(
       `Invalid configuration in ${location}: each client must specify at least one of "modules", "factory", or "names".`
+    );
+  }
+
+  if (importSpecifiers !== undefined && factory === undefined) {
+    throw new Error(
+      `Invalid configuration in ${location}: "importSpecifiers" requires "factory" to be set.`
     );
   }
 
@@ -300,6 +313,7 @@ function validateClientConfig(item: unknown, location: string): ClientConfig {
     ...(context !== undefined ? { context } : {}),
     ...(contextComment !== undefined ? { contextComment } : {}),
     ...(importFrom !== undefined ? { importFrom } : {}),
+    ...(importSpecifiers !== undefined ? { importSpecifiers } : {}),
     ...(outputDir !== undefined ? { outputDir } : {}),
     ...(modules !== undefined ? { modules } : {}),
     ...(names !== undefined ? { names } : {}),
@@ -507,6 +521,7 @@ function resolveClientConfig(
     ...(client.importFrom !== undefined
       ? { importFrom: client.importFrom }
       : {}),
+    importSpecifiers: [...(client.importSpecifiers ?? [])],
     ...(client.outputDir !== undefined
       ? { outputDir: path.resolve(configDir, client.outputDir) }
       : {}),

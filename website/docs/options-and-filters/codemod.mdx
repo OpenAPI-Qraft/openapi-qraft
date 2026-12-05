@@ -345,7 +345,7 @@ Pick the scenario below that matches how your application creates and imports AP
   <TabItem value="multi-api" label="Multi-API (outputDir & Aliases)">
     When multiple generated APIs export the same factory name (`createAPIClient`), the codemod disambiguates them in two ways:
 
-    - **TypeScript path alias imports** (`import { createAPIClient } from '@/api/store'`): matched directly by `importFrom` (`outputDir` is not needed).
+    - **TypeScript path alias imports** (`import { createAPIClient } from '@/api/store'`): matched directly by `importFrom` (`outputDir` is not needed). When code imports the factory from additional specifiers—such as both barrel `@/api/pets` and direct `@/api/pets/create-api-client`—list the extra aliases in `importSpecifiers` while keeping generated Context imports pointing to `importFrom`.
     - **Relative imports** (`import { createAPIClient } from '../../api/pets'`): matched by `outputDir` (resolved relative to the JSON config directory).
 
     Unused local `const petsClient = createAPIClient()` declarations are removed automatically.
@@ -357,6 +357,7 @@ Pick the scenario below that matches how your application creates and imports AP
           "factory": "createAPIClient",
           "context": "PetsClientContext",
           "importFrom": "@/api/pets",
+          "importSpecifiers": ["@/api/pets/create-api-client"],
           "outputDir": "./src/api/pets"
         },
         {
@@ -636,6 +637,7 @@ Add `"$schema": "./node_modules/@openapi-qraft/react/dist/codemods/migrate-to-op
 | `clients[].context` | `string` | React Context identifier used by zero-argument Context calls to this client (for example `"APIClientContext"`). |
 | `clients[].contextComment` | `string` | Optional marker comment placed above generated `useContext(...)` statements for this client (only valid when `clients[].context` is set). |
 | `clients[].importFrom` | `string` | Module specifier used to match TypeScript path alias imports of `factory` and to import `factory` and `context` when not already in scope (also enables ambient matching for `names` on Context clients). |
+| `clients[].importSpecifiers` | `string[]` | Additional path aliases or package specifiers matching imports of `factory` (requires `clients[].factory`; generated `factory` and `context` imports still use `importFrom`). |
 | `clients[].outputDir` | `string` | Optional directory path (resolved relative to the JSON config directory) used to disambiguate relative factory imports when multiple clients share the same `factory` name. |
 | `clients[].modules[].filePath` | `string` | Module file path (resolved relative to the JSON config directory) for a pre-created client instance. |
 | `clients[].modules[].importSpecifiers` | `string[]` | Path aliases or package specifiers matching imports of the pre-created client module. |

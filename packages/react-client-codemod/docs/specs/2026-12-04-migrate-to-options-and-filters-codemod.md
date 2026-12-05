@@ -127,7 +127,7 @@ Relative paths inside the JSON config (`clients[].outputDir`, `clients[].modules
 
 ### 3.2. Strict JSON Configuration Schema (`qraft-codemod.json`)
 
-The JSON config is strictly validated (`additionalProperties: false`, `minItems: 1`, `minLength: 1`, `uniqueItems: true` on `transforms`) in parity with [`schemas/migrate-to-options-and-filters.schema.json`](../../schemas/migrate-to-options-and-filters.schema.json). Only 5 top-level keys plus `$schema` are allowed:
+The JSON config is strictly validated (`additionalProperties: false`, `minItems: 1`, `minLength: 1`, `uniqueItems: true` on `transforms`) in parity with [`schemas/migrate-to-options-and-filters.schema.json`](../../schemas/migrate-to-options-and-filters.schema.json). `ResolvedCodemodConfig` records `configDir` (the directory containing the JSON config file), which is used to resolve config-relative paths as well as relative `clients[].queryClient.importFrom` specifiers in `moduleSpecifiersMatch`. Only 5 top-level keys plus `$schema` are allowed:
 
 ```jsonc
 {
@@ -171,6 +171,8 @@ The JSON config is strictly validated (`additionalProperties: false`, `minItems:
       "contextComment": "TODO(qraft-migration): replace with custom API options hook",
       // Module specifier for matching alias imports of `factory` and importing `factory`/`context`
       "importFrom": "@/api",
+      // Additional path aliases/package specifiers matching imports of `factory` (requires `factory`)
+      "importSpecifiers": ["@/api/create-api-client"],
       // Optional directory path (resolved relative to configDir) to disambiguate relative factory imports
       "outputDir": "./src/api",
       // Optional imported or ambient variable names bound to this client
@@ -219,9 +221,11 @@ Unlike the legacy [`migrate-to-v2-codemod.ts`](../../src/transforms/migrate-to-v
    - Both default imports (`ImportDefaultSpecifier` and `import { default as petClient }`) and named imports (`ImportSpecifier`, including aliases like `import { api as petApi }`) are supported according to `export` (`"default"`, `"*"`, or a specific named export); under `"*"`, excluded non-client exports (`queryClient`, configured `queryClient.importName`, known Context names, factory names) are skipped.
    - If the owning `clients[]` entry sets `context`, the binding is tagged with `context: { factoryName, contextName, importFrom, comment }` metadata; `contextClient.ts` lazily imports `factoryName` and `contextName` from `importFrom` only in scopes that require `*Options` or `apiOptions!.queryClient`.
 2. **Context-configured names** (`clients[].names` on entries with `context`): matches named or default imports matching any configured name, plus unshadowed ambient references when `importFrom` is set.
-3. **Factory calls, aliases, and destructuring**: tracks local variables initialized by configured `clients[].factory` entries (disambiguated by `importFrom` and `outputDir`) as well as built-in `qraftAPIClient` and `qraftReactAPIClient` (including namespace-imported `ns.createAPIClient()`, `useMemo` / `React.useMemo`-wrapped calls, chained segments, and destructuring):
+3. **Factory calls, aliases, and destructuring**: tracks local variables initialized by configured `clients[].factory` entries as well as built-in `qraftAPIClient` and `qraftReactAPIClient` (including namespace-imported `ns.createAPIClient()`, `useMemo` / `React.useMemo`-wrapped calls, chained segments, and destructuring):
+   - When multiple `clients[]` entries share the same `factory` name, `selectClientForFactoryImport` scores candidates by `importFrom` / `importSpecifiers` match (`score = 3`), `outputDir` match on resolved relative/absolute imports (`score = 2`), and wildcard candidates with no `importFrom`, `importSpecifiers`, or `outputDir` (`score = 1`). When none match (`bestScore === 0`), it returns `undefined` instead of falling back to `candidates[0]` (while single-candidate factories with `candidates.length === 1` still match barrel re-exports); matching via `clients[].importSpecifiers` preserves `clients[].importFrom` for generated Context imports.
    - `const client = createAPIClient(opts)` → regular client;
    - `const api = createAPIClient()` (0 arguments or 1-arg `undefined` / `void 0` when the client has `context`, or `qraftReactAPIClient(services, callbacks, Context)`) → Context-hooks client.
+   - For configured `clients[].queryClient.importFrom` matching against existing file imports, `moduleSpecifiersMatch` resolves relative `importFrom` values against `configDir` (rather than `cwd`).
 4. **Plain variable names** (`clients[].names` on non-Context entries): matches imported or ambient identifiers explicitly listed in `clients[].names`, excluding unrelated imports and top-level non-client declarations.
 5. Recognizes inline factory calls in chains: `createAPIClient(apiOptions!).pet.getPetById.setQueryData(...)`.
 6. Tracks local aliases and subtree destructuring within the same file:
