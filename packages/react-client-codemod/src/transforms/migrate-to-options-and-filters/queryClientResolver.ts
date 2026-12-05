@@ -1,10 +1,8 @@
 import type {
-  ASTNode,
   ASTPath,
   Collection,
   JSCodeshift,
   VariableDeclaration,
-  VariableDeclarator,
 } from 'jscodeshift';
 import type { DetectedClientCall } from '../../ast/clientDetector.js';
 import type { ExpressionKind, FunctionNode } from '../../ast/codemod.js';
@@ -55,29 +53,17 @@ export function resolveQueryClientForHook(
   call: DetectedClientCall,
   hookScope: ASTPath<FunctionNode> | null
 ): ExpressionKind | null {
-  const { j } = ctx;
   const queryClientConfig = call.queryClient;
 
   if (queryClientConfig.source === 'context') {
-    if (call.clientKind !== 'context' || !hookScope || !call.context) {
-      return null;
-    }
-    const optionsVarName = ensureContextOptions(ctx, call, hookScope);
-    return optionsVarName
-      ? buildContextQueryClientExpression(j, optionsVarName)
-      : null;
+    return tryResolveContextQueryClient(ctx, call, hookScope);
   }
 
   if (!queryClientConfig.passToHooks) {
     return null;
   }
 
-  const resolved = resolveReactQueryClient(
-    ctx,
-    call,
-    hookScope,
-    queryClientConfig
-  );
+  const resolved = resolveStrategyQueryClient(ctx, call, hookScope);
   return resolved.resolved ? resolved.expression : null;
 }
 
@@ -92,56 +78,16 @@ export function resolveQueryClientForImperative(
   call: DetectedClientCall,
   hookScope: ASTPath<FunctionNode> | null = resolveCallHookScope(ctx.j, call)
 ): QueryClientResolution {
-  const queryClientConfig = call.queryClient;
-
-  if (hookScope) {
-    if (
-      queryClientConfig.source === 'context' &&
-      call.clientKind === 'context' &&
-      call.context
-    ) {
-      const optionsVarName = ensureContextOptions(ctx, call, hookScope);
-      if (optionsVarName) {
-        return {
-          resolved: true,
-          expression: buildContextQueryClientExpression(ctx.j, optionsVarName),
-          source: 'contextApiOptions',
-        };
-      }
-    }
-
-    return resolveReactQueryClient(ctx, call, hookScope, queryClientConfig);
-  }
-
-  const scopeMatch = findQueryClientInScope(
-    ctx,
-    call.callPath,
-    null,
-    queryClientConfig
-  );
-  if (scopeMatch) {
+  const contextExpr = tryResolveContextQueryClient(ctx, call, hookScope);
+  if (contextExpr) {
     return {
       resolved: true,
-      expression: ctx.j.identifier(scopeMatch),
-      source: 'scope',
+      expression: contextExpr,
+      source: 'contextApiOptions',
     };
   }
 
-  if (queryClientConfig.importFrom) {
-    const importedName = importConfiguredQueryClient(
-      ctx,
-      call.callPath,
-      queryClientConfig,
-      queryClientConfig.importFrom
-    );
-    return {
-      resolved: true,
-      expression: ctx.j.identifier(importedName),
-      source: 'imported',
-    };
-  }
-
-  return { resolved: false, reason: 'noQueryClientConfigured' };
+  return resolveStrategyQueryClient(ctx, call, hookScope);
 }
 
 /**
@@ -165,13 +111,29 @@ export function addMissingQueryClientTodo(
   return added;
 }
 
-function resolveReactQueryClient(
+function tryResolveContextQueryClient(
   ctx: TransformContext,
   call: DetectedClientCall,
-  hookScope: ASTPath<FunctionNode> | null,
-  queryClientConfig: ResolvedClientQueryClientConfig
+  hookScope: ASTPath<FunctionNode> | null
+): ExpressionKind | null {
+  if (
+    call.queryClient.source !== 'context' ||
+    call.clientKind !== 'context' ||
+    !hookScope
+  ) {
+    return null;
+  }
+  const optionsVarName = ensureContextOptions(ctx, call, hookScope);
+  return buildContextQueryClientExpression(ctx.j, optionsVarName);
+}
+
+function resolveStrategyQueryClient(
+  ctx: TransformContext,
+  call: DetectedClientCall,
+  hookScope: ASTPath<FunctionNode> | null
 ): QueryClientResolution {
   const { j } = ctx;
+  const queryClientConfig = call.queryClient;
 
   const scopeMatch = findQueryClientInScope(
     ctx,
@@ -188,17 +150,12 @@ function resolveReactQueryClient(
   }
 
   if (queryClientConfig.source === 'import') {
-    const importedName = importConfiguredQueryClient(
+    return resolveImportedQueryClient(
       ctx,
       call.callPath,
       queryClientConfig,
       queryClientConfig.importFrom
     );
-    return {
-      resolved: true,
-      expression: j.identifier(importedName),
-      source: 'imported',
-    };
   }
 
   if (hookScope) {
@@ -216,20 +173,34 @@ function resolveReactQueryClient(
   }
 
   if (queryClientConfig.importFrom) {
-    const importedName = importConfiguredQueryClient(
+    return resolveImportedQueryClient(
       ctx,
       call.callPath,
       queryClientConfig,
       queryClientConfig.importFrom
     );
-    return {
-      resolved: true,
-      expression: j.identifier(importedName),
-      source: 'imported',
-    };
   }
 
   return { resolved: false, reason: 'noQueryClientConfigured' };
+}
+
+function resolveImportedQueryClient(
+  ctx: TransformContext,
+  at: ASTPath,
+  queryClientConfig: ResolvedClientQueryClientConfig,
+  importFrom: string
+): QueryClientResolution {
+  const importedName = importConfiguredQueryClient(
+    ctx,
+    at,
+    queryClientConfig,
+    importFrom
+  );
+  return {
+    resolved: true,
+    expression: ctx.j.identifier(importedName),
+    source: 'imported',
+  };
 }
 
 function importConfiguredQueryClient(
@@ -241,33 +212,37 @@ function importConfiguredQueryClient(
   const { j, root } = ctx;
   const { importName, isDefault, comment } = queryClientConfig;
 
-  const hadExistingImport = hasVisibleConfiguredImport(
+  const existingLocalName = findVisibleConfiguredImport(
     j,
     root,
     importFrom,
     queryClientConfig,
-    at
+    at,
+    ctx.config.cwd,
+    ctx.filePath
   );
 
-  const localName = isDefault
-    ? ensureDefaultImport(
-        { j, root },
-        {
-          source: importFrom,
-          preferredName: importName,
-          at,
-        }
-      )
-    : ensureNamedImport(
-        { j, root },
-        {
-          source: importFrom,
-          name: importName,
-          at,
-        }
-      );
+  const localName =
+    existingLocalName ??
+    (isDefault
+      ? ensureDefaultImport(
+          { j, root },
+          {
+            source: importFrom,
+            preferredName: importName,
+            at,
+          }
+        )
+      : ensureNamedImport(
+          { j, root },
+          {
+            source: importFrom,
+            name: importName,
+            at,
+          }
+        ));
 
-  if (!hadExistingImport) {
+  if (existingLocalName === null) {
     ctx.injectedQueryClientImports.add(`${importFrom}\0${localName}`);
   }
 
@@ -280,21 +255,32 @@ function importConfiguredQueryClient(
   return localName;
 }
 
-function hasVisibleConfiguredImport(
+function findVisibleConfiguredImport(
   j: JSCodeshift,
   root: Collection,
   source: string,
   queryClientConfig: ResolvedClientQueryClientConfig,
-  at: ASTPath
-): boolean {
+  at: ASTPath,
+  cwd: string,
+  filePath: string
+): string | null {
   const fileScope = root.paths()[0] as ASTPath | undefined;
-  const declarations = root.find(j.ImportDeclaration, {
-    source: { value: source },
-  });
 
-  for (const importPath of declarations.paths()) {
+  for (const importPath of root.find(j.ImportDeclaration).paths()) {
     if (importPath.node.importKind === 'type') continue;
+    const importedSource = importPath.node.source.value;
+    if (typeof importedSource !== 'string') continue;
+    if (!moduleSpecifiersMatch(importedSource, source, cwd, filePath)) {
+      continue;
+    }
+
     for (const specifier of importPath.node.specifiers ?? []) {
+      if (
+        j.ImportSpecifier.check(specifier) &&
+        (specifier as { importKind?: string | null }).importKind === 'type'
+      ) {
+        continue;
+      }
       if (!matchesConfiguredSpecifier(j, specifier, queryClientConfig)) {
         continue;
       }
@@ -309,12 +295,12 @@ function hasVisibleConfiguredImport(
           declarator: null,
         })
       ) {
-        return true;
+        return localName;
       }
     }
   }
 
-  return false;
+  return null;
 }
 
 function ensureUseQueryClientInHookScope(
@@ -448,6 +434,7 @@ function findExistingUseQueryClientDeclarator(
       ) as ASTPath;
       if (stmtIndex === callStmtIndex) {
         const callDeclIndex = findDeclaratorIndexContaining(
+          j,
           statement,
           callPath,
           bodyPath.get(stmtIndex, 'declarations') as ASTPath
@@ -513,9 +500,10 @@ function findQueryClientInScope(
     if (j.BlockStatement.check(node)) {
       const enforceDeclarationOrder =
         hookScope !== null && isInside(current, hookScope);
-      const found = checkBlockStatementsForQueryClient(
+      const found = checkStatementListForQueryClient(
         ctx,
-        current,
+        node.body,
+        current.get('body') as ASTPath,
         callPath,
         candidateNames,
         blockedNames,
@@ -665,26 +653,6 @@ function getCandidateQueryClientNames(configuredImportName: string): string[] {
   return ['queryClient', configuredImportName];
 }
 
-function checkBlockStatementsForQueryClient(
-  ctx: TransformContext,
-  blockPath: ASTPath,
-  callPath: ASTPath,
-  candidateNames: readonly string[],
-  blockedNames: Set<string>,
-  crossedFunctionBoundary: boolean
-): string | null {
-  const blockNode = blockPath.node as { readonly body: readonly unknown[] };
-  return checkStatementListForQueryClient(
-    ctx,
-    blockNode.body,
-    blockPath.get('body') as ASTPath,
-    callPath,
-    candidateNames,
-    blockedNames,
-    crossedFunctionBoundary
-  );
-}
-
 function checkStatementListForQueryClient(
   ctx: TransformContext,
   statements: readonly unknown[],
@@ -717,48 +685,24 @@ function checkStatementListForQueryClient(
       callStmtIndex !== -1 &&
       stmtIndex >= callStmtIndex
     ) {
-      if (
-        stmtIndex === callStmtIndex &&
-        j.VariableDeclaration.check(statement)
-      ) {
-        const declarationsPath = statementsPath.get(
-          stmtIndex,
-          'declarations'
-        ) as ASTPath;
-        const callDeclIndex = findDeclaratorIndexContaining(
+      if (j.VariableDeclaration.check(statement)) {
+        const match = processPostCallVariableDeclaration(
+          j,
           statement,
-          callPath,
-          declarationsPath
+          stmtIndex === callStmtIndex
+            ? {
+                declarationsPath: statementsPath.get(
+                  stmtIndex,
+                  'declarations'
+                ) as ASTPath,
+                callPath,
+              }
+            : null,
+          candidateNames,
+          blockedNames
         );
-        for (let i = 0; i < statement.declarations.length; i++) {
-          const declarator = statement.declarations[i];
-          if (!j.VariableDeclarator.check(declarator)) continue;
-          const names = paramBindings(j, [declarator.id]);
-          if (callDeclIndex === -1 || i >= callDeclIndex) {
-            if (statement.kind !== 'var') {
-              names.forEach((n) => blockedNames.add(n));
-            }
-          } else {
-            const match = pickUnblockedCandidate(
-              names,
-              candidateNames,
-              blockedNames
-            );
-            if (match) {
-              found = match;
-            }
-          }
-        }
-        continue;
-      }
-
-      if (j.VariableDeclaration.check(statement) && statement.kind !== 'var') {
-        for (const declarator of statement.declarations) {
-          if (j.VariableDeclarator.check(declarator)) {
-            paramBindings(j, [declarator.id]).forEach((n) =>
-              blockedNames.add(n)
-            );
-          }
+        if (match) {
+          found = match;
         }
         continue;
       }
@@ -864,43 +808,28 @@ function checkProgramStatementsForQueryClient(
       stmtIndex >= callStmtIndex;
 
     if (isAfterSyncCall && j.VariableDeclaration.check(statement)) {
+      let sameStatement: {
+        readonly declarationsPath: ASTPath;
+        readonly callPath: ASTPath;
+      } | null = null;
       if (stmtIndex === callStmtIndex) {
-        const declarationsPath = statementsPath.get(
-          stmtIndex,
-          'declarations'
-        ) as ASTPath;
-        const callDeclIndex = findDeclaratorIndexContaining(
-          statement,
+        const rawPath = statementsPath.get(stmtIndex) as ASTPath;
+        sameStatement = {
+          declarationsPath: (rawStatement !== statement
+            ? rawPath.get('declaration', 'declarations')
+            : rawPath.get('declarations')) as ASTPath,
           callPath,
-          declarationsPath
-        );
-        for (let i = 0; i < statement.declarations.length; i++) {
-          const declarator = statement.declarations[i];
-          if (!j.VariableDeclarator.check(declarator)) continue;
-          const names = paramBindings(j, [declarator.id]);
-          if (callDeclIndex === -1 || i >= callDeclIndex) {
-            if (statement.kind !== 'var') {
-              names.forEach((n) => blockedNames.add(n));
-            }
-          } else {
-            const match = pickUnblockedCandidate(
-              names,
-              candidateNames,
-              blockedNames
-            );
-            if (match) {
-              return match;
-            }
-          }
-        }
-      } else if (statement.kind !== 'var') {
-        for (const declarator of statement.declarations) {
-          if (j.VariableDeclarator.check(declarator)) {
-            paramBindings(j, [declarator.id]).forEach((n) =>
-              blockedNames.add(n)
-            );
-          }
-        }
+        };
+      }
+      const match = processPostCallVariableDeclaration(
+        j,
+        statement,
+        sameStatement,
+        candidateNames,
+        blockedNames
+      );
+      if (match) {
+        return match;
       }
       continue;
     }
@@ -919,6 +848,52 @@ function checkProgramStatementsForQueryClient(
   return null;
 }
 
+function processPostCallVariableDeclaration(
+  j: JSCodeshift,
+  statement: VariableDeclaration,
+  sameStatement: {
+    readonly declarationsPath: ASTPath;
+    readonly callPath: ASTPath;
+  } | null,
+  candidateNames: readonly string[],
+  blockedNames: Set<string>
+): string | null {
+  if (!sameStatement) {
+    if (statement.kind !== 'var') {
+      for (const declarator of statement.declarations) {
+        if (j.VariableDeclarator.check(declarator)) {
+          paramBindings(j, [declarator.id]).forEach((n) => blockedNames.add(n));
+        }
+      }
+    }
+    return null;
+  }
+
+  let found: string | null = null;
+  const callDeclIndex = findDeclaratorIndexContaining(
+    j,
+    statement,
+    sameStatement.callPath,
+    sameStatement.declarationsPath
+  );
+  for (let i = 0; i < statement.declarations.length; i++) {
+    const declarator = statement.declarations[i];
+    if (!j.VariableDeclarator.check(declarator)) continue;
+    const names = paramBindings(j, [declarator.id]);
+    if (callDeclIndex === -1 || i >= callDeclIndex) {
+      if (statement.kind !== 'var') {
+        names.forEach((n) => blockedNames.add(n));
+      }
+    } else {
+      const match = pickUnblockedCandidate(names, candidateNames, blockedNames);
+      if (match) {
+        found = match;
+      }
+    }
+  }
+  return found;
+}
+
 function matchesConfiguredSpecifier(
   j: JSCodeshift,
   specifier: unknown,
@@ -927,21 +902,13 @@ function matchesConfiguredSpecifier(
   if (queryClientConfig.isDefault) {
     if (j.ImportDefaultSpecifier.check(specifier)) return true;
     if (j.ImportSpecifier.check(specifier)) {
-      const imported = getImportedName(
-        j,
-        specifier as { readonly imported: ASTNode }
-      );
-      return imported === 'default';
+      return getImportedName(j, specifier) === 'default';
     }
     return false;
   }
 
   if (j.ImportSpecifier.check(specifier)) {
-    const imported = getImportedName(
-      j,
-      specifier as { readonly imported: ASTNode }
-    );
-    return imported === queryClientConfig.importName;
+    return getImportedName(j, specifier) === queryClientConfig.importName;
   }
 
   return false;
@@ -1018,21 +985,18 @@ function pickUnblockedCandidate(
 }
 
 function findDeclaratorIndexContaining(
+  j: JSCodeshift,
   declaration: VariableDeclaration,
   callPath: ASTPath,
   declarationsPath: ASTPath
 ): number {
   for (let i = 0; i < declaration.declarations.length; i++) {
-    const declarator = declaration.declarations[i] as VariableDeclarator;
-    if (!jContainsDeclarator(declarator)) continue;
+    const declarator = declaration.declarations[i];
+    if (!j.VariableDeclarator.check(declarator)) continue;
     const declaratorPath = declarationsPath.get(i) as ASTPath;
     if (isInside(callPath, declaratorPath)) {
       return i;
     }
   }
   return -1;
-}
-
-function jContainsDeclarator(node: unknown): node is VariableDeclarator {
-  return typeof node === 'object' && node !== null && 'id' in node;
 }

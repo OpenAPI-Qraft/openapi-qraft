@@ -17,7 +17,6 @@ import {
 } from '../../ast/expressions.js';
 import {
   rejectSpreadArgument,
-  reportOperationFailure,
   resolveImperativeQueryClientOrReport,
   resolveOperationOrReport,
 } from './callTarget.js';
@@ -113,9 +112,6 @@ export function transformCacheCall(
       return false;
     }
     operationNode = resolvedOp;
-  } else if (call.clientKind === 'context' && !call.context) {
-    reportOperationFailure(ctx, call, 'missingContextMetadata');
-    return false;
   }
 
   const queryClientExpr = resolveImperativeQueryClientOrReport(

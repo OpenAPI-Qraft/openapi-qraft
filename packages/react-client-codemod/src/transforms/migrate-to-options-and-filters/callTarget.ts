@@ -25,25 +25,6 @@ interface EmitNativeHookCallOptions {
 }
 
 /**
- * Attaches an idempotent TODO comment explaining why an operation call could
- * not be migrated (e.g., Context client outside React or missing Context metadata).
- */
-export function reportOperationFailure(
-  ctx: TransformContext,
-  call: DetectedClientCall,
-  reason: 'missingHookScope' | 'missingContextMetadata'
-): void {
-  const message =
-    reason === 'missingHookScope'
-      ? `cannot inject useContext(${call.context?.contextName ?? 'APIClientContext'}) for ${call.methodName} outside a React component or custom hook`
-      : `cannot resolve Context client metadata for ${call.methodName}; configure clients with factory, context, and importFrom`;
-
-  if (addTodo(ctx.j, call.callPath, message)) {
-    ctx.markModified();
-  }
-}
-
-/**
  * Resolves the effective receiver expression for `call`, reporting an idempotent
  * TODO comment when Context client injection is not possible in this scope.
  *
@@ -148,4 +129,19 @@ export function emitNativeHookCall(
   replaceCallNode(j, call.callPath, outerCall);
   ctx.markModified();
   return true;
+}
+
+function reportOperationFailure(
+  ctx: TransformContext,
+  call: DetectedClientCall,
+  reason: 'missingHookScope' | 'missingContextMetadata'
+): void {
+  const message =
+    reason === 'missingHookScope'
+      ? `cannot inject useContext(${call.context?.contextName ?? 'APIClientContext'}) for ${call.methodName} outside a React component or custom hook`
+      : `cannot resolve Context client metadata for ${call.methodName}; configure clients with factory, context, and importFrom`;
+
+  if (addTodo(ctx.j, call.callPath, message)) {
+    ctx.markModified();
+  }
 }
