@@ -314,19 +314,19 @@ describe.each(['legacy', 'migrated'] as const)(
       });
     });
 
-    it.each(['provider', 'apiOptions'] as const)(
-      'executes Context clients (InternalReactAPIClientContext and APIClientContext) identically under contextQueryClient=%s mode',
-      async (contextMode) => {
+    it.each(['useQueryClient', 'context'] as const)(
+      'executes Context clients (InternalReactAPIClientContext and APIClientContext) identically under queryClient.source=%s',
+      async (queryClientSource) => {
         const ContextPolicyView =
           mode === 'legacy'
             ? LegacyContextPolicyView
-            : contextMode === 'provider'
+            : queryClientSource === 'useQueryClient'
               ? MigratedContextProviderPolicyView
               : MigratedContextApiOptionsPolicyView;
         const DefaultContextPolicyView =
           mode === 'legacy'
             ? LegacyDefaultContextPolicyView
-            : contextMode === 'provider'
+            : queryClientSource === 'useQueryClient'
               ? MigratedDefaultContextProviderPolicyView
               : MigratedDefaultContextApiOptionsPolicyView;
 
@@ -337,8 +337,8 @@ describe.each(['legacy', 'migrated'] as const)(
           },
         });
 
-        const internalPolicyId = `ctx-internal-${contextMode}`;
-        const defaultPolicyId = `ctx-default-${contextMode}`;
+        const internalPolicyId = `ctx-internal-${queryClientSource}`;
+        const defaultPolicyId = `ctx-default-${queryClientSource}`;
         const contextOptions = {
           requestFn,
           baseUrl: DEFAULT_BASE_URL,
@@ -356,10 +356,10 @@ describe.each(['legacy', 'migrated'] as const)(
           </>
         );
 
-        // In `apiOptions` mode, render WITHOUT `<QueryClientProvider>` to verify
-        // that `apiOptions!.queryClient` is wired to every native hook.
+        // When `queryClient.source` is `'context'`, render WITHOUT `<QueryClientProvider>`
+        // to verify that `apiOptions!.queryClient` is wired to every native hook.
         render(
-          contextMode === 'provider' ? (
+          queryClientSource === 'useQueryClient' ? (
             <QueryProviderWrapper client={contextQueryClient}>
               {coreTree}
             </QueryProviderWrapper>

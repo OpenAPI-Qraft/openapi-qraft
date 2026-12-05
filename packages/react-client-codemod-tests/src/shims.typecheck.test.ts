@@ -805,6 +805,26 @@ function generateShimFile(workspaceDir: string, shimPath: string): void {
     '',
   ].join('\n');
 
+  const configPath = path.join(workspaceDir, 'qraft-codemod.json');
+  fs.writeFileSync(
+    configPath,
+    JSON.stringify(
+      {
+        clients: [
+          {
+            modules: [{ filePath: './clients/apiClient.ts', export: 'api' }],
+          },
+        ],
+        shim: {
+          filePath: shimPath,
+        },
+      },
+      null,
+      2
+    ),
+    'utf-8'
+  );
+
   const output = migrateToOptionsAndFiltersCodemod(
     { source: triggerSource, path: triggerPath },
     {
@@ -816,7 +836,7 @@ function generateShimFile(workspaceDir: string, shimPath: string): void {
     {
       cwd: workspaceDir,
       dry: false,
-      'shim-path': shimPath,
+      config: configPath,
     }
   );
 
