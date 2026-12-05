@@ -235,6 +235,7 @@ interface DetectedClientCallBase {
   readonly isOptional: boolean;
   readonly rootSource: ClientRootSource;
   readonly binding: ClientBinding | null;
+  readonly importSource?: string;
   readonly queryClient: ResolvedClientQueryClientConfig;
 }
 
@@ -255,10 +256,11 @@ export interface ClientAnalysis {
 
 interface FactoryDescriptor {
   readonly name: string;
-  readonly localName: string;
+  readonly localName?: string;
   readonly contextName?: string;
   readonly contextComment?: string;
   readonly importFrom?: string;
+  readonly importSource?: string;
   readonly queryClient: ResolvedClientQueryClientConfig;
   readonly isBuiltin: false | 'qraftAPIClient' | 'qraftReactAPIClient';
 }
@@ -270,6 +272,7 @@ interface NamespaceImportInfo {
 
 type AnalyzedFactoryCall = {
   readonly queryClient: ResolvedClientQueryClientConfig;
+  readonly importSource?: string;
 } & ContextRole;
 
 interface CollectedBindingsState {
@@ -900,7 +903,7 @@ function buildClientContext(
 function resolveFactoryDescriptor(
   factoryClients: readonly ResolvedClientConfig[],
   importedName: string,
-  localName: string,
+  localName: string | undefined,
   importSource: string,
   currentFileDir: string
 ): FactoryDescriptor | undefined {
@@ -923,7 +926,7 @@ function resolveFactoryDescriptor(
 
   return {
     name,
-    localName,
+    ...(localName !== undefined ? { localName } : {}),
     ...(matchedClient?.context !== undefined
       ? { contextName: matchedClient.context }
       : {}),
@@ -931,6 +934,7 @@ function resolveFactoryDescriptor(
       ? { contextComment: matchedClient.contextComment }
       : {}),
     importFrom: matchedClient?.importFrom ?? importSource,
+    importSource,
     queryClient:
       matchedClient?.queryClient ?? DEFAULT_CLIENT_QUERY_CLIENT_CONFIG,
     isBuiltin: builtinKind,
@@ -1146,6 +1150,9 @@ function collectFactoryDeclarators(
         declaratorPath,
         maxRemainingSegments,
         segmentsFromRoot: segments,
+        ...(factoryInfo.importSource !== undefined
+          ? { importSource: factoryInfo.importSource }
+          : {}),
         queryClient: factoryInfo.queryClient,
       },
       state.bindings
@@ -1192,6 +1199,7 @@ function resolveAliasFixedPoint(
         | ({
             readonly maxRemainingSegments: 0 | 1 | 2;
             readonly segmentsFromRoot: readonly string[];
+            readonly importSource?: string;
             readonly queryClient: ResolvedClientQueryClientConfig;
           } & ContextRole)
         | undefined;
@@ -1218,6 +1226,9 @@ function resolveAliasFixedPoint(
           ...toContextRole(factoryCall),
           maxRemainingSegments: 2,
           segmentsFromRoot: [],
+          ...(factoryCall.importSource !== undefined
+            ? { importSource: factoryCall.importSource }
+            : {}),
           queryClient: factoryCall.queryClient,
         };
       }
@@ -1241,6 +1252,9 @@ function resolveAliasFixedPoint(
           declaratorPath,
           maxRemainingSegments: nextRemaining,
           segmentsFromRoot: nextSegments,
+          ...(baseBinding.importSource !== undefined
+            ? { importSource: baseBinding.importSource }
+            : {}),
           queryClient: baseBinding.queryClient,
         },
         state.bindings,
@@ -1410,6 +1424,9 @@ function matchClientCall(
       ...toCallContextRole(factoryInfo),
       rootSource: 'inlineFactory',
       binding: null,
+      ...(factoryInfo.importSource !== undefined
+        ? { importSource: factoryInfo.importSource }
+        : {}),
       queryClient: factoryInfo.queryClient,
     };
   }
@@ -1480,7 +1497,7 @@ function analyzeFactoryCall(
     descriptor = resolveFactoryDescriptor(
       state.factoryClients,
       factoryName,
-      factoryName,
+      undefined,
       nsInfo.importSource,
       state.currentFileDir
     );
@@ -1489,9 +1506,17 @@ function analyzeFactoryCall(
   if (!descriptor) return null;
 
   const args = callPath.node.arguments;
+  const importSourceField =
+    descriptor.importSource !== undefined
+      ? { importSource: descriptor.importSource }
+      : {};
 
   if (descriptor.isBuiltin === 'qraftAPIClient') {
-    return { kind: 'regular', queryClient: descriptor.queryClient };
+    return {
+      kind: 'regular',
+      queryClient: descriptor.queryClient,
+      ...importSourceField,
+    };
   }
 
   if (descriptor.isBuiltin === 'qraftReactAPIClient') {
@@ -1513,9 +1538,12 @@ function analyzeFactoryCall(
         return {
           kind: 'context',
           queryClient: matchedClient?.queryClient ?? descriptor.queryClient,
+          ...importSourceField,
           context: {
             factoryName: descriptor.name,
-            localFactoryName: descriptor.localName,
+            ...(descriptor.localName !== undefined
+              ? { localFactoryName: descriptor.localName }
+              : {}),
             contextName: unwrappedArg.name,
             ...(importFrom ? { importFrom } : {}),
             ...(contextComment ? { comment: contextComment } : {}),
@@ -1523,16 +1551,23 @@ function analyzeFactoryCall(
         };
       }
     }
-    return { kind: 'regular', queryClient: descriptor.queryClient };
+    return {
+      kind: 'regular',
+      queryClient: descriptor.queryClient,
+      ...importSourceField,
+    };
   }
 
   if (descriptor.contextName && isZeroArgContextCall(j, args)) {
     return {
       kind: 'context',
       queryClient: descriptor.queryClient,
+      ...importSourceField,
       context: {
         factoryName: descriptor.name,
-        localFactoryName: descriptor.localName,
+        ...(descriptor.localName !== undefined
+          ? { localFactoryName: descriptor.localName }
+          : {}),
         contextName: descriptor.contextName,
         ...(descriptor.importFrom ? { importFrom: descriptor.importFrom } : {}),
         ...(descriptor.contextComment
@@ -1542,7 +1577,11 @@ function analyzeFactoryCall(
     };
   }
 
-  return { kind: 'regular', queryClient: descriptor.queryClient };
+  return {
+    kind: 'regular',
+    queryClient: descriptor.queryClient,
+    ...importSourceField,
+  };
 }
 
 function isZeroArgContextCall(

@@ -802,6 +802,106 @@ describe('ast/clientDetector', () => {
       );
     });
 
+    it('imports createAPIClient and Context when factory is called via namespace import', () => {
+      const source = [
+        "import * as api from '@/api/pets';",
+        '',
+        'const client = api.createAPIClient();',
+        '',
+        'export function PetsWidget() {',
+        '  return client.pet.findPetsByStatus.useQuery();',
+        '}',
+      ].join('\n');
+
+      const codemodConfig: CodemodUserConfig = {
+        clients: [
+          {
+            factory: 'createAPIClient',
+            context: 'PetsClientContext',
+            importFrom: '@/api/pets',
+          },
+        ],
+      };
+
+      const analysis = detect(
+        source,
+        '/repo/src/features/pets/PetsWidget.tsx',
+        codemodConfig
+      );
+      expect(analysis.calls).toHaveLength(1);
+      expect(analysis.calls[0].clientKind).toBe('context');
+      expect(analysis.calls[0].context?.localFactoryName).toBeUndefined();
+
+      const output = runAndVerifyIdempotent(
+        source,
+        '/repo/src/features/pets/PetsWidget.tsx',
+        { codemodConfig }
+      );
+      expect(output).not.toContain('const client = api.createAPIClient();');
+      expect(output).toContain(
+        "import { PetsClientContext, createAPIClient } from '@/api/pets';"
+      );
+      expect(output).toContain(
+        'const apiOptions = useContext(PetsClientContext);'
+      );
+      expect(output).toContain(
+        'const apiClient = createAPIClient(apiOptions!);'
+      );
+      expect(output).toContain(
+        'useQuery(apiClient.pet.findPetsByStatus.queryOptions())'
+      );
+    });
+
+    it('reuses existing Context import from clients[].importSpecifiers for factory bindings, aliases, and inline calls', () => {
+      const source = [
+        "import { createAPIClient, PetsClientContext } from '@/api/pets/create-api-client';",
+        '',
+        'const petsClient = createAPIClient();',
+        'const petService = petsClient.pet;',
+        '',
+        'export function LocalBindingWidget() {',
+        '  return petsClient.pet.findPetsByStatus.useQuery();',
+        '}',
+        '',
+        'export function AliasWidget() {',
+        '  return petService.getPetById.useQuery({ path: { petId: 1 } });',
+        '}',
+        '',
+        'export function InlineFactoryWidget() {',
+        '  return createAPIClient().pet.findPetsByStatus.useQuery();',
+        '}',
+      ].join('\n');
+
+      const codemodConfig: CodemodUserConfig = {
+        clients: [
+          {
+            factory: 'createAPIClient',
+            context: 'PetsClientContext',
+            importFrom: '@/api/pets',
+            importSpecifiers: ['@/api/pets/create-api-client'],
+          },
+          {
+            factory: 'createAPIClient',
+            context: 'StoreClientContext',
+            importFrom: '@/api/store',
+          },
+        ],
+      };
+
+      const output = runAndVerifyIdempotent(
+        source,
+        '/repo/src/features/pets/PetsWidget.tsx',
+        { codemodConfig }
+      );
+      expect(output).toContain(
+        "import { createAPIClient, PetsClientContext } from '@/api/pets/create-api-client';"
+      );
+      expect(output).not.toContain("from '@/api/pets'");
+      expect(output).not.toContain('PetsClientContext2');
+      expect(output.match(/useContext\(PetsClientContext\)/g)).toHaveLength(3);
+      expect(output.match(/createAPIClient\(apiOptions!\)/g)).toHaveLength(3);
+    });
+
     it('returns no match for multi-client factory imports from unrelated modules instead of falling back to candidates[0]', () => {
       const source = [
         "import { createAPIClient } from '@other/sdk';",

@@ -128,7 +128,7 @@ export function ensureContextOptions(
   const contextLocalName = resolveContextIdentifier(
     ctx,
     context,
-    call.binding?.importSource,
+    call.binding?.importSource ?? call.importSource,
     bodyPath
   );
 
@@ -408,7 +408,7 @@ function ensureContextApiClient(
     ctx,
     context,
     factoryName,
-    call.binding?.importSource,
+    call.binding?.importSource ?? call.importSource,
     bodyPath
   );
 
