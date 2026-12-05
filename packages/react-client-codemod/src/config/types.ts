@@ -16,62 +16,29 @@ export type UnscopedFilterMode =
   | 'queryFilter-todo'
   | 'queryFilter';
 
-/** Source of `QueryClient` when migrating Context-based API clients. */
-export type ContextQueryClientMode = 'provider' | 'apiOptions';
+/** Explicit extension appended to generated relative shim imports. */
+export type ShimImportExtension = '.js' | '.ts' | '';
 
-/** Strategy for resolving `QueryClient` inside React components and custom hooks. */
-export type ReactQueryClientMode = 'hook' | 'import';
+/** Export selector for a pre-created API client module. */
+export type ClientModuleExportSelector = 'default' | '*' | (string & {});
 
-/** Explicit module specifier extension generated for relative imports. */
-export type ExplicitImportExtension = '.js' | '.ts' | '';
-
-/** Export shape of a pre-created SPA client module. */
-export type ClientModuleExportKind = 'default' | 'named' | 'both';
-
-/** Configuration for a generated or custom API client factory function. */
-export interface ClientFactoryConfig {
-  readonly name: string;
-  readonly contextName?: string;
-  readonly importFrom?: string;
-  readonly outputDir?: string;
-}
-
-/** Explicit configuration for an imported Context-hooks API client variable. */
-export interface ContextClientConfig {
-  readonly clientName: string;
-  readonly factoryName: string;
-  readonly contextName: string;
-  readonly importFrom?: string;
-}
-
-/** Context metadata attached to a pre-created Context-hooks SPA client module. */
-export interface ClientModuleContextConfig {
-  readonly factoryName: string;
-  readonly contextName: string;
-  readonly importFrom?: string;
-}
-
-/** User-supplied configuration for a pre-created SPA client module. */
-export interface ClientModuleConfig {
+/** Selector matching imports of a pre-created API client module. */
+export interface ClientModuleSelector {
   readonly filePath?: string;
   readonly importSpecifiers?: readonly string[];
-  readonly exportKind?: ClientModuleExportKind;
-  readonly exportName?: string;
-  readonly context?: ClientModuleContextConfig;
+  readonly export?: ClientModuleExportSelector;
 }
 
-/** Normalized configuration for a pre-created SPA client module. */
-export interface ResolvedClientModuleConfig {
+/** Normalized selector for a pre-created API client module. */
+export interface ResolvedClientModuleSelector {
   readonly filePath?: string;
   readonly importSpecifiers: readonly string[];
-  readonly exportKind: ClientModuleExportKind;
-  readonly exportName?: string;
-  readonly context?: ClientModuleContextConfig;
+  readonly export: ClientModuleExportSelector;
 }
 
-/** User-supplied `QueryClient` resolution options in JSON config. */
-export interface QueryClientUserConfig {
-  readonly inReact?: ReactQueryClientMode;
+/** Resolve `QueryClient` via `useQueryClient()` inside React, with optional non-React fallback. */
+export interface UseQueryClientStrategyConfig {
+  readonly source?: 'useQueryClient';
   readonly passToHooks?: boolean;
   readonly importFrom?: string;
   readonly importName?: string;
@@ -79,52 +46,114 @@ export interface QueryClientUserConfig {
   readonly comment?: string;
 }
 
-/** Normalized `QueryClient` resolution strategy. */
-export interface ResolvedQueryClientConfig {
-  readonly inReact: ReactQueryClientMode;
-  readonly passToHooks: boolean;
-  readonly importFrom?: string;
-  readonly importName: string;
-  readonly isDefault: boolean;
+/** Import a shared `QueryClient` instance from `importFrom` both inside and outside React. */
+export interface ImportQueryClientStrategyConfig {
+  readonly source: 'import';
+  readonly importFrom: string;
+  readonly importName?: string;
+  readonly isDefault?: boolean;
+  readonly passToHooks?: boolean;
   readonly comment?: string;
 }
 
-/** User-supplied shim output, import location, and header in JSON config. */
+/** Resolve `QueryClient` from the client's React Context (`apiOptions!.queryClient`). */
+export interface ContextQueryClientStrategyConfig {
+  readonly source: 'context';
+  readonly importFrom?: string;
+  readonly importName?: string;
+  readonly isDefault?: boolean;
+  readonly comment?: string;
+}
+
+/** Per-client `QueryClient` resolution strategy (discriminated union on `source`). */
+export type ClientQueryClientConfig =
+  | UseQueryClientStrategyConfig
+  | ImportQueryClientStrategyConfig
+  | ContextQueryClientStrategyConfig;
+
+/** Normalized per-client `QueryClient` resolution strategy. */
+export type ResolvedClientQueryClientConfig =
+  | {
+      readonly source: 'useQueryClient';
+      readonly passToHooks: boolean;
+      readonly importFrom?: string;
+      readonly importName: string;
+      readonly isDefault: boolean;
+      readonly comment?: string;
+    }
+  | {
+      readonly source: 'import';
+      readonly importFrom: string;
+      readonly importName: string;
+      readonly isDefault: boolean;
+      readonly passToHooks: boolean;
+      readonly comment?: string;
+    }
+  | {
+      readonly source: 'context';
+      readonly importFrom?: string;
+      readonly importName: string;
+      readonly isDefault: boolean;
+      readonly comment?: string;
+    };
+
+/** Default per-client `QueryClient` strategy applied when `clients[].queryClient` is omitted or for built-in factory calls. */
+export const DEFAULT_CLIENT_QUERY_CLIENT_CONFIG: ResolvedClientQueryClientConfig =
+  {
+    source: 'useQueryClient',
+    passToHooks: false,
+    importName: 'queryClient',
+    isDefault: false,
+  };
+
+/** Self-contained configuration for a single OpenAPI Qraft API client. */
+export interface ClientConfig {
+  readonly factory?: string;
+  readonly context?: string;
+  readonly contextComment?: string;
+  readonly importFrom?: string;
+  readonly outputDir?: string;
+  readonly modules?: readonly ClientModuleSelector[];
+  readonly names?: readonly string[];
+  readonly queryClient?: ClientQueryClientConfig;
+}
+
+/** Normalized self-contained configuration for a single OpenAPI Qraft API client. */
+export interface ResolvedClientConfig {
+  readonly factory?: string;
+  readonly context?: string;
+  readonly contextComment?: string;
+  readonly importFrom?: string;
+  readonly outputDir?: string;
+  readonly modules: readonly ResolvedClientModuleSelector[];
+  readonly names: readonly string[];
+  readonly queryClient: ResolvedClientQueryClientConfig;
+}
+
+/** User-supplied shim output, import location, extension, and header in JSON config. */
 export interface ShimUserConfig {
   readonly filePath?: string;
   readonly importFrom?: string;
+  readonly importExtension?: ShimImportExtension;
   readonly fileHeader?: string;
 }
 
-/** Normalized shim file output, import, and header configuration. */
+/** Normalized shim file output, import, extension, and header configuration. */
 export interface ResolvedShimConfig {
   readonly filePath: string;
   readonly importFrom?: string;
+  readonly importExtension: ShimImportExtension;
   readonly fileHeader?: string;
 }
 
 /** JSON configuration file schema (`qraft-codemod.json`). */
 export interface CodemodUserConfig {
-  readonly redocly?: string;
+  readonly $schema?: string;
+  readonly clients: readonly ClientConfig[];
   readonly transforms?: readonly TransformGroup[];
-  readonly clientNames?: readonly string[];
-  readonly clientFactories?: readonly ClientFactoryConfig[];
-  readonly contextClients?: readonly ContextClientConfig[];
-  readonly clientModules?: readonly ClientModuleConfig[];
-  readonly contextComment?: string;
-  readonly contextQueryClient?: ContextQueryClientMode;
-  readonly queryClient?: QueryClientUserConfig;
   readonly unscopedFilterMode?: UnscopedFilterMode;
   readonly shim?: ShimUserConfig;
   readonly markUnmigratedTodo?: boolean;
-}
-
-/** Metadata extracted from `redocly.yaml` `x-openapi-qraft` sections. */
-export interface RedoclyQraftMetadata {
-  readonly configPath: string;
-  readonly outputDirs: readonly string[];
-  readonly clientFactories: readonly ClientFactoryConfig[];
-  readonly explicitImportExtensions: ExplicitImportExtension;
 }
 
 /** Fully resolved and validated codemod configuration. */
@@ -132,16 +161,8 @@ export interface ResolvedCodemodConfig {
   readonly cwd: string;
   readonly dry: boolean;
   readonly transforms: ReadonlySet<TransformGroup>;
-  readonly clientNames: readonly string[];
-  readonly clientFactories: readonly ClientFactoryConfig[];
-  readonly contextClients: readonly ContextClientConfig[];
-  readonly clientModules: readonly ResolvedClientModuleConfig[];
-  readonly contextComment?: string;
-  readonly contextQueryClient: ContextQueryClientMode;
-  readonly queryClient: ResolvedQueryClientConfig;
+  readonly clients: readonly ResolvedClientConfig[];
   readonly unscopedFilterMode: UnscopedFilterMode;
   readonly shim: ResolvedShimConfig;
   readonly markUnmigratedTodo: boolean;
-  readonly explicitImportExtensions: ExplicitImportExtension;
-  readonly redocly?: RedoclyQraftMetadata;
 }

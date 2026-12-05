@@ -1,612 +1,312 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { loadCodemodConfig } from '../config/loadConfig.js';
 import {
-  loadCodemodConfig,
-  parseClientModuleOption,
-  parseQueryClientImportOption,
-  parseRedoclyConfig,
-} from '../config/loadConfig.js';
-import { ALL_TRANSFORM_GROUPS } from '../config/types.js';
-import { createTempDir } from './testUtils.js';
+  ALL_TRANSFORM_GROUPS,
+  DEFAULT_CLIENT_QUERY_CLIENT_CONFIG,
+} from '../config/types.js';
+import { createTempDir, writeTempConfig } from './testUtils.js';
 
 describe('config/loadConfig', () => {
-  it('returns documented defaults when called with empty options', () => {
+  it('fails fast when --config is omitted, empty, or invalid', () => {
     const cwd = createTempDir('qraft-codemod-config-');
-    const config = loadCodemodConfig({}, { cwd });
 
+    expect(() => loadCodemodConfig({}, { cwd })).toThrow(
+      /--config is required/
+    );
+    expect(() => loadCodemodConfig({ config: '' }, { cwd })).toThrow(
+      /--config is required/
+    );
+    expect(() => loadCodemodConfig({ config: '   ' }, { cwd })).toThrow(
+      /--config is required/
+    );
+    expect(() => loadCodemodConfig({ config: true }, { cwd })).toThrow(
+      /--config is required/
+    );
+    expect(() =>
+      loadCodemodConfig({ config: './missing.json' }, { cwd })
+    ).toThrow(/Configuration file not found/);
+  });
+
+  it('loads minimal valid config with documented defaults and ignores $schema', () => {
+    const cwd = createTempDir('qraft-codemod-config-');
+    const configPath = writeTempConfig(
+      {
+        $schema:
+          './node_modules/@openapi-qraft/react/dist/codemods/migrate-to-options-and-filters.schema.json',
+        clients: [{ names: ['api'] }],
+      },
+      { dir: cwd }
+    );
+
+    const config = loadCodemodConfig(
+      { config: './qraft-codemod.json' },
+      { cwd }
+    );
+
+    expect(configPath).toBe(path.join(cwd, 'qraft-codemod.json'));
     expect(config.cwd).toBe(cwd);
     expect(config.dry).toBe(false);
     expect(Array.from(config.transforms)).toEqual([...ALL_TRANSFORM_GROUPS]);
-    expect(config.clientNames).toEqual(['api', 'qraft']);
-    expect(config.clientFactories).toEqual([{ name: 'createAPIClient' }]);
-    expect(config.contextClients).toEqual([]);
-    expect(config.clientModules).toEqual([]);
-    expect(config.contextComment).toBeUndefined();
-    expect(config.contextQueryClient).toBe('provider');
-    expect(config.queryClient).toEqual({
-      inReact: 'hook',
-      passToHooks: false,
-      importName: 'queryClient',
-      isDefault: false,
-    });
+    expect(config.clients).toEqual([
+      {
+        modules: [],
+        names: ['api'],
+        queryClient: DEFAULT_CLIENT_QUERY_CLIENT_CONFIG,
+      },
+    ]);
     expect(config.unscopedFilterMode).toBe('schema');
     expect(config.shim).toEqual({
       filePath: path.resolve(cwd, './src/qraft-migration-shims.ts'),
+      importExtension: '',
     });
     expect(config.markUnmigratedTodo).toBe(false);
-    expect(config.explicitImportExtensions).toBe('');
-    expect(config.redocly).toBeUndefined();
   });
 
-  it('parses global and per-API x-openapi-qraft sections in redocly.yaml', () => {
+  it('resolves --cwd and resolves config-relative paths against config directory', () => {
     const cwd = createTempDir('qraft-codemod-config-');
-    const redoclyPath = path.join(cwd, 'redocly.yaml');
-    fs.writeFileSync(
-      redoclyPath,
-      [
-        'x-openapi-qraft:',
-        '  explicit-import-extensions: .ts',
-        '  create-api-client-fn:',
-        '    createGlobalClient:',
-        '      context: GlobalClientContext',
-        'apis:',
-        '  pets:',
-        '    root: ./pets.json',
-        '    x-openapi-qraft:',
-        '      o: ./src/api/pets',
-        '      explicit-import-extensions: true',
-        '      create-api-client-fn:',
-        '        createPetClient:',
-        '          context: PetClientContext',
-        '        createNodePetClient: true',
-        '        createDisabled: false',
-        '  store:',
-        '    root: ./store.json',
-        '    x-openapi-qraft:',
-        '      output-dir: ./src/api/store',
-        '      create-api-client-fn: "createStoreClient context:StoreContext"',
-        '  asyncApi:',
-        '    root: ./ws.yaml',
-        '    x-asyncapi-qraft:',
-        '      output-dir: ./src/ws',
-      ].join('\n'),
-      'utf-8'
-    );
-
-    const config = loadCodemodConfig({ redocly: true }, { cwd });
-    expect(config.explicitImportExtensions).toBe('.js');
-    expect(config.shim.filePath).toBe(
-      path.resolve(cwd, 'src/api/pets/qraft-migration-shims.ts')
-    );
-    expect(config.redocly?.outputDirs).toEqual([
-      path.resolve(cwd, 'src/api/pets'),
-      path.resolve(cwd, 'src/api/store'),
-    ]);
-    expect(config.clientFactories).toEqual([
+    const configDir = path.join(cwd, 'nested', 'config');
+    const configPath = writeTempConfig(
       {
-        name: 'createPetClient',
-        contextName: 'PetClientContext',
-        outputDir: path.resolve(cwd, 'src/api/pets'),
-      },
-      {
-        name: 'createNodePetClient',
-        outputDir: path.resolve(cwd, 'src/api/pets'),
-      },
-      {
-        name: 'createStoreClient',
-        contextName: 'StoreContext',
-        outputDir: path.resolve(cwd, 'src/api/store'),
-      },
-      { name: 'createAPIClient' },
-    ]);
-  });
-
-  it('parses the repository packages/react-client/redocly.yaml fixture config', () => {
-    const repoRedocly = fileURLToPath(
-      new URL('../../../react-client/redocly.yaml', import.meta.url)
-    );
-    const metadata = parseRedoclyConfig(repoRedocly);
-
-    expect(metadata.explicitImportExtensions).toBe('.js');
-    expect(metadata.outputDirs.length).toBe(3);
-    expect(metadata.clientFactories).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          name: 'createInternalReactAPIClient',
-          contextName: 'InternalReactAPIClientContext',
-        }),
-        expect.objectContaining({
-          name: 'createBrandedReactAPIClient',
-          contextName: 'BrandedReactAPIClientContext',
-        }),
-      ])
-    );
-  });
-
-  it('parses array-form create-api-client-fn and global-only redocly.yaml', () => {
-    const cwd = createTempDir('qraft-codemod-config-');
-    const redoclyPath = path.join(cwd, 'custom-redocly.yaml');
-    fs.writeFileSync(
-      redoclyPath,
-      [
-        'x-openapi-qraft:',
-        '  output-dir: ./generated/api',
-        '  explicit-import-extensions: false',
-        '  create-api-client-fn:',
-        '    - createCustomClient',
-        '    - context:CustomContext',
-      ].join('\n'),
-      'utf-8'
-    );
-
-    const metadata = parseRedoclyConfig(redoclyPath);
-    expect(metadata.outputDirs).toEqual([path.resolve(cwd, 'generated/api')]);
-    expect(metadata.explicitImportExtensions).toBe('');
-    expect(metadata.clientFactories).toEqual([
-      {
-        name: 'createCustomClient',
-        contextName: 'CustomContext',
-        outputDir: path.resolve(cwd, 'generated/api'),
-      },
-    ]);
-  });
-
-  it('auto-discovers .redocly.yaml / redocly.yaml with --redocly: true and disables JSON redocly with --redocly: false', () => {
-    const cwd = createTempDir('qraft-codemod-config-');
-    fs.writeFileSync(
-      path.join(cwd, '.redocly.yaml'),
-      [
-        'apis:',
-        '  pets:',
-        '    root: ./pets.json',
-        '    x-openapi-qraft:',
-        '      output-dir: ./src/gen-dot',
-        "      explicit-import-extensions: '.js'",
-      ].join('\n'),
-      'utf-8'
-    );
-
-    const dotRedoclyConfig = loadCodemodConfig({ redocly: true }, { cwd });
-    expect(dotRedoclyConfig.redocly?.configPath).toBe(
-      path.resolve(cwd, '.redocly.yaml')
-    );
-    expect(dotRedoclyConfig.explicitImportExtensions).toBe('.js');
-    expect(dotRedoclyConfig.shim.filePath).toBe(
-      path.resolve(cwd, 'src/gen-dot/qraft-migration-shims.ts')
-    );
-
-    // redocly.yaml takes precedence over .redocly.yaml in DEFAULT_REDOCLY_FILENAMES order
-    fs.writeFileSync(
-      path.join(cwd, 'redocly.yaml'),
-      [
-        'apis:',
-        '  pets:',
-        '    root: ./pets.json',
-        '    x-openapi-qraft:',
-        '      output-dir: ./src/gen-main',
-        "      explicit-import-extensions: '.ts'",
-      ].join('\n'),
-      'utf-8'
-    );
-    const mainRedoclyConfig = loadCodemodConfig({ redocly: true }, { cwd });
-    expect(mainRedoclyConfig.redocly?.configPath).toBe(
-      path.resolve(cwd, 'redocly.yaml')
-    );
-    expect(mainRedoclyConfig.explicitImportExtensions).toBe('.ts');
-
-    const jsonPath = path.join(cwd, 'codemod.json');
-    fs.writeFileSync(
-      jsonPath,
-      JSON.stringify({ redocly: './redocly.yaml' }),
-      'utf-8'
-    );
-
-    for (const disabledFlag of [false, 'false'] as const) {
-      const disabledConfig = loadCodemodConfig(
-        { config: './codemod.json', redocly: disabledFlag },
-        { cwd }
-      );
-      expect(disabledConfig.redocly).toBeUndefined();
-      expect(disabledConfig.explicitImportExtensions).toBe('');
-      expect(disabledConfig.shim.filePath).toBe(
-        path.resolve(cwd, './src/qraft-migration-shims.ts')
-      );
-    }
-  });
-
-  it('merges configuration with precedence CLI > --config JSON > --redocly > defaults', () => {
-    const cwd = createTempDir('qraft-codemod-config-');
-    const configDir = path.join(cwd, 'config');
-    fs.mkdirSync(configDir, { recursive: true });
-
-    fs.writeFileSync(
-      path.join(cwd, 'redocly.yaml'),
-      [
-        'apis:',
-        '  main:',
-        '    root: ./openapi.json',
-        '    x-openapi-qraft:',
-        '      output-dir: ./src/generated',
-        '      explicit-import-extensions: .ts',
-        '      create-api-client-fn:',
-        '        createAPIClient:',
-        '          context: APIClientContext',
-      ].join('\n'),
-      'utf-8'
-    );
-
-    const jsonConfigPath = path.join(configDir, 'qraft-codemod.json');
-    fs.writeFileSync(
-      jsonConfigPath,
-      JSON.stringify({
-        redocly: '../redocly.yaml',
-        transforms: ['hooks', 'fetch'],
-        clientFactories: [
+        clients: [
           {
-            name: 'createAPIClient',
-            contextName: 'OverriddenContext',
-            importFrom: '@/api',
+            factory: 'createAPIClient',
+            context: 'PetsClientContext',
+            importFrom: '@/api/pets',
+            outputDir: '../../src/api/pets',
+            modules: [
+              {
+                filePath: '../../src/api/client.ts',
+                importSpecifiers: ['@/api/client'],
+              },
+            ],
           },
         ],
-        contextClients: [
-          {
-            clientName: 'ctxApi',
-            factoryName: 'createAPIClient',
-            contextName: 'OverriddenContext',
-            importFrom: '@/api',
-          },
-        ],
-        clientModules: [
-          {
-            filePath: '../src/api/client.ts',
-            importSpecifiers: ['@/api/client'],
-            exportKind: 'default',
-          },
-        ],
-        contextComment: 'JSON context comment',
-        contextQueryClient: 'apiOptions',
-        queryClient: {
-          inReact: 'import',
-          passToHooks: false,
-          importFrom: '@/lib/queryClient',
-          importName: 'jsonQueryClient',
-          isDefault: false,
-          comment: 'JSON QC comment',
-        },
-        unscopedFilterMode: 'queryFilter-todo',
         shim: {
-          filePath: '../src/shims/custom.ts',
-          importFrom: '@/shims/custom',
-          fileHeader: '/* eslint-disable */',
+          filePath: '../../src/api/qraft-migration-shims.ts',
+          importExtension: '.js',
         },
-        markUnmigratedTodo: false,
-      }),
-      'utf-8'
-    );
-
-    // First verify JSON > redocly > defaults (and suppressed default clientNames with clientModules)
-    const fromJson = loadCodemodConfig(
-      { config: './config/qraft-codemod.json' },
-      { cwd }
-    );
-
-    expect(Array.from(fromJson.transforms)).toEqual(['hooks', 'fetch']);
-    expect(fromJson.clientNames).toEqual([]);
-    expect(fromJson.explicitImportExtensions).toBe('.ts');
-    expect(fromJson.clientFactories).toEqual([
-      {
-        name: 'createAPIClient',
-        contextName: 'OverriddenContext',
-        importFrom: '@/api',
-        outputDir: path.resolve(cwd, 'src/generated'),
       },
-    ]);
-    expect(fromJson.clientModules).toEqual([
+      { dir: configDir }
+    );
+
+    const resolvedViaCliCwd = loadCodemodConfig({
+      cwd,
+      config: './nested/config/qraft-codemod.json',
+    });
+
+    expect(resolvedViaCliCwd.cwd).toBe(cwd);
+    expect(resolvedViaCliCwd.clients[0].outputDir).toBe(
+      path.resolve(cwd, 'src/api/pets')
+    );
+    expect(resolvedViaCliCwd.clients[0].modules).toEqual([
       {
         filePath: path.resolve(cwd, 'src/api/client.ts'),
         importSpecifiers: ['@/api/client'],
-        exportKind: 'default',
+        export: '*',
       },
     ]);
-    expect(fromJson.contextComment).toBe('JSON context comment');
-    expect(fromJson.contextQueryClient).toBe('apiOptions');
-    expect(fromJson.queryClient).toEqual({
-      inReact: 'import',
-      passToHooks: false,
-      importFrom: '@/lib/queryClient',
-      importName: 'jsonQueryClient',
-      isDefault: false,
-      comment: 'JSON QC comment',
-    });
-    expect(fromJson.unscopedFilterMode).toBe('queryFilter-todo');
-    expect(fromJson.shim).toEqual({
-      filePath: path.resolve(cwd, 'src/shims/custom.ts'),
-      importFrom: '@/shims/custom',
-      fileHeader: '/* eslint-disable */',
+    expect(resolvedViaCliCwd.shim).toEqual({
+      filePath: path.resolve(cwd, 'src/api/qraft-migration-shims.ts'),
+      importExtension: '.js',
     });
 
-    // Now verify CLI overrides JSON across all flags
-    const fromCli = loadCodemodConfig(
-      {
-        config: './config/qraft-codemod.json',
-        transforms: 'filters,cache',
-        'client-names': 'petApi, storeApi',
-        'client-modules': './src/api/pet.ts:@/api/pet#petClient',
-        'context-comment': 'CLI context comment',
-        'context-query-client': 'provider',
-        'react-query-client': 'hook',
-        'pass-query-client-to-hooks': true,
-        'query-client-import': 'default:@/lib/qc:appQueryClient',
-        'query-client-comment': 'CLI QC comment',
-        'unscoped-filter-mode': 'schema-todo',
-        'shim-path': './src/cli-shims.ts',
-        'shim-import': '@/cli-shims',
-        'shim-file-header':
-          '// biome-ignore-all lint: temporary migration shims',
-        'mark-unmigrated-todo': 'true',
-        dry: true,
-      },
-      { cwd }
+    // When shim.filePath is omitted, default resolves relative to cwd (even when config is nested)
+    const defaultShimPath = writeTempConfig(
+      { clients: [{ names: ['api'] }] },
+      { dir: configDir, fileName: 'minimal.json' }
     );
-
-    expect(fromCli.dry).toBe(true);
-    expect(Array.from(fromCli.transforms)).toEqual(['filters', 'cache']);
-    expect(fromCli.clientNames).toEqual(['petApi', 'storeApi']);
-    expect(fromCli.clientModules).toEqual([
-      {
-        filePath: path.resolve(cwd, 'src/api/pet.ts'),
-        importSpecifiers: ['@/api/pet'],
-        exportKind: 'named',
-        exportName: 'petClient',
-      },
-    ]);
-    expect(fromCli.contextComment).toBe('CLI context comment');
-    expect(fromCli.contextQueryClient).toBe('provider');
-    expect(fromCli.queryClient).toEqual({
-      inReact: 'hook',
-      passToHooks: true,
-      importFrom: '@/lib/qc',
-      importName: 'appQueryClient',
-      isDefault: true,
-      comment: 'CLI QC comment',
+    const resolvedDefaultShim = loadCodemodConfig({
+      cwd,
+      config: defaultShimPath,
     });
-    expect(fromCli.unscopedFilterMode).toBe('schema-todo');
-    expect(fromCli.shim).toEqual({
-      filePath: path.resolve(cwd, 'src/cli-shims.ts'),
-      importFrom: '@/cli-shims',
-      fileHeader: '// biome-ignore-all lint: temporary migration shims',
-    });
-    expect(fromCli.markUnmigratedTodo).toBe(true);
+    expect(resolvedDefaultShim.shim.filePath).toBe(
+      path.resolve(cwd, './src/qraft-migration-shims.ts')
+    );
+    expect(configPath).toContain('qraft-codemod.json');
   });
 
-  it('preserves empty string and multi-line shim.fileHeader across JSON config and CLI flags', () => {
+  it('resolves all three client.queryClient discriminated union variants and multi-client configs', () => {
     const cwd = createTempDir('qraft-codemod-config-');
-
-    const emptyJsonConfigPath = path.join(cwd, 'empty-header.json');
-    fs.writeFileSync(
-      emptyJsonConfigPath,
-      JSON.stringify({
-        shim: { fileHeader: '' },
-      }),
-      'utf-8'
-    );
-    const fromEmptyJson = loadCodemodConfig(
-      { config: './empty-header.json' },
-      { cwd }
-    );
-    expect(fromEmptyJson.shim.fileHeader).toBe('');
-
-    const nonEmptyJsonConfigPath = path.join(cwd, 'non-empty-header.json');
-    fs.writeFileSync(
-      nonEmptyJsonConfigPath,
-      JSON.stringify({
-        shim: { fileHeader: '/* eslint-disable */\n// line 2\n' },
-      }),
-      'utf-8'
-    );
-    const fromMultiLineJson = loadCodemodConfig(
-      { config: './non-empty-header.json' },
-      { cwd }
-    );
-    expect(fromMultiLineJson.shim.fileHeader).toBe(
-      '/* eslint-disable */\n// line 2\n'
-    );
-
-    const cliEmptyOverride = loadCodemodConfig(
+    const configPath = writeTempConfig(
       {
-        config: './non-empty-header.json',
-        'shim-file-header': '',
+        transforms: ['hooks', 'fetch'],
+        clients: [
+          {
+            modules: [
+              {
+                filePath: './src/api/client.ts',
+                importSpecifiers: ['@/api/client'],
+                export: 'default',
+              },
+            ],
+            queryClient: {
+              source: 'useQueryClient',
+              passToHooks: true,
+              importFrom: '@/lib/queryClient',
+              importName: 'fallbackQC',
+              isDefault: true,
+              comment: '  useQueryClient comment  ',
+            },
+          },
+          {
+            names: ['storeApi'],
+            queryClient: {
+              source: 'import',
+              importFrom: '@/lib/storeQueryClient',
+              importName: 'storeQueryClient',
+              isDefault: false,
+              passToHooks: true,
+              comment: '',
+            },
+          },
+          {
+            factory: 'createBillingClient',
+            context: 'BillingContext',
+            contextComment: '  TODO(qraft): check billing context  ',
+            importFrom: '@/api/billing',
+            queryClient: {
+              source: 'context',
+              importFrom: '@/lib/billingQC',
+              importName: 'billingQC',
+              isDefault: true,
+              comment: 'billing fallback comment',
+            },
+          },
+          {
+            factory: 'createPlainClient',
+            context: 'PlainContext',
+            contextComment: '',
+          },
+        ],
+        unscopedFilterMode: 'queryFilter-todo',
+        shim: {
+          filePath: './src/shims/custom.ts',
+          importFrom: '@/shims/custom',
+          importExtension: '.ts',
+          fileHeader: '/* eslint-disable */\n// line 2\n',
+        },
+        markUnmigratedTodo: true,
       },
-      { cwd }
+      { dir: cwd }
     );
-    expect(cliEmptyOverride.shim.fileHeader).toBe('');
 
-    const cliMultiLineOverride = loadCodemodConfig(
-      {
-        config: './non-empty-header.json',
-        'shim-file-header': '/* eslint-disable */\n/* oxlint-disable */\n',
-      },
-      { cwd }
-    );
-    expect(cliMultiLineOverride.shim.fileHeader).toBe(
-      '/* eslint-disable */\n/* oxlint-disable */\n'
-    );
-  });
+    const config = loadCodemodConfig({ config: configPath }, { cwd });
 
-  describe('parseClientModuleOption', () => {
-    it('parses file paths, aliases, export selectors, and Windows drive paths', () => {
-      const cwd = '/repo/app';
-
-      expect(
-        parseClientModuleOption('./src/api/client.ts#default', cwd)
-      ).toEqual({
-        filePath: path.resolve(cwd, './src/api/client.ts'),
-        importSpecifiers: [],
-        exportKind: 'default',
-      });
-
-      expect(
-        parseClientModuleOption('./src/api/client.ts:@/api/client', cwd)
-      ).toEqual({
-        filePath: path.resolve(cwd, './src/api/client.ts'),
-        importSpecifiers: ['@/api/client'],
-        exportKind: 'both',
-      });
-
-      expect(
-        parseClientModuleOption(
-          './src/api/client.ts:@/api/client:@api#petApi',
-          cwd
-        )
-      ).toEqual({
-        filePath: path.resolve(cwd, './src/api/client.ts'),
-        importSpecifiers: ['@/api/client', '@api'],
-        exportKind: 'named',
-        exportName: 'petApi',
-      });
-
-      expect(parseClientModuleOption('@/api/client#default', cwd)).toEqual({
-        importSpecifiers: ['@/api/client'],
-        exportKind: 'default',
-      });
-
-      expect(
-        parseClientModuleOption('C:\\proj\\src\\client.ts:@/client#api', cwd)
-      ).toEqual({
-        filePath: path.resolve(cwd, 'C:\\proj\\src\\client.ts'),
-        importSpecifiers: ['@/client'],
-        exportKind: 'named',
-        exportName: 'api',
-      });
-
-      // Subpath imports starting with `#` alongside file paths and export selectors (E10)
-      expect(
-        parseClientModuleOption('./src/api/client.ts:#api/client', cwd)
-      ).toEqual({
-        filePath: path.resolve(cwd, './src/api/client.ts'),
-        importSpecifiers: ['#api/client'],
-        exportKind: 'both',
-      });
-
-      expect(
-        parseClientModuleOption('./src/api/client.ts:#api/client#petApi', cwd)
-      ).toEqual({
-        filePath: path.resolve(cwd, './src/api/client.ts'),
-        importSpecifiers: ['#api/client'],
-        exportKind: 'named',
-        exportName: 'petApi',
-      });
-
-      expect(parseClientModuleOption('#api/client#default', cwd)).toEqual({
-        importSpecifiers: ['#api/client'],
-        exportKind: 'default',
-      });
+    expect(Array.from(config.transforms)).toEqual(['hooks', 'fetch']);
+    expect(config.unscopedFilterMode).toBe('queryFilter-todo');
+    expect(config.markUnmigratedTodo).toBe(true);
+    expect(config.shim).toEqual({
+      filePath: path.resolve(cwd, './src/shims/custom.ts'),
+      importFrom: '@/shims/custom',
+      importExtension: '.ts',
+      fileHeader: '/* eslint-disable */\n// line 2\n',
     });
-  });
 
-  describe('parseQueryClientImportOption', () => {
-    it('parses named, default, colon, and hash formats', () => {
-      expect(parseQueryClientImportOption('@/lib/queryClient')).toEqual({
-        importFrom: '@/lib/queryClient',
-        importName: 'queryClient',
-        isDefault: false,
-      });
-
-      expect(
-        parseQueryClientImportOption('@/lib/queryClient:sharedQC')
-      ).toEqual({
-        importFrom: '@/lib/queryClient',
-        importName: 'sharedQC',
-        isDefault: false,
-      });
-
-      expect(
-        parseQueryClientImportOption('@/lib/queryClient#sharedQC')
-      ).toEqual({
-        importFrom: '@/lib/queryClient',
-        importName: 'sharedQC',
-        isDefault: false,
-      });
-
-      expect(parseQueryClientImportOption('default:@/lib/queryClient')).toEqual(
+    expect(config.clients[0]).toEqual({
+      modules: [
         {
-          importFrom: '@/lib/queryClient',
-          importName: 'queryClient',
-          isDefault: true,
-        }
-      );
-
-      expect(
-        parseQueryClientImportOption('default:@/lib/queryClient:appQC')
-      ).toEqual({
+          filePath: path.resolve(cwd, './src/api/client.ts'),
+          importSpecifiers: ['@/api/client'],
+          export: 'default',
+        },
+      ],
+      names: [],
+      queryClient: {
+        source: 'useQueryClient',
+        passToHooks: true,
         importFrom: '@/lib/queryClient',
-        importName: 'appQC',
+        importName: 'fallbackQC',
         isDefault: true,
-      });
-
-      expect(parseQueryClientImportOption('@/lib/queryClient:default')).toEqual(
-        {
-          importFrom: '@/lib/queryClient',
-          importName: 'queryClient',
-          isDefault: true,
-        }
-      );
-
-      expect(parseQueryClientImportOption('@/lib/queryClient#default')).toEqual(
-        {
-          importFrom: '@/lib/queryClient',
-          importName: 'queryClient',
-          isDefault: true,
-        }
-      );
+        comment: 'useQueryClient comment',
+      },
     });
+
+    expect(config.clients[1]).toEqual({
+      modules: [],
+      names: ['storeApi'],
+      queryClient: {
+        source: 'import',
+        importFrom: '@/lib/storeQueryClient',
+        importName: 'storeQueryClient',
+        isDefault: false,
+        passToHooks: true,
+      },
+    });
+
+    expect(config.clients[2]).toEqual({
+      factory: 'createBillingClient',
+      context: 'BillingContext',
+      contextComment: 'TODO(qraft): check billing context',
+      importFrom: '@/api/billing',
+      modules: [],
+      names: [],
+      queryClient: {
+        source: 'context',
+        importFrom: '@/lib/billingQC',
+        importName: 'billingQC',
+        isDefault: true,
+        comment: 'billing fallback comment',
+      },
+    });
+
+    // Empty string contextComment is accepted and normalized to undefined
+    expect(config.clients[3].contextComment).toBeUndefined();
   });
 
-  describe('validation errors', () => {
-    it('throws clear errors on missing files and invalid option values', () => {
+  it('preserves empty string shim.fileHeader verbatim', () => {
+    const cwd = createTempDir('qraft-codemod-config-');
+    const configPath = writeTempConfig(
+      {
+        clients: [{ names: ['api'] }],
+        shim: { fileHeader: '' },
+      },
+      { dir: cwd }
+    );
+
+    const config = loadCodemodConfig({ config: configPath }, { cwd });
+    expect(config.shim.fileHeader).toBe('');
+  });
+
+  it('supports --transforms override and --dry CLI flags only', () => {
+    const cwd = createTempDir('qraft-codemod-config-');
+    const configPath = writeTempConfig(
+      {
+        transforms: ['hooks'],
+        clients: [{ names: ['api'] }],
+      },
+      { dir: cwd }
+    );
+
+    const config = loadCodemodConfig(
+      {
+        config: configPath,
+        transforms: 'filters, cache',
+        dry: 1,
+      },
+      { cwd }
+    );
+    expect(Array.from(config.transforms)).toEqual(['filters', 'cache']);
+    expect(config.dry).toBe(true);
+
+    const numericFalse = loadCodemodConfig(
+      {
+        config: configPath,
+        dry: '0',
+      },
+      { cwd }
+    );
+    expect(numericFalse.dry).toBe(false);
+  });
+
+  describe('strict schema validation & error messages', () => {
+    it('rejects malformed JSON, non-object JSON, and invalid CLI flags', () => {
       const cwd = createTempDir('qraft-codemod-config-');
-
-      expect(() =>
-        loadCodemodConfig({ config: './missing.json' }, { cwd })
-      ).toThrow(/Configuration file not found/);
-
-      expect(() =>
-        loadCodemodConfig({ redocly: './missing.yaml' }, { cwd })
-      ).toThrow(/Redocly configuration file not found/);
-
-      expect(() => loadCodemodConfig({ redocly: true }, { cwd })).toThrow(
-        /--redocly was passed without a path/
+      const validConfigPath = writeTempConfig(
+        { clients: [{ names: ['api'] }] },
+        { dir: cwd }
       );
-
-      expect(() =>
-        loadCodemodConfig({ transforms: 'hooks,invalidGroup' }, { cwd })
-      ).toThrow(/Invalid transform group/);
-
-      expect(() =>
-        loadCodemodConfig({ 'unscoped-filter-mode': 'bad-mode' }, { cwd })
-      ).toThrow(/--unscoped-filter-mode/);
-
-      expect(() =>
-        loadCodemodConfig({ 'context-query-client': 'bad' }, { cwd })
-      ).toThrow(/--context-query-client/);
-
-      expect(() =>
-        loadCodemodConfig({ 'react-query-client': 'bad' }, { cwd })
-      ).toThrow(/--react-query-client/);
-
-      expect(() => parseClientModuleOption('  ', cwd)).toThrow(
-        /--client-modules value cannot be empty/
-      );
-
-      expect(() => parseQueryClientImportOption('  ')).toThrow(
-        /--query-client-import value cannot be empty/
-      );
-    });
-
-    it('includes configPath on JSON parse failure and validates user config schema (C-B1)', () => {
-      const cwd = createTempDir('qraft-codemod-config-');
 
       const brokenPath = path.join(cwd, 'broken.json');
       fs.writeFileSync(brokenPath, '{ invalid json', 'utf-8');
@@ -614,143 +314,292 @@ describe('config/loadConfig', () => {
         new RegExp(brokenPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
       );
 
-      const writeInvalidConfig = (name: string, payload: unknown) => {
-        const filePath = path.join(cwd, name);
-        fs.writeFileSync(filePath, JSON.stringify(payload), 'utf-8');
-        return filePath;
-      };
+      const arrayJsonPath = path.join(cwd, 'array.json');
+      fs.writeFileSync(arrayJsonPath, '[]', 'utf-8');
+      expect(() =>
+        loadCodemodConfig({ config: arrayJsonPath }, { cwd })
+      ).toThrow(/expected a JSON object/);
 
       expect(() =>
+        loadCodemodConfig({ config: validConfigPath, cwd: '' })
+      ).toThrow(/--cwd/);
+      expect(() =>
+        loadCodemodConfig({ config: validConfigPath, cwd: true })
+      ).toThrow(/--cwd/);
+
+      expect(() =>
+        loadCodemodConfig({ config: validConfigPath, transforms: '' }, { cwd })
+      ).toThrow(/--transforms/);
+      expect(() =>
+        loadCodemodConfig(
+          { config: validConfigPath, transforms: 'hooks,invalidGroup' },
+          { cwd }
+        )
+      ).toThrow(/Invalid transform group/);
+      expect(() =>
+        loadCodemodConfig(
+          { config: validConfigPath, transforms: true },
+          { cwd }
+        )
+      ).toThrow(/--transforms.*expected a string/);
+
+      expect(() =>
+        loadCodemodConfig({ config: validConfigPath, dry: 'maybe' }, { cwd })
+      ).toThrow(/--dry/);
+    });
+
+    it('rejects missing/empty/shorthand clients and clients lacking detectors', () => {
+      const cwd = createTempDir('qraft-codemod-config-');
+
+      const load = (payload: unknown) =>
         loadCodemodConfig(
           {
-            config: writeInvalidConfig('bad-clients.json', {
-              clientNames: 'api',
+            config: writeTempConfig(payload as Record<string, unknown>, {
+              dir: cwd,
             }),
           },
           { cwd }
-        )
-      ).toThrow(/clientNames.*array of strings/);
+        );
 
+      expect(() => load({})).toThrow(/"clients" is required/);
+      expect(() => load({ clients: [] })).toThrow(/"clients" is required/);
+      expect(() => load({ clients: ['api'] })).toThrow(/expected an object/);
+      expect(() => load({ clients: [{}] })).toThrow(
+        /at least one of "modules", "factory", or "names"/
+      );
       expect(() =>
-        loadCodemodConfig(
-          {
-            config: writeInvalidConfig('bad-transforms.json', {
-              transforms: 'hooks',
-            }),
-          },
-          { cwd }
-        )
-      ).toThrow(/transforms.*array/);
+        load({ clients: [{ context: 'APIClientContext' }] })
+      ).toThrow(/at least one of "modules", "factory", or "names"/);
+    });
 
+    it('rejects unknown properties at every schema level (additionalProperties: false)', () => {
+      const cwd = createTempDir('qraft-codemod-config-');
+
+      const load = (payload: Record<string, unknown>) =>
+        loadCodemodConfig(
+          { config: writeTempConfig(payload, { dir: cwd }) },
+          { cwd }
+        );
+
+      // Root unknown keys (including legacy keys)
       expect(() =>
-        loadCodemodConfig(
-          {
-            config: writeInvalidConfig('bad-qc.json', {
-              queryClient: { isDefault: 'yes' },
-            }),
-          },
-          { cwd }
-        )
-      ).toThrow(/isDefault.*boolean/);
-
+        load({ clients: [{ names: ['api'] }], clientNames: ['api'] })
+      ).toThrow(/unknown property "clientNames"/);
       expect(() =>
-        loadCodemodConfig(
-          {
-            config: writeInvalidConfig('bad-ctx.json', {
-              contextClients: [{}],
-            }),
-          },
-          { cwd }
-        )
-      ).toThrow(/contextClients\[0\].*clientName/);
-
+        load({
+          clients: [{ names: ['api'] }],
+          queryClient: { source: 'useQueryClient' },
+        })
+      ).toThrow(/unknown property "queryClient"/);
       expect(() =>
-        loadCodemodConfig(
-          {
-            config: writeInvalidConfig('bad-pre.json', {
-              clientModules: [{ exportKind: 'invalid' }],
-            }),
-          },
-          { cwd }
-        )
-      ).toThrow(/exportKind/);
+        load({ clients: [{ names: ['api'] }], redocly: './redocly.yaml' })
+      ).toThrow(/unknown property "redocly"/);
 
+      // clients[] unknown keys
       expect(() =>
-        loadCodemodConfig(
-          {
-            config: writeInvalidConfig('bad-todo.json', {
-              markUnmigratedTodo: 'true',
-            }),
-          },
-          { cwd }
-        )
-      ).toThrow(/markUnmigratedTodo.*boolean/);
+        load({ clients: [{ names: ['api'], unknownKey: true }] })
+      ).toThrow(/unknown property "unknownKey"/);
 
-      for (const invalidJsonHeader of [false, 123, null]) {
-        expect(() =>
-          loadCodemodConfig(
+      // clients[].modules[] unknown keys (including legacy exportKind/exportName)
+      expect(() =>
+        load({
+          clients: [
             {
-              config: writeInvalidConfig(
-                `bad-shim-header-${String(invalidJsonHeader)}.json`,
-                {
-                  shim: { fileHeader: invalidJsonHeader },
-                }
-              ),
+              modules: [{ filePath: './src/api.ts', exportKind: 'default' }],
             },
-            { cwd }
-          )
+          ],
+        })
+      ).toThrow(/unknown property "exportKind"/);
+
+      // clients[].queryClient unknown keys (including legacy inReact)
+      expect(() =>
+        load({
+          clients: [{ names: ['api'], queryClient: { inReact: 'hook' } }],
+        })
+      ).toThrow(/unknown property "inReact"/);
+
+      // shim unknown keys
+      expect(() =>
+        load({
+          clients: [{ names: ['api'] }],
+          shim: { extraOption: 'x' },
+        })
+      ).toThrow(/unknown property "extraOption"/);
+    });
+
+    it('enforces minLength: 1, minItems: 1, uniqueItems, enum, and cross-field rules', () => {
+      const cwd = createTempDir('qraft-codemod-config-');
+
+      const load = (payload: Record<string, unknown>) =>
+        loadCodemodConfig(
+          { config: writeTempConfig(payload, { dir: cwd }) },
+          { cwd }
+        );
+
+      // $schema non-string
+      expect(() =>
+        load({ $schema: 123, clients: [{ names: ['api'] }] })
+      ).toThrow(/\$schema.*string/);
+
+      // transforms minItems, uniqueItems, enum
+      expect(() =>
+        load({ clients: [{ names: ['api'] }], transforms: [] })
+      ).toThrow(/transforms.*non-empty array/);
+      expect(() =>
+        load({ clients: [{ names: ['api'] }], transforms: ['hooks', 'hooks'] })
+      ).toThrow(/duplicate transform group "hooks"/);
+      expect(() =>
+        load({ clients: [{ names: ['api'] }], transforms: ['bad'] })
+      ).toThrow(/Invalid transform group/);
+
+      // minLength / minItems on client and module fields
+      expect(() => load({ clients: [{ names: [] }] })).toThrow(
+        /"names" must be a non-empty array/
+      );
+      expect(() => load({ clients: [{ names: [''] }] })).toThrow(
+        /"names" must be a non-empty array of non-empty strings/
+      );
+      expect(() => load({ clients: [{ factory: '' }] })).toThrow(
+        /"factory" must be a non-empty string/
+      );
+      expect(() =>
+        load({ clients: [{ names: ['api'], context: '   ' }] })
+      ).toThrow(/"context" must be a non-empty string/);
+      expect(() => load({ clients: [{ modules: [] }] })).toThrow(
+        /"modules" must be a non-empty array/
+      );
+      expect(() => load({ clients: [{ modules: [{}] }] })).toThrow(
+        /at least one of "filePath" or "importSpecifiers"/
+      );
+      expect(() =>
+        load({ clients: [{ modules: [{ filePath: '' }] }] })
+      ).toThrow(/"filePath" must be a non-empty string/);
+      expect(() =>
+        load({ clients: [{ modules: [{ importSpecifiers: [] }] }] })
+      ).toThrow(/"importSpecifiers" must be a non-empty array/);
+      expect(() =>
+        load({
+          clients: [{ modules: [{ filePath: './src/api.ts', export: '' }] }],
+        })
+      ).toThrow(/"export" must be a non-empty string/);
+
+      // Cross-field rules: contextComment requires context (even empty string)
+      expect(() =>
+        load({
+          clients: [{ names: ['api'], contextComment: '' }],
+        })
+      ).toThrow(/"contextComment" requires "context"/);
+
+      // queryClient discriminated union rules
+      expect(() =>
+        load({
+          clients: [
+            {
+              names: ['api'],
+              queryClient: { source: 'context' },
+            },
+          ],
+        })
+      ).toThrow(/requires "context"/);
+
+      expect(() =>
+        load({
+          clients: [
+            {
+              factory: 'createAPIClient',
+              context: 'APIClientContext',
+              queryClient: { source: 'context', passToHooks: true },
+            },
+          ],
+        })
+      ).toThrow(/"passToHooks" is not allowed when "source" is "context"/);
+
+      expect(() =>
+        load({
+          clients: [
+            {
+              factory: 'createAPIClient',
+              context: 'APIClientContext',
+              queryClient: { source: 'context', passToHooks: false },
+            },
+          ],
+        })
+      ).toThrow(/"passToHooks" is not allowed when "source" is "context"/);
+
+      expect(() =>
+        load({
+          clients: [
+            {
+              names: ['api'],
+              queryClient: { source: 'import' },
+            },
+          ],
+        })
+      ).toThrow(/"importFrom" must be a non-empty string/);
+
+      expect(() =>
+        load({
+          clients: [
+            {
+              names: ['api'],
+              queryClient: { source: 'import', importFrom: '' },
+            },
+          ],
+        })
+      ).toThrow(/"importFrom" must be a non-empty string/);
+
+      expect(() =>
+        load({
+          clients: [
+            {
+              names: ['api'],
+              queryClient: { importName: '' },
+            },
+          ],
+        })
+      ).toThrow(/"importName" must be a non-empty string/);
+
+      expect(() =>
+        load({
+          clients: [
+            {
+              names: ['api'],
+              queryClient: { isDefault: 'yes' },
+            },
+          ],
+        })
+      ).toThrow(/"isDefault" must be a boolean/);
+
+      // shim rules
+      expect(() =>
+        load({
+          clients: [{ names: ['api'] }],
+          shim: { importExtension: '.mjs' },
+        })
+      ).toThrow(/"importExtension" must be one of/);
+
+      for (const invalidHeader of [false, 123, null]) {
+        expect(() =>
+          load({
+            clients: [{ names: ['api'] }],
+            shim: { fileHeader: invalidHeader },
+          })
         ).toThrow(/fileHeader.*string/);
       }
 
-      const withSchemaPath = writeInvalidConfig('with-schema.json', {
-        $schema: './schema.json',
-        clientNames: ['myApi'],
-      });
-      expect(
-        loadCodemodConfig({ config: withSchemaPath }, { cwd }).clientNames
-      ).toEqual(['myApi']);
-    });
-
-    it('accepts numeric 1/0 for boolean CLI flags and rejects non-string CLI list/path values (C-B2)', () => {
-      const cwd = createTempDir('qraft-codemod-config-');
-
-      const numericTrue = loadCodemodConfig(
-        {
-          dry: 1,
-          'mark-unmigrated-todo': 0,
-          'pass-query-client-to-hooks': 1,
-        },
-        { cwd }
-      );
-      expect(numericTrue.dry).toBe(true);
-      expect(numericTrue.markUnmigratedTodo).toBe(false);
-      expect(numericTrue.queryClient.passToHooks).toBe(true);
-
+      // unscopedFilterMode & markUnmigratedTodo
       expect(() =>
-        loadCodemodConfig({ 'client-names': 123 }, { cwd })
-      ).toThrow(/--client-names.*expected a string/);
-
+        load({
+          clients: [{ names: ['api'] }],
+          unscopedFilterMode: 'invalid',
+        })
+      ).toThrow(/unscopedFilterMode/);
       expect(() =>
-        loadCodemodConfig({ 'client-modules': true }, { cwd })
-      ).toThrow(/--client-modules.*expected a string/);
-
-      expect(() => loadCodemodConfig({ transforms: true }, { cwd })).toThrow(
-        /--transforms.*expected a string/
-      );
-
-      expect(() =>
-        loadCodemodConfig({ 'query-client-import': 123 }, { cwd })
-      ).toThrow(/--query-client-import/);
-
-      expect(() => loadCodemodConfig({ 'shim-path': true }, { cwd })).toThrow(
-        /--shim-path/
-      );
-
-      for (const invalidCliHeader of [true, false, 123, ['a', 'b']]) {
-        expect(() =>
-          loadCodemodConfig({ 'shim-file-header': invalidCliHeader }, { cwd })
-        ).toThrow(/--shim-file-header.*expected a string/);
-      }
+        load({
+          clients: [{ names: ['api'] }],
+          markUnmigratedTodo: 'true',
+        })
+      ).toThrow(/markUnmigratedTodo.*boolean/);
     });
   });
 });

@@ -1,12 +1,14 @@
 import type {
   ASTNode,
   ASTPath,
+  Collection,
   JSCodeshift,
   VariableDeclaration,
   VariableDeclarator,
 } from 'jscodeshift';
 import type { DetectedClientCall } from '../../ast/clientDetector.js';
 import type { ExpressionKind, FunctionNode } from '../../ast/codemod.js';
+import type { ResolvedClientQueryClientConfig } from '../../config/types.js';
 import type { TransformContext } from './transformContext.js';
 import path from 'node:path';
 import { canonicalModulePath } from '../../ast/clientDetector.js';
@@ -45,21 +47,19 @@ export type QueryClientResolution =
  * Resolves an optional `QueryClient` expression to pass as the second argument
  * to native `@tanstack/react-query` hooks (`useQuery(..., queryClient)`).
  *
- * @returns The `QueryClient` AST expression when `contextQueryClient: 'apiOptions'`
- * or `queryClient.passToHooks: true` applies, otherwise `null`.
+ * @returns The `QueryClient` AST expression when `clients[].queryClient.source` is `'context'`
+ * or `passToHooks` is `true`, otherwise `null`.
  */
 export function resolveQueryClientForHook(
   ctx: TransformContext,
   call: DetectedClientCall,
   hookScope: ASTPath<FunctionNode> | null
 ): ExpressionKind | null {
-  const { j, config } = ctx;
+  const { j } = ctx;
+  const queryClientConfig = call.queryClient;
 
-  if (
-    call.clientKind === 'context' &&
-    config.contextQueryClient === 'apiOptions'
-  ) {
-    if (!hookScope || !call.context) {
+  if (queryClientConfig.source === 'context') {
+    if (call.clientKind !== 'context' || !hookScope || !call.context) {
       return null;
     }
     const optionsVarName = ensureContextOptions(ctx, call, hookScope);
@@ -68,11 +68,16 @@ export function resolveQueryClientForHook(
       : null;
   }
 
-  if (!config.queryClient.passToHooks) {
+  if (!queryClientConfig.passToHooks) {
     return null;
   }
 
-  const resolved = resolveReactQueryClient(ctx, call, hookScope);
+  const resolved = resolveReactQueryClient(
+    ctx,
+    call,
+    hookScope,
+    queryClientConfig
+  );
   return resolved.resolved ? resolved.expression : null;
 }
 
@@ -87,10 +92,12 @@ export function resolveQueryClientForImperative(
   call: DetectedClientCall,
   hookScope: ASTPath<FunctionNode> | null = resolveCallHookScope(ctx.j, call)
 ): QueryClientResolution {
+  const queryClientConfig = call.queryClient;
+
   if (hookScope) {
     if (
+      queryClientConfig.source === 'context' &&
       call.clientKind === 'context' &&
-      ctx.config.contextQueryClient === 'apiOptions' &&
       call.context
     ) {
       const optionsVarName = ensureContextOptions(ctx, call, hookScope);
@@ -103,10 +110,15 @@ export function resolveQueryClientForImperative(
       }
     }
 
-    return resolveReactQueryClient(ctx, call, hookScope);
+    return resolveReactQueryClient(ctx, call, hookScope, queryClientConfig);
   }
 
-  const scopeMatch = findQueryClientInScope(ctx, call.callPath, null);
+  const scopeMatch = findQueryClientInScope(
+    ctx,
+    call.callPath,
+    null,
+    queryClientConfig
+  );
   if (scopeMatch) {
     return {
       resolved: true,
@@ -115,8 +127,13 @@ export function resolveQueryClientForImperative(
     };
   }
 
-  if (ctx.config.queryClient.importFrom) {
-    const importedName = importConfiguredQueryClient(ctx, call.callPath);
+  if (queryClientConfig.importFrom) {
+    const importedName = importConfiguredQueryClient(
+      ctx,
+      call.callPath,
+      queryClientConfig,
+      queryClientConfig.importFrom
+    );
     return {
       resolved: true,
       expression: ctx.j.identifier(importedName),
@@ -140,7 +157,7 @@ export function addMissingQueryClientTodo(
   const added = addTodo(
     ctx.j,
     call.callPath,
-    `provide QueryClient via --query-client-import to migrate ${call.methodName}`
+    `configure clients[].queryClient.importFrom to migrate ${call.methodName}`
   );
   if (added) {
     ctx.markModified();
@@ -151,11 +168,17 @@ export function addMissingQueryClientTodo(
 function resolveReactQueryClient(
   ctx: TransformContext,
   call: DetectedClientCall,
-  hookScope: ASTPath<FunctionNode> | null
+  hookScope: ASTPath<FunctionNode> | null,
+  queryClientConfig: ResolvedClientQueryClientConfig
 ): QueryClientResolution {
-  const { j, config } = ctx;
+  const { j } = ctx;
 
-  const scopeMatch = findQueryClientInScope(ctx, call.callPath, hookScope);
+  const scopeMatch = findQueryClientInScope(
+    ctx,
+    call.callPath,
+    hookScope,
+    queryClientConfig
+  );
   if (scopeMatch) {
     return {
       resolved: true,
@@ -164,11 +187,13 @@ function resolveReactQueryClient(
     };
   }
 
-  if (
-    config.queryClient.inReact === 'import' &&
-    config.queryClient.importFrom
-  ) {
-    const importedName = importConfiguredQueryClient(ctx, call.callPath);
+  if (queryClientConfig.source === 'import') {
+    const importedName = importConfiguredQueryClient(
+      ctx,
+      call.callPath,
+      queryClientConfig,
+      queryClientConfig.importFrom
+    );
     return {
       resolved: true,
       expression: j.identifier(importedName),
@@ -180,7 +205,8 @@ function resolveReactQueryClient(
     const hookVarName = ensureUseQueryClientInHookScope(
       ctx,
       hookScope,
-      call.callPath
+      call.callPath,
+      queryClientConfig
     );
     return {
       resolved: true,
@@ -189,8 +215,13 @@ function resolveReactQueryClient(
     };
   }
 
-  if (config.queryClient.importFrom) {
-    const importedName = importConfiguredQueryClient(ctx, call.callPath);
+  if (queryClientConfig.importFrom) {
+    const importedName = importConfiguredQueryClient(
+      ctx,
+      call.callPath,
+      queryClientConfig,
+      queryClientConfig.importFrom
+    );
     return {
       resolved: true,
       expression: j.identifier(importedName),
@@ -203,17 +234,26 @@ function resolveReactQueryClient(
 
 function importConfiguredQueryClient(
   ctx: TransformContext,
-  at: ASTPath
+  at: ASTPath,
+  queryClientConfig: ResolvedClientQueryClientConfig,
+  importFrom: string
 ): string {
-  const { j, root, config } = ctx;
-  const { importFrom, importName, isDefault, comment } = config.queryClient;
-  const targetSource = importFrom ?? '';
+  const { j, root } = ctx;
+  const { importName, isDefault, comment } = queryClientConfig;
+
+  const hadExistingImport = hasVisibleConfiguredImport(
+    j,
+    root,
+    importFrom,
+    queryClientConfig,
+    at
+  );
 
   const localName = isDefault
     ? ensureDefaultImport(
         { j, root },
         {
-          source: targetSource,
+          source: importFrom,
           preferredName: importName,
           at,
         }
@@ -221,11 +261,15 @@ function importConfiguredQueryClient(
     : ensureNamedImport(
         { j, root },
         {
-          source: targetSource,
+          source: importFrom,
           name: importName,
           at,
         }
       );
+
+  if (!hadExistingImport) {
+    ctx.injectedQueryClientImports.add(`${importFrom}\0${localName}`);
+  }
 
   if (comment) {
     if (addLeadingComment(j, at, comment)) {
@@ -236,15 +280,58 @@ function importConfiguredQueryClient(
   return localName;
 }
 
+function hasVisibleConfiguredImport(
+  j: JSCodeshift,
+  root: Collection,
+  source: string,
+  queryClientConfig: ResolvedClientQueryClientConfig,
+  at: ASTPath
+): boolean {
+  const fileScope = root.paths()[0] as ASTPath | undefined;
+  const declarations = root.find(j.ImportDeclaration, {
+    source: { value: source },
+  });
+
+  for (const importPath of declarations.paths()) {
+    if (importPath.node.importKind === 'type') continue;
+    for (const specifier of importPath.node.specifiers ?? []) {
+      if (!matchesConfiguredSpecifier(j, specifier, queryClientConfig)) {
+        continue;
+      }
+      const localName = j.Identifier.check(specifier.local)
+        ? specifier.local.name
+        : queryClientConfig.importName;
+      if (
+        !fileScope ||
+        !isShadowed(j, at, {
+          scope: fileScope,
+          name: localName,
+          declarator: null,
+        })
+      ) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
 function ensureUseQueryClientInHookScope(
   ctx: TransformContext,
   hookScope: ASTPath<FunctionNode>,
-  callPath: ASTPath
+  callPath: ASTPath,
+  queryClientConfig: ResolvedClientQueryClientConfig
 ): string {
-  const { j, root, config } = ctx;
+  const { j, root } = ctx;
   const cached = ctx.queryClientHookScopes.get(hookScope.node);
   if (cached) {
-    return cached;
+    if (queryClientConfig.comment && cached.declaration) {
+      if (addLeadingComment(j, cached.declaration, queryClientConfig.comment)) {
+        ctx.markModified();
+      }
+    }
+    return cached.varName;
   }
 
   const existingVar = findExistingUseQueryClientDeclarator(
@@ -253,7 +340,7 @@ function ensureUseQueryClientInHookScope(
     callPath
   );
   if (existingVar) {
-    ctx.queryClientHookScopes.set(hookScope.node, existingVar);
+    ctx.queryClientHookScopes.set(hookScope.node, { varName: existingVar });
     return existingVar;
   }
 
@@ -274,13 +361,14 @@ function ensureUseQueryClientInHookScope(
     ),
   ]);
 
-  if (config.queryClient.comment) {
-    addLeadingComment(j, declaration, config.queryClient.comment);
+  if (queryClientConfig.comment) {
+    addLeadingComment(j, declaration, queryClientConfig.comment);
   }
 
   const body = bodyStatements(j, hookScope);
   body.unshift(declaration);
-  ctx.queryClientHookScopes.set(hookScope.node, varName);
+  ctx.injectedQueryClientDeclarations.add(declaration);
+  ctx.queryClientHookScopes.set(hookScope.node, { varName, declaration });
   ctx.markModified();
   return varName;
 }
@@ -337,6 +425,7 @@ function findExistingUseQueryClientDeclarator(
   for (let stmtIndex = 0; stmtIndex <= callStmtIndex; stmtIndex++) {
     const statement = statements[stmtIndex];
     if (!j.VariableDeclaration.check(statement)) continue;
+    if (ctx.injectedQueryClientDeclarations.has(statement)) continue;
 
     for (
       let declIndex = 0;
@@ -404,11 +493,12 @@ function findExistingUseQueryClientDeclarator(
 function findQueryClientInScope(
   ctx: TransformContext,
   callPath: ASTPath,
-  hookScope: ASTPath<FunctionNode> | null
+  hookScope: ASTPath<FunctionNode> | null,
+  queryClientConfig: ResolvedClientQueryClientConfig
 ): string | null {
-  const { j, config } = ctx;
+  const { j } = ctx;
   const candidateNames = getCandidateQueryClientNames(
-    config.queryClient.importName
+    queryClientConfig.importName
   );
   const blockedNames = new Set<string>();
   let crossedFunctionBoundary = false;
@@ -424,7 +514,7 @@ function findQueryClientInScope(
       const enforceDeclarationOrder =
         hookScope !== null && isInside(current, hookScope);
       const found = checkBlockStatementsForQueryClient(
-        j,
+        ctx,
         current,
         callPath,
         candidateNames,
@@ -442,7 +532,7 @@ function findQueryClientInScope(
       const enforceDeclarationOrder =
         hookScope !== null && isInside(current, hookScope);
       const found = checkStatementListForQueryClient(
-        j,
+        ctx,
         node.consequent,
         consequentPath,
         callPath,
@@ -556,7 +646,8 @@ function findQueryClientInScope(
         callPath,
         candidateNames,
         blockedNames,
-        crossedFunctionBoundary
+        crossedFunctionBoundary,
+        queryClientConfig
       );
       if (found) {
         return found;
@@ -575,7 +666,7 @@ function getCandidateQueryClientNames(configuredImportName: string): string[] {
 }
 
 function checkBlockStatementsForQueryClient(
-  j: JSCodeshift,
+  ctx: TransformContext,
   blockPath: ASTPath,
   callPath: ASTPath,
   candidateNames: readonly string[],
@@ -584,7 +675,7 @@ function checkBlockStatementsForQueryClient(
 ): string | null {
   const blockNode = blockPath.node as { readonly body: readonly unknown[] };
   return checkStatementListForQueryClient(
-    j,
+    ctx,
     blockNode.body,
     blockPath.get('body') as ASTPath,
     callPath,
@@ -595,7 +686,7 @@ function checkBlockStatementsForQueryClient(
 }
 
 function checkStatementListForQueryClient(
-  j: JSCodeshift,
+  ctx: TransformContext,
   statements: readonly unknown[],
   statementsPath: ASTPath,
   callPath: ASTPath,
@@ -603,6 +694,7 @@ function checkStatementListForQueryClient(
   blockedNames: Set<string>,
   crossedFunctionBoundary: boolean
 ): string | null {
+  const { j } = ctx;
   const callStmtIndex = statements.findIndex((_, index) =>
     isInside(callPath, statementsPath.get(index) as ASTPath)
   );
@@ -611,6 +703,14 @@ function checkStatementListForQueryClient(
 
   for (let stmtIndex = 0; stmtIndex < statements.length; stmtIndex++) {
     const statement = statements[stmtIndex];
+
+    // Skip `useQueryClient()` declarations synthesized for another client in the same scope
+    if (
+      j.VariableDeclaration.check(statement) &&
+      ctx.injectedQueryClientDeclarations.has(statement)
+    ) {
+      continue;
+    }
 
     if (
       !crossedFunctionBoundary &&
@@ -695,7 +795,8 @@ function checkProgramStatementsForQueryClient(
   callPath: ASTPath,
   candidateNames: readonly string[],
   blockedNames: Set<string>,
-  crossedFunctionBoundary: boolean
+  crossedFunctionBoundary: boolean,
+  queryClientConfig: ResolvedClientQueryClientConfig
 ): string | null {
   const { j, config } = ctx;
   const callStmtIndex = statements.findIndex((_, index) =>
@@ -717,10 +818,10 @@ function checkProgramStatementsForQueryClient(
       if (typeof source !== 'string') continue;
 
       const isConfiguredImportSource =
-        config.queryClient.importFrom !== undefined &&
+        queryClientConfig.importFrom !== undefined &&
         moduleSpecifiersMatch(
           source,
-          config.queryClient.importFrom,
+          queryClientConfig.importFrom,
           config.cwd,
           ctx.filePath
         );
@@ -741,9 +842,13 @@ function checkProgramStatementsForQueryClient(
           continue;
         }
 
+        if (ctx.injectedQueryClientImports.has(`${source}\0${localName}`)) {
+          continue;
+        }
+
         if (
           isConfiguredImportSource &&
-          matchesConfiguredSpecifier(j, specifier, config.queryClient)
+          matchesConfiguredSpecifier(j, specifier, queryClientConfig)
         ) {
           continue;
         }
@@ -817,7 +922,7 @@ function checkProgramStatementsForQueryClient(
 function matchesConfiguredSpecifier(
   j: JSCodeshift,
   specifier: unknown,
-  queryClientConfig: TransformContext['config']['queryClient']
+  queryClientConfig: ResolvedClientQueryClientConfig
 ): boolean {
   if (queryClientConfig.isDefault) {
     if (j.ImportDefaultSpecifier.check(specifier)) return true;

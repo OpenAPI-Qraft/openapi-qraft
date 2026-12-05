@@ -1,3 +1,4 @@
+import type { ClientConfig, CodemodUserConfig } from '../config/types.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -7,6 +8,7 @@ import {
   dedent,
   runAndVerifyIdempotent,
   runTransform,
+  writeTempConfig,
 } from './testUtils.js';
 
 describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)', () => {
@@ -239,7 +241,7 @@ describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)',
       const output = runAndVerifyIdempotent(
         source,
         '/repo/src/features/pets/MultiPet.tsx',
-        { 'client-names': 'api' }
+        { codemodConfig: { clients: [{ names: ['api'] }] } }
       );
       expect(output).not.toContain('qraftShimSplitQueryOptions');
       expect(output).not.toContain('qraft-migration-shims');
@@ -292,7 +294,10 @@ describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)',
       const output = runAndVerifyIdempotent(source, filePath, {
         cwd,
         dry: false,
-        'shim-path': shimPath,
+        codemodConfig: {
+          clients: [{ names: ['api', 'qraft'] }],
+          shim: { filePath: shimPath },
+        },
       });
 
       expect(output).not.toContain('qraftShimSplitQueryOptions');
@@ -336,7 +341,7 @@ describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)',
       const output = runAndVerifyIdempotent(
         source,
         '/repo/src/features/pets/ShadowedMap.tsx',
-        { 'client-names': 'api' }
+        { codemodConfig: { clients: [{ names: ['api'] }] } }
       );
       expect(
         output.match(/from '\.\.\/\.\.\/qraft-migration-shims'/g)
@@ -389,7 +394,7 @@ describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)',
       const output = runAndVerifyIdempotent(
         source,
         '/repo/src/features/pets/MultiPet.tsx',
-        { 'client-names': 'api' }
+        { codemodConfig: { clients: [{ names: ['api'] }] } }
       );
       expect(
         output.match(/from '\.\.\/\.\.\/qraft-migration-shims'/g)
@@ -422,22 +427,30 @@ describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)',
   });
 
   describe('Context-hooks API clients', () => {
-    function createContextConfig(): string {
-      return JSON.stringify({
-        clientFactories: [
+    function createContextConfig(
+      overrides?: Partial<ClientConfig>
+    ): CodemodUserConfig {
+      return {
+        clients: [
           {
-            name: 'createAPIClient',
-            contextName: 'APIClientContext',
+            factory: 'createAPIClient',
+            context: 'APIClientContext',
             importFrom: '@/api',
+            ...overrides,
           },
         ],
-      });
+      };
     }
 
-    it('migrates contextQueryClient: provider + contextComment and cleans up unused createAPIClient()', () => {
+    it('migrates Context client with contextComment and cleans up unused createAPIClient()', () => {
       const cwd = createTempDir('qraft-codemod-hooks-');
-      const configPath = path.join(cwd, 'codemod.json');
-      fs.writeFileSync(configPath, createContextConfig(), 'utf-8');
+      const configPath = writeTempConfig(
+        createContextConfig({
+          contextComment:
+            'TODO(qraft-migration): replace with custom API options hook',
+        }),
+        { dir: cwd }
+      );
 
       const source = dedent`
         import { createAPIClient } from '@/api';
@@ -457,8 +470,6 @@ describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)',
         {
           cwd,
           config: configPath,
-          'context-comment':
-            'TODO(qraft-migration): replace with custom API options hook',
         }
       );
 
@@ -482,10 +493,12 @@ describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)',
       `);
     });
 
-    it('keeps filter-only hooks without creating apiClient under provider mode while precomputing apiClient when useQuery follows', () => {
+    it('keeps filter-only hooks without creating apiClient under queryClient.source: useQueryClient while precomputing apiClient when useQuery follows', () => {
       const cwd = createTempDir('qraft-codemod-hooks-');
-      const configPath = path.join(cwd, 'codemod.json');
-      fs.writeFileSync(configPath, createContextConfig(), 'utf-8');
+      const configPath = writeTempConfig(
+        createContextConfig({ queryClient: { source: 'useQueryClient' } }),
+        { dir: cwd }
+      );
 
       const source = dedent`
         import { createAPIClient } from '@/api';
@@ -506,7 +519,6 @@ describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)',
         {
           cwd,
           config: configPath,
-          'context-query-client': 'provider',
         }
       );
 
@@ -530,10 +542,12 @@ describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)',
       `);
     });
 
-    it('injects useContext without createAPIClient for filter-only arrow component under apiOptions mode', () => {
+    it('injects useContext without createAPIClient for filter-only arrow component under queryClient.source: context', () => {
       const cwd = createTempDir('qraft-codemod-hooks-');
-      const configPath = path.join(cwd, 'codemod.json');
-      fs.writeFileSync(configPath, createContextConfig(), 'utf-8');
+      const configPath = writeTempConfig(
+        createContextConfig({ queryClient: { source: 'context' } }),
+        { dir: cwd }
+      );
 
       const source = dedent`
         import { createAPIClient } from '@/api';
@@ -547,7 +561,6 @@ describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)',
         {
           cwd,
           config: configPath,
-          'context-query-client': 'apiOptions',
         }
       );
 
@@ -567,8 +580,10 @@ describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)',
 
     it('reuses existing useContext binding via multi-declarator split and resolves apiOptions/apiClient name collisions', () => {
       const cwd = createTempDir('qraft-codemod-hooks-');
-      const configPath = path.join(cwd, 'codemod.json');
-      fs.writeFileSync(configPath, createContextConfig(), 'utf-8');
+      const configPath = writeTempConfig(
+        createContextConfig({ contextComment: 'TODO(qraft): check context' }),
+        { dir: cwd }
+      );
 
       const source = dedent`
         import { useContext } from 'react';
@@ -589,7 +604,6 @@ describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)',
         {
           cwd,
           config: configPath,
-          'context-comment': 'TODO(qraft): check context',
         }
       );
 
@@ -656,8 +670,7 @@ describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)',
 
     it('migrates configured factory destructured service client while preserving root binding', () => {
       const cwd = createTempDir('qraft-codemod-hooks-');
-      const configPath = path.join(cwd, 'codemod.json');
-      fs.writeFileSync(configPath, createContextConfig(), 'utf-8');
+      const configPath = writeTempConfig(createContextConfig(), { dir: cwd });
 
       const source = dedent`
         import { createAPIClient } from '@/api';
@@ -722,8 +735,7 @@ describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)',
 
     it('preserves exported or shorthand-referenced Context client and marks top-level non-hook call with TODO', () => {
       const cwd = createTempDir('qraft-codemod-hooks-');
-      const configPath = path.join(cwd, 'codemod.json');
-      fs.writeFileSync(configPath, createContextConfig(), 'utf-8');
+      const configPath = writeTempConfig(createContextConfig(), { dir: cwd });
 
       const source = dedent`
         import { createAPIClient } from '@/api';
@@ -759,25 +771,25 @@ describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)',
       `);
     });
 
-    it('migrates pre-created Context SPA clients configured with clientModules[].context', () => {
+    it('migrates pre-created Context SPA clients configured with clients[].modules and factory/context/importFrom', () => {
       const cwd = createTempDir('qraft-codemod-hooks-');
-      const configPath = path.join(cwd, 'codemod.json');
-      fs.writeFileSync(
-        configPath,
-        JSON.stringify({
-          clientModules: [
+      const configPath = writeTempConfig(
+        {
+          clients: [
             {
-              filePath: './src/api/client.ts',
-              exportKind: 'default',
-              context: {
-                factoryName: 'createAPIClient',
-                contextName: 'APIClientContext',
-                importFrom: '@/api',
-              },
+              factory: 'createAPIClient',
+              context: 'APIClientContext',
+              importFrom: '@/api',
+              modules: [
+                {
+                  filePath: './src/api/client.ts',
+                  export: 'default',
+                },
+              ],
             },
           ],
-        }),
-        'utf-8'
+        },
+        { dir: cwd }
       );
 
       const source = dedent`
@@ -807,8 +819,7 @@ describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)',
 
     it('preserves createAPIClient() bindings exported via ExportSpecifier (H-B1)', () => {
       const cwd = createTempDir('qraft-codemod-hooks-');
-      const configPath = path.join(cwd, 'codemod.json');
-      fs.writeFileSync(configPath, createContextConfig(), 'utf-8');
+      const configPath = writeTempConfig(createContextConfig(), { dir: cwd });
 
       const source = dedent`
         import { createAPIClient } from '@/api';
@@ -850,8 +861,7 @@ describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)',
 
     it('splits multi-declarator useContext and cleans up unused local createAPIClient() (E2)', () => {
       const cwd = createTempDir('qraft-codemod-hooks-');
-      const configPath = path.join(cwd, 'codemod.json');
-      fs.writeFileSync(configPath, createContextConfig(), 'utf-8');
+      const configPath = writeTempConfig(createContextConfig(), { dir: cwd });
 
       const source = dedent`
         import { useContext } from 'react';
@@ -882,8 +892,7 @@ describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)',
 
     it('avoids TDZ when reusing useContext or createAPIClient declared below first call (H-B3)', () => {
       const cwd = createTempDir('qraft-codemod-hooks-');
-      const configPath = path.join(cwd, 'codemod.json');
-      fs.writeFileSync(configPath, createContextConfig(), 'utf-8');
+      const configPath = writeTempConfig(createContextConfig(), { dir: cwd });
 
       const source = dedent`
         import { useContext } from 'react';
@@ -941,7 +950,14 @@ describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)',
       `;
 
       const output = runAndVerifyIdempotent(source, undefined, {
-        'pass-query-client-to-hooks': true,
+        codemodConfig: {
+          clients: [
+            {
+              names: ['api'],
+              queryClient: { passToHooks: true },
+            },
+          ],
+        },
       });
       expect(output).not.toContain("from '@tanstack/react-query'");
       expect(output).not.toContain('useQueryClient');
@@ -982,36 +998,83 @@ describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)',
         const Ctx = createContext(undefined);
         const ctxApi = qraftReactAPIClient(...args, callbacks, Ctx);
         export function MissingMeta() {
-          // TODO(@openapi-qraft/codemod): cannot resolve Context client metadata for useQuery; configure contextClients or clientFactories with contextName and factory arguments
+          // TODO(@openapi-qraft/codemod): cannot resolve Context client metadata for useQuery; configure clients with factory, context, and importFrom
           return ctxApi.pet.getPetById.useQuery();
+        }"
+      `);
+    });
+
+    it('emits missingContextMetadata TODO without leaking useContext when Context module client omits factory', () => {
+      const cwd = createTempDir('qraft-codemod-hooks-');
+      const configPath = writeTempConfig(
+        {
+          clients: [
+            {
+              context: 'APIClientContext',
+              modules: [
+                {
+                  filePath: './src/api/client.ts',
+                  export: 'default',
+                },
+              ],
+            },
+          ],
+        },
+        { dir: cwd }
+      );
+
+      const source = dedent`
+        import petClient from '../../api/client';
+        export function PetCard({ petId }: { petId: number }) {
+          const mutating = petClient.pet.updatePet.useIsMutating();
+          const pet = petClient.pet.getPetById.useQuery({ path: { petId } });
+          return [mutating, pet];
+        }
+      `;
+
+      const output = runAndVerifyIdempotent(
+        source,
+        path.join(cwd, 'src', 'features', 'pets', 'PetCard.tsx'),
+        { cwd, config: configPath }
+      );
+      expect(output).not.toContain('useContext');
+      expect(output).toMatchInlineSnapshot(`
+        "import petClient from '../../api/client';
+        import { useIsMutating } from '@tanstack/react-query';
+        export function PetCard({ petId }: { petId: number }) {
+          const mutating = useIsMutating(petClient.pet.updatePet.mutationFilter());
+          // TODO(@openapi-qraft/codemod): cannot resolve Context client metadata for useQuery; configure clients with factory, context, and importFrom
+          const pet = petClient.pet.getPetById.useQuery({ path: { petId } });
+          return [mutating, pet];
         }"
       `);
     });
   });
 
-  describe('clientModules, passToHooks, Proxy depths, shadowing & untouched files', () => {
-    it('supports clientModules default/named/alias/importSpecifiers with passToHooks and avoids unrelated api', () => {
+  describe('clients[].modules, passToHooks, Proxy depths, shadowing & untouched files', () => {
+    it('supports clients[].modules default/named/alias/importSpecifiers with passToHooks and avoids unrelated api', () => {
       const cwd = createTempDir('qraft-codemod-hooks-');
-      const configPath = path.join(cwd, 'codemod.json');
-      fs.writeFileSync(
-        configPath,
-        JSON.stringify({
-          clientModules: [
+      const configPath = writeTempConfig(
+        {
+          clients: [
             {
-              filePath: './src/api/client/index.ts',
-              importSpecifiers: ['@/api/client'],
-              exportKind: 'both',
-              exportName: 'api',
+              modules: [
+                {
+                  filePath: './src/api/client/index.ts',
+                  importSpecifiers: ['@/api/client'],
+                  export: '*',
+                },
+              ],
+              queryClient: {
+                source: 'import',
+                passToHooks: true,
+                importFrom: '@/lib/queryClient',
+                comment: 'TODO(qraft): verify queryClient',
+              },
             },
           ],
-          queryClient: {
-            inReact: 'import',
-            passToHooks: true,
-            importFrom: '@/lib/queryClient',
-            comment: 'TODO(qraft): verify queryClient',
-          },
-        }),
-        'utf-8'
+        },
+        { dir: cwd }
       );
 
       const source = dedent`
@@ -1054,7 +1117,7 @@ describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)',
       `);
     });
 
-    it('passes injected useQueryClient() or in-scope queryClient when passToHooks is true with inReact hook', () => {
+    it('passes injected useQueryClient() or in-scope queryClient when passToHooks is true with source useQueryClient', () => {
       const source = dedent`
         export function HookInjected({ petId }: { petId: number }) {
           const pet = api.pet.getPetById.useQuery({ path: { petId } });
@@ -1073,8 +1136,17 @@ describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)',
         source,
         '/repo/src/features/pets/PassToHooks.tsx',
         {
-          'react-query-client': 'hook',
-          'pass-query-client-to-hooks': true,
+          codemodConfig: {
+            clients: [
+              {
+                names: ['api'],
+                queryClient: {
+                  source: 'useQueryClient',
+                  passToHooks: true,
+                },
+              },
+            ],
+          },
         }
       );
 
@@ -1129,7 +1201,15 @@ describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)',
         }
       `;
 
-      const output = runAndVerifyIdempotent(source);
+      const output = runAndVerifyIdempotent(
+        source,
+        '/repo/src/features/pets/PetCard.tsx',
+        {
+          codemodConfig: {
+            clients: [{ factory: 'createAPIClient' }, { names: ['api'] }],
+          },
+        }
+      );
       expect(output.startsWith('"use client";\n')).toBe(true);
       expect(output).not.toMatch(/^"use client";;/);
       expect(output).not.toContain('qraft-migration-shims');
@@ -1162,7 +1242,10 @@ describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)',
       expect(
         runTransform(SHIM_FILE_SOURCE, shimPath, {
           cwd,
-          'shim-path': shimPath,
+          codemodConfig: {
+            clients: [{ names: ['api', 'qraft'] }],
+            shim: { filePath: shimPath },
+          },
         })
       ).toBeUndefined();
 
@@ -1214,7 +1297,10 @@ describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)',
       const dryOutput = runTransform(source, targetFile, {
         cwd,
         dry: true,
-        'shim-path': shimPath,
+        codemodConfig: {
+          clients: [{ names: ['api', 'qraft'] }],
+          shim: { filePath: shimPath },
+        },
       });
       expect(dryOutput).toBeDefined();
       expect(fs.existsSync(shimPath)).toBe(false);
@@ -1223,7 +1309,10 @@ describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)',
       const realOutput = runAndVerifyIdempotent(source, targetFile, {
         cwd,
         dry: false,
-        'shim-path': shimPath,
+        codemodConfig: {
+          clients: [{ names: ['api', 'qraft'] }],
+          shim: { filePath: shimPath },
+        },
       });
       expect(realOutput).toBe(dryOutput);
       expect(fs.existsSync(shimPath)).toBe(true);
@@ -1266,10 +1355,18 @@ describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)',
         }
       `;
 
+      const configPath = writeTempConfig(
+        {
+          clients: [{ names: ['api', 'qraft'] }],
+          shim: { filePath: './src/api/qraft-migration-shims.ts' },
+        },
+        { dir: workspaceDir }
+      );
+
       const output = runTransform(source, targetRelFromProcessCwd, {
         cwd: workspaceDir,
         dry: true,
-        'shim-path': './src/api/qraft-migration-shims.ts',
+        config: configPath,
       });
       expect(output).toBeDefined();
       expect(output).toContain(
@@ -1297,7 +1394,7 @@ describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)',
         runTransform(SHIM_FILE_SOURCE, shimRelFromCwd, {
           cwd: workspaceDir,
           dry: true,
-          'shim-path': './src/api/qraft-migration-shims.ts',
+          config: configPath,
         })
       ).toBeUndefined();
     });

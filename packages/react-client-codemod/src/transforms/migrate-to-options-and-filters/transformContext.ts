@@ -39,6 +39,12 @@ export interface ScopeContextUsage {
   earliestStmtIndex: number;
 }
 
+/** Tracked `useQueryClient()` binding injected or reused in a React hook scope. */
+export interface QueryClientHookScopeEntry {
+  readonly varName: string;
+  readonly declaration?: VariableDeclaration;
+}
+
 /** Shared mutable transformation state for a single file pass. */
 export interface TransformContext {
   readonly j: JSCodeshift;
@@ -50,7 +56,9 @@ export interface TransformContext {
   readonly usedShims: Set<ShimName>;
   readonly contextScopes: WeakMap<ASTNode, Map<string, ScopeContextHandle>>;
   readonly contextScopeUsages: WeakMap<ASTNode, Map<string, ScopeContextUsage>>;
-  readonly queryClientHookScopes: WeakMap<ASTNode, string>;
+  readonly queryClientHookScopes: WeakMap<ASTNode, QueryClientHookScopeEntry>;
+  readonly injectedQueryClientDeclarations: WeakSet<VariableDeclaration>;
+  readonly injectedQueryClientImports: Set<string>;
   markModified(): void;
   isModified(): boolean;
   ensureShimImport(shimName: ShimName, at?: ASTPath | null): string;
@@ -103,6 +111,8 @@ export function createTransformContext(params: {
     contextScopes: new WeakMap(),
     contextScopeUsages: new WeakMap(),
     queryClientHookScopes: new WeakMap(),
+    injectedQueryClientDeclarations: new WeakSet(),
+    injectedQueryClientImports: new Set(),
     markModified() {
       modified = true;
     },
@@ -116,7 +126,6 @@ export function createTransformContext(params: {
           ? path.resolve(params.filePath)
           : params.config.cwd,
         shim: params.config.shim,
-        explicitImportExtensions: params.config.explicitImportExtensions,
         cwd: params.config.cwd,
       });
       return ensureNamedImport(
