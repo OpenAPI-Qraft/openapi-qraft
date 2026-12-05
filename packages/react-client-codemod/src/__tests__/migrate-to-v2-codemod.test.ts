@@ -1,31 +1,34 @@
-import type transformer from '../migrate-to-v2-codemod.js';
-import path from 'node:path';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import jscodeshiftModule from 'jscodeshift';
 import { describe, expect, it } from 'vitest';
+import transformer from '../transforms/migrate-to-v2-codemod.js';
 
 describe('migrate-to-v2-codemod', () => {
-  const transformPath = path.resolve('./src/migrate-to-v2-codemod.ts');
-  const fixturePath =
-    './src/tests/fixtures/migrate-to-v2-codemod/methods-and-hooks.tsx';
+  const transformPath = fileURLToPath(
+    new URL('../transforms/migrate-to-v2-codemod.ts', import.meta.url)
+  );
+  const fixturePath = fileURLToPath(
+    new URL(
+      './fixtures/migrate-to-v2-codemod/methods-and-hooks.tsx',
+      import.meta.url
+    )
+  );
 
-  it('transforms methods and hooks', async () => {
-    const fs = await import('node:fs');
-    const jscodeshiftModule = await import('jscodeshift');
+  it('transforms methods and hooks', () => {
     const jscodeshift = jscodeshiftModule.withParser('tsx');
-    const transformerFunction = await import(transformPath).then(
-      (module) => module.default as typeof transformer
-    );
 
     expect(
-      transformerFunction(
+      transformer(
         {
           source: fs.readFileSync(fixturePath, 'utf-8'),
           path: fixturePath,
         },
-        // @ts-expect-error - wrong types
         {
           jscodeshift,
           j: jscodeshift,
           stats: () => {},
+          report: () => {},
         },
         {
           'api-client-variable-name': 'oldQraft',
