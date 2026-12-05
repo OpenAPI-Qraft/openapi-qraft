@@ -687,5 +687,119 @@ describe('queryClientResolver', () => {
         }
       }
     });
+
+    it('ignores local useQueryClient() and lexical queryClient in scope when queryClient.source is import', () => {
+      const source = [
+        "import { useQueryClient } from '@tanstack/react-query';",
+        'export function PetPanel({ petId }: { petId: number }) {',
+        '  const queryClient = useQueryClient();',
+        '  const query = api.pet.getPetById.useQuery({ path: { petId } });',
+        '  const cached = api.pet.getPetById.getQueryData({ path: { petId } });',
+        '  return [queryClient, query, cached];',
+        '}',
+        'export async function loadPet(queryClient: QueryClient, petId: number) {',
+        '  return api.pet.getPetById.fetchQuery({ parameters: { path: { petId } } });',
+        '}',
+      ].join('\n');
+
+      const { ctx, root, analysis } = setupContext(source, {
+        clients: [
+          {
+            names: ['api'],
+            queryClient: {
+              source: 'import',
+              importFrom: '@/lib/queryClient',
+              importName: 'queryClient',
+              passToHooks: true,
+              comment: 'TODO(qraft): shared client',
+            },
+          },
+        ],
+      });
+
+      const hookExpr = resolveQueryClientForHook(
+        ctx,
+        analysis.calls[0],
+        resolveCallHookScope(j, analysis.calls[0])
+      );
+      expect(hookExpr).not.toBeNull();
+      expect(j(hookExpr!).toSource()).toBe('queryClient2');
+
+      const impInHook = resolveQueryClientForImperative(ctx, analysis.calls[1]);
+      expect(impInHook).toMatchObject({ resolved: true, source: 'imported' });
+      if (impInHook.resolved) {
+        expect(j(impInHook.expression).toSource()).toBe('queryClient2');
+      }
+
+      const impOutside = resolveQueryClientForImperative(
+        ctx,
+        analysis.calls[2]
+      );
+      expect(impOutside).toMatchObject({ resolved: true, source: 'imported' });
+      if (impOutside.resolved) {
+        expect(j(impOutside.expression).toSource()).toBe('queryClient2');
+      }
+
+      const printed = printSource({ j, root }, source);
+      expect(printed).toContain(
+        "import { queryClient as queryClient2 } from '@/lib/queryClient';"
+      );
+      expect(printed).toContain('const queryClient = useQueryClient();');
+      expect(printed.match(/\/\/ TODO\(qraft\): shared client/g)).toHaveLength(
+        3
+      );
+    });
+
+    it('aliases pre-imported configured queryClient when shadowed by local useQueryClient() in import mode', () => {
+      const source = [
+        "import { useQueryClient } from '@tanstack/react-query';",
+        "import { queryClient } from '@/lib/queryClient';",
+        'export function ShadowedComp({ petId }: { petId: number }) {',
+        '  const queryClient = useQueryClient();',
+        '  const cached = api.pet.getPetById.getQueryData({ path: { petId } });',
+        '  return [queryClient, cached];',
+        '}',
+        'export function UnshadowedComp({ petId }: { petId: number }) {',
+        '  return api.pet.getPetById.getQueryData({ path: { petId } });',
+        '}',
+      ].join('\n');
+
+      const { ctx, root, analysis } = setupContext(source, {
+        clients: [
+          {
+            names: ['api'],
+            queryClient: {
+              source: 'import',
+              importFrom: '@/lib/queryClient',
+              importName: 'queryClient',
+            },
+          },
+        ],
+      });
+
+      const shadowedRes = resolveQueryClientForImperative(
+        ctx,
+        analysis.calls[0]
+      );
+      expect(shadowedRes).toMatchObject({ resolved: true, source: 'imported' });
+      if (shadowedRes.resolved) {
+        expect(j(shadowedRes.expression).toSource()).toBe('queryClient2');
+      }
+
+      const unshadowedRes = resolveQueryClientForImperative(
+        ctx,
+        analysis.calls[1]
+      );
+      expect(unshadowedRes).toMatchObject({
+        resolved: true,
+        source: 'imported',
+      });
+      if (unshadowedRes.resolved) {
+        expect(j(unshadowedRes.expression).toSource()).toBe('queryClient');
+      }
+
+      const printed = printSource({ j, root }, source);
+      expect(printed).toContain('queryClient as queryClient2');
+    });
   });
 });

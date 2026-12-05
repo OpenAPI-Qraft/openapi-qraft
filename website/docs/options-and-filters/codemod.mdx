@@ -626,11 +626,11 @@ The codemod detects Qraft API clients in each file using the following priority 
 Resolved independently per client using that client's `clients[].queryClient` (defaulting to `{ source: "useQueryClient" }`):
 
 - **Context clients with `queryClient.source: "context"`** (inside React components/hooks): Uses `apiOptions!.queryClient` for both imperative calls and the second argument to migrated native hooks.
-- **Inside React components and custom hooks** (for imperative `fetch`, `filters`, and `cache` calls, and for native hooks when `queryClient.passToHooks` is `true`):
+- **Clients with `queryClient.source: "import"`** (inside or outside React): Always uses the configured import from `queryClient.importFrom` (aliasing the import if the local name is shadowed by an in-scope `queryClient` such as `useQueryClient()`).
+- **Inside React components and custom hooks** (when `queryClient.source` is `"useQueryClient"`, for imperative `fetch`, `filters`, and `cache` calls, and for native hooks when `queryClient.passToHooks` is `true`):
   1. An in-scope `queryClient` variable, parameter, or non-configured import visible before the call (also matching `queryClient.importName` when customized).
-  2. The configured shared import when `queryClient.source` is `"import"`.
-  3. An existing `useQueryClient()` declaration in the component/hook, or an injected `const queryClient = useQueryClient()` at the top of the component/hook.
-- **Outside React** (plain TypeScript helpers, route loaders, module-level callbacks):
+  2. An existing `useQueryClient()` declaration in the component/hook, or an injected `const queryClient = useQueryClient()` at the top of the component/hook.
+- **Outside React** (when `queryClient.source` is not `"import"`, in plain TypeScript helpers, route loaders, module-level callbacks):
   1. An in-scope `queryClient` variable, parameter, or import visible before the call.
   2. The client's configured `queryClient.importFrom`.
   3. Leaves the call untouched with a `TODO(@openapi-qraft/codemod)` comment.
