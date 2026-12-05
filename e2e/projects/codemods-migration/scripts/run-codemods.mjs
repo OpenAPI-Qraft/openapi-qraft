@@ -2,10 +2,17 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
+
+const CODEMOD_BUNDLES = [
+  'migrate-to-options-and-filters.cjs',
+  'migrate-to-v2-codemod.cjs',
+  'migrate-to-v2.6.0-codemod.cjs',
+];
 
 main();
 
@@ -13,15 +20,40 @@ function main() {
   const projectRoot = fs.realpathSync(
     path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
   );
-  const codemodsDir = path.join(
+  const installedCodemodsDir = path.join(
     projectRoot,
     'node_modules/@openapi-qraft/react/dist/codemods'
   );
   const jscodeshiftBin = require.resolve('jscodeshift/bin/jscodeshift.js');
 
-  runOptionsAndFiltersScenario(projectRoot, codemodsDir, jscodeshiftBin);
-  runV2Scenario(projectRoot, codemodsDir, jscodeshiftBin);
-  runV260Scenario(projectRoot, codemodsDir, jscodeshiftBin);
+  // Copy bundles outside the project tree so Node cannot resolve any
+  // unintended runtime require() from this project's node_modules.
+  const isolatedCodemodsDir = fs.realpathSync(
+    fs.mkdtempSync(path.join(os.tmpdir(), 'qraft-codemod-isolated-'))
+  );
+
+  try {
+    copyCodemodBundles(installedCodemodsDir, isolatedCodemodsDir);
+
+    runOptionsAndFiltersScenario(
+      projectRoot,
+      isolatedCodemodsDir,
+      jscodeshiftBin
+    );
+    runV2Scenario(projectRoot, isolatedCodemodsDir, jscodeshiftBin);
+    runV260Scenario(projectRoot, isolatedCodemodsDir, jscodeshiftBin);
+  } finally {
+    fs.rmSync(isolatedCodemodsDir, { recursive: true, force: true });
+  }
+}
+
+function copyCodemodBundles(sourceDir, destinationDir) {
+  for (const bundleName of CODEMOD_BUNDLES) {
+    fs.copyFileSync(
+      path.join(sourceDir, bundleName),
+      path.join(destinationDir, bundleName)
+    );
+  }
 }
 
 function runOptionsAndFiltersScenario(
@@ -177,8 +209,9 @@ function runJscodeshiftCli({
   }
 
   if (result.status !== 0) {
+    const signalSuffix = result.signal ? `, signal ${result.signal}` : '';
     throw new Error(
-      `jscodeshift exited with code ${String(result.status)} for ${label}:\n${result.stdout}\n${result.stderr}`
+      `jscodeshift exited with code ${String(result.status)}${signalSuffix} for ${label}:\n${result.stdout}\n${result.stderr}`
     );
   }
 
@@ -193,10 +226,10 @@ function runJscodeshiftCli({
 
 function parseJscodeshiftStats(stdout, label) {
   const cleanOutput = stripAnsi(stdout);
-  const errorsMatch = cleanOutput.match(/(\d+)\s+errors/);
-  const unmodifiedMatch = cleanOutput.match(/(\d+)\s+unmodified/);
-  const skippedMatch = cleanOutput.match(/(\d+)\s+skipped/);
-  const okMatch = cleanOutput.match(/(\d+)\s+ok/);
+  const errorsMatch = cleanOutput.match(/^\s*(\d+)\s+errors\s*$/m);
+  const unmodifiedMatch = cleanOutput.match(/^\s*(\d+)\s+unmodified\s*$/m);
+  const skippedMatch = cleanOutput.match(/^\s*(\d+)\s+skipped\s*$/m);
+  const okMatch = cleanOutput.match(/^\s*(\d+)\s+ok\s*$/m);
 
   if (!errorsMatch || !unmodifiedMatch || !skippedMatch || !okMatch) {
     throw new Error(

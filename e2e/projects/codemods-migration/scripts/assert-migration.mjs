@@ -233,7 +233,15 @@ function formatLineDiff(expected, actual) {
     }
   }
 
-  return diffLines.slice(0, 60).join('\n');
+  const maxDiffLines = 60;
+  if (diffLines.length > maxDiffLines) {
+    return [
+      ...diffLines.slice(0, maxDiffLines),
+      `... (${String(diffLines.length - maxDiffLines)} more lines omitted)`,
+    ].join('\n');
+  }
+
+  return diffLines.join('\n');
 }
 
 function isCallableTransform(value) {
