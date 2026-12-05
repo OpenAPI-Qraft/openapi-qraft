@@ -174,7 +174,7 @@ function buildQueryFilterExpression(
     callOptional: callMeta.callOptional,
   };
 
-  // Case 1: 0 arguments or `undefined` -> follow `--unscoped-filter-mode`
+  // Case 1: 0 arguments or `undefined` -> follow `unscopedFilterMode`
   if (!arg0 || isUndefinedExpression(j, arg0)) {
     const mode = config.unscopedFilterMode;
     if (mode === 'schema-todo') {

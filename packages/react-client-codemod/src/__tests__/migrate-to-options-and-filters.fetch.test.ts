@@ -314,7 +314,10 @@ describe('migrate-to-options-and-filters (Checkpoint 5: fetchMethods)', () => {
     const output = runAndVerifyIdempotent(source, filePath, {
       cwd,
       dry: false,
-      'shim-path': shimPath,
+      codemodConfig: {
+        clients: [{ names: ['api', 'qraft'] }],
+        shim: { filePath: shimPath },
+      },
     });
     expect(output).not.toContain('qraft-migration-shims');
     expect(fs.existsSync(shimPath)).toBe(false);
@@ -361,7 +364,10 @@ describe('migrate-to-options-and-filters (Checkpoint 5: fetchMethods)', () => {
     const output = runAndVerifyIdempotent(source, filePath, {
       cwd,
       dry: false,
-      'shim-path': shimPath,
+      codemodConfig: {
+        clients: [{ names: ['api', 'qraft'] }],
+        shim: { filePath: shimPath },
+      },
     });
     expect(output).not.toContain('qraftShimWithInfinitePages');
     expect(fs.existsSync(shimPath)).toBe(true);

@@ -30,11 +30,7 @@ export default function transform(
   api: API,
   options: Options = {}
 ): string | undefined {
-  const cwd =
-    typeof options.cwd === 'string' && options.cwd.trim()
-      ? options.cwd.trim()
-      : undefined;
-  const config = loadCodemodConfig(options, cwd ? { cwd } : undefined);
+  const config = loadCodemodConfig(options);
   const resolvedFilePath = fileInfo.path ? path.resolve(fileInfo.path) : '';
 
   if (isShimFile(resolvedFilePath, config)) {

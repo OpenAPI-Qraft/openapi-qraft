@@ -217,8 +217,8 @@ describe('shims/resolveShimImportSpecifier', () => {
       shim: {
         filePath: '/repo/src/api/qraft-migration-shims.ts',
         importFrom: '  @/api/qraft-migration-shims  ',
+        importExtension: '.js',
       },
-      explicitImportExtensions: '.js',
     };
 
     expect(resolveShimImportSpecifier(options)).toBe(
@@ -233,73 +233,69 @@ describe('shims/resolveShimImportSpecifier', () => {
         shim: {
           filePath: '/repo/src/qraft-migration-shims.ts',
           importFrom: '   ',
+          importExtension: '',
         },
-        explicitImportExtensions: '',
       })
     ).toBe('./qraft-migration-shims');
   });
 
-  it('resolves same-directory relative specifiers with all explicitImportExtensions modes', () => {
-    const shim = { filePath: '/repo/src/api/qraft-migration-shims.ts' };
+  it('resolves same-directory relative specifiers with all shim.importExtension modes', () => {
     const sourceFilePath = '/repo/src/api/PetCard.tsx';
+    const filePath = '/repo/src/api/qraft-migration-shims.ts';
 
     expect(
       resolveShimImportSpecifier({
         sourceFilePath,
-        shim,
-        explicitImportExtensions: '',
+        shim: { filePath, importExtension: '' },
       })
     ).toBe('./qraft-migration-shims');
 
     expect(
       resolveShimImportSpecifier({
         sourceFilePath,
-        shim,
-        explicitImportExtensions: '.js',
+        shim: { filePath, importExtension: '.js' },
       })
     ).toBe('./qraft-migration-shims.js');
 
     expect(
       resolveShimImportSpecifier({
         sourceFilePath,
-        shim,
-        explicitImportExtensions: '.ts',
+        shim: { filePath, importExtension: '.ts' },
       })
     ).toBe('./qraft-migration-shims.ts');
   });
 
   it('resolves subdirectory, sibling directory, and deeply nested parent relative specifiers', () => {
-    const shim = { filePath: '/repo/src/api/qraft-migration-shims.ts' };
+    const filePath = '/repo/src/api/qraft-migration-shims.ts';
 
     expect(
       resolveShimImportSpecifier({
         sourceFilePath: '/repo/src/App.tsx',
-        shim,
-        explicitImportExtensions: '.js',
+        shim: { filePath, importExtension: '.js' },
       })
     ).toBe('./api/qraft-migration-shims.js');
 
     expect(
       resolveShimImportSpecifier({
         sourceFilePath: '/repo/src/shared/hooks/usePet.ts',
-        shim,
-        explicitImportExtensions: '',
+        shim: { filePath, importExtension: '' },
       })
     ).toBe('../../api/qraft-migration-shims');
 
     expect(
       resolveShimImportSpecifier({
         sourceFilePath: '/repo/src/features/pets/components/PetCard.tsx',
-        shim,
-        explicitImportExtensions: '.ts',
+        shim: { filePath, importExtension: '.ts' },
       })
     ).toBe('../../../api/qraft-migration-shims.ts');
 
     expect(
       resolveShimImportSpecifier({
         sourceFilePath: '/repo/src/features/pets/PetCard.tsx',
-        shim: { filePath: '/repo/src/shared/qraft-migration-shims.ts' },
-        explicitImportExtensions: '.js',
+        shim: {
+          filePath: '/repo/src/shared/qraft-migration-shims.ts',
+          importExtension: '.js',
+        },
       })
     ).toBe('../../shared/qraft-migration-shims.js');
   });
@@ -310,8 +306,10 @@ describe('shims/resolveShimImportSpecifier', () => {
     const specifier = resolveShimImportSpecifier({
       cwd,
       sourceFilePath: './src/features/pets/PetCard.tsx',
-      shim: { filePath: './src/api/qraft-migration-shims.ts' },
-      explicitImportExtensions: '.js',
+      shim: {
+        filePath: './src/api/qraft-migration-shims.ts',
+        importExtension: '.js',
+      },
     });
 
     expect(specifier).toBe('../../api/qraft-migration-shims.js');
@@ -324,59 +322,51 @@ describe('shims/resolveShimImportSpecifier', () => {
     expect(
       resolveShimImportSpecifier({
         sourceFilePath,
-        shim: { filePath: '/repo/src/shims.mts' },
-        explicitImportExtensions: '.js',
+        shim: { filePath: '/repo/src/shims.mts', importExtension: '.js' },
       })
     ).toBe('./shims.mjs');
     expect(
       resolveShimImportSpecifier({
         sourceFilePath,
-        shim: { filePath: '/repo/src/shims.mts' },
-        explicitImportExtensions: '.ts',
+        shim: { filePath: '/repo/src/shims.mts', importExtension: '.ts' },
       })
     ).toBe('./shims.mts');
     expect(
       resolveShimImportSpecifier({
         sourceFilePath,
-        shim: { filePath: '/repo/src/shims.mts' },
-        explicitImportExtensions: '',
+        shim: { filePath: '/repo/src/shims.mts', importExtension: '' },
       })
     ).toBe('./shims');
 
     expect(
       resolveShimImportSpecifier({
         sourceFilePath,
-        shim: { filePath: '/repo/src/shims.cts' },
-        explicitImportExtensions: '.js',
+        shim: { filePath: '/repo/src/shims.cts', importExtension: '.js' },
       })
     ).toBe('./shims.cjs');
     expect(
       resolveShimImportSpecifier({
         sourceFilePath,
-        shim: { filePath: '/repo/src/shims.cts' },
-        explicitImportExtensions: '.ts',
+        shim: { filePath: '/repo/src/shims.cts', importExtension: '.ts' },
       })
     ).toBe('./shims.cts');
     expect(
       resolveShimImportSpecifier({
         sourceFilePath,
-        shim: { filePath: '/repo/src/shims.cts' },
-        explicitImportExtensions: '',
+        shim: { filePath: '/repo/src/shims.cts', importExtension: '' },
       })
     ).toBe('./shims');
 
     expect(
       resolveShimImportSpecifier({
         sourceFilePath,
-        shim: { filePath: '/repo/src/shims.tsx' },
-        explicitImportExtensions: '.js',
+        shim: { filePath: '/repo/src/shims.tsx', importExtension: '.js' },
       })
     ).toBe('./shims.js');
     expect(
       resolveShimImportSpecifier({
         sourceFilePath,
-        shim: { filePath: '/repo/src/shims.tsx' },
-        explicitImportExtensions: '.ts',
+        shim: { filePath: '/repo/src/shims.tsx', importExtension: '.ts' },
       })
     ).toBe('./shims.tsx');
 
@@ -388,8 +378,10 @@ describe('shims/resolveShimImportSpecifier', () => {
       expect(
         resolveShimImportSpecifier({
           sourceFilePath: 'C:\\app\\src\\PetCard.tsx',
-          shim: { filePath: 'D:\\shared\\qraft-migration-shims.ts' },
-          explicitImportExtensions: '',
+          shim: {
+            filePath: 'D:\\shared\\qraft-migration-shims.ts',
+            importExtension: '',
+          },
         })
       ).toBe('D:/shared/qraft-migration-shims');
     } finally {
@@ -399,15 +391,13 @@ describe('shims/resolveShimImportSpecifier', () => {
     expect(
       resolveShimImportSpecifier({
         sourceFilePath,
-        shim: { filePath: '/repo/src/shims' },
-        explicitImportExtensions: '.js',
+        shim: { filePath: '/repo/src/shims', importExtension: '.js' },
       })
     ).toBe('./shims.js');
     expect(
       resolveShimImportSpecifier({
         sourceFilePath,
-        shim: { filePath: '/repo/src/shims' },
-        explicitImportExtensions: '',
+        shim: { filePath: '/repo/src/shims', importExtension: '' },
       })
     ).toBe('./shims');
   });

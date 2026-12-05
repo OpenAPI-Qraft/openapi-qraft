@@ -92,7 +92,9 @@ export function precomputeContextApiClientScopes(
     }
 
     const existing = usages.get(key);
-    const needsApiClient = isOptionsRequiringMethod(call.methodName);
+    const needsApiClient =
+      isOptionsRequiringMethod(call.methodName) &&
+      Boolean(call.context.factoryName);
     if (!existing) {
       usages.set(key, {
         requiresApiClient: needsApiClient,
@@ -140,7 +142,7 @@ export function ensureContextOptions(
     return existingHandle.optionsVarName;
   }
 
-  const { j, root, config } = ctx;
+  const { j, root } = ctx;
   const bodyPath = hookScope.get('body') as ASTPath;
   const contextLocalName = resolveContextIdentifier(
     ctx,
@@ -190,8 +192,8 @@ export function ensureContextOptions(
     ),
   ]);
 
-  if (config.contextComment) {
-    addLeadingComment(j, optionsDeclaration, config.contextComment);
+  if (context.comment) {
+    addLeadingComment(j, optionsDeclaration, context.comment);
   }
 
   const body = bodyStatements(j, hookScope);
@@ -284,7 +286,7 @@ export function resolveOperationExpression(
 
 /**
  * Builds the `apiOptions!.queryClient` member expression used when
- * `contextQueryClient` is configured to `'apiOptions'`.
+ * `clients[].queryClient.source` is configured to `'context'`.
  *
  * @returns Member expression AST node `optionsVarName!.queryClient`.
  */
@@ -376,7 +378,7 @@ export function cleanupUnusedContextClients(ctx: TransformContext): void {
 }
 
 function contextKeyOf(context: ResolvedClientContext): string {
-  return `${context.contextName}\0${context.factoryName}\0${context.importFrom ?? ''}`;
+  return `${context.contextName}\0${context.factoryName ?? ''}\0${context.importFrom ?? ''}`;
 }
 
 function ensureContextApiClient(
@@ -388,13 +390,14 @@ function ensureContextApiClient(
   readonly clientVarName: string;
 } | null {
   const context = call.context;
-  if (!context) {
+  if (!context?.factoryName) {
     return null;
   }
+  const factoryName = context.factoryName;
 
   const { j } = ctx;
   let originalArgs: readonly [ExpressionKind, ExpressionKind] | null = null;
-  if (context.factoryName === 'qraftReactAPIClient') {
+  if (factoryName === 'qraftReactAPIClient') {
     originalArgs = extractQraftReactFactoryArgs(ctx, call);
     if (!originalArgs) {
       return null;
@@ -423,6 +426,7 @@ function ensureContextApiClient(
   const factoryLocalName = resolveFactoryIdentifier(
     ctx,
     context,
+    factoryName,
     call.binding?.importSource,
     bodyPath
   );
@@ -435,7 +439,7 @@ function ensureContextApiClient(
     hookScope,
     factoryLocalName,
     optionsVarName,
-    context.factoryName === 'qraftReactAPIClient',
+    factoryName === 'qraftReactAPIClient',
     cutoff
   );
   if (existingClientVar) {
@@ -448,7 +452,7 @@ function ensureContextApiClient(
 
   const factoryCall = buildContextFactoryCall(
     j,
-    context,
+    factoryName,
     factoryLocalName,
     optionsVarName,
     originalArgs
@@ -539,6 +543,7 @@ function resolveContextIdentifier(
 function resolveFactoryIdentifier(
   ctx: TransformContext,
   context: ResolvedClientContext,
+  factoryName: string,
   bindingImportSource: string | undefined,
   at: ASTPath
 ): string {
@@ -561,7 +566,7 @@ function resolveFactoryIdentifier(
       j,
       root,
       source,
-      context.factoryName,
+      factoryName,
       at
     );
     if (importedLocal) {
@@ -569,13 +574,13 @@ function resolveFactoryIdentifier(
     }
   }
 
-  if (hasVisibleTopLevelValueDeclaration(j, root, at, context.factoryName)) {
-    return context.factoryName;
+  if (hasVisibleTopLevelValueDeclaration(j, root, at, factoryName)) {
+    return factoryName;
   }
 
   const primarySource =
     context.importFrom ??
-    (context.factoryName === 'qraftReactAPIClient'
+    (factoryName === 'qraftReactAPIClient'
       ? '@openapi-qraft/react'
       : bindingImportSource);
 
@@ -584,13 +589,13 @@ function resolveFactoryIdentifier(
       { j, root },
       {
         source: primarySource,
-        name: context.factoryName,
+        name: factoryName,
         at,
       }
     );
   }
 
-  return context.factoryName;
+  return factoryName;
 }
 
 function collectCandidateModuleSources(
@@ -1014,14 +1019,14 @@ function unwrapUseMemoCallbackReturn(
 
 function buildContextFactoryCall(
   j: JSCodeshift,
-  context: ResolvedClientContext,
+  factoryName: string,
   factoryLocalName: string,
   optionsVarName: string,
   originalArgs: readonly [ExpressionKind, ExpressionKind] | null
 ): CallExpression | null {
   const nonNullOptions = j.tsNonNullExpression(j.identifier(optionsVarName));
 
-  if (context.factoryName !== 'qraftReactAPIClient') {
+  if (factoryName !== 'qraftReactAPIClient') {
     return j.callExpression(j.identifier(factoryLocalName), [nonNullOptions]);
   }
 
