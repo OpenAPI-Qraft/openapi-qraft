@@ -9,7 +9,10 @@ import type { ExpressionKind, FunctionNode } from '../../ast/codemod.js';
 import type { ResolvedClientQueryClientConfig } from '../../config/types.js';
 import type { TransformContext } from './transformContext.js';
 import path from 'node:path';
-import { canonicalModulePath } from '../../ast/clientDetector.js';
+import {
+  canonicalModulePath,
+  isRelativeOrAbsolutePath,
+} from '../../ast/clientDetector.js';
 import {
   addLeadingComment,
   addTodo,
@@ -924,21 +927,13 @@ function moduleSpecifiersMatch(
     return true;
   }
   const baseDir = filePath ? path.dirname(path.resolve(filePath)) : configDir;
-  const resolvedImported = isRelativeOrAbsolute(importedSource)
+  const resolvedImported = isRelativeOrAbsolutePath(importedSource)
     ? canonicalModulePath(path.resolve(baseDir, importedSource))
     : canonicalModulePath(importedSource);
-  const resolvedConfigured = isRelativeOrAbsolute(configuredSource)
+  const resolvedConfigured = isRelativeOrAbsolutePath(configuredSource)
     ? canonicalModulePath(path.resolve(configDir, configuredSource))
     : canonicalModulePath(configuredSource);
   return resolvedImported === resolvedConfigured;
-}
-
-function isRelativeOrAbsolute(specifier: string): boolean {
-  return (
-    specifier.startsWith('.') ||
-    specifier.startsWith('/') ||
-    specifier.startsWith('\\')
-  );
 }
 
 function findDeclaredCandidate(

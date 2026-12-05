@@ -993,6 +993,51 @@ describe('ast/clientDetector', () => {
       );
       expect(singleAnalysis.calls[0].context?.importFrom).toBe('@/api/single');
     });
+
+    it('prefers the more specific nested outputDir when multiple clients match score = 2', () => {
+      const source = [
+        "import { createAPIClient as createRootClient } from '../../api/create-api-client';",
+        "import { createAPIClient as createAdminClient } from '../../api/admin/create-api-client';",
+        '',
+        'const rootClient = createRootClient();',
+        'const adminClient = createAdminClient();',
+        '',
+        'rootClient.pet.getPetById.useQuery();',
+        'adminClient.admin.listUsers.useQuery();',
+      ].join('\n');
+
+      const analysis = detect(
+        source,
+        '/repo/src/features/dashboard/Widget.tsx',
+        {
+          clients: [
+            {
+              factory: 'createAPIClient',
+              context: 'RootApiContext',
+              importFrom: '@/api',
+              outputDir: '/repo/src/api',
+            },
+            {
+              factory: 'createAPIClient',
+              context: 'AdminApiContext',
+              importFrom: '@/api/admin',
+              outputDir: '/repo/src/api/admin',
+            },
+          ],
+        }
+      );
+
+      expect(analysis.calls).toHaveLength(2);
+      expect(
+        analysis.calls.map((c) => ({
+          contextName: c.context?.contextName,
+          importFrom: c.context?.importFrom,
+        }))
+      ).toEqual([
+        { contextName: 'RootApiContext', importFrom: '@/api' },
+        { contextName: 'AdminApiContext', importFrom: '@/api/admin' },
+      ]);
+    });
   });
 
   describe('aliases, destructuring, proxy depths, optional chaining, and non-null assertions', () => {
