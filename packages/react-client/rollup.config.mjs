@@ -1,4 +1,6 @@
+import fs from 'node:fs';
 import { createRequire } from 'node:module';
+import path from 'node:path';
 import { rollupConfig } from '@openapi-qraft/rollup-config';
 import packageJson from './package.json' with { type: 'json' };
 
@@ -49,6 +51,12 @@ const config = [
     // Keep named exports (`default` and `parser = 'tsx'`) without MIXED_EXPORTS warnings.
     exports: 'named',
     banner: TRPC_UPGRADE_MIT_BANNER,
+    assets: [
+      {
+        from: require.resolve('@openapi-qraft/react-client-codemod/schemas/migrate-to-options-and-filters.schema.json'),
+        to: 'dist/codemods/migrate-to-options-and-filters.schema.json',
+      },
+    ],
   }),
   codemodRollupConfig({
     input:
@@ -67,7 +75,7 @@ const config = [
 /**
  * Builds a single-file self-contained CommonJS codemod bundle with only `node:*` externals.
  */
-function codemodRollupConfig({ input, outputFile, exports, banner }) {
+function codemodRollupConfig({ input, outputFile, exports, banner, assets }) {
   const baseConfig = rollupConfig(
     { import: moduleDist.import },
     {
@@ -86,6 +94,10 @@ function codemodRollupConfig({ input, outputFile, exports, banner }) {
 
   return {
     ...baseConfig,
+    plugins: [
+      ...(baseConfig.plugins ?? []),
+      ...(assets?.length ? [copyAssetsPlugin(assets)] : []),
+    ],
     external: [/^node:/],
     output: {
       file: outputFile,
@@ -94,6 +106,21 @@ function codemodRollupConfig({ input, outputFile, exports, banner }) {
       interop: 'auto',
       sourcemap: false,
       ...(banner ? { banner } : {}),
+    },
+  };
+}
+
+/**
+ * Copies static codemod assets (such as JSON Schema files) into `dist/` after Rollup writes the bundle.
+ */
+function copyAssetsPlugin(assets) {
+  return {
+    name: 'copy-codemod-assets',
+    writeBundle() {
+      for (const { from, to } of assets) {
+        fs.mkdirSync(path.dirname(to), { recursive: true });
+        fs.copyFileSync(from, to);
+      }
     },
   };
 }
