@@ -37,7 +37,8 @@
       "types": "./dist/transforms/migrate-to-v2.6.0-codemod.d.ts",
       "import": "./dist/transforms/migrate-to-v2.6.0-codemod.js",
       "default": "./dist/transforms/migrate-to-v2.6.0-codemod.js"
-    }
+    },
+    "./schemas/migrate-to-options-and-filters.schema.json": "./schemas/migrate-to-options-and-filters.schema.json"
   },
   "typesVersions": {
     "*": {

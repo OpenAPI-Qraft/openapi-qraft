@@ -31,6 +31,14 @@ const BUNDLE_PATHS = {
   v260: path.join(codemodDistDir, BUNDLE_FILENAMES.v260),
 } as const;
 
+const SCHEMA_FILENAME = 'migrate-to-options-and-filters.schema.json';
+const DIST_SCHEMA_PATH = path.join(codemodDistDir, SCHEMA_FILENAME);
+const SOURCE_SCHEMA_PATH = path.join(
+  codemodPackageRoot,
+  'schemas',
+  SCHEMA_FILENAME
+);
+
 const tempDirs: string[] = [];
 
 interface RunnerResult {
@@ -110,6 +118,20 @@ describe('dist/codemods bundles E2E', () => {
     expect(isCallableTransform(v260Mod)).toBe(true);
   });
 
+  it('ships migrate-to-options-and-filters.schema.json matching the source schema', () => {
+    expect(fs.existsSync(DIST_SCHEMA_PATH)).toBe(true);
+
+    const distRaw = fs.readFileSync(DIST_SCHEMA_PATH, 'utf-8');
+    const sourceRaw = fs.readFileSync(SOURCE_SCHEMA_PATH, 'utf-8');
+
+    const distParsed: unknown = JSON.parse(distRaw);
+    const sourceParsed: unknown = JSON.parse(sourceRaw);
+
+    expect(isRecord(distParsed)).toBe(true);
+    expect(distParsed).toEqual(sourceParsed);
+    expect(distRaw).toBe(sourceRaw);
+  });
+
   it(
     'runs migrate-to-options-and-filters.cjs end-to-end via jscodeshift Runner, writes shims lazily, respects --dry, and is idempotent',
     { timeout: 20_000 },
@@ -117,17 +139,30 @@ describe('dist/codemods bundles E2E', () => {
       const run = await loadJscodeshiftRunner();
       const workspaceDir = createTempDir('qraft-bundle-e2e-');
 
-      const redoclyPath = path.join(workspaceDir, 'redocly.yaml');
+      const configPath = path.join(workspaceDir, 'qraft-codemod.json');
       fs.writeFileSync(
-        redoclyPath,
-        [
-          'apis:',
-          '  main:',
-          '    root: ./openapi.json',
-          '    x-openapi-qraft:',
-          '      output-dir: ./src/api',
-          '      explicit-import-extensions: .js',
-        ].join('\n'),
+        configPath,
+        JSON.stringify(
+          {
+            clients: [
+              {
+                modules: [
+                  {
+                    filePath: './src/api/client.ts',
+                    export: 'default',
+                  },
+                ],
+              },
+            ],
+            shim: {
+              filePath: './src/api/qraft-migration-shims.ts',
+              importExtension: '.js',
+            },
+            markUnmigratedTodo: true,
+          },
+          null,
+          2
+        ),
         'utf-8'
       );
 
@@ -198,9 +233,7 @@ describe('dist/codemods bundles E2E', () => {
         silent: true,
         babel: false,
         cwd: workspaceDir,
-        redocly: './redocly.yaml',
-        'client-modules': './src/api/client.ts#default',
-        'mark-unmigrated-todo': true,
+        config: './qraft-codemod.json',
       };
 
       const dryResult = await run(
@@ -305,14 +338,16 @@ describe('dist/codemods bundles E2E', () => {
       );
       fs.copyFileSync(BUNDLE_PATHS.optionsAndFilters, copiedBundlePath);
 
-      const redoclyPath = path.join(isolatedDir, 'redocly.yaml');
+      const configPath = path.join(isolatedDir, 'qraft-codemod.json');
       fs.writeFileSync(
-        redoclyPath,
-        [
-          'x-openapi-qraft:',
-          '  output-dir: ./src/api',
-          '  explicit-import-extensions: .js',
-        ].join('\n'),
+        configPath,
+        JSON.stringify(
+          {
+            clients: [{ names: ['api'] }],
+          },
+          null,
+          2
+        ),
         'utf-8'
       );
 
@@ -337,7 +372,7 @@ describe('dist/codemods bundles E2E', () => {
         silent: true,
         babel: false,
         cwd: isolatedDir,
-        redocly: './redocly.yaml',
+        config: './qraft-codemod.json',
       });
       expect(result).toMatchObject({
         error: 0,
@@ -443,10 +478,11 @@ describe('dist/codemods bundles E2E', () => {
 });
 
 function ensureCodemodBundlesBuilt(): void {
-  const allBundlesPresent = Object.values(BUNDLE_PATHS).every((bundlePath) =>
-    fs.existsSync(bundlePath)
-  );
-  if (allBundlesPresent) {
+  const allArtifactsPresent =
+    Object.values(BUNDLE_PATHS).every((bundlePath) =>
+      fs.existsSync(bundlePath)
+    ) && fs.existsSync(DIST_SCHEMA_PATH);
+  if (allArtifactsPresent) {
     return;
   }
 
