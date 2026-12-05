@@ -1,0 +1,296 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://unpkg.com/@openapi-qraft/react/dist/codemods/migrate-to-options-and-filters.schema.json",
+  "title": "OpenAPI Qraft Migration Codemod Configuration",
+  "description": "Configuration file schema (qraft-codemod.json) for @openapi-qraft/react migrate-to-options-and-filters codemod.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["clients"],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "JSON Schema path or URL for editor autocomplete and validation."
+    },
+    "clients": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Explicit list of API client definitions to migrate. Each entry must configure at least one detector (modules, factory, or names).",
+      "items": {
+        "$ref": "#/definitions/ClientConfig"
+      }
+    },
+    "transforms": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "default": ["hooks", "fetch", "filters", "cache"],
+      "description": "Active transform groups to apply.",
+      "items": {
+        "$ref": "#/definitions/TransformGroup"
+      }
+    },
+    "unscopedFilterMode": {
+      "type": "string",
+      "enum": ["schema", "schema-todo", "queryFilter-todo", "queryFilter"],
+      "default": "schema",
+      "description": "How zero-argument filter calls (such as api.op.invalidateQueries()) are migrated."
+    },
+    "shim": {
+      "$ref": "#/definitions/ShimConfig"
+    },
+    "markUnmigratedTodo": {
+      "type": "boolean",
+      "default": false,
+      "description": "Insert TODO(@openapi-qraft/codemod) comments above intentionally skipped cache methods (getQueriesData, setQueriesData, getMutationCache) when the cache transform group is enabled."
+    }
+  },
+  "definitions": {
+    "TransformGroup": {
+      "type": "string",
+      "enum": ["hooks", "fetch", "filters", "cache"]
+    },
+    "ClientModuleSelector": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Selector matching imports of a pre-created API client module.",
+      "anyOf": [
+        { "required": ["filePath"] },
+        { "required": ["importSpecifiers"] }
+      ],
+      "properties": {
+        "filePath": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Module file path resolved relative to the directory containing the JSON config file."
+        },
+        "importSpecifiers": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Path aliases or package specifiers matching imports of this client module.",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "export": {
+          "type": "string",
+          "minLength": 1,
+          "default": "*",
+          "description": "Export selector: \"default\" (default export only), \"*\" (default and named exports), or a specific named export (e.g. \"api\")."
+        }
+      }
+    },
+    "ClientQueryClientConfig": {
+      "description": "Per-client QueryClient resolution strategy (discriminated union on source).",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Use useQueryClient() / <QueryClientProvider> inside React, with optional importFrom fallback for non-React files.",
+          "properties": {
+            "source": {
+              "const": "useQueryClient",
+              "description": "Resolve QueryClient via useQueryClient() inside React (default)."
+            },
+            "passToHooks": {
+              "type": "boolean",
+              "default": false,
+              "description": "Pass the resolved queryClient as the second argument to migrated native TanStack Query hooks."
+            },
+            "importFrom": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Optional module specifier used as a QueryClient fallback in non-React files."
+            },
+            "importName": {
+              "type": "string",
+              "minLength": 1,
+              "default": "queryClient",
+              "description": "Exported identifier name (or local name for default imports) and in-scope variable name."
+            },
+            "isDefault": {
+              "type": "boolean",
+              "default": false,
+              "description": "Whether importFrom exports QueryClient as the default export."
+            },
+            "comment": {
+              "type": "string",
+              "description": "Optional marker comment placed above injected useQueryClient() declarations or imported QueryClient calls."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["source", "importFrom"],
+          "description": "Import a shared QueryClient instance from importFrom both inside and outside React.",
+          "properties": {
+            "source": {
+              "const": "import",
+              "description": "Resolve QueryClient by importing it from importFrom."
+            },
+            "importFrom": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Module specifier for the shared QueryClient import (required when source is \"import\")."
+            },
+            "importName": {
+              "type": "string",
+              "minLength": 1,
+              "default": "queryClient",
+              "description": "Exported identifier name (or local name for default imports)."
+            },
+            "isDefault": {
+              "type": "boolean",
+              "default": false,
+              "description": "Whether importFrom exports QueryClient as the default export."
+            },
+            "passToHooks": {
+              "type": "boolean",
+              "default": false,
+              "description": "Pass the imported queryClient as the second argument to migrated native TanStack Query hooks."
+            },
+            "comment": {
+              "type": "string",
+              "description": "Optional marker comment placed above calls using the imported QueryClient."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["source"],
+          "description": "Use apiOptions!.queryClient from the client's React Context (only valid when clients[].context is set; always passed to native hooks).",
+          "properties": {
+            "source": {
+              "const": "context",
+              "description": "Resolve QueryClient from the client's React Context (apiOptions!.queryClient)."
+            },
+            "importFrom": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Optional module specifier used as a QueryClient fallback in non-React files."
+            },
+            "importName": {
+              "type": "string",
+              "minLength": 1,
+              "default": "queryClient",
+              "description": "Exported identifier name (or local name for default imports) for the non-React fallback."
+            },
+            "isDefault": {
+              "type": "boolean",
+              "default": false,
+              "description": "Whether importFrom exports QueryClient as the default export."
+            },
+            "comment": {
+              "type": "string",
+              "description": "Optional marker comment placed above imported QueryClient fallback calls."
+            }
+          }
+        }
+      ]
+    },
+    "ClientConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Self-contained configuration for a single OpenAPI Qraft API client.",
+      "anyOf": [
+        { "required": ["modules"] },
+        { "required": ["factory"] },
+        { "required": ["names"] }
+      ],
+      "dependencies": {
+        "contextComment": ["context"]
+      },
+      "if": {
+        "properties": {
+          "queryClient": {
+            "type": "object",
+            "required": ["source"],
+            "properties": {
+              "source": { "const": "context" }
+            }
+          }
+        },
+        "required": ["queryClient"]
+      },
+      "then": {
+        "required": ["context"]
+      },
+      "properties": {
+        "factory": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Exported factory function name (e.g. \"createAPIClient\" or \"createPetClient\")."
+        },
+        "context": {
+          "type": "string",
+          "minLength": 1,
+          "description": "React Context identifier used by zero-argument Context calls to this client (e.g. \"APIClientContext\")."
+        },
+        "contextComment": {
+          "type": "string",
+          "description": "Optional marker comment placed above generated useContext(...) statements for this client (requires context)."
+        },
+        "importFrom": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Module specifier used to match TypeScript path alias imports of factory and to import factory/context when not already in scope."
+        },
+        "outputDir": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional directory path (resolved relative to the JSON config directory) used to disambiguate relative factory imports when multiple clients share the same factory name."
+        },
+        "modules": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Pre-created client module selector(s) exporting an instance of this client.",
+          "items": {
+            "$ref": "#/definitions/ClientModuleSelector"
+          }
+        },
+        "names": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Imported or ambient variable names bound to this client.",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "queryClient": {
+          "$ref": "#/definitions/ClientQueryClientConfig"
+        }
+      }
+    },
+    "ShimConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Configuration for the lazily generated qraft-migration-shims.ts helper file.",
+      "properties": {
+        "filePath": {
+          "type": "string",
+          "minLength": 1,
+          "default": "./src/qraft-migration-shims.ts",
+          "description": "Output path for qraft-migration-shims.ts resolved relative to the JSON config directory."
+        },
+        "importFrom": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Explicit module specifier (such as a tsconfig path alias) for importing shims instead of computing a relative path."
+        },
+        "importExtension": {
+          "type": "string",
+          "enum": [".js", ".ts", ""],
+          "default": "",
+          "description": "Explicit extension appended to generated relative shim imports when shim.importFrom is unset (use \".js\" for NodeNext / ESM projects)."
+        },
+        "fileHeader": {
+          "type": "string",
+          "description": "Custom header prepended to generated qraft-migration-shims.ts (pass \"\" to omit the header completely)."
+        }
+      }
+    }
+  }
+}
