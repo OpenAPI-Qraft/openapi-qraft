@@ -15,15 +15,15 @@ type PolicyData =
 const DEFAULT_HEADER = { 'x-monite-version': '2023-06-04' } as const;
 
 export function SkipTokenPolicyView({ policyId }: { policyId?: string }) {
-  const queryParams = policyId
-    ? {
-        path: { approval_policy_id: policyId },
-        header: DEFAULT_HEADER,
-      }
-    : skipToken;
-  const query =
-    // @ts-expect-error Legacy ServiceOperationUseQuery types do not accept SkipToken even though runtime and queryOptions support it
-    api.approvalPolicies.getApprovalPoliciesId.useQuery(queryParams);
+  const query = api.approvalPolicies.getApprovalPoliciesId.useQuery(
+    {
+      path: { approval_policy_id: policyId ?? '' },
+      header: DEFAULT_HEADER,
+    },
+    {
+      queryFn: policyId ? undefined : skipToken,
+    }
+  );
   assertType<AssertEqual<NonNullable<typeof query.data>, PolicyData>>();
   assertType<typeof query.data extends PolicyData | undefined ? true : false>();
 
