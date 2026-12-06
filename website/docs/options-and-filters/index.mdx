@@ -35,10 +35,11 @@ export function ItemDetails({ itemId }: { itemId: string }) {
     api.items.getItem.queryOptions({ path: { id: itemId } })
   );
 
-  // Type-safe dependent query using `skipToken` (runs only when `item.ownerId` exists)
+  // Conditional dependent query using `skipToken` in `options.queryFn` (runs only when `item?.ownerId` exists)
   const { data: owner, isLoading: isOwnerLoading } = useQuery(
     api.users.getUser.queryOptions(
-      item?.ownerId ? { path: { id: item.ownerId } } : skipToken
+      { path: { id: item?.ownerId ?? '' } },
+      { queryFn: item?.ownerId ? undefined : skipToken }
     )
   );
 
@@ -125,7 +126,7 @@ React Compiler can optimize components using this pattern out of the box, withou
 
 Standard React tooling (including `eslint-plugin-react-hooks`) natively recognizes `useQuery`, `useSuspenseQuery`, `useInfiniteQuery`, and `useMutation`. Because option factories are plain functions, you can:
 
-- Use TanStack Query's [`skipToken`](./queryOptions.mdx#conditional-queries-with-skiptoken) for type-safe conditional fetching instead of unsafe casts with `enabled: Boolean(id)`.
+- Pass TanStack Query's [`skipToken`](./queryOptions.mdx#conditional-queries-with-skiptoken) in `options.queryFn` for conditional fetching with compile-time `useSuspenseQuery` protection.
 - Combine queries from **different endpoints or services** inside a single native `useQueries({ queries: [...] })` call with full per-element type inference.
 - Share the exact same `api.<service>.<operation>.queryOptions(...)` object between server prefetching, route loaders, and client hooks.
 

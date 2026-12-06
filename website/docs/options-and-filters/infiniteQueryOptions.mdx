@@ -25,26 +25,25 @@ const options = api.<service>.<operation>.infiniteQueryOptions(
 
 ## Arguments
 
-1.  `parameters: { path, query, header, body } | InfiniteQueryKey | SkipToken | void`
+1.  `parameters: { path, query, header, body } | InfiniteQueryKey | void`
     - **Required only if the OpenAPI specification defines required parameters.** Pass `undefined` when all parameters are optional and you still need to pass the second `options` argument.
     - Pass a typed `InfiniteQueryKey` from [`getInfiniteQueryKey(...)`](../query-client/getInfiniteQueryKey.mdx) instead of a parameters object.
-    - Pass `skipToken` (imported from `@tanstack/react-query`) for type-safe conditional infinite queries.
     - For operations generated with `--queryable-write-operations`, `parameters` may also include `body`, which participates in the infinite query key and cache identity.
 
 2.  `options: InfiniteQueryOptions`
     - **Required** pagination options (`getNextPageParam`, `initialPageParam` when required by OpenAPI, and optional `getPreviousPageParam`) plus any standard TanStack Query infinite options (`maxPages`, `staleTime`, `select`, `initialData`, etc.), excluding `queryKey`.
     - **`initialPageParam`**: required when the OpenAPI specification defines required parameters for the operation; optional when all operation parameters are optional (or the operation has no parameters). When omitted, `{}` is used as the default at runtime.
     - `requestFn` and `baseUrl` can be provided to override client defaults per call (stripped from the returned options object).
-    - `queryFn` can be provided to replace Qraft's default `queryFn`.
-    - `queryFn` and `requestFn` / `baseUrl` are **mutually exclusive**.
+    - `queryFn` can be provided to replace Qraft's default `queryFn`, or set to `skipToken` (imported from `@tanstack/react-query`, including conditionally such as `condition ? undefined : skipToken`) to disable execution. Passing `undefined` preserves Qraft's default `queryFn`.
+    - `queryFn` (including `skipToken`) and `requestFn` / `baseUrl` are **mutually exclusive**.
 
 ## Returns
 
 Follows the three TanStack Query [`infiniteQueryOptions` 🌴](https://tanstack.com/query/latest/docs/framework/react/reference/infiniteQueryOptions) overloads, always with a [`DataTag`](./data-tag.mdx)-typed infinite `queryKey`:
 
-1. **Defined `initialData` overload** (`DefinedInitialDataInfiniteOptions`): When `options.initialData` is provided, `data` is narrowed to `OperationInfiniteData<TData, TParams>` (non-`undefined`). `skipToken` is disallowed in this overload.
-2. **Standard overload** (`UnusedSkipTokenInfiniteOptions`): When `parameters` does not include `SkipToken`. Compatible with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, and `QueryClient` infinite query methods.
-3. **`skipToken` overload** (`UndefinedInitialDataInfiniteOptions`): When `parameters` is or may be `SkipToken`. Compatible with `useInfiniteQuery` and intentionally rejected by `useSuspenseInfiniteQuery`.
+1. **Defined `initialData` overload** (`DefinedInitialDataInfiniteOptions`): When `options.initialData` is provided, `data` is narrowed to `OperationInfiniteData<TData, TParams>` (non-`undefined`). `skipToken` is disallowed in `options.queryFn` on this overload.
+2. **Standard overload** (`UnusedSkipTokenInfiniteOptions`): When `options.queryFn` does not include `SkipToken`. Compatible with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, and `QueryClient` infinite query methods.
+3. **`skipToken` overload** (`UndefinedInitialDataInfiniteOptions`): When `options.queryFn` is or may be `SkipToken`. Compatible with `useInfiniteQuery` and intentionally rejected by `useSuspenseInfiniteQuery`.
 
 ## Examples
 
@@ -129,7 +128,7 @@ Follows the three TanStack Query [`infiniteQueryOptions` 🌴](https://tanstack.
     ```
   </TabItem>
   <TabItem value="skip-token" label="skipToken">
-    Skip infinite queries in a type-safe way when required filter inputs are missing. Just like [`queryOptions`](./queryOptions.mdx#conditional-queries-with-skiptoken), passing `skipToken` produces `UndefinedInitialDataInfiniteOptions`, which `useInfiniteQuery` accepts and `useSuspenseInfiniteQuery` rejects at compile time:
+    Skip infinite queries in a type-safe way by passing `skipToken` in `options.queryFn` (not as the first `parameters` argument). Just like [`queryOptions`](./queryOptions.mdx#conditional-queries-with-skiptoken), passing `skipToken` in `options.queryFn` produces `UndefinedInitialDataInfiniteOptions`, which `useInfiniteQuery` accepts and `useSuspenseInfiniteQuery` rejects at compile time:
 
     ```tsx title="src/AuthorPosts.tsx"
     import {
@@ -140,13 +139,14 @@ Follows the three TanStack Query [`infiniteQueryOptions` 🌴](https://tanstack.
 
     export function AuthorPosts({ authorId }: { authorId?: string }) {
       const options = api.posts.getPosts.infiniteQueryOptions(
-        authorId ? { query: { authorId, limit: 10 } } : skipToken,
+        { query: { authorId, limit: 10 } },
         {
           initialPageParam: { query: { page: 1 } },
           getNextPageParam: (lastPage, _allPages, lastPageParam) =>
             lastPage.length < 10
               ? undefined
               : { query: { page: Number(lastPageParam.query?.page ?? 1) + 1 } },
+          queryFn: authorId ? undefined : skipToken,
         }
       );
 

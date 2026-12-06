@@ -25,29 +25,28 @@ const options = api.<service>.<operation>.queryOptions(
 
 ## Arguments
 
-1.  `parameters: { path, query, header, body } | QueryKey | SkipToken | void`
+1.  `parameters: { path, query, header, body } | QueryKey | void`
     - **Required only if the OpenAPI specification defines required parameters.** When all parameters are optional, you can pass `undefined` or omit the argument.
     - Pass a typed `QueryKey` from [`getQueryKey(...)`](../query-client/getQueryKey.mdx) instead of a parameters object to reuse an existing key.
-    - Pass `skipToken` (imported from `@tanstack/react-query`) for type-safe conditional queries.
     - For operations generated with `--queryable-write-operations`, `parameters` may also include `body`, which participates in the query key and cache identity.
 
 2.  `options?: QueryOptions`
     - **Optional** TanStack Query options (`staleTime`, `gcTime`, `select`, `initialData`, `enabled`, `retry`, `meta`, etc.), excluding `queryKey`.
     - `requestFn` and `baseUrl` can be provided to override the client's defaults for this query. They are consumed when binding `queryFn` and are **not** included on the returned TanStack Query options object.
-    - `queryFn` can be provided to replace Qraft's default `queryFn` completely.
-    - `queryFn` and `requestFn` / `baseUrl` are **mutually exclusive** (enforced at compile time; passing both `queryFn` and `requestFn` throws at runtime).
+    - `queryFn` can be provided to replace Qraft's default `queryFn` completely, or set to `skipToken` (imported from `@tanstack/react-query`, including conditionally such as `condition ? undefined : skipToken`) to disable execution. Passing `undefined` preserves Qraft's default `queryFn`.
+    - `queryFn` (including `skipToken`) and `requestFn` / `baseUrl` are **mutually exclusive** (enforced at compile time; passing both `queryFn` and `requestFn` throws at runtime).
 
 ## Returns
 
 Follows the three TanStack Query [`queryOptions` 🌴](https://tanstack.com/query/latest/docs/framework/react/reference/queryOptions) overloads, always with a [`DataTag`](./data-tag.mdx)-typed `queryKey`:
 
-1. **Defined `initialData` overload** (`DefinedInitialDataOptions`): When `options.initialData` is defined, `useQuery(...)` narrows `data` to `TData` (non-`undefined`). `skipToken` is not allowed in this overload.
-2. **Standard overload** (`UnusedSkipTokenOptions`): When `parameters` does not include `SkipToken`. Compatible with `useQuery`, `useSuspenseQuery`, `useQueries`, and `QueryClient` fetch/query methods.
-3. **`skipToken` overload** (`UndefinedInitialDataOptions`): When `parameters` is or may be `SkipToken`. Compatible with `useQuery` and intentionally rejected by `useSuspenseQuery`.
+1. **Defined `initialData` overload** (`DefinedInitialDataOptions`): When `options.initialData` is defined, `useQuery(...)` narrows `data` to `TData` (non-`undefined`). `skipToken` is not allowed in `options.queryFn` on this overload.
+2. **Standard overload** (`UnusedSkipTokenOptions`): When `options.queryFn` does not include `SkipToken`. Compatible with `useQuery`, `useSuspenseQuery`, `useQueries`, and `QueryClient` fetch/query methods.
+3. **`skipToken` overload** (`UndefinedInitialDataOptions`): When `options.queryFn` is or may be `SkipToken`. Compatible with `useQuery` and intentionally rejected by `useSuspenseQuery`.
 
 ## Conditional Queries with `skipToken` {#conditional-queries-with-skiptoken}
 
-Pass `skipToken` from `@tanstack/react-query` as the first argument when required parameters are not yet available. You no longer need placeholder values or type assertions alongside `enabled: Boolean(id)`.
+Pass `skipToken` from `@tanstack/react-query` in `options.queryFn` (not as the first `parameters` argument) to conditionally disable a query. When `options.queryFn` is `undefined`, Qraft uses its default `queryFn`; when `options.queryFn` is `skipToken`, TanStack Query skips execution.
 
 ```tsx title="src/PetProfile.tsx"
 import { createAPIClient } from './api';
@@ -59,12 +58,19 @@ const api = createAPIClient({
   baseUrl: 'https://petstore3.swagger.io/api/v3',
 });
 
-export function PetProfile({ petId }: { petId: number | undefined }) {
-  // When `petId` is undefined:
-  // - `queryKey` is `[{ method: 'get', url: '/pet/{petId}', infinite: false }, {}]`
+export function PetProfile({
+  petId,
+  isAuthenticated,
+}: {
+  petId: number;
+  isAuthenticated: boolean;
+}) {
+  // When `isAuthenticated` is false:
+  // - `queryKey` is `[{ method: 'get', url: '/pet/{petId}', infinite: false }, { path: { petId } }]`
   // - `queryFn` is `skipToken` (TanStack Query will not execute the request)
   const petQueryOptions = api.pet.getPetById.queryOptions(
-    petId !== undefined ? { path: { petId } } : skipToken
+    { path: { petId } },
+    { queryFn: isAuthenticated ? undefined : skipToken }
   );
 
   // ✅ Allowed in `useQuery`
@@ -73,7 +79,7 @@ export function PetProfile({ petId }: { petId: number | undefined }) {
   // ❌ Type error: `useSuspenseQuery` rejects options whose `queryFn` may be `skipToken`
   // useSuspenseQuery(petQueryOptions);
 
-  if (petId === undefined) return <div>Choose a pet</div>;
+  if (!isAuthenticated) return <div>Sign in to view pet</div>;
   if (status === 'pending') return <div>Loading...</div>;
 
   return <div>{pet?.name}</div>;
@@ -82,7 +88,7 @@ export function PetProfile({ petId }: { petId: number | undefined }) {
 
 ### Why `useSuspenseQuery` Rejects `skipToken`
 
-`useSuspenseQuery` guarantees that `data` is always resolved when the component renders. A skipped query never runs and has no data to suspend on, so TanStack Query restricts `useSuspenseQuery` to `UnusedSkipTokenOptions`. Because Qraft's `queryOptions` returns `UnusedSkipTokenOptions` only when `SkipToken` is absent from the first argument and `UndefinedInitialDataOptions` when `SkipToken` may be passed, TypeScript catches accidental `skipToken` usage with `useSuspenseQuery` at compile time.
+`useSuspenseQuery` guarantees that `data` is always resolved when the component renders. A skipped query never runs and has no data to suspend on, so TanStack Query restricts `useSuspenseQuery` to `UnusedSkipTokenOptions`. Because Qraft's `queryOptions` returns `UnusedSkipTokenOptions` only when `SkipToken` is absent from `options.queryFn` and `UndefinedInitialDataOptions` when `options.queryFn` may be `SkipToken`, TypeScript catches accidental `skipToken` usage with `useSuspenseQuery` at compile time.
 
 ## Examples
 
