@@ -79,7 +79,7 @@ const spaClients: readonly ClientTestConfig[] = [
     ],
     queryClient: {
       source: 'import',
-      importFrom: '../../clients/spa/lib/queryClient',
+      importFrom: path.join(bundlerDir, 'clients/spa/lib/queryClient'),
       importName: 'queryClient',
       passToHooks: true,
     },
