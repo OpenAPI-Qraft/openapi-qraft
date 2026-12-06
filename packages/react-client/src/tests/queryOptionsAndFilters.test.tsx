@@ -289,13 +289,22 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, infi
       });
     });
 
-    it('supports skipToken without executing requestFn', () => {
+    it('supports skipToken and conditional options.queryFn without executing requestFn while skipped', async () => {
       const spyRequestFn = vi.fn(requestFn);
       const { api, queryClient } = createTestClient(spyRequestFn);
 
-      const opts =
-        api.approvalPolicies.getApprovalPoliciesId.queryOptions(skipToken);
+      const params = {
+        path: { approval_policy_id: 'policy-skip' },
+        header: DEFAULT_HEADER,
+      };
+      const opts = api.approvalPolicies.getApprovalPoliciesId.queryOptions(
+        params,
+        { queryFn: skipToken }
+      );
       expect(opts.queryFn).toBe(skipToken);
+      expect(opts.queryKey).toEqual(
+        api.approvalPolicies.getApprovalPoliciesId.getQueryKey(params)
+      );
 
       const { result } = renderHook(() => useQuery(opts), {
         wrapper: ({ children }) => (
@@ -306,6 +315,43 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, infi
       expect(result.current.fetchStatus).toBe('idle');
       expect(result.current.status).toBe('pending');
       expect(spyRequestFn).not.toHaveBeenCalled();
+
+      const conditionalParams = {
+        path: { approval_policy_id: 'policy-conditional' },
+        header: DEFAULT_HEADER,
+      };
+      const { result: conditionalResult, rerender } = renderHook(
+        ({ enabled }: { enabled: boolean }) =>
+          useQuery(
+            api.approvalPolicies.getApprovalPoliciesId.queryOptions(
+              conditionalParams,
+              {
+                queryFn: enabled ? undefined : skipToken,
+              }
+            )
+          ),
+        {
+          initialProps: { enabled: false },
+          wrapper: ({ children }) => (
+            <TestWrapper queryClient={queryClient}>{children}</TestWrapper>
+          ),
+        }
+      );
+
+      expect(conditionalResult.current.fetchStatus).toBe('idle');
+      expect(conditionalResult.current.status).toBe('pending');
+      expect(spyRequestFn).not.toHaveBeenCalled();
+
+      rerender({ enabled: true });
+
+      await waitFor(() => {
+        expect(conditionalResult.current.isSuccess).toBe(true);
+      });
+
+      expect(conditionalResult.current.data?.path?.approval_policy_id).toBe(
+        'policy-conditional'
+      );
+      expect(spyRequestFn).toHaveBeenCalledTimes(1);
     });
 
     it('accepts queryKey as the first argument', async () => {
@@ -467,15 +513,23 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, infi
       });
     });
 
-    it('supports skipToken and getInfiniteQueryKey as first argument', async () => {
+    it('supports skipToken in options.queryFn, conditional options.queryFn, and getInfiniteQueryKey as first argument', async () => {
       const spyRequestFn = vi.fn(requestFn);
       const { api, queryClient } = createTestClient(spyRequestFn);
 
-      const skipped = api.files.getFiles.infiniteQueryOptions(skipToken, {
+      const skippedParams = {
+        query: { id__in: ['10'] },
+        header: DEFAULT_HEADER,
+      };
+      const skipped = api.files.getFiles.infiniteQueryOptions(skippedParams, {
         initialPageParam: { query: { page: '1' } },
         getNextPageParam: () => undefined,
+        queryFn: skipToken,
       });
       expect(skipped.queryFn).toBe(skipToken);
+      expect(skipped.queryKey).toEqual(
+        api.files.getFiles.getInfiniteQueryKey(skippedParams)
+      );
 
       const { result: skippedResult } = renderHook(
         () => useInfiniteQuery(skipped),
@@ -488,6 +542,42 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, infi
 
       expect(skippedResult.current.fetchStatus).toBe('idle');
       expect(spyRequestFn).not.toHaveBeenCalled();
+
+      const conditionalParams = {
+        query: { id__in: ['11'] },
+        header: DEFAULT_HEADER,
+      };
+      const { result: conditionalResult, rerender } = renderHook(
+        ({ enabled }: { enabled: boolean }) =>
+          useInfiniteQuery(
+            api.files.getFiles.infiniteQueryOptions(conditionalParams, {
+              initialPageParam: { query: { page: '1' } },
+              getNextPageParam: () => undefined,
+              queryFn: enabled ? undefined : skipToken,
+            })
+          ),
+        {
+          initialProps: { enabled: false },
+          wrapper: ({ children }) => (
+            <TestWrapper queryClient={queryClient}>{children}</TestWrapper>
+          ),
+        }
+      );
+
+      expect(conditionalResult.current.fetchStatus).toBe('idle');
+      expect(spyRequestFn).not.toHaveBeenCalled();
+
+      rerender({ enabled: true });
+
+      await waitFor(() => {
+        expect(conditionalResult.current.isSuccess).toBe(true);
+      });
+
+      expect(conditionalResult.current.data?.pages[0].query).toEqual({
+        id__in: '11',
+        page: '1',
+      });
+      expect(spyRequestFn).toHaveBeenCalledTimes(1);
 
       const infiniteKey = api.files.getFiles.getInfiniteQueryKey({
         query: { id__in: ['10'] },
@@ -873,6 +963,34 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, infi
           },
           {
             queryFn: customQueryFn,
+            requestFn: spyRequestFn,
+          } as never
+        )
+      ).toThrow(/mutually exclusive/);
+
+      expect(() =>
+        api.approvalPolicies.getApprovalPoliciesId.queryOptions(
+          {
+            path: { approval_policy_id: 'policy-1' },
+            header: DEFAULT_HEADER,
+          },
+          {
+            queryFn: skipToken,
+            requestFn: spyRequestFn,
+          } as never
+        )
+      ).toThrow(/mutually exclusive/);
+
+      expect(() =>
+        api.files.getFiles.infiniteQueryOptions(
+          {
+            query: { id__in: ['1'] },
+            header: DEFAULT_HEADER,
+          },
+          {
+            initialPageParam: { query: { page: '1' } },
+            getNextPageParam: () => undefined,
+            queryFn: skipToken,
             requestFn: spyRequestFn,
           } as never
         )

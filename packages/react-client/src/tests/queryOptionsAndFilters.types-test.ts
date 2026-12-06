@@ -265,32 +265,61 @@ expectTypeOf(combinedQueries[1].data).toEqualTypeOf<
   FindAllFilesData | undefined
 >();
 
-// skipToken accepted by useQuery, rejected by useSuspenseQuery
+// skipToken in options.queryFn accepted by useQuery, rejected by useSuspenseQuery
 const skippedQueryOpts =
-  fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(skipToken);
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
+    queryFn: skipToken,
+  });
 const skippedQuery = useQuery(skippedQueryOpts);
 expectTypeOf(skippedQuery.data).toEqualTypeOf<GetPolicyData | undefined>();
 
 // @ts-expect-error - skipToken queryOptions cannot be passed to useSuspenseQuery
 useSuspenseQuery(skippedQueryOpts);
 
-const maybePolicyId: string | undefined = undefined;
+const isQueryEnabled = Math.random() > 0.5;
 const conditionalQueryOpts =
-  fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(
-    maybePolicyId
-      ? {
-          path: { approval_policy_id: maybePolicyId },
-          header: { 'x-monite-version': '2023-06-04' },
-        }
-      : skipToken
-  );
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
+    queryFn: isQueryEnabled ? undefined : skipToken,
+  });
 const conditionalQuery = useQuery(conditionalQueryOpts);
 expectTypeOf(conditionalQuery.data).toEqualTypeOf<GetPolicyData | undefined>();
 
 // @ts-expect-error - conditional skipToken queryOptions cannot be passed to useSuspenseQuery
 useSuspenseQuery(conditionalQueryOpts);
 
-// Mutually exclusive queryFn vs requestFn / baseUrl
+const conditionalCustomFnQueryOpts =
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
+    queryFn: isQueryEnabled
+      ? async () => ({ path: { approval_policy_id: '1' } })
+      : skipToken,
+  });
+expectTypeOf(useQuery(conditionalCustomFnQueryOpts).data).toEqualTypeOf<
+  GetPolicyData | undefined
+>();
+
+// @ts-expect-error - conditional custom queryFn | skipToken queryOptions cannot be passed to useSuspenseQuery
+useSuspenseQuery(conditionalCustomFnQueryOpts);
+
+// initialData with queryFn: skipToken falls back to UndefinedInitialDataOptions (not DefinedInitialDataOptions)
+const initialDataWithSkipTokenOpts =
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
+    initialData: { path: { approval_policy_id: 'policy-1' } },
+    queryFn: skipToken,
+  });
+expectTypeOf(useQuery(initialDataWithSkipTokenOpts).data).toEqualTypeOf<
+  GetPolicyData | undefined
+>();
+
+// @ts-expect-error - initialData with queryFn: skipToken cannot be passed to useSuspenseQuery
+useSuspenseQuery(initialDataWithSkipTokenOpts);
+
+// skipToken is rejected as the first (parameters) argument
+// @ts-expect-error - skipToken is not accepted as the first (parameters) argument for required parameters
+fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(skipToken);
+// @ts-expect-error - skipToken is not accepted as the first (parameters) argument for all-optional parameters
+fullClient.files.findAll.queryOptions(skipToken);
+
+// Mutually exclusive queryFn (including skipToken) vs requestFn / baseUrl
 // @ts-expect-error - queryFn and requestFn are mutually exclusive
 fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
   queryFn: async () => ({ path: { approval_policy_id: '1' } }),
@@ -300,6 +329,30 @@ fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
 // @ts-expect-error - queryFn and baseUrl are mutually exclusive
 fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
   queryFn: async () => ({ path: { approval_policy_id: '1' } }),
+  baseUrl,
+});
+
+// @ts-expect-error - queryFn: skipToken and requestFn are mutually exclusive
+fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
+  queryFn: skipToken,
+  requestFn,
+});
+
+// @ts-expect-error - queryFn: skipToken and baseUrl are mutually exclusive
+fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
+  queryFn: skipToken,
+  baseUrl,
+});
+
+fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
+  // @ts-expect-error - conditional queryFn: skipToken and requestFn are mutually exclusive
+  queryFn: isQueryEnabled ? undefined : skipToken,
+  requestFn,
+});
+
+fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
+  // @ts-expect-error - conditional queryFn: skipToken and baseUrl are mutually exclusive
+  queryFn: isQueryEnabled ? undefined : skipToken,
   baseUrl,
 });
 
@@ -346,10 +399,11 @@ expectTypeOf(suspenseInfinite.data).toEqualTypeOf<
 >();
 
 const skippedInfiniteOpts = fullClient.files.getFiles.infiniteQueryOptions(
-  skipToken,
+  filesParams,
   {
     initialPageParam: { query: { page: '1' } },
     getNextPageParam: () => undefined,
+    queryFn: skipToken,
   }
 );
 const skippedInfinite = useInfiniteQuery(skippedInfiniteOpts);
@@ -359,6 +413,106 @@ expectTypeOf(skippedInfinite.data).toEqualTypeOf<
 
 // @ts-expect-error - skipToken infiniteQueryOptions cannot be passed to useSuspenseInfiniteQuery
 useSuspenseInfiniteQuery(skippedInfiniteOpts);
+
+const conditionalInfiniteOpts = fullClient.files.getFiles.infiniteQueryOptions(
+  filesParams,
+  {
+    initialPageParam: { query: { page: '1' } },
+    getNextPageParam: () => undefined,
+    queryFn: isQueryEnabled ? undefined : skipToken,
+  }
+);
+expectTypeOf(useInfiniteQuery(conditionalInfiniteOpts).data).toEqualTypeOf<
+  OperationInfiniteData<GetFilesData, GetFilesParams> | undefined
+>();
+
+// @ts-expect-error - conditional skipToken infiniteQueryOptions cannot be passed to useSuspenseInfiniteQuery
+useSuspenseInfiniteQuery(conditionalInfiniteOpts);
+
+const initialDataWithSkipTokenInfiniteOpts =
+  fullClient.files.getFiles.infiniteQueryOptions(filesParams, {
+    initialPageParam: { query: { page: '1' } },
+    getNextPageParam: () => undefined,
+    initialData: {
+      pages: [{ query: { id__in: ['1', '2'], page: '1' } }],
+      pageParams: [{ query: { page: '1' } }],
+    },
+    queryFn: skipToken,
+  });
+expectTypeOf(
+  useInfiniteQuery(initialDataWithSkipTokenInfiniteOpts).data
+).toEqualTypeOf<
+  OperationInfiniteData<GetFilesData, GetFilesParams> | undefined
+>();
+
+// @ts-expect-error - initialData with queryFn: skipToken cannot be passed to useSuspenseInfiniteQuery
+useSuspenseInfiniteQuery(initialDataWithSkipTokenInfiniteOpts);
+
+// skipToken is rejected as the first (parameters) argument
+fullClient.files.getFiles.infiniteQueryOptions(
+  // @ts-expect-error - skipToken is not accepted as the first (parameters) argument for required parameters
+  skipToken,
+  {
+    initialPageParam: { query: { page: '1' } },
+    getNextPageParam: () => undefined,
+  }
+);
+fullClient.files.findAll.infiniteQueryOptions(
+  // @ts-expect-error - skipToken is not accepted as the first (parameters) argument for all-optional parameters
+  skipToken,
+  {
+    getNextPageParam: () => undefined,
+  }
+);
+
+// Mutually exclusive queryFn (including skipToken) vs requestFn / baseUrl on infiniteQueryOptions
+// @ts-expect-error - queryFn and requestFn are mutually exclusive on infiniteQueryOptions
+fullClient.files.getFiles.infiniteQueryOptions(filesParams, {
+  initialPageParam: { query: { page: '1' } },
+  getNextPageParam: () => undefined,
+  queryFn: async () => ({ query: { id__in: ['1', '2'], page: '1' } }),
+  requestFn,
+});
+
+// @ts-expect-error - queryFn and baseUrl are mutually exclusive on infiniteQueryOptions
+fullClient.files.getFiles.infiniteQueryOptions(filesParams, {
+  initialPageParam: { query: { page: '1' } },
+  getNextPageParam: () => undefined,
+  queryFn: async () => ({ query: { id__in: ['1', '2'], page: '1' } }),
+  baseUrl,
+});
+
+// @ts-expect-error - queryFn: skipToken and requestFn are mutually exclusive on infiniteQueryOptions
+fullClient.files.getFiles.infiniteQueryOptions(filesParams, {
+  initialPageParam: { query: { page: '1' } },
+  getNextPageParam: () => undefined,
+  queryFn: skipToken,
+  requestFn,
+});
+
+// @ts-expect-error - queryFn: skipToken and baseUrl are mutually exclusive on infiniteQueryOptions
+fullClient.files.getFiles.infiniteQueryOptions(filesParams, {
+  initialPageParam: { query: { page: '1' } },
+  getNextPageParam: () => undefined,
+  queryFn: skipToken,
+  baseUrl,
+});
+
+fullClient.files.getFiles.infiniteQueryOptions(filesParams, {
+  initialPageParam: { query: { page: '1' } },
+  getNextPageParam: () => undefined,
+  // @ts-expect-error - conditional queryFn: skipToken and requestFn are mutually exclusive on infiniteQueryOptions
+  queryFn: isQueryEnabled ? undefined : skipToken,
+  requestFn,
+});
+
+fullClient.files.getFiles.infiniteQueryOptions(filesParams, {
+  initialPageParam: { query: { page: '1' } },
+  getNextPageParam: () => undefined,
+  // @ts-expect-error - conditional queryFn: skipToken and baseUrl are mutually exclusive on infiniteQueryOptions
+  queryFn: isQueryEnabled ? undefined : skipToken,
+  baseUrl,
+});
 
 const findAllInfinite = useInfiniteQuery(
   fullClient.files.findAll.infiniteQueryOptions(undefined, {

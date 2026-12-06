@@ -605,7 +605,6 @@ describe('shared service operation option aliases', { timeout: 30_000 }, () => {
     'UnusedSkipTokenInfiniteOptions',
     'UndefinedInitialDataInfiniteOptions',
     'QueryFunction',
-    'SkipToken',
   ] as const;
 
   const mutationOptionAliases = [
@@ -619,6 +618,7 @@ describe('shared service operation option aliases', { timeout: 30_000 }, () => {
     'UseSuspenseInfiniteQueryOptions',
     'InfiniteQueryPageParamsOptions',
     'MutationCache',
+    'SkipToken',
   ] as const;
 
   function getImportedSpecifiersByModule(
@@ -1570,11 +1570,24 @@ describe(
             const standardSuspense = useSuspenseQuery(standardOpts);
             standardSuspense.data satisfies number;
 
-            const skippedOpts = items.listItems.queryOptions(skipToken);
+            const skippedOpts = items.listItems.queryOptions(undefined, {
+              queryFn: skipToken,
+            });
             const skippedQuery = useQuery(skippedOpts);
             skippedQuery.data satisfies string | undefined;
             // @ts-expect-error - skipToken queryOptions cannot be passed to useSuspenseQuery
             useSuspenseQuery(skippedOpts);
+
+            const conditionalSkippedOpts = items.listItems.queryOptions(
+              { query: { cursor: '1' } },
+              { queryFn: Math.random() > 0.5 ? undefined : skipToken }
+            );
+            useQuery(conditionalSkippedOpts).data satisfies string | undefined;
+            // @ts-expect-error - conditional skipToken queryOptions cannot be passed to useSuspenseQuery
+            useSuspenseQuery(conditionalSkippedOpts);
+
+            // @ts-expect-error - skipToken is not accepted as the first (parameters) argument
+            items.listItems.queryOptions(skipToken);
 
             // Required parameters check on queryOptions
             const requiredOpts = items.getItem.queryOptions({
@@ -1584,11 +1597,31 @@ describe(
             // @ts-expect-error - required path parameters cannot be omitted
             items.getItem.queryOptions();
 
-            // Mutual exclusion of queryFn and requestFn
+            // Mutual exclusion of queryFn (including skipToken) and requestFn / baseUrl
+            // @ts-expect-error - requestFn cannot be combined with queryFn
             items.listItems.queryOptions(undefined, {
               queryFn: async () => 'ok',
-              // @ts-expect-error - requestFn cannot be combined with queryFn
-              requestFn: async () => ({ data: 'ok' }),
+              requestFn: async () => ({ data: 'ok', response: new Response() }),
+            });
+            // @ts-expect-error - requestFn cannot be combined with queryFn: skipToken
+            items.listItems.queryOptions(undefined, {
+              queryFn: skipToken,
+              requestFn: async () => ({ data: 'ok', response: new Response() }),
+            });
+            // @ts-expect-error - baseUrl cannot be combined with queryFn: skipToken
+            items.listItems.queryOptions(undefined, {
+              queryFn: skipToken,
+              baseUrl: 'https://api.example.com',
+            });
+            items.listItems.queryOptions(undefined, {
+              // @ts-expect-error - requestFn cannot be combined with conditional queryFn: skipToken
+              queryFn: Math.random() > 0.5 ? undefined : skipToken,
+              requestFn: async () => ({ data: 'ok', response: new Response() }),
+            });
+            items.listItems.queryOptions(undefined, {
+              // @ts-expect-error - baseUrl cannot be combined with conditional queryFn: skipToken
+              queryFn: Math.random() > 0.5 ? undefined : skipToken,
+              baseUrl: 'https://api.example.com',
             });
 
             // infiniteQueryOptions: overload 1, overload 2, overload 3
@@ -1623,15 +1656,38 @@ describe(
             useSuspenseInfiniteQuery(standardInfOpts).data satisfies number;
 
             const skippedInfOpts = items.listItems.infiniteQueryOptions(
+              undefined,
+              {
+                initialPageParam: {},
+                getNextPageParam: () => undefined,
+                queryFn: skipToken,
+              }
+            );
+            useInfiniteQuery(skippedInfOpts);
+            // @ts-expect-error - skipToken infiniteQueryOptions cannot be passed to useSuspenseInfiniteQuery
+            useSuspenseInfiniteQuery(skippedInfOpts);
+
+            const conditionalSkippedInfOpts =
+              items.listItems.infiniteQueryOptions(
+                { query: { cursor: '1' } },
+                {
+                  initialPageParam: {},
+                  getNextPageParam: () => undefined,
+                  queryFn: Math.random() > 0.5 ? undefined : skipToken,
+                }
+              );
+            useInfiniteQuery(conditionalSkippedInfOpts);
+            // @ts-expect-error - conditional skipToken infiniteQueryOptions cannot be passed to useSuspenseInfiniteQuery
+            useSuspenseInfiniteQuery(conditionalSkippedInfOpts);
+
+            items.listItems.infiniteQueryOptions(
+              // @ts-expect-error - skipToken is not accepted as the first (parameters) argument
               skipToken,
               {
                 initialPageParam: {},
                 getNextPageParam: () => undefined,
               }
             );
-            useInfiniteQuery(skippedInfOpts);
-            // @ts-expect-error - skipToken infiniteQueryOptions cannot be passed to useSuspenseInfiniteQuery
-            useSuspenseInfiniteQuery(skippedInfOpts);
 
             // mutationOptions: overload 1 (predefined params) & overload 2 (no predefined params)
             const createWithParamsOpts = items.createItem.mutationOptions({
@@ -1994,9 +2050,10 @@ describe(
             useSuspenseInfiniteQuery(optStandardOpts).data satisfies number;
 
             const optSkippedOpts = items.listItems.infiniteQueryOptions(
-              skipToken,
+              undefined,
               {
                 getNextPageParam: () => undefined,
+                queryFn: skipToken,
               }
             );
             useInfiniteQuery(optSkippedOpts).data satisfies
@@ -2013,9 +2070,10 @@ describe(
               initialPageParam: { query: { cursor: '0' } },
               getNextPageParam: () => undefined,
             });
-            items.listItems.infiniteQueryOptions(skipToken, {
+            items.listItems.infiniteQueryOptions(undefined, {
               initialPageParam: undefined,
               getNextPageParam: () => undefined,
+              queryFn: skipToken,
             });
 
             // 2. All-optional parameters: useInfiniteQuery & useSuspenseInfiniteQuery omit initialPageParam
@@ -2102,10 +2160,14 @@ describe(
                 getNextPageParam: () => undefined,
               }
             );
-            // @ts-expect-error - initialPageParam is required even with skipToken when parameters are required
-            items.getItem.infiniteQueryOptions(skipToken, {
-              getNextPageParam: () => undefined,
-            });
+            // @ts-expect-error - initialPageParam is required even with queryFn: skipToken when parameters are required
+            items.getItem.infiniteQueryOptions(
+              { path: { itemId: '1' } },
+              {
+                getNextPageParam: () => undefined,
+                queryFn: skipToken,
+              }
+            );
             items.getItem.useInfiniteQuery(
               { path: { itemId: '1' } },
               // @ts-expect-error - initialPageParam is required in useInfiniteQuery when parameters are required
