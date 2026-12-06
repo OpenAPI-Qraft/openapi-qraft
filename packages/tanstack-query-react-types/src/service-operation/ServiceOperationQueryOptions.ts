@@ -38,15 +38,13 @@ export interface ServiceOperationQueryOptions<
     TOperationQueryFnData,
     OperationError<TError>,
     TData,
-    ServiceOperationQueryKey<TSchema, TQueryParams>
-  > & {
-    queryKey: ServiceOperationTaggedQueryKey<
+    ServiceOperationTaggedQueryKey<
       TSchema,
       TQueryParams,
       TOperationQueryFnData,
       OperationError<TError>
-    >;
-  };
+    >
+  >;
 
   queryOptions<TData = TOperationQueryFnData>(
     parameters:
@@ -65,15 +63,13 @@ export interface ServiceOperationQueryOptions<
     TOperationQueryFnData,
     OperationError<TError>,
     TData,
-    ServiceOperationQueryKey<TSchema, TQueryParams>
-  > & {
-    queryKey: ServiceOperationTaggedQueryKey<
+    ServiceOperationTaggedQueryKey<
       TSchema,
       TQueryParams,
       TOperationQueryFnData,
       OperationError<TError>
-    >;
-  };
+    >
+  >;
 
   queryOptions<TData = TOperationQueryFnData>(
     parameters:
@@ -93,13 +89,11 @@ export interface ServiceOperationQueryOptions<
     TOperationQueryFnData,
     OperationError<TError>,
     TData,
-    ServiceOperationQueryKey<TSchema, TQueryParams>
-  > & {
-    queryKey: ServiceOperationTaggedQueryKey<
+    ServiceOperationTaggedQueryKey<
       TSchema,
       TQueryParams,
       TOperationQueryFnData,
       OperationError<TError>
-    >;
-  };
+    >
+  >;
 }

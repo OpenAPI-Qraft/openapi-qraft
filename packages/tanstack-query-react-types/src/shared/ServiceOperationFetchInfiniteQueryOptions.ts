@@ -7,11 +7,15 @@ import type {
 } from '@tanstack/react-query';
 import type { AreAllOptional } from './AreAllOptional.js';
 import type { DeepReadonly } from './DeepReadonly.js';
+import type { OperationError } from './OperationError.js';
 import type { OperationInfiniteData } from './OperationInfiniteData.js';
 import type { PartialParameters } from './PartialParameters.js';
 import type { RequestFn } from './RequestFn.js';
 import type { ServiceOperationInitialPageParamOptions } from './ServiceOperationInitialPageParamOptions.js';
-import type { ServiceOperationInfiniteQueryKey } from './ServiceOperationKey.js';
+import type {
+  ServiceOperationInfiniteQueryKey,
+  ServiceOperationTaggedInfiniteQueryKey,
+} from './ServiceOperationKey.js';
 
 type IsFetchInfiniteQueryNextPageParamRequired =
   'getNextPageParam' extends keyof FetchInfiniteQueryOptions
@@ -98,7 +102,12 @@ type FetchInfiniteQueryOptionsBase<
     TQueryFnData,
     TError,
     OperationInfiniteData<TQueryFnData, TParams>,
-    ServiceOperationInfiniteQueryKey<TSchema, TParams>,
+    ServiceOperationTaggedInfiniteQueryKey<
+      TSchema,
+      TParams,
+      TQueryFnData,
+      OperationError<TError>
+    >,
     PartialParameters<DeepReadonly<TPageParam>>
   >,
   'queryKey' | 'queryFn' | 'initialPageParam'
@@ -147,7 +156,12 @@ type FetchInfiniteQueryOptionsQueryFn<
   | {
       queryFn: QueryFunction<
         TQueryFnData,
-        ServiceOperationInfiniteQueryKey<TSchema, TParams>,
+        ServiceOperationTaggedInfiniteQueryKey<
+          TSchema,
+          TParams,
+          TQueryFnData,
+          OperationError<TError>
+        >,
         PartialParameters<DeepReadonly<TPageParam>>
       >;
       requestFn?: never;

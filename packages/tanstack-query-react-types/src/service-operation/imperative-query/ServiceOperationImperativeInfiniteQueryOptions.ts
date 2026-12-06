@@ -1,11 +1,13 @@
 import type {
   AreAllOptional,
   DeepReadonly,
+  OperationError,
   OperationInfiniteData,
   PartialParameters,
   RequestFn,
   ServiceOperationInfiniteQueryKey,
   ServiceOperationInitialPageParamOptions,
+  ServiceOperationTaggedInfiniteQueryKey,
 } from '@openapi-qraft/tanstack-query-react-types';
 import type {
   DefaultError,
@@ -49,7 +51,12 @@ type ImperativeInfiniteQueryOptionsBase<
     TQueryFnData,
     TError,
     TData,
-    ServiceOperationInfiniteQueryKey<TSchema, TParams>,
+    ServiceOperationTaggedInfiniteQueryKey<
+      TSchema,
+      TParams,
+      TQueryFnData,
+      OperationError<TError>
+    >,
     PartialParameters<DeepReadonly<TPageParam>>
   >,
   'queryKey' | 'queryFn' | 'initialPageParam'
@@ -97,7 +104,12 @@ type ImperativeInfiniteQueryOptionsQueryFn<
   | {
       queryFn: QueryFunction<
         TQueryFnData,
-        ServiceOperationInfiniteQueryKey<TSchema, TParams>,
+        ServiceOperationTaggedInfiniteQueryKey<
+          TSchema,
+          TParams,
+          TQueryFnData,
+          OperationError<TError>
+        >,
         PartialParameters<DeepReadonly<TPageParam>>
       >;
       requestFn?: never;
