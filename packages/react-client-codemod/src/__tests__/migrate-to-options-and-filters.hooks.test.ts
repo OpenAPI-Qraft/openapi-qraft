@@ -1,8 +1,9 @@
 import type { ClientConfig, CodemodUserConfig } from '../config/types.js';
 import fs from 'node:fs';
 import path from 'node:path';
+import jscodeshiftModule from 'jscodeshift';
 import { describe, expect, it } from 'vitest';
-import { SHIM_FILE_SOURCE } from '../shims/shimTemplate.js';
+import { renderShimFileSource } from '../shims/shimTemplate.js';
 import {
   createTempDir,
   dedent,
@@ -10,6 +11,8 @@ import {
   runTransform,
   writeTempConfig,
 } from './testUtils.js';
+
+const j = jscodeshiftModule.withParser('tsx');
 
 describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)', () => {
   describe('direct 1-to-1 React hooks & generics', () => {
@@ -1309,7 +1312,7 @@ describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)',
       const shimPath = path.join(cwd, 'src', 'api', 'qraft-migration-shims.ts');
 
       expect(
-        runTransform(SHIM_FILE_SOURCE, shimPath, {
+        runTransform(renderShimFileSource(j), shimPath, {
           cwd,
           codemodConfig: {
             clients: [{ names: ['api', 'qraft'] }],
@@ -1385,7 +1388,12 @@ describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)',
       });
       expect(realOutput).toBe(dryOutput);
       expect(fs.existsSync(shimPath)).toBe(true);
-      expect(fs.readFileSync(shimPath, 'utf-8')).toBe(SHIM_FILE_SOURCE);
+      const writtenShimFile = fs.readFileSync(shimPath, 'utf-8');
+      expect(writtenShimFile).toBe(
+        renderShimFileSource(j, { shims: ['qraftShimSplitQueryOptions'] })
+      );
+      expect(writtenShimFile).not.toContain('qraftShimQueryParams');
+      expect(writtenShimFile).not.toContain('qraftShimQueryFilter');
       expect(realOutput).toMatchInlineSnapshot(`
         "import { useQueries } from '@tanstack/react-query';
         import { qraftShimSplitQueryOptions } from '../api/qraft-migration-shims';
@@ -1460,7 +1468,7 @@ describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)',
         path.resolve(workspaceDir, 'src/api/qraft-migration-shims.ts')
       );
       expect(
-        runTransform(SHIM_FILE_SOURCE, shimRelFromCwd, {
+        runTransform(renderShimFileSource(j), shimRelFromCwd, {
           cwd: workspaceDir,
           dry: true,
           config: configPath,

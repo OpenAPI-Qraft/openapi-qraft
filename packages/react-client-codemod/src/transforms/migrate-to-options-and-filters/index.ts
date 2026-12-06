@@ -72,7 +72,9 @@ export default function transform(
 
   if (ctx.usedShims.size > 0) {
     writeShimFile({
+      j,
       filePath: config.shim.filePath,
+      shims: ctx.usedShims,
       fileHeader: config.shim.fileHeader,
       dry: config.dry,
       cwd: config.cwd,

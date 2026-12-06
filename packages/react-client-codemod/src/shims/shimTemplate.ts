@@ -1,18 +1,30 @@
+import type {
+  Collection,
+  ExportNamedDeclaration,
+  ImportDeclaration,
+  JSCodeshift,
+  Program,
+  Statement,
+} from 'jscodeshift';
+import type { ShimHelperTypeName } from './qraftMigrationShims.generated.js';
 import type * as QraftMigrationShims from './qraftMigrationShims.js';
-import { SHIM_FILE_BODY } from './shimFileBody.js';
+import { paramBindings } from '../ast/codemod.js';
+import {
+  GENERATED_SHIM_NAMES,
+  SHIM_DECLARATION_BUILDERS,
+  SHIM_DIRECT_HELPER_TYPE_DEPENDENCIES,
+  SHIM_DIRECT_SHIM_DEPENDENCIES,
+  SHIM_HELPER_TYPE_BUILDERS,
+  SHIM_HELPER_TYPE_DEPENDENCIES,
+  SHIM_HELPER_TYPE_NAMES,
+} from './qraftMigrationShims.generated.js';
 
 /**
  * Ordered list of helper function names exported by the generated
  * `qraft-migration-shims.ts` file.
  */
-export const SHIM_NAMES = [
-  'qraftShimQueryParams',
-  'qraftShimInfiniteQueryParams',
-  'qraftShimSplitQueryOptions',
-  'qraftShimSplitInfiniteQueryOptions',
-  'qraftShimWithInfinitePages',
-  'qraftShimQueryFilter',
-] as const satisfies readonly (keyof typeof QraftMigrationShims)[];
+export const SHIM_NAMES =
+  GENERATED_SHIM_NAMES satisfies readonly (keyof typeof QraftMigrationShims)[];
 
 /** Union of helper function names exported by `qraft-migration-shims.ts`. */
 export type ShimName = (typeof SHIM_NAMES)[number];
@@ -26,27 +38,420 @@ export const DEFAULT_SHIM_FILE_HEADER = `/**
  * Narrow and remove these helpers gradually, then delete this file once unused.
  */`;
 
+/** Canonical transitive dependency closure of migration shims and helper types. */
+export interface ResolvedShimDependencies {
+  readonly shims: readonly ShimName[];
+  readonly helperTypes: readonly ShimHelperTypeName[];
+}
+
+/** Options for rendering a new `qraft-migration-shims.ts` file from AST builders. */
+export interface RenderShimFileOptions {
+  readonly shims?: Iterable<ShimName>;
+  readonly fileHeader?: string;
+}
+
+/** Options for incrementally merging missing migration shims into an existing file. */
+export interface MergeShimFileOptions {
+  readonly shims: Iterable<ShimName>;
+  readonly fileHeader?: string;
+}
+
+/** Result of incrementally merging migration shims into an existing shim file. */
+export interface MergeShimFileResult {
+  readonly source: string;
+  readonly changed: boolean;
+  readonly addedShims: readonly ShimName[];
+}
+
+/**
+ * Computes the transitive closure of requested migration shims and their helper
+ * types in canonical module order.
+ *
+ * @returns Deduplicated canonical lists of `shims` and `helperTypes`.
+ */
+export function resolveShimDependencies(
+  shims: Iterable<ShimName>
+): ResolvedShimDependencies {
+  const neededShims = new Set<ShimName>();
+  const shimQueue: ShimName[] = [];
+
+  for (const shimName of shims) {
+    if (!neededShims.has(shimName)) {
+      neededShims.add(shimName);
+      shimQueue.push(shimName);
+    }
+  }
+
+  while (shimQueue.length > 0) {
+    const currentShim = shimQueue.shift();
+    if (!currentShim) {
+      continue;
+    }
+    for (const dependency of SHIM_DIRECT_SHIM_DEPENDENCIES[currentShim]) {
+      if (!neededShims.has(dependency)) {
+        neededShims.add(dependency);
+        shimQueue.push(dependency);
+      }
+    }
+  }
+
+  const orderedShims = SHIM_NAMES.filter((name) => neededShims.has(name));
+  const orderedHelperTypes =
+    resolveHelperTypeDependenciesForShims(orderedShims);
+
+  return {
+    shims: orderedShims,
+    helperTypes: orderedHelperTypes,
+  };
+}
+
 /**
  * Renders the self-contained TypeScript source for `qraft-migration-shims.ts`
- * with a configurable file header.
+ * from AST builders for the requested shims and a configurable file header.
  *
- * @returns Rendered TypeScript source with normalized header separation, or without a header when `fileHeader` is empty.
+ * @returns Rendered TypeScript source with normalized LF line endings and a single trailing newline, or `''` when no shims are requested.
  */
-export function renderShimFileSource(fileHeader?: string): string {
+export function renderShimFileSource(
+  j: JSCodeshift,
+  options?: RenderShimFileOptions
+): string {
+  const { shims, helperTypes } = resolveShimDependencies(
+    options?.shims ?? SHIM_NAMES
+  );
+  if (shims.length === 0) {
+    return '';
+  }
+
+  const helperNodes = helperTypes.map((helperName) =>
+    SHIM_HELPER_TYPE_BUILDERS[helperName](j)
+  );
+  const shimNodes = shims.flatMap((shimName) =>
+    SHIM_DECLARATION_BUILDERS[shimName](j)
+  );
+
+  const printedBody = j(j.program([...helperNodes, ...shimNodes])).toSource({
+    quote: 'single',
+    tabWidth: 2,
+    lineTerminator: '\n',
+  });
+  const normalizedBody = ensureSingleTrailingNewline(printedBody, '\n');
+  const normalizedHeader = normalizeFileHeader(options?.fileHeader);
+
+  if (normalizedHeader === '') {
+    return normalizedBody;
+  }
+
+  return `${normalizedHeader}\n\n${normalizedBody}`;
+}
+
+/**
+ * Incrementally merges missing migration shims and their required helper types
+ * into an existing `qraft-migration-shims.ts` source string via AST mutation.
+ *
+ * @returns Merge result containing the updated source, `changed` flag, and newly added shims.
+ * @throws {SyntaxError} Propagates parser errors when `existingSource` is invalid syntax.
+ * @remarks Preserves user-narrowed shims without re-adding deleted helper types when all requested shims already exist.
+ */
+export function mergeShimFileSource(
+  j: JSCodeshift,
+  existingSource: string,
+  options: MergeShimFileOptions
+): MergeShimFileResult {
+  const root = j(existingSource);
+  const { shims: requestedShims } = resolveShimDependencies(options.shims);
+  if (requestedShims.length === 0) {
+    return {
+      source: existingSource,
+      changed: false,
+      addedShims: [],
+    };
+  }
+
+  const lineTerminator = existingSource.includes('\r\n') ? '\r\n' : '\n';
+  const program = getProgramNode(j, root);
+
+  if (program.body.length === 0) {
+    const fileHeader =
+      existingSource.trim() === '' ? options.fileHeader : existingSource;
+    const rendered = renderShimFileSource(j, {
+      shims: requestedShims,
+      fileHeader,
+    });
+    const source =
+      lineTerminator === '\r\n' ? rendered.replace(/\n/g, '\r\n') : rendered;
+
+    return {
+      source,
+      changed: true,
+      addedShims: requestedShims,
+    };
+  }
+
+  const { runtimeNames, typeNames } = collectDeclaredTopLevelNames(
+    j,
+    program.body
+  );
+  const missingShims = requestedShims.filter(
+    (shimName) => !runtimeNames.has(shimName)
+  );
+
+  if (missingShims.length === 0) {
+    return {
+      source: existingSource,
+      changed: false,
+      addedShims: [],
+    };
+  }
+
+  const missingHelperTypes = resolveHelperTypeDependenciesForShims(
+    missingShims
+  ).filter((helperName) => !typeNames.has(helperName));
+
+  const missingHelperTypeNodes = missingHelperTypes.map((helperName) =>
+    SHIM_HELPER_TYPE_BUILDERS[helperName](j)
+  );
+  const missingShimNodes = missingShims.flatMap((shimName) =>
+    SHIM_DECLARATION_BUILDERS[shimName](j)
+  );
+
+  const lastTypeIndex = findLastHelperTypeAliasIndex(j, program.body);
+  if (lastTypeIndex >= 0) {
+    if (missingHelperTypeNodes.length > 0) {
+      program.body.splice(lastTypeIndex + 1, 0, ...missingHelperTypeNodes);
+    }
+    program.body.push(...missingShimNodes);
+  } else {
+    program.body.push(...missingHelperTypeNodes, ...missingShimNodes);
+  }
+
+  const printed = root.toSource({
+    quote: 'single',
+    tabWidth: 2,
+    lineTerminator,
+  });
+
+  return {
+    source: ensureSingleTrailingNewline(printed, lineTerminator),
+    changed: true,
+    addedShims: missingShims,
+  };
+}
+
+function resolveHelperTypeDependenciesForShims(
+  shims: readonly ShimName[]
+): readonly ShimHelperTypeName[] {
+  const neededHelperTypes = new Set<ShimHelperTypeName>();
+  const helperQueue: ShimHelperTypeName[] = [];
+
+  for (const shimName of shims) {
+    for (const helperName of SHIM_DIRECT_HELPER_TYPE_DEPENDENCIES[shimName]) {
+      if (!neededHelperTypes.has(helperName)) {
+        neededHelperTypes.add(helperName);
+        helperQueue.push(helperName);
+      }
+    }
+  }
+
+  while (helperQueue.length > 0) {
+    const currentHelper = helperQueue.shift();
+    if (!currentHelper) {
+      continue;
+    }
+    for (const dependency of SHIM_HELPER_TYPE_DEPENDENCIES[currentHelper]) {
+      if (!neededHelperTypes.has(dependency)) {
+        neededHelperTypes.add(dependency);
+        helperQueue.push(dependency);
+      }
+    }
+  }
+
+  return SHIM_HELPER_TYPE_NAMES.filter((name) => neededHelperTypes.has(name));
+}
+
+function normalizeFileHeader(fileHeader?: string): string {
   const rawHeader = fileHeader ?? DEFAULT_SHIM_FILE_HEADER;
   const normalizedHeader = rawHeader
     .replace(/\r\n?/g, '\n')
     .replace(/\n+$/, '');
-
-  if (normalizedHeader.trim() === '') {
-    return SHIM_FILE_BODY;
-  }
-
-  return `${normalizedHeader}\n\n${SHIM_FILE_BODY}`;
+  return normalizedHeader.trim() === '' ? '' : normalizedHeader;
 }
 
-/**
- * Self-contained TypeScript source written lazily to `qraft-migration-shims.ts`
- * when a codemod run introduces at least one migration shim import.
- */
-export const SHIM_FILE_SOURCE = renderShimFileSource();
+function ensureSingleTrailingNewline(
+  source: string,
+  lineTerminator: '\n' | '\r\n'
+): string {
+  const withoutTrailingNewlines = source.replace(/(?:\r\n|\r|\n)+$/, '');
+  return `${withoutTrailingNewlines}${lineTerminator}`;
+}
+
+function getProgramNode(j: JSCodeshift, root: Collection): Program {
+  const program = root.find(j.Program).nodes()[0];
+  if (!program) {
+    throw new Error('Unable to locate Program AST node for shim file.');
+  }
+  return program;
+}
+
+function findLastHelperTypeAliasIndex(
+  j: JSCodeshift,
+  body: readonly Statement[]
+): number {
+  for (let index = body.length - 1; index >= 0; index -= 1) {
+    const statement = body[index];
+    if (
+      j.TSTypeAliasDeclaration.check(statement) ||
+      (j.ExportNamedDeclaration.check(statement) &&
+        statement.declaration !== null &&
+        j.TSTypeAliasDeclaration.check(statement.declaration))
+    ) {
+      return index;
+    }
+  }
+  return -1;
+}
+
+function collectDeclaredTopLevelNames(
+  j: JSCodeshift,
+  body: readonly Statement[]
+): {
+  readonly runtimeNames: Set<string>;
+  readonly typeNames: Set<string>;
+} {
+  const runtimeNames = new Set<string>();
+  const typeNames = new Set<string>();
+
+  for (const statement of body) {
+    if (j.ImportDeclaration.check(statement)) {
+      collectImportNames(j, statement, runtimeNames, typeNames);
+      continue;
+    }
+
+    if (j.ExportNamedDeclaration.check(statement)) {
+      collectExportNamedNames(j, statement, runtimeNames, typeNames);
+      continue;
+    }
+
+    collectDeclarationNames(j, statement, runtimeNames, typeNames);
+  }
+
+  return { runtimeNames, typeNames };
+}
+
+function collectImportNames(
+  j: JSCodeshift,
+  statement: ImportDeclaration,
+  runtimeNames: Set<string>,
+  typeNames: Set<string>
+): void {
+  const declarationIsTypeOnly = isTypeOnlyImport(statement);
+
+  for (const specifier of statement.specifiers ?? []) {
+    if (!j.Identifier.check(specifier.local)) {
+      continue;
+    }
+    const localName = specifier.local.name;
+    typeNames.add(localName);
+    if (!declarationIsTypeOnly && !isTypeOnlyImport(specifier)) {
+      runtimeNames.add(localName);
+    }
+  }
+}
+
+function collectExportNamedNames(
+  j: JSCodeshift,
+  statement: ExportNamedDeclaration,
+  runtimeNames: Set<string>,
+  typeNames: Set<string>
+): void {
+  if (statement.declaration) {
+    collectDeclarationNames(j, statement.declaration, runtimeNames, typeNames);
+    return;
+  }
+
+  if (isTypeOnlyExport(statement)) {
+    return;
+  }
+
+  for (const specifier of statement.specifiers ?? []) {
+    if (isTypeOnlyExport(specifier)) {
+      continue;
+    }
+    const exportedName = getExportedSpecifierName(j, specifier);
+    if (exportedName !== null) {
+      runtimeNames.add(exportedName);
+    }
+  }
+}
+
+function collectDeclarationNames(
+  j: JSCodeshift,
+  node: unknown,
+  runtimeNames: Set<string>,
+  typeNames: Set<string>
+): void {
+  if (j.FunctionDeclaration.check(node) || j.TSDeclareFunction.check(node)) {
+    if (j.Identifier.check(node.id)) {
+      runtimeNames.add(node.id.name);
+    }
+    return;
+  }
+
+  if (j.VariableDeclaration.check(node)) {
+    const patterns = node.declarations.map((declarator) =>
+      j.VariableDeclarator.check(declarator) ? declarator.id : declarator
+    );
+    for (const boundName of paramBindings(j, patterns)) {
+      runtimeNames.add(boundName);
+    }
+    return;
+  }
+
+  if (j.ClassDeclaration.check(node) || j.TSEnumDeclaration.check(node)) {
+    if (j.Identifier.check(node.id)) {
+      runtimeNames.add(node.id.name);
+      typeNames.add(node.id.name);
+    }
+    return;
+  }
+
+  if (
+    j.TSTypeAliasDeclaration.check(node) ||
+    j.TSInterfaceDeclaration.check(node)
+  ) {
+    if (j.Identifier.check(node.id)) {
+      typeNames.add(node.id.name);
+    }
+  }
+}
+
+function getExportedSpecifierName(
+  j: JSCodeshift,
+  specifier: unknown
+): string | null {
+  if (
+    !j.ExportSpecifier.check(specifier) &&
+    !j.ExportNamespaceSpecifier.check(specifier)
+  ) {
+    return null;
+  }
+
+  const exported: unknown = specifier.exported;
+  if (j.Identifier.check(exported)) {
+    return exported.name;
+  }
+  if (j.StringLiteral.check(exported)) {
+    return exported.value;
+  }
+  if (j.Literal.check(exported) && typeof exported.value === 'string') {
+    return exported.value;
+  }
+  return null;
+}
+
+function isTypeOnlyImport(node: object): boolean {
+  return 'importKind' in node && node.importKind === 'type';
+}
+
+function isTypeOnlyExport(node: object): boolean {
+  return 'exportKind' in node && node.exportKind === 'type';
+}
