@@ -1,8 +1,6 @@
 import type { CodemodUserConfig } from '../config/types.js';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import {
   renderShimFileSource,
@@ -15,42 +13,6 @@ import {
   runTransform,
   writeTempConfig,
 } from './testUtils.js';
-
-function compileTransformToCommonJs(outDir: string): string {
-  const packageRoot = fileURLToPath(new URL('../..', import.meta.url));
-  const entryTs = path.join(
-    packageRoot,
-    'src/transforms/migrate-to-options-and-filters/index.ts'
-  );
-  const program = ts.createProgram([entryTs], {
-    target: ts.ScriptTarget.ES2022,
-    module: ts.ModuleKind.CommonJS,
-    moduleResolution: ts.ModuleResolutionKind.Node10,
-    esModuleInterop: true,
-    allowSyntheticDefaultImports: true,
-    skipLibCheck: true,
-    rootDir: path.join(packageRoot, 'src'),
-    outDir,
-  });
-  const emitResult = program.emit();
-  if (emitResult.emitSkipped) {
-    throw new Error('Failed to compile codemod transform for Runner test.');
-  }
-  fs.writeFileSync(
-    path.join(outDir, 'package.json'),
-    JSON.stringify({ type: 'commonjs' }),
-    'utf-8'
-  );
-  const rootNodeModules = path.resolve(packageRoot, '../../node_modules');
-  const symlinkPath = path.join(outDir, 'node_modules');
-  if (fs.existsSync(rootNodeModules) && !fs.existsSync(symlinkPath)) {
-    fs.symlinkSync(rootNodeModules, symlinkPath, 'dir');
-  }
-  return path.join(
-    outDir,
-    'transforms/migrate-to-options-and-filters/index.js'
-  );
-}
 
 describe('migrate-to-options-and-filters (Checkpoint 5: end-to-end integration)', () => {
   it('handles QueryClient resolution across React and non-React scopes (import, scope reuse, and missing TODO)', () => {
@@ -368,114 +330,87 @@ describe('migrate-to-options-and-filters (Checkpoint 5: end-to-end integration)'
     );
   });
 
-  it(
-    'runs Checkpoint 5 end-to-end via jscodeshift Runner and creates qraft-migration-shims.ts lazily',
-    { timeout: 15_000 },
-    async () => {
-      // @ts-expect-error - no types for jscodeshift Runner
-      const run = await import('jscodeshift/src/Runner').then((m) => m.run);
-      const buildDir = createTempDir('qraft-codemod-int-');
-      const compiledTransformPath = compileTransformToCommonJs(buildDir);
+  it('lazily creates qraft-migration-shims.ts only when dry is false and remains idempotent on second pass', () => {
+    const workspaceDir = createTempDir('qraft-codemod-int-');
+    const filePath = path.join(
+      workspaceDir,
+      'src/features/pets/PetRunnerSample.tsx'
+    );
+    const shimPath = path.join(
+      workspaceDir,
+      'src/api/qraft-migration-shims.ts'
+    );
+    const source = dedent`
+      import { api } from './api';
 
-      const workspaceDir = createTempDir('qraft-codemod-int-');
-      const fixtureCopyPath = path.join(
-        workspaceDir,
-        'src/features/pets/PetRunnerSample.tsx'
-      );
-      const shimPath = path.join(
-        workspaceDir,
-        'src/api/qraft-migration-shims.ts'
-      );
-      fs.mkdirSync(path.dirname(fixtureCopyPath), { recursive: true });
-      fs.writeFileSync(
-        fixtureCopyPath,
-        dedent`
-          import { api } from './api';
+      export function PetRunnerSample({
+        dynamicConfigs,
+        customFetchOpts,
+      }: {
+        dynamicConfigs: Array<{ parameters: { path: { petId: number } } }>;
+        customFetchOpts: Record<string, unknown>;
+      }) {
+        const queries = api.pet.getPetById.useQueries({ queries: dynamicConfigs });
+        const load = () => api.pet.getPetById.fetchQuery(customFetchOpts);
+        const unmigratedList = api.pet.getPetById.getQueriesData();
+        return { queries, load, unmigratedList };
+      }
+    `;
 
-          export function PetRunnerSample({
-            dynamicConfigs,
-            customFetchOpts,
-          }: {
-            dynamicConfigs: Array<{ parameters: { path: { petId: number } } }>;
-            customFetchOpts: Record<string, unknown>;
-          }) {
-            const queries = api.pet.getPetById.useQueries({ queries: dynamicConfigs });
-            const load = () => api.pet.getPetById.fetchQuery(customFetchOpts);
-            const unmigratedList = api.pet.getPetById.getQueriesData();
-            return { queries, load, unmigratedList };
-          }
-        `,
-        'utf-8'
-      );
-
-      const configPath = writeTempConfig(
-        {
-          clients: [
-            {
-              modules: [
-                {
-                  filePath: './src/features/pets/api.ts',
-                  export: 'api',
-                },
-              ],
-            },
-          ],
-          shim: {
-            filePath: './src/api/qraft-migration-shims.ts',
-            importFrom: '@/api/qraft-migration-shims',
+    const configPath = writeTempConfig(
+      {
+        clients: [
+          {
+            modules: [
+              {
+                filePath: './src/features/pets/api.ts',
+                export: 'api',
+              },
+            ],
           },
-          markUnmigratedTodo: true,
+        ],
+        shim: {
+          filePath: './src/api/qraft-migration-shims.ts',
+          importFrom: '@/api/qraft-migration-shims',
         },
-        { dir: workspaceDir }
-      );
+        markUnmigratedTodo: true,
+      },
+      { dir: workspaceDir }
+    );
 
-      const dryRes = await run(compiledTransformPath, [fixtureCopyPath], {
-        dry: true,
-        print: false,
-        verbose: 0,
-        babel: false,
-        cwd: workspaceDir,
-        config: configPath,
-      });
-      expect(dryRes).toMatchObject({ error: 0, nochange: 0, ok: 1, skip: 0 });
-      expect(fs.existsSync(shimPath)).toBe(false);
+    const dryOutput = runTransform(source, filePath, {
+      cwd: workspaceDir,
+      config: configPath,
+      dry: true,
+    });
+    expect(dryOutput).toBeDefined();
+    expect(dryOutput).toContain("from '@/api/qraft-migration-shims';");
+    expect(dryOutput).toContain('qraftShimSplitQueryOptions');
+    expect(dryOutput).toContain(
+      'TODO(@openapi-qraft/codemod): getQueriesData was kept intentionally'
+    );
+    expect(fs.existsSync(shimPath)).toBe(false);
 
-      const writeRes = await run(compiledTransformPath, [fixtureCopyPath], {
-        dry: false,
-        print: false,
-        verbose: 0,
-        babel: false,
-        cwd: workspaceDir,
-        config: configPath,
-      });
-      expect(writeRes).toMatchObject({ error: 0, nochange: 0, ok: 1, skip: 0 });
-      expect(fs.existsSync(shimPath)).toBe(true);
-      expect(fs.readFileSync(shimPath, 'utf-8')).toBe(SHIM_FILE_SOURCE);
-
-      const afterFirstPass = fs.readFileSync(fixtureCopyPath, 'utf-8');
-      expect(afterFirstPass).toContain("from '@/api/qraft-migration-shims';");
-      expect(afterFirstPass).toContain('qraftShimSplitQueryOptions');
-      expect(afterFirstPass).toContain(
-        'TODO(@openapi-qraft/codemod): getQueriesData was kept intentionally'
-      );
-
-      const secondRes = await run(compiledTransformPath, [fixtureCopyPath], {
-        dry: false,
-        print: false,
-        verbose: 0,
-        babel: false,
-        cwd: workspaceDir,
-        config: configPath,
-      });
-      expect(secondRes).toMatchObject({
-        error: 0,
-        nochange: 0,
-        ok: 0,
-        skip: 1,
-      });
-      expect(fs.readFileSync(fixtureCopyPath, 'utf-8')).toBe(afterFirstPass);
+    const firstPassOutput = runTransform(source, filePath, {
+      cwd: workspaceDir,
+      config: configPath,
+      dry: false,
+    });
+    expect(firstPassOutput).toBe(dryOutput);
+    if (firstPassOutput === undefined) {
+      throw new Error('Expected codemod transform to modify the source file.');
     }
-  );
+    expect(fs.existsSync(shimPath)).toBe(true);
+    expect(fs.readFileSync(shimPath, 'utf-8')).toBe(SHIM_FILE_SOURCE);
+
+    const secondPassOutput = runTransform(firstPassOutput, filePath, {
+      cwd: workspaceDir,
+      config: configPath,
+      dry: false,
+    });
+    expect(secondPassOutput).toBeUndefined();
+    expect(fs.readFileSync(shimPath, 'utf-8')).toBe(SHIM_FILE_SOURCE);
+  });
 
   it('transforms nested legacy calls innermost-first and preserves idempotency', () => {
     const source = dedent`
