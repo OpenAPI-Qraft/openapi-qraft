@@ -80,11 +80,13 @@ export interface UseQueriesItemOptionsInput {
   [key: string]: unknown;
 }
 
-export interface UseQueriesOptionsInput {
+interface UseQueriesOptionsInput {
   queries: ReadonlyArray<UseQueriesItemOptionsInput>;
 }
 
-export type ComposedUseQueriesOptions<TOptions extends UseQueriesOptionsInput> =
-  Omit<TOptions, 'queries'> & {
-    queries: Array<ComposedQueryOptions<false>>;
-  };
+type ComposedUseQueriesOptions<TOptions extends UseQueriesOptionsInput> = Omit<
+  TOptions,
+  'queries'
+> & {
+  queries: Array<ComposedQueryOptions<false>>;
+};
