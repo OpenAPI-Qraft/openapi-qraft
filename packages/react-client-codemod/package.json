@@ -10,6 +10,7 @@
   "types": "dist/index.d.ts",
   "scripts": {
     "build": "yarn clean && tsc --project tsconfig.build.json",
+    "codegen": "node ./scripts/generate-shim-ast.mjs",
     "dev": "tsc --project tsconfig.build.json --watch --noEmitOnError false",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
