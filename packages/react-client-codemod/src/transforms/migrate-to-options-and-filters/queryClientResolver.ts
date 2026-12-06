@@ -960,11 +960,9 @@ function processPostCallVariableDeclaration(
   blockedNames: Set<string>
 ): string | null {
   if (!sameStatement) {
-    if (statement.kind !== 'var') {
-      for (const declarator of statement.declarations) {
-        if (j.VariableDeclarator.check(declarator)) {
-          paramBindings(j, [declarator.id]).forEach((n) => blockedNames.add(n));
-        }
+    for (const declarator of statement.declarations) {
+      if (j.VariableDeclarator.check(declarator)) {
+        paramBindings(j, [declarator.id]).forEach((n) => blockedNames.add(n));
       }
     }
     return null;
@@ -982,9 +980,7 @@ function processPostCallVariableDeclaration(
     if (!j.VariableDeclarator.check(declarator)) continue;
     const names = paramBindings(j, [declarator.id]);
     if (callDeclIndex === -1 || i >= callDeclIndex) {
-      if (statement.kind !== 'var') {
-        names.forEach((n) => blockedNames.add(n));
-      }
+      names.forEach((n) => blockedNames.add(n));
     } else {
       const match = pickUnblockedCandidate(names, candidateNames, blockedNames);
       if (match) {

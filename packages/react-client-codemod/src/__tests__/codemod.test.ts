@@ -439,6 +439,70 @@ describe('ast/codemod', () => {
         })
       ).toBe(true);
     });
+
+    it('detects sibling SwitchCase and nested-block hoisted var shadowing without crossing into nested functions', () => {
+      const source = [
+        'function SwitchHost(x: number) {',
+        '  switch (api) {',
+        '    case 1:',
+        '      const inSiblingCase = api;',
+        '      break;',
+        '    case 2:',
+        '      const api = 2;',
+        '      break;',
+        '  }',
+        '}',
+        'function HoistedVarHost(cond: boolean) {',
+        '  const beforeIf = api;',
+        '  if (cond) {',
+        '    var api = 1;',
+        '  }',
+        '  return beforeIf;',
+        '}',
+        'function NestedFnVarHost(cond: boolean) {',
+        '  const inOuter = api;',
+        '  function Inner() {',
+        '    if (cond) {',
+        '      var api = 1;',
+        '    }',
+        '  }',
+        '  return [inOuter, Inner];',
+        '}',
+      ].join('\n');
+      const root = j(source);
+      const program = root.find(j.Program).paths()[0];
+
+      const checkVarInit = (varName: string) => {
+        const declarator = root
+          .find(j.VariableDeclarator, { id: { name: varName } })
+          .paths()[0];
+        return isShadowed(j, declarator.get('init'), {
+          scope: program,
+          name: 'api',
+          declarator: null,
+        });
+      };
+
+      // Switch discriminant is evaluated outside the switch lexical block
+      const discriminant = root
+        .find(j.SwitchStatement)
+        .paths()[0]
+        .get('discriminant');
+      expect(
+        isShadowed(j, discriminant, {
+          scope: program,
+          name: 'api',
+          declarator: null,
+        })
+      ).toBe(false);
+
+      // Sibling case shares the same lexical block scope
+      expect(checkVarInit('inSiblingCase')).toBe(true);
+      // Hoisted var inside nested block shadows enclosing function scope
+      expect(checkVarInit('beforeIf')).toBe(true);
+      // Nested function's hoisted var does NOT shadow outer function scope
+      expect(checkVarInit('inOuter')).toBe(false);
+    });
   });
 
   describe('isValueReference', () => {
