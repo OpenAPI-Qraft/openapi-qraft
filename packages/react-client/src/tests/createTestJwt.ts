@@ -1,16 +1,4 @@
-export function createTestJwt(payload: { exp: number; iat: number }) {
-  function base64url(source: string) {
-    // Encode in base64
-    let encodedSource = Buffer.from(source).toString('base64');
-
-    // Replace characters to get base64url
-    encodedSource = encodedSource.replace(/=+$/, '');
-    encodedSource = encodedSource.replace(/\+/g, '-');
-    encodedSource = encodedSource.replace(/\//g, '_');
-
-    return encodedSource;
-  }
-
+export function createTestJwt(payload: { exp: number; iat: number }): string {
   // Token header
   const header = {
     alg: 'none',
@@ -18,9 +6,22 @@ export function createTestJwt(payload: { exp: number; iat: number }) {
   };
 
   // Encode header and payload in base64url
-  const encodedHeader = base64url(JSON.stringify(header));
-  const encodedPayload = base64url(JSON.stringify(payload));
+  const encodedHeader = encodeBase64Url(JSON.stringify(header));
+  const encodedPayload = encodeBase64Url(JSON.stringify(payload));
 
   // Create token without signature
   return `${encodedHeader}.${encodedPayload}.`;
+}
+
+function encodeBase64Url(source: string): string {
+  const bytes = new TextEncoder().encode(source);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+
+  return btoa(binary)
+    .replace(/=+$/, '')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_');
 }

@@ -1,126 +1,211 @@
-import type { JwtPayload } from './index.js';
-import { describe, expect, it } from 'vitest';
-import { b64DecodeUnicode, InvalidTokenError, jwtDecode } from './index.js';
+import type { JwtHeader, JwtPayload } from './index.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { InvalidTokenError, jwtDecode } from './index.js';
 
-const token =
-  'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJmb28iOiJiYXIiLCJleHAiOjEzOTMyODY4OTMsImlhdCI6MTM5MzI2ODg5M30.4-iaDojEVl0pJQMjrbM1EzUIfAZgsbK_kgnVyVxFSVo';
+function encodeBase64Url(bytes: Uint8Array): string {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary)
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+}
 
-describe('jwt-decode', () => {
-  it('should return default and custom claims', () => {
-    const decoded = jwtDecode<JwtPayload & { foo: string }>(token);
-    expect(decoded.exp).toEqual(1393286893);
-    expect(decoded.iat).toEqual(1393268893);
-    expect(decoded.foo).toEqual('bar');
+function encodeJsonBase64Url(value: unknown): string {
+  return encodeBase64Url(new TextEncoder().encode(JSON.stringify(value)));
+}
+
+function createJwt(
+  header: unknown,
+  payload: unknown,
+  signature = 'sig'
+): string {
+  return `${encodeJsonBase64Url(header)}.${encodeJsonBase64Url(payload)}.${signature}`;
+}
+
+describe('jwtDecode', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
-  it('should return header information', () => {
+  it('decodes standard and custom payload claims', () => {
+    const token = createJwt(
+      { typ: 'JWT', alg: 'HS256' },
+      {
+        iss: 'issuer',
+        sub: 'subject',
+        aud: ['a', 'b'],
+        exp: 1700000100,
+        nbf: 1700000000,
+        iat: 1700000000,
+        jti: 'id-1',
+        role: 'admin',
+      }
+    );
+
+    const decoded = jwtDecode<JwtPayload & { role: string }>(token);
+    expect(decoded).toEqual({
+      iss: 'issuer',
+      sub: 'subject',
+      aud: ['a', 'b'],
+      exp: 1700000100,
+      nbf: 1700000000,
+      iat: 1700000000,
+      jti: 'id-1',
+      role: 'admin',
+    });
+  });
+
+  it('decodes header when header option is true', () => {
+    const token = createJwt(
+      { typ: 'JWT', alg: 'RS256', kid: 'key-1' },
+      { sub: 'user-1' }
+    );
+
     const decoded = jwtDecode(token, { header: true });
-    expect(decoded.typ).toEqual('JWT');
-    expect(decoded.alg).toEqual('HS256');
+    const expected: JwtHeader = { typ: 'JWT', alg: 'RS256', kid: 'key-1' };
+    expect(decoded).toEqual(expected);
   });
 
-  it('should work with utf8 tokens', () => {
-    const utf8Token =
-      'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJuYW1lIjoiSm9zw6kiLCJpYXQiOjE0MjU2NDQ5NjZ9.1CfFtdGUPs6q8kT3OGQSVlhEMdbuX0HfNSqum0023a0';
-    const decoded = jwtDecode<JwtPayload & { name: string }>(utf8Token);
+  it('decodes UTF-8 payloads including multi-byte and emoji characters', () => {
+    const token = createJwt(
+      { alg: 'HS256' },
+      { name: 'José', greeting: '你好', icon: '🚀' }
+    );
+
+    const decoded = jwtDecode<
+      JwtPayload & { name: string; greeting: string; icon: string }
+    >(token);
+    expect(decoded).toEqual({ name: 'José', greeting: '你好', icon: '🚀' });
+  });
+
+  it('falls back to Latin-1 decoding for legacy non-UTF-8 tokens', () => {
+    // JSON bytes for {"name":"José"} using Latin-1 byte 0xe9 for 'é'
+    const latin1JsonBytes = new Uint8Array([
+      0x7b, 0x22, 0x6e, 0x61, 0x6d, 0x65, 0x22, 0x3a, 0x22, 0x4a, 0x6f, 0x73,
+      0xe9, 0x22, 0x7d,
+    ]);
+    const headerPart = encodeJsonBase64Url({ alg: 'HS256' });
+    const payloadPart = encodeBase64Url(latin1JsonBytes);
+    const token = `${headerPart}.${payloadPart}.sig`;
+
+    const decoded = jwtDecode<JwtPayload & { name: string }>(token);
     expect(decoded.name).toEqual('José');
   });
 
-  it('should work with binary tokens', () => {
-    const binaryToken =
-      'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJuYW1lIjoiSm9z6SIsImlhdCI6MTQyNTY0NDk2Nn0.cpnplCBxiw7Xqz5thkqs4Mo_dymvztnI0CI4BN0d1t8';
-    const decoded = jwtDecode<JwtPayload & { name: string }>(binaryToken);
-    expect(decoded.name).toEqual('José');
+  it('handles Base64URL payloads with 0, 1, and 2 implicit padding bytes', () => {
+    const header = { alg: 'HS256' };
+
+    // Construct payloads whose JSON byte lengths yield base64url lengths mod 4 === 0, 2, 3
+    const cases = [{ a: '1' }, { a: '12' }, { a: '123' }, { a: '1234' }];
+    const modValues = new Set<number>();
+
+    for (const payload of cases) {
+      const encodedPayload = encodeJsonBase64Url(payload);
+      modValues.add(encodedPayload.length % 4);
+      const token = `${encodeJsonBase64Url(header)}.${encodedPayload}.sig`;
+      expect(jwtDecode<JwtPayload & { a: string }>(token)).toEqual(payload);
+    }
+
+    expect(modValues).toEqual(new Set([0, 2, 3]));
   });
 
-  it('should work with double padding', () => {
-    const utf8Token =
-      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6Ikpvc8OpIiwiaWF0IjoxNTE2MjM5MDIyfQ.7A3F5SUH2gbBSYVon5mas_Y-KCrWojorKQg7UKGVEIA';
-    const decoded = jwtDecode<JwtPayload & { name: string }>(utf8Token);
-    expect(decoded.name).toEqual('José');
+  it('decodes Base64URL URL-safe characters (- and _)', () => {
+    const payload = { a: '??>>??' };
+    const encoded = encodeJsonBase64Url(payload);
+    expect(encoded).not.toContain('+');
+    expect(encoded).not.toContain('/');
+    expect(encoded).toContain('-');
+    expect(encoded).toContain('_');
+
+    const token = `${encodeJsonBase64Url({ alg: 'HS256' })}.${encoded}.sig`;
+    expect(jwtDecode<JwtPayload & { a: string }>(token)).toEqual(payload);
   });
 
-  it('should work with single padding', () => {
-    const utf8Token =
-      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6Ikpvc8OpZSIsImlhdCI6MTUxNjIzOTAyMn0.tbjJzDAylkKSV0_YGR5xBJBlFK01C82nZPLIcA3JX1g';
-    const decoded = jwtDecode<JwtPayload & { name: string }>(utf8Token);
-    expect(decoded.name).toEqual('Josée');
+  it('works without global Buffer', () => {
+    vi.stubGlobal('Buffer', undefined);
+    const token = createJwt({ alg: 'HS256' }, { sub: 'no-buffer', exp: 42 });
+
+    expect(jwtDecode(token)).toEqual({ sub: 'no-buffer', exp: 42 });
   });
 
-  it('should throw InvalidTokenError on not a string', () => {
-    const badToken = null;
-    expect(() => {
-      jwtDecode(badToken as unknown as string);
-    }).toThrow(InvalidTokenError);
+  it('rethrows non-TypeError errors from TextDecoder.decode', () => {
+    vi.spyOn(TextDecoder.prototype, 'decode').mockImplementation(() => {
+      throw new RangeError('unexpected decoder failure');
+    });
+
+    const token = createJwt({ alg: 'HS256' }, { sub: '123' });
+
+    expect(() => jwtDecode(token)).toThrow(
+      /Invalid token specified: invalid base64 for part #2 \(unexpected decoder failure\)/
+    );
   });
 
-  it('should throw InvalidTokenError on string that is not a token', () => {
-    const badToken = 'foobar';
-    expect(() => {
-      jwtDecode(badToken);
-    }).toThrow(InvalidTokenError);
+  it('sets InvalidTokenError.prototype.name to InvalidTokenError', () => {
+    const error = new InvalidTokenError('bad');
+    expect(error).toBeInstanceOf(Error);
+    expect(error).toBeInstanceOf(InvalidTokenError);
+    expect(error.name).toBe('InvalidTokenError');
   });
 
-  it('should throw InvalidTokenErrors when token is null', () => {
-    const badToken = null;
-    expect(() => {
-      jwtDecode(badToken as unknown as string, { header: true });
-    }).toThrow(
+  it('throws InvalidTokenError when token is not a string', () => {
+    expect(() => jwtDecode(null as unknown as string)).toThrow(
+      new InvalidTokenError('Invalid token specified: must be a string')
+    );
+    expect(() =>
+      jwtDecode(undefined as unknown as string, { header: true })
+    ).toThrow(
       new InvalidTokenError('Invalid token specified: must be a string')
     );
   });
 
-  it('should throw InvalidTokenErrors when missing part #1', () => {
-    const badToken = '.FAKE_TOKEN';
-    expect(() => {
-      jwtDecode(badToken, { header: true });
-    }).toThrow(/Invalid token specified: invalid json for part #1/);
-  });
-
-  it('should throw InvalidTokenErrors when part #1 is not valid base64', () => {
-    const badToken = 'TOKEN';
-    expect(() => {
-      jwtDecode(badToken, { header: true });
-    }).toThrow(/Invalid token specified: invalid base64 for part #1/);
-  });
-
-  it('should throw InvalidTokenErrors when part #1 is not valid JSON', () => {
-    const badToken = 'FAKE.TOKEN';
-    expect(() => {
-      jwtDecode(badToken, { header: true });
-    }).toThrow(/Invalid token specified: invalid json for part #1/);
-  });
-
-  it('should throw InvalidTokenErrors when missing part #2', () => {
-    const badToken = 'FAKE_TOKEN';
-    expect(() => {
-      jwtDecode(badToken);
-    }).toThrow(
+  it('throws InvalidTokenError when part #2 is missing', () => {
+    expect(() => jwtDecode('headerOnly')).toThrow(
       new InvalidTokenError('Invalid token specified: missing part #2')
     );
   });
 
-  it('should throw InvalidTokenErrors when part #2 is not valid base64', () => {
-    const badToken = 'FAKE.TOKEN';
-    expect(() => {
-      jwtDecode(badToken);
-    }).toThrow(/Invalid token specified: invalid base64 for part #2/);
+  it('throws InvalidTokenError when part #1 has invalid length or characters', () => {
+    expect(() => jwtDecode('a.b', { header: true })).toThrow(
+      /Invalid token specified: invalid base64 for part #1/
+    );
+    expect(() => jwtDecode('ab+d.b', { header: true })).toThrow(
+      /Invalid token specified: invalid base64 for part #1/
+    );
   });
 
-  it('should throw InvalidTokenErrors when part #2 is not valid JSON', () => {
-    const badToken = 'FAKE.TOKEN2';
-    expect(() => {
-      jwtDecode(badToken);
-    }).toThrow(/Invalid token specified: invalid json for part #2/);
+  it('throws InvalidTokenError when part #2 has invalid length or characters', () => {
+    expect(() => jwtDecode('header.a')).toThrow(
+      /Invalid token specified: invalid base64 for part #2/
+    );
+    expect(() => jwtDecode('header.ab/d')).toThrow(
+      /Invalid token specified: invalid base64 for part #2/
+    );
+    expect(() => jwtDecode('header.ab=d')).toThrow(
+      /Invalid token specified: invalid base64 for part #2/
+    );
   });
-});
 
-describe('decodeBase64', () => {
-  it('decodes base64', () => {
-    expect(b64DecodeUnicode('aGVsbG8=')).toEqual('hello');
+  it('throws InvalidTokenError when part #1 is empty or invalid JSON', () => {
+    expect(() => jwtDecode('.payload', { header: true })).toThrow(
+      /Invalid token specified: invalid json for part #1/
+    );
+    const notJson = encodeBase64Url(new TextEncoder().encode('not-json'));
+    expect(() => jwtDecode(`${notJson}.payload`, { header: true })).toThrow(
+      /Invalid token specified: invalid json for part #1/
+    );
   });
 
-  it('decodes base64 non latin characters', () => {
-    expect(b64DecodeUnicode('5L2g5aW9')).toEqual('你好');
+  it('throws InvalidTokenError when part #2 is empty or invalid JSON', () => {
+    expect(() => jwtDecode('header.')).toThrow(
+      /Invalid token specified: invalid json for part #2/
+    );
+    const notJson = encodeBase64Url(new TextEncoder().encode('not-json'));
+    expect(() => jwtDecode(`header.${notJson}`)).toThrow(
+      /Invalid token specified: invalid json for part #2/
+    );
   });
 });
