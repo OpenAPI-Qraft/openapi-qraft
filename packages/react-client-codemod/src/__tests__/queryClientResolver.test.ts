@@ -1007,5 +1007,38 @@ describe('queryClientResolver', () => {
       const printed = printSource({ j, root }, source);
       expect(printed).toContain('const queryClient2 = useQueryClient();');
     });
+
+    it('blocks outer queryClient when a post-call local var queryClient shadows it at runtime', () => {
+      const source = [
+        'const queryClient = createSharedClient();',
+        'export function PetCard({ petId }: { petId: number }) {',
+        '  const cached = api.pet.getPetById.getQueryData({ path: { petId } });',
+        '  var queryClient = getLocalClient();',
+        '  return [cached, queryClient];',
+        '}',
+        'export function loadPet(petId: number) {',
+        '  const cached = api.pet.getPetById.getQueryData({ path: { petId } });',
+        '  var queryClient = getLocalClient();',
+        '  return [cached, queryClient];',
+        '}',
+      ].join('\n');
+
+      const { ctx, root, analysis } = setupContext(source);
+
+      const hookRes = resolveQueryClientForImperative(ctx, analysis.calls[0]);
+      expect(hookRes).toMatchObject({ resolved: true, source: 'reactHook' });
+      if (hookRes.resolved) {
+        expect(j(hookRes.expression).toSource()).toBe('queryClient2');
+      }
+
+      const plainRes = resolveQueryClientForImperative(ctx, analysis.calls[1]);
+      expect(plainRes).toEqual({
+        resolved: false,
+        reason: 'noQueryClientConfigured',
+      });
+
+      const printed = printSource({ j, root }, source);
+      expect(printed).toContain('const queryClient2 = useQueryClient();');
+    });
   });
 });

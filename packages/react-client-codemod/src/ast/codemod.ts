@@ -462,9 +462,9 @@ export function isShadowed(
     statementDeclaresName(j, statement, opts.name, opts.declarator);
 
   for (
-    let current: ASTPath | null = path.parent;
+    let prev: ASTPath = path, current: ASTPath | null = path.parent;
     current && current.node !== opts.scope.node;
-    current = current.parent
+    prev = current, current = current.parent
   ) {
     const node = current.node;
     if (
@@ -477,6 +477,15 @@ export function isShadowed(
     if (
       j.SwitchCase.check(node) &&
       node.consequent.some((statement) => declaresName(statement))
+    ) {
+      return true;
+    }
+    if (
+      j.SwitchStatement.check(node) &&
+      prev.node !== node.discriminant &&
+      node.cases.some((switchCase) =>
+        switchCase.consequent.some((statement) => declaresName(statement))
+      )
     ) {
       return true;
     }
@@ -494,6 +503,12 @@ export function isShadowed(
     ) {
       return true;
     }
+    if (
+      j.Program.check(node) &&
+      containsHoistedVar(j, node, opts.name, opts.declarator)
+    ) {
+      return true;
+    }
     if (!isFunctionPath(j, current)) continue;
 
     const fnNode = node as FunctionLikeNode;
@@ -507,7 +522,10 @@ export function isShadowed(
     ) {
       return true;
     }
-    if (declaresAtTop(j, current as ASTPath<FunctionLikeNode>, opts.name)) {
+    if (
+      declaresAtTop(j, current as ASTPath<FunctionLikeNode>, opts.name) ||
+      containsHoistedVar(j, fnNode.body, opts.name, opts.declarator)
+    ) {
       return true;
     }
   }
@@ -1090,6 +1108,90 @@ function statementDeclaresName(
         paramBindings(j, [declarator.id]).has(name)
     );
   }
+  return false;
+}
+
+function containsHoistedVar(
+  j: JSCodeshift,
+  node: unknown,
+  name: string,
+  excludedDeclarator?: unknown
+): boolean {
+  if (!node || typeof node !== 'object') {
+    return false;
+  }
+
+  if (j.VariableDeclaration.check(node)) {
+    return (
+      node.kind === 'var' &&
+      node.declarations.some(
+        (declarator) =>
+          declarator !== excludedDeclarator &&
+          j.VariableDeclarator.check(declarator) &&
+          paramBindings(j, [declarator.id]).has(name)
+      )
+    );
+  }
+
+  if (j.BlockStatement.check(node) || j.Program.check(node)) {
+    return node.body.some((statement) =>
+      containsHoistedVar(j, statement, name, excludedDeclarator)
+    );
+  }
+
+  if (j.IfStatement.check(node)) {
+    return (
+      containsHoistedVar(j, node.consequent, name, excludedDeclarator) ||
+      (node.alternate != null &&
+        containsHoistedVar(j, node.alternate, name, excludedDeclarator))
+    );
+  }
+
+  if (j.SwitchStatement.check(node)) {
+    return node.cases.some((switchCase) =>
+      switchCase.consequent.some((statement) =>
+        containsHoistedVar(j, statement, name, excludedDeclarator)
+      )
+    );
+  }
+
+  if (j.TryStatement.check(node)) {
+    return (
+      containsHoistedVar(j, node.block, name, excludedDeclarator) ||
+      (node.handler != null &&
+        containsHoistedVar(j, node.handler.body, name, excludedDeclarator)) ||
+      (node.finalizer != null &&
+        containsHoistedVar(j, node.finalizer, name, excludedDeclarator))
+    );
+  }
+
+  if (j.ForStatement.check(node)) {
+    return (
+      containsHoistedVar(j, node.init, name, excludedDeclarator) ||
+      containsHoistedVar(j, node.body, name, excludedDeclarator)
+    );
+  }
+
+  if (j.ForInStatement.check(node) || j.ForOfStatement.check(node)) {
+    return (
+      containsHoistedVar(j, node.left, name, excludedDeclarator) ||
+      containsHoistedVar(j, node.body, name, excludedDeclarator)
+    );
+  }
+
+  if (
+    j.WhileStatement.check(node) ||
+    j.DoWhileStatement.check(node) ||
+    j.WithStatement.check(node) ||
+    j.LabeledStatement.check(node)
+  ) {
+    return containsHoistedVar(j, node.body, name, excludedDeclarator);
+  }
+
+  if (j.ExportNamedDeclaration.check(node) && node.declaration) {
+    return containsHoistedVar(j, node.declaration, name, excludedDeclarator);
+  }
+
   return false;
 }
 
