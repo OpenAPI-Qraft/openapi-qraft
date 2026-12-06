@@ -8,7 +8,7 @@ export default [
     ignores: ['src/__tests__/fixtures/**'],
   },
   {
-    files: ['src/**/*.ts'],
+    files: ['src/**/*.ts', 'scripts/**/*.mjs'],
     rules: {
       'import-x/no-extraneous-dependencies': [
         'error',
@@ -19,6 +19,12 @@ export default [
           includeTypes: true,
         },
       ],
+    },
+  },
+  {
+    files: ['src/shims/qraftMigrationShims.generated.ts'],
+    rules: {
+      'prettier/prettier': 'off',
     },
   },
 ];
