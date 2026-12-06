@@ -17,7 +17,7 @@ describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)',
       const source = dedent`
         import { skipToken } from '@tanstack/react-query';
         export function PetHooks({ petId }: { petId: number }) {
-          const a = api.pet.getPetById.useQuery<PetDTO>(petId > 0 ? { path: { petId } } : skipToken);
+          const a = api.pet.getPetById.useQuery<PetDTO>({ path: { petId } }, { queryFn: petId > 0 ? undefined : skipToken });
           const b = api.pet.getPetById.useSuspenseQuery({ path: { petId } }, { staleTime: 5_000 });
           const c = api.posts.getPosts.useInfiniteQuery<PageParam, PageFnData, PageMapped>({ query: {} }, { initialPageParam: { query: { page: 1 } }, getNextPageParam: () => undefined });
           const d = api.posts.getPosts.useSuspenseInfiniteQuery({ query: {} }, { initialPageParam: { query: { page: 1 } }, getNextPageParam: () => undefined });
@@ -61,7 +61,7 @@ describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)',
         } from '@tanstack/react-query';
         export function PetHooks({ petId }: { petId: number }) {
           const a = useQuery(
-            api.pet.getPetById.queryOptions<PetDTO>(petId > 0 ? { path: { petId } } : skipToken)
+            api.pet.getPetById.queryOptions<PetDTO>({ path: { petId } }, { queryFn: petId > 0 ? undefined : skipToken })
           );
           const b = useSuspenseQuery(api.pet.getPetById.queryOptions({ path: { petId } }, { staleTime: 5_000 }));
           const c = useInfiniteQuery(api.posts.getPosts.infiniteQueryOptions<PageParam, PageMapped>(
