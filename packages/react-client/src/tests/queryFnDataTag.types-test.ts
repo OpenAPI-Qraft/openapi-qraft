@@ -1,0 +1,1450 @@
+import type {
+  DeepReadonly,
+  OperationError,
+  OperationInfiniteData,
+  PartialParameters,
+  ServiceOperationInfiniteQueryKey,
+  ServiceOperationQueryKey,
+  ServiceOperationTaggedInfiniteQueryKey,
+  ServiceOperationTaggedQueryKey,
+} from '@openapi-qraft/tanstack-query-react-types';
+import type { DataTag } from '@tanstack/react-query';
+import { requestFn } from '@openapi-qraft/react';
+import {
+  QueryClient,
+  skipToken,
+  useInfiniteQuery,
+  useQueries,
+  useQuery,
+  useSuspenseInfiniteQuery,
+  useSuspenseQuery,
+} from '@tanstack/react-query';
+import { expectTypeOf } from 'vitest';
+import { createAPIClient } from './fixtures/api/index.js';
+
+const queryClient = new QueryClient();
+const baseUrl = 'https://api.sandbox.monite.com/v1';
+
+const fullClient = createAPIClient({
+  requestFn,
+  baseUrl,
+  queryClient,
+});
+
+const policyParams = {
+  path: { approval_policy_id: 'policy-1' },
+  header: { 'x-monite-version': '2023-06-04' },
+} as const;
+
+const filesParams = {
+  query: { id__in: ['1', '2'] },
+  header: { 'x-monite-version': '2023-06-04' },
+} as const;
+
+type GetPolicySchema =
+  typeof fullClient.approvalPolicies.getApprovalPoliciesId.schema;
+type GetPolicyParams =
+  typeof fullClient.approvalPolicies.getApprovalPoliciesId.types.parameters;
+type GetPolicyData =
+  typeof fullClient.approvalPolicies.getApprovalPoliciesId.types.data;
+type GetPolicyError =
+  typeof fullClient.approvalPolicies.getApprovalPoliciesId.types.error;
+
+type GetFilesSchema = typeof fullClient.files.getFiles.schema;
+type GetFilesParams = typeof fullClient.files.getFiles.types.parameters;
+type GetFilesData = typeof fullClient.files.getFiles.types.data;
+type GetFilesError = typeof fullClient.files.getFiles.types.error;
+
+type UntaggedPolicyKey = ServiceOperationQueryKey<
+  GetPolicySchema,
+  GetPolicyParams
+>;
+type TaggedPolicyKey = ServiceOperationTaggedQueryKey<
+  GetPolicySchema,
+  GetPolicyParams,
+  GetPolicyData,
+  OperationError<GetPolicyError>
+>;
+
+type UntaggedFilesInfiniteKey = ServiceOperationInfiniteQueryKey<
+  GetFilesSchema,
+  GetFilesParams
+>;
+type TaggedFilesInfiniteKey = ServiceOperationTaggedInfiniteQueryKey<
+  GetFilesSchema,
+  GetFilesParams,
+  GetFilesData,
+  OperationError<GetFilesError>
+>;
+
+const taggedPolicyKey =
+  fullClient.approvalPolicies.getApprovalPoliciesId.getQueryKey(policyParams);
+expectTypeOf(taggedPolicyKey).toEqualTypeOf<TaggedPolicyKey>();
+
+const manualUntaggedPolicyKey: UntaggedPolicyKey = [
+  {
+    ...fullClient.approvalPolicies.getApprovalPoliciesId.schema,
+    infinite: false,
+  },
+  {
+    path: { approval_policy_id: 'policy-1' },
+    header: { 'x-monite-version': '2023-06-04' },
+  },
+];
+
+const taggedFilesInfiniteKey =
+  fullClient.files.getFiles.getInfiniteQueryKey(filesParams);
+expectTypeOf(taggedFilesInfiniteKey).toEqualTypeOf<TaggedFilesInfiniteKey>();
+
+const manualUntaggedFilesInfiniteKey: UntaggedFilesInfiniteKey = [
+  {
+    ...fullClient.files.getFiles.schema,
+    infinite: true,
+  },
+  {
+    query: { id__in: ['1', '2'] },
+    header: { 'x-monite-version': '2023-06-04' },
+  },
+];
+
+const policyDataStub: GetPolicyData = {
+  path: { approval_policy_id: 'policy-1' },
+  header: { 'x-monite-version': '2023-06-04' },
+};
+
+const filesDataStub: GetFilesData = {
+  query: { id__in: ['1', '2'], page: '1' },
+};
+
+const filesInitialDataStub = {
+  pages: [filesDataStub],
+  pageParams: [{ query: { page: '1' } }],
+};
+
+// Sanity assertions: OperationError<TError> is distinct from bare Error and bare TError
+expectTypeOf<OperationError<GetPolicyError>>().not.toEqualTypeOf<Error>();
+expectTypeOf<
+  OperationError<GetPolicyError>
+>().not.toEqualTypeOf<GetPolicyError>();
+expectTypeOf<OperationError<GetFilesError>>().not.toEqualTypeOf<Error>();
+expectTypeOf<
+  OperationError<GetFilesError>
+>().not.toEqualTypeOf<GetFilesError>();
+
+expectTypeOf(queryClient.getQueryState(taggedPolicyKey)?.error).toEqualTypeOf<
+  OperationError<GetPolicyError> | null | undefined
+>();
+expectTypeOf(
+  queryClient.getQueryState(taggedFilesInfiniteKey)?.error
+).toEqualTypeOf<OperationError<GetFilesError> | null | undefined>();
+
+// ============================================================================
+// 1. queryOptions — tagged queryFn + select, untagged compat, inline DataTag
+// ============================================================================
+
+// Exact repro (unused skipToken overload): tagged queryFn + select inference
+const policyTaggedUnusedSkipTokenOpts =
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(
+    taggedPolicyKey,
+    {
+      queryFn: async ({ queryKey }: { queryKey: typeof taggedPolicyKey }) => {
+        expectTypeOf(queryKey).toEqualTypeOf<TaggedPolicyKey>();
+        return policyDataStub;
+      },
+      select: (data) => data.path?.approval_policy_id ?? 'none',
+    }
+  );
+expectTypeOf(useQuery(policyTaggedUnusedSkipTokenOpts).data).toEqualTypeOf<
+  string | undefined
+>();
+expectTypeOf(
+  useSuspenseQuery(policyTaggedUnusedSkipTokenOpts).data
+).toEqualTypeOf<string>();
+expectTypeOf(
+  queryClient.getQueryData(policyTaggedUnusedSkipTokenOpts.queryKey)
+).toEqualTypeOf<GetPolicyData | undefined>();
+expectTypeOf(
+  queryClient.getQueryState(policyTaggedUnusedSkipTokenOpts.queryKey)?.error
+).toEqualTypeOf<OperationError<GetPolicyError> | null | undefined>();
+
+// Defined initialData overload: tagged queryFn + select inference
+const policyTaggedDefinedOpts =
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(
+    taggedPolicyKey,
+    {
+      initialData: policyDataStub,
+      queryFn: taggedPolicyQueryFn,
+      select: (data) => data.path?.approval_policy_id?.length ?? 0,
+    }
+  );
+expectTypeOf(useQuery(policyTaggedDefinedOpts).data).toEqualTypeOf<number>();
+expectTypeOf(
+  useSuspenseQuery(policyTaggedDefinedOpts).data
+).toEqualTypeOf<number>();
+expectTypeOf(
+  queryClient.getQueryState(policyTaggedDefinedOpts.queryKey)?.error
+).toEqualTypeOf<OperationError<GetPolicyError> | null | undefined>();
+
+const policyTaggedDefinedNoSelectOpts =
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(
+    taggedPolicyKey,
+    {
+      initialData: policyDataStub,
+      queryFn: taggedPolicyQueryFn,
+    }
+  );
+
+const policyTaggedUseQueries = useQueries({
+  queries: [policyTaggedUnusedSkipTokenOpts, policyTaggedDefinedNoSelectOpts],
+});
+expectTypeOf(policyTaggedUseQueries[0].data).toEqualTypeOf<
+  string | undefined
+>();
+expectTypeOf(policyTaggedUseQueries[1].data).toEqualTypeOf<GetPolicyData>();
+
+// Undefined initialData overload: tagged queryFn + select inference
+const policyTaggedUndefinedOpts =
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(
+    taggedPolicyKey,
+    {
+      initialData: undefined,
+      queryFn: taggedPolicyQueryFn,
+      select: (data) => data.path?.approval_policy_id ?? 'none',
+    }
+  );
+expectTypeOf(useQuery(policyTaggedUndefinedOpts).data).toEqualTypeOf<
+  string | undefined
+>();
+expectTypeOf(
+  useSuspenseQuery(policyTaggedUndefinedOpts).data
+).toEqualTypeOf<string>();
+
+// Conditional skipToken overload: tagged queryFn + select inference
+const policyTaggedConditionalSkipOpts =
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(
+    Math.random() > 0.5 ? taggedPolicyKey : skipToken,
+    {
+      queryFn: taggedPolicyQueryFn,
+      select: (data) => data.path?.approval_policy_id ?? 'none',
+    }
+  );
+expectTypeOf(useQuery(policyTaggedConditionalSkipOpts).data).toEqualTypeOf<
+  string | undefined
+>();
+// @ts-expect-error - conditional skipToken queryOptions cannot be passed to useSuspenseQuery
+useSuspenseQuery(policyTaggedConditionalSkipOpts);
+
+// Backward compatibility: manually constructed untagged key + untagged queryFn across all 3 overloads
+const policyUntaggedUnusedSkipTokenOpts =
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(
+    manualUntaggedPolicyKey,
+    {
+      queryFn: untaggedPolicyQueryFn,
+      select: (data) => data.path?.approval_policy_id ?? 'none',
+    }
+  );
+expectTypeOf(useQuery(policyUntaggedUnusedSkipTokenOpts).data).toEqualTypeOf<
+  string | undefined
+>();
+expectTypeOf(
+  queryClient.getQueryData(policyUntaggedUnusedSkipTokenOpts.queryKey)
+).toEqualTypeOf<GetPolicyData | undefined>();
+expectTypeOf(
+  queryClient.getQueryState(policyUntaggedUnusedSkipTokenOpts.queryKey)?.error
+).toEqualTypeOf<OperationError<GetPolicyError> | null | undefined>();
+
+const policyUntaggedDefinedOpts =
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(
+    manualUntaggedPolicyKey,
+    {
+      initialData: policyDataStub,
+      queryFn: untaggedPolicyQueryFn,
+      select: (data) => data.path?.approval_policy_id?.length ?? 0,
+    }
+  );
+expectTypeOf(useQuery(policyUntaggedDefinedOpts).data).toEqualTypeOf<number>();
+expectTypeOf(
+  queryClient.getQueryState(policyUntaggedDefinedOpts.queryKey)?.error
+).toEqualTypeOf<OperationError<GetPolicyError> | null | undefined>();
+
+const policyUntaggedConditionalSkipOpts =
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(
+    Math.random() > 0.5 ? manualUntaggedPolicyKey : skipToken,
+    {
+      queryFn: untaggedPolicyQueryFn,
+      select: (data) => data.path?.approval_policy_id ?? 'none',
+    }
+  );
+expectTypeOf(useQuery(policyUntaggedConditionalSkipOpts).data).toEqualTypeOf<
+  string | undefined
+>();
+expectTypeOf(
+  queryClient.getQueryData(policyUntaggedConditionalSkipOpts.queryKey)
+).toEqualTypeOf<GetPolicyData | undefined>();
+expectTypeOf(
+  queryClient.getQueryState(policyUntaggedConditionalSkipOpts.queryKey)?.error
+).toEqualTypeOf<OperationError<GetPolicyError> | null | undefined>();
+
+// Inline queryFn DataTag inference across all 3 queryOptions overloads
+const policyInlineUnusedSkipTokenOpts =
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
+    queryFn: async ({ queryKey, client }) => {
+      expectTypeOf(queryKey).toEqualTypeOf<TaggedPolicyKey>();
+      expectTypeOf(client.getQueryData(queryKey)).toEqualTypeOf<
+        GetPolicyData | undefined
+      >();
+      expectTypeOf(client.getQueryState(queryKey)?.error).toEqualTypeOf<
+        OperationError<GetPolicyError> | null | undefined
+      >();
+      return policyDataStub;
+    },
+  });
+expectTypeOf(
+  queryClient.getQueryData(policyInlineUnusedSkipTokenOpts.queryKey)
+).toEqualTypeOf<GetPolicyData | undefined>();
+
+const policyInlineDefinedOpts =
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(
+    manualUntaggedPolicyKey,
+    {
+      initialData: policyDataStub,
+      queryFn: async ({ queryKey, client }) => {
+        expectTypeOf(queryKey).toEqualTypeOf<TaggedPolicyKey>();
+        expectTypeOf(client.getQueryData(queryKey)).toEqualTypeOf<
+          GetPolicyData | undefined
+        >();
+        expectTypeOf(client.getQueryState(queryKey)?.error).toEqualTypeOf<
+          OperationError<GetPolicyError> | null | undefined
+        >();
+        return policyDataStub;
+      },
+    }
+  );
+expectTypeOf(
+  useQuery(policyInlineDefinedOpts).data
+).toEqualTypeOf<GetPolicyData>();
+
+const policyInlineConditionalSkipOpts =
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(
+    Math.random() > 0.5 ? policyParams : skipToken,
+    {
+      queryFn: async ({ queryKey, client }) => {
+        expectTypeOf(queryKey).toEqualTypeOf<TaggedPolicyKey>();
+        expectTypeOf(client.getQueryData(queryKey)).toEqualTypeOf<
+          GetPolicyData | undefined
+        >();
+        expectTypeOf(client.getQueryState(queryKey)?.error).toEqualTypeOf<
+          OperationError<GetPolicyError> | null | undefined
+        >();
+        return policyDataStub;
+      },
+    }
+  );
+expectTypeOf(useQuery(policyInlineConditionalSkipOpts).data).toEqualTypeOf<
+  GetPolicyData | undefined
+>();
+
+// ============================================================================
+// 2. infiniteQueryOptions — tagged queryFn + select, untagged compat, inline DataTag
+// ============================================================================
+
+// Unused skipToken overload: tagged queryFn + select inference
+const filesInfiniteTaggedUnusedSkipTokenOpts =
+  fullClient.files.getFiles.infiniteQueryOptions(taggedFilesInfiniteKey, {
+    initialPageParam: { query: { page: '1' } },
+    getNextPageParam: () => undefined,
+    queryFn: taggedFilesInfiniteQueryFn,
+    select: (data) => data.pages.length,
+  });
+expectTypeOf(
+  useInfiniteQuery(filesInfiniteTaggedUnusedSkipTokenOpts).data
+).toEqualTypeOf<number | undefined>();
+expectTypeOf(
+  useSuspenseInfiniteQuery(filesInfiniteTaggedUnusedSkipTokenOpts).data
+).toEqualTypeOf<number>();
+expectTypeOf(
+  queryClient.getQueryData(filesInfiniteTaggedUnusedSkipTokenOpts.queryKey)
+).toEqualTypeOf<
+  OperationInfiniteData<GetFilesData, GetFilesParams> | undefined
+>();
+expectTypeOf(
+  queryClient.getQueryState(filesInfiniteTaggedUnusedSkipTokenOpts.queryKey)
+    ?.error
+).toEqualTypeOf<OperationError<GetFilesError> | null | undefined>();
+
+// Defined initialData overload: tagged queryFn + select + returned queryFn key tag
+const filesInfiniteTaggedDefinedOpts =
+  fullClient.files.getFiles.infiniteQueryOptions(taggedFilesInfiniteKey, {
+    initialPageParam: { query: { page: '1' } },
+    getNextPageParam: () => undefined,
+    initialData: filesInitialDataStub,
+    queryFn: taggedFilesInfiniteQueryFn,
+    select: (data) => data.pages.length,
+  });
+expectTypeOf(
+  useInfiniteQuery(filesInfiniteTaggedDefinedOpts).data
+).toEqualTypeOf<number>();
+expectTypeOf(
+  useSuspenseInfiniteQuery(filesInfiniteTaggedDefinedOpts).data
+).toEqualTypeOf<number>();
+type DefinedInfiniteQueryFnParam = Parameters<
+  Exclude<
+    typeof filesInfiniteTaggedDefinedOpts.queryFn,
+    typeof skipToken | undefined
+  >
+>[0];
+expectTypeOf<
+  DefinedInfiniteQueryFnParam['queryKey']
+>().toEqualTypeOf<TaggedFilesInfiniteKey>();
+
+// Conditional skipToken overload: tagged queryFn + select inference
+const filesInfiniteTaggedConditionalSkipOpts =
+  fullClient.files.getFiles.infiniteQueryOptions(
+    Math.random() > 0.5 ? taggedFilesInfiniteKey : skipToken,
+    {
+      initialPageParam: { query: { page: '1' } },
+      getNextPageParam: () => undefined,
+      queryFn: taggedFilesInfiniteQueryFn,
+      select: (data) => data.pages.length,
+    }
+  );
+expectTypeOf(
+  useInfiniteQuery(filesInfiniteTaggedConditionalSkipOpts).data
+).toEqualTypeOf<number | undefined>();
+// @ts-expect-error - conditional skipToken infiniteQueryOptions cannot be passed to useSuspenseInfiniteQuery
+useSuspenseInfiniteQuery(filesInfiniteTaggedConditionalSkipOpts);
+
+// Backward compatibility: manually constructed untagged infinite key + untagged queryFn across all 3 overloads
+const filesInfiniteUntaggedUnusedSkipTokenOpts =
+  fullClient.files.getFiles.infiniteQueryOptions(
+    manualUntaggedFilesInfiniteKey,
+    {
+      initialPageParam: { query: { page: '1' } },
+      getNextPageParam: () => undefined,
+      queryFn: untaggedFilesInfiniteQueryFn,
+      select: (data) => data.pages.length,
+    }
+  );
+expectTypeOf(
+  useInfiniteQuery(filesInfiniteUntaggedUnusedSkipTokenOpts).data
+).toEqualTypeOf<number | undefined>();
+expectTypeOf(
+  queryClient.getQueryData(filesInfiniteUntaggedUnusedSkipTokenOpts.queryKey)
+).toEqualTypeOf<
+  OperationInfiniteData<GetFilesData, GetFilesParams> | undefined
+>();
+
+const filesInfiniteUntaggedDefinedOpts =
+  fullClient.files.getFiles.infiniteQueryOptions(
+    manualUntaggedFilesInfiniteKey,
+    {
+      initialPageParam: { query: { page: '1' } },
+      getNextPageParam: () => undefined,
+      initialData: filesInitialDataStub,
+      queryFn: untaggedFilesInfiniteQueryFn,
+      select: (data) => data.pages.length,
+    }
+  );
+expectTypeOf(
+  useInfiniteQuery(filesInfiniteUntaggedDefinedOpts).data
+).toEqualTypeOf<number>();
+
+const filesInfiniteUntaggedConditionalSkipOpts =
+  fullClient.files.getFiles.infiniteQueryOptions(
+    Math.random() > 0.5 ? manualUntaggedFilesInfiniteKey : skipToken,
+    {
+      initialPageParam: { query: { page: '1' } },
+      getNextPageParam: () => undefined,
+      queryFn: untaggedFilesInfiniteQueryFn,
+      select: (data) => data.pages.length,
+    }
+  );
+expectTypeOf(
+  useInfiniteQuery(filesInfiniteUntaggedConditionalSkipOpts).data
+).toEqualTypeOf<number | undefined>();
+
+// Inline queryFn DataTag inference across all 3 infiniteQueryOptions overloads
+fullClient.files.getFiles.infiniteQueryOptions(filesParams, {
+  initialPageParam: { query: { page: '1' } },
+  getNextPageParam: () => undefined,
+  queryFn: async ({ queryKey, pageParam, client }) => {
+    expectTypeOf(queryKey).toEqualTypeOf<TaggedFilesInfiniteKey>();
+    expectTypeOf(pageParam).toEqualTypeOf<
+      PartialParameters<DeepReadonly<GetFilesParams>>
+    >();
+    expectTypeOf(client.getQueryData(queryKey)).toEqualTypeOf<
+      OperationInfiniteData<GetFilesData, GetFilesParams> | undefined
+    >();
+    expectTypeOf(client.getQueryState(queryKey)?.error).toEqualTypeOf<
+      OperationError<GetFilesError> | null | undefined
+    >();
+    return filesDataStub;
+  },
+});
+
+fullClient.files.getFiles.infiniteQueryOptions(manualUntaggedFilesInfiniteKey, {
+  initialPageParam: { query: { page: '1' } },
+  getNextPageParam: () => undefined,
+  initialData: filesInitialDataStub,
+  queryFn: async ({ queryKey, pageParam, client }) => {
+    expectTypeOf(queryKey).toEqualTypeOf<TaggedFilesInfiniteKey>();
+    expectTypeOf(pageParam).toEqualTypeOf<
+      PartialParameters<DeepReadonly<GetFilesParams>>
+    >();
+    expectTypeOf(client.getQueryData(queryKey)).toEqualTypeOf<
+      OperationInfiniteData<GetFilesData, GetFilesParams> | undefined
+    >();
+    expectTypeOf(client.getQueryState(queryKey)?.error).toEqualTypeOf<
+      OperationError<GetFilesError> | null | undefined
+    >();
+    return filesDataStub;
+  },
+});
+
+fullClient.files.getFiles.infiniteQueryOptions(
+  Math.random() > 0.5 ? filesParams : skipToken,
+  {
+    initialPageParam: { query: { page: '1' } },
+    getNextPageParam: () => undefined,
+    queryFn: async ({ queryKey, pageParam, client }) => {
+      expectTypeOf(queryKey).toEqualTypeOf<TaggedFilesInfiniteKey>();
+      expectTypeOf(pageParam).toEqualTypeOf<
+        PartialParameters<DeepReadonly<GetFilesParams>>
+      >();
+      expectTypeOf(client.getQueryData(queryKey)).toEqualTypeOf<
+        OperationInfiniteData<GetFilesData, GetFilesParams> | undefined
+      >();
+      expectTypeOf(client.getQueryState(queryKey)?.error).toEqualTypeOf<
+        OperationError<GetFilesError> | null | undefined
+      >();
+      return filesDataStub;
+    },
+  }
+);
+
+// ============================================================================
+// 3. Single-query React Hooks: useQuery, useInfiniteQuery, useSuspenseQuery,
+//    useSuspenseInfiniteQuery
+// ============================================================================
+
+// useQuery — undefined & defined initialData overloads
+const useQueryTaggedUndefined =
+  fullClient.approvalPolicies.getApprovalPoliciesId.useQuery(taggedPolicyKey, {
+    queryFn: taggedPolicyQueryFn,
+    select: (data) => data.path?.approval_policy_id ?? 'none',
+  });
+expectTypeOf(useQueryTaggedUndefined.data).toEqualTypeOf<string | undefined>();
+expectTypeOf(
+  useQueryTaggedUndefined.error
+).toEqualTypeOf<OperationError<GetPolicyError> | null>();
+
+const useQueryTaggedDefined =
+  fullClient.approvalPolicies.getApprovalPoliciesId.useQuery(taggedPolicyKey, {
+    initialData: policyDataStub,
+    queryFn: taggedPolicyQueryFn,
+    select: (data) => data.path?.approval_policy_id?.length ?? 0,
+  });
+expectTypeOf(useQueryTaggedDefined.data).toEqualTypeOf<number>();
+expectTypeOf(
+  useQueryTaggedDefined.error
+).toEqualTypeOf<OperationError<GetPolicyError> | null>();
+
+const useQueryUntaggedUndefined =
+  fullClient.approvalPolicies.getApprovalPoliciesId.useQuery(
+    manualUntaggedPolicyKey,
+    {
+      queryFn: untaggedPolicyQueryFn,
+    }
+  );
+expectTypeOf(useQueryUntaggedUndefined.data).toEqualTypeOf<
+  GetPolicyData | undefined
+>();
+
+const useQueryUntaggedDefined =
+  fullClient.approvalPolicies.getApprovalPoliciesId.useQuery(
+    manualUntaggedPolicyKey,
+    {
+      initialData: policyDataStub,
+      queryFn: untaggedPolicyQueryFn,
+    }
+  );
+expectTypeOf(useQueryUntaggedDefined.data).toEqualTypeOf<GetPolicyData>();
+
+fullClient.approvalPolicies.getApprovalPoliciesId.useQuery(policyParams, {
+  queryFn: async ({ queryKey, client }) => {
+    expectTypeOf(queryKey).toEqualTypeOf<TaggedPolicyKey>();
+    expectTypeOf(client.getQueryData(queryKey)).toEqualTypeOf<
+      GetPolicyData | undefined
+    >();
+    expectTypeOf(client.getQueryState(queryKey)?.error).toEqualTypeOf<
+      OperationError<GetPolicyError> | null | undefined
+    >();
+    return policyDataStub;
+  },
+});
+
+fullClient.approvalPolicies.getApprovalPoliciesId.useQuery(
+  manualUntaggedPolicyKey,
+  {
+    initialData: policyDataStub,
+    queryFn: async ({ queryKey, client }) => {
+      expectTypeOf(queryKey).toEqualTypeOf<TaggedPolicyKey>();
+      expectTypeOf(client.getQueryData(queryKey)).toEqualTypeOf<
+        GetPolicyData | undefined
+      >();
+      expectTypeOf(client.getQueryState(queryKey)?.error).toEqualTypeOf<
+        OperationError<GetPolicyError> | null | undefined
+      >();
+      return policyDataStub;
+    },
+  }
+);
+
+// useInfiniteQuery — undefined & defined initialData overloads
+const useInfiniteQueryTaggedUndefined =
+  fullClient.files.getFiles.useInfiniteQuery(taggedFilesInfiniteKey, {
+    initialPageParam: { query: { page: '1' } },
+    getNextPageParam: () => undefined,
+    queryFn: taggedFilesInfiniteQueryFn,
+    select: (data) => data.pages.length,
+  });
+expectTypeOf(useInfiniteQueryTaggedUndefined.data).toEqualTypeOf<
+  number | undefined
+>();
+expectTypeOf(
+  useInfiniteQueryTaggedUndefined.error
+).toEqualTypeOf<OperationError<GetFilesError> | null>();
+
+const useInfiniteQueryTaggedDefined =
+  fullClient.files.getFiles.useInfiniteQuery(taggedFilesInfiniteKey, {
+    initialPageParam: { query: { page: '1' } },
+    getNextPageParam: () => undefined,
+    initialData: filesInitialDataStub,
+    queryFn: taggedFilesInfiniteQueryFn,
+    select: (data) => data.pages.length,
+  });
+expectTypeOf(useInfiniteQueryTaggedDefined.data).toEqualTypeOf<number>();
+expectTypeOf(
+  useInfiniteQueryTaggedDefined.error
+).toEqualTypeOf<OperationError<GetFilesError> | null>();
+
+const useInfiniteQueryUntaggedUndefined =
+  fullClient.files.getFiles.useInfiniteQuery(manualUntaggedFilesInfiniteKey, {
+    initialPageParam: { query: { page: '1' } },
+    getNextPageParam: () => undefined,
+    queryFn: untaggedFilesInfiniteQueryFn,
+  });
+expectTypeOf(useInfiniteQueryUntaggedUndefined.data).toEqualTypeOf<
+  OperationInfiniteData<GetFilesData, GetFilesParams> | undefined
+>();
+
+const useInfiniteQueryUntaggedDefined =
+  fullClient.files.getFiles.useInfiniteQuery(manualUntaggedFilesInfiniteKey, {
+    initialPageParam: { query: { page: '1' } },
+    getNextPageParam: () => undefined,
+    initialData: filesInitialDataStub,
+    queryFn: untaggedFilesInfiniteQueryFn,
+  });
+expectTypeOf(useInfiniteQueryUntaggedDefined.data).toEqualTypeOf<
+  OperationInfiniteData<GetFilesData, GetFilesParams>
+>();
+
+fullClient.files.getFiles.useInfiniteQuery(filesParams, {
+  initialPageParam: { query: { page: '1' } },
+  getNextPageParam: () => undefined,
+  queryFn: async ({ queryKey, pageParam, client }) => {
+    expectTypeOf(queryKey).toEqualTypeOf<TaggedFilesInfiniteKey>();
+    expectTypeOf(pageParam).toEqualTypeOf<
+      PartialParameters<DeepReadonly<GetFilesParams>>
+    >();
+    expectTypeOf(client.getQueryData(queryKey)).toEqualTypeOf<
+      OperationInfiniteData<GetFilesData, GetFilesParams> | undefined
+    >();
+    expectTypeOf(client.getQueryState(queryKey)?.error).toEqualTypeOf<
+      OperationError<GetFilesError> | null | undefined
+    >();
+    return filesDataStub;
+  },
+});
+
+fullClient.files.getFiles.useInfiniteQuery(manualUntaggedFilesInfiniteKey, {
+  initialPageParam: { query: { page: '1' } },
+  getNextPageParam: () => undefined,
+  initialData: filesInitialDataStub,
+  queryFn: async ({ queryKey, pageParam, client }) => {
+    expectTypeOf(queryKey).toEqualTypeOf<TaggedFilesInfiniteKey>();
+    expectTypeOf(pageParam).toEqualTypeOf<
+      PartialParameters<DeepReadonly<GetFilesParams>>
+    >();
+    expectTypeOf(client.getQueryData(queryKey)).toEqualTypeOf<
+      OperationInfiniteData<GetFilesData, GetFilesParams> | undefined
+    >();
+    expectTypeOf(client.getQueryState(queryKey)?.error).toEqualTypeOf<
+      OperationError<GetFilesError> | null | undefined
+    >();
+    return filesDataStub;
+  },
+});
+
+// useSuspenseQuery
+const useSuspenseQueryTagged =
+  fullClient.approvalPolicies.getApprovalPoliciesId.useSuspenseQuery(
+    taggedPolicyKey,
+    {
+      queryFn: taggedPolicyQueryFn,
+      select: (data) => data.path?.approval_policy_id ?? 'none',
+    }
+  );
+expectTypeOf(useSuspenseQueryTagged.data).toEqualTypeOf<string>();
+expectTypeOf(
+  useSuspenseQueryTagged.error
+).toEqualTypeOf<OperationError<GetPolicyError> | null>();
+
+const useSuspenseQueryUntagged =
+  fullClient.approvalPolicies.getApprovalPoliciesId.useSuspenseQuery(
+    manualUntaggedPolicyKey,
+    {
+      queryFn: untaggedPolicyQueryFn,
+    }
+  );
+expectTypeOf(useSuspenseQueryUntagged.data).toEqualTypeOf<GetPolicyData>();
+
+fullClient.approvalPolicies.getApprovalPoliciesId.useSuspenseQuery(
+  policyParams,
+  {
+    queryFn: async ({ queryKey, client }) => {
+      expectTypeOf(queryKey).toEqualTypeOf<TaggedPolicyKey>();
+      expectTypeOf(client.getQueryData(queryKey)).toEqualTypeOf<
+        GetPolicyData | undefined
+      >();
+      expectTypeOf(client.getQueryState(queryKey)?.error).toEqualTypeOf<
+        OperationError<GetPolicyError> | null | undefined
+      >();
+      return policyDataStub;
+    },
+  }
+);
+
+// useSuspenseInfiniteQuery
+const useSuspenseInfiniteQueryTagged =
+  fullClient.files.getFiles.useSuspenseInfiniteQuery(taggedFilesInfiniteKey, {
+    initialPageParam: { query: { page: '1' } },
+    getNextPageParam: () => undefined,
+    queryFn: taggedFilesInfiniteQueryFn,
+    select: (data) => data.pages.length,
+  });
+expectTypeOf(useSuspenseInfiniteQueryTagged.data).toEqualTypeOf<number>();
+expectTypeOf(
+  useSuspenseInfiniteQueryTagged.error
+).toEqualTypeOf<OperationError<GetFilesError> | null>();
+
+const useSuspenseInfiniteQueryUntagged =
+  fullClient.files.getFiles.useSuspenseInfiniteQuery(
+    manualUntaggedFilesInfiniteKey,
+    {
+      initialPageParam: { query: { page: '1' } },
+      getNextPageParam: () => undefined,
+      queryFn: untaggedFilesInfiniteQueryFn,
+    }
+  );
+expectTypeOf(useSuspenseInfiniteQueryUntagged.data).toEqualTypeOf<
+  OperationInfiniteData<GetFilesData, GetFilesParams>
+>();
+
+fullClient.files.getFiles.useSuspenseInfiniteQuery(filesParams, {
+  initialPageParam: { query: { page: '1' } },
+  getNextPageParam: () => undefined,
+  queryFn: async ({ queryKey, pageParam, client }) => {
+    expectTypeOf(queryKey).toEqualTypeOf<TaggedFilesInfiniteKey>();
+    expectTypeOf(pageParam).toEqualTypeOf<
+      PartialParameters<DeepReadonly<GetFilesParams>>
+    >();
+    expectTypeOf(client.getQueryData(queryKey)).toEqualTypeOf<
+      OperationInfiniteData<GetFilesData, GetFilesParams> | undefined
+    >();
+    expectTypeOf(client.getQueryState(queryKey)?.error).toEqualTypeOf<
+      OperationError<GetFilesError> | null | undefined
+    >();
+    return filesDataStub;
+  },
+});
+
+// ============================================================================
+// 4. Multi-query React Hooks: useQueries & useSuspenseQueries
+//    (kept in separate homogeneous arrays to avoid cross-element inference)
+// ============================================================================
+
+// useQueries
+const useQueriesTagged =
+  fullClient.approvalPolicies.getApprovalPoliciesId.useQueries({
+    queries: [{ queryKey: taggedPolicyKey, queryFn: taggedPolicyQueryFn }],
+  });
+expectTypeOf(useQueriesTagged[0].data).toEqualTypeOf<
+  GetPolicyData | undefined
+>();
+
+const useQueriesCombined =
+  fullClient.approvalPolicies.getApprovalPoliciesId.useQueries({
+    queries: [{ queryKey: taggedPolicyKey, queryFn: taggedPolicyQueryFn }],
+    combine: (results) => results.map((result) => result.data),
+  });
+expectTypeOf(useQueriesCombined).toEqualTypeOf<
+  Array<GetPolicyData | undefined>
+>();
+
+const useQueriesUntagged =
+  fullClient.approvalPolicies.getApprovalPoliciesId.useQueries({
+    queries: [
+      { queryKey: manualUntaggedPolicyKey, queryFn: untaggedPolicyQueryFn },
+    ],
+  });
+expectTypeOf(useQueriesUntagged[0].data).toEqualTypeOf<
+  GetPolicyData | undefined
+>();
+
+fullClient.approvalPolicies.getApprovalPoliciesId.useQueries({
+  queries: [
+    {
+      parameters: policyParams,
+      queryFn: async ({ queryKey, client }) => {
+        expectTypeOf(queryKey).toEqualTypeOf<TaggedPolicyKey>();
+        expectTypeOf(client.getQueryData(queryKey)).toEqualTypeOf<
+          GetPolicyData | undefined
+        >();
+        expectTypeOf(client.getQueryState(queryKey)?.error).toEqualTypeOf<
+          OperationError<GetPolicyError> | null | undefined
+        >();
+        return policyDataStub;
+      },
+    },
+  ],
+});
+
+fullClient.approvalPolicies.getApprovalPoliciesId.useQueries({
+  queries: [
+    {
+      queryKey: manualUntaggedPolicyKey,
+      queryFn: async ({ queryKey, client }) => {
+        expectTypeOf(queryKey).toEqualTypeOf<TaggedPolicyKey>();
+        expectTypeOf(client.getQueryData(queryKey)).toEqualTypeOf<
+          GetPolicyData | undefined
+        >();
+        expectTypeOf(client.getQueryState(queryKey)?.error).toEqualTypeOf<
+          OperationError<GetPolicyError> | null | undefined
+        >();
+        return policyDataStub;
+      },
+    },
+  ],
+});
+
+// useSuspenseQueries
+const useSuspenseQueriesTagged =
+  fullClient.approvalPolicies.getApprovalPoliciesId.useSuspenseQueries({
+    queries: [{ queryKey: taggedPolicyKey, queryFn: taggedPolicyQueryFn }],
+  });
+expectTypeOf(useSuspenseQueriesTagged[0].data).toEqualTypeOf<GetPolicyData>();
+
+const useSuspenseQueriesCombined =
+  fullClient.approvalPolicies.getApprovalPoliciesId.useSuspenseQueries({
+    queries: [{ queryKey: taggedPolicyKey, queryFn: taggedPolicyQueryFn }],
+    combine: (results) => results.map((result) => result.data),
+  });
+expectTypeOf(useSuspenseQueriesCombined).toEqualTypeOf<Array<GetPolicyData>>();
+
+const useSuspenseQueriesUntagged =
+  fullClient.approvalPolicies.getApprovalPoliciesId.useSuspenseQueries({
+    queries: [
+      { queryKey: manualUntaggedPolicyKey, queryFn: untaggedPolicyQueryFn },
+    ],
+  });
+expectTypeOf(useSuspenseQueriesUntagged[0].data).toEqualTypeOf<GetPolicyData>();
+
+fullClient.approvalPolicies.getApprovalPoliciesId.useSuspenseQueries({
+  queries: [
+    {
+      parameters: policyParams,
+      queryFn: async ({ queryKey, client }) => {
+        expectTypeOf(queryKey).toEqualTypeOf<TaggedPolicyKey>();
+        expectTypeOf(client.getQueryData(queryKey)).toEqualTypeOf<
+          GetPolicyData | undefined
+        >();
+        expectTypeOf(client.getQueryState(queryKey)?.error).toEqualTypeOf<
+          OperationError<GetPolicyError> | null | undefined
+        >();
+        return policyDataStub;
+      },
+    },
+  ],
+});
+
+fullClient.approvalPolicies.getApprovalPoliciesId.useSuspenseQueries({
+  queries: [
+    {
+      queryKey: manualUntaggedPolicyKey,
+      queryFn: async ({ queryKey, client }) => {
+        expectTypeOf(queryKey).toEqualTypeOf<TaggedPolicyKey>();
+        expectTypeOf(client.getQueryData(queryKey)).toEqualTypeOf<
+          GetPolicyData | undefined
+        >();
+        expectTypeOf(client.getQueryState(queryKey)?.error).toEqualTypeOf<
+          OperationError<GetPolicyError> | null | undefined
+        >();
+        return policyDataStub;
+      },
+    },
+  ],
+});
+
+// ============================================================================
+// 5. Fetch & Imperative Query Methods: fetchQuery, prefetchQuery, ensureQueryData,
+//    fetchInfiniteQuery, prefetchInfiniteQuery, ensureInfiniteQueryData,
+//    query, infiniteQuery
+// ============================================================================
+
+// fetchQuery / prefetchQuery / ensureQueryData
+const fetchPolicyTaggedPromise =
+  fullClient.approvalPolicies.getApprovalPoliciesId.fetchQuery({
+    queryKey: taggedPolicyKey,
+    queryFn: taggedPolicyQueryFn,
+  });
+expectTypeOf(fetchPolicyTaggedPromise).toEqualTypeOf<Promise<GetPolicyData>>();
+
+const fetchPolicyUntaggedPromise =
+  fullClient.approvalPolicies.getApprovalPoliciesId.fetchQuery({
+    queryKey: manualUntaggedPolicyKey,
+    queryFn: untaggedPolicyQueryFn,
+  });
+expectTypeOf(fetchPolicyUntaggedPromise).toEqualTypeOf<
+  Promise<GetPolicyData>
+>();
+
+const fetchPolicyInlinePromise =
+  fullClient.approvalPolicies.getApprovalPoliciesId.fetchQuery({
+    parameters: policyParams,
+    queryFn: async ({ queryKey, client }) => {
+      expectTypeOf(queryKey).toEqualTypeOf<TaggedPolicyKey>();
+      expectTypeOf(client.getQueryData(queryKey)).toEqualTypeOf<
+        GetPolicyData | undefined
+      >();
+      expectTypeOf(client.getQueryState(queryKey)?.error).toEqualTypeOf<
+        OperationError<GetPolicyError> | null | undefined
+      >();
+      return policyDataStub;
+    },
+  });
+expectTypeOf(fetchPolicyInlinePromise).toEqualTypeOf<Promise<GetPolicyData>>();
+
+const prefetchPolicyTaggedPromise =
+  fullClient.approvalPolicies.getApprovalPoliciesId.prefetchQuery({
+    queryKey: taggedPolicyKey,
+    queryFn: taggedPolicyQueryFn,
+  });
+expectTypeOf(prefetchPolicyTaggedPromise).toEqualTypeOf<Promise<void>>();
+
+const prefetchPolicyUntaggedPromise =
+  fullClient.approvalPolicies.getApprovalPoliciesId.prefetchQuery({
+    queryKey: manualUntaggedPolicyKey,
+    queryFn: untaggedPolicyQueryFn,
+  });
+expectTypeOf(prefetchPolicyUntaggedPromise).toEqualTypeOf<Promise<void>>();
+
+const prefetchPolicyInlinePromise =
+  fullClient.approvalPolicies.getApprovalPoliciesId.prefetchQuery({
+    queryKey: manualUntaggedPolicyKey,
+    queryFn: async ({ queryKey, client }) => {
+      expectTypeOf(queryKey).toEqualTypeOf<TaggedPolicyKey>();
+      expectTypeOf(client.getQueryData(queryKey)).toEqualTypeOf<
+        GetPolicyData | undefined
+      >();
+      expectTypeOf(client.getQueryState(queryKey)?.error).toEqualTypeOf<
+        OperationError<GetPolicyError> | null | undefined
+      >();
+      return policyDataStub;
+    },
+  });
+expectTypeOf(prefetchPolicyInlinePromise).toEqualTypeOf<Promise<void>>();
+
+const ensurePolicyTaggedPromise =
+  fullClient.approvalPolicies.getApprovalPoliciesId.ensureQueryData({
+    queryKey: taggedPolicyKey,
+    queryFn: taggedPolicyQueryFn,
+  });
+expectTypeOf(ensurePolicyTaggedPromise).toEqualTypeOf<Promise<GetPolicyData>>();
+
+const ensurePolicyUntaggedPromise =
+  fullClient.approvalPolicies.getApprovalPoliciesId.ensureQueryData({
+    queryKey: manualUntaggedPolicyKey,
+    queryFn: untaggedPolicyQueryFn,
+  });
+expectTypeOf(ensurePolicyUntaggedPromise).toEqualTypeOf<
+  Promise<GetPolicyData>
+>();
+
+const ensurePolicyInlinePromise =
+  fullClient.approvalPolicies.getApprovalPoliciesId.ensureQueryData({
+    parameters: policyParams,
+    queryFn: async ({ queryKey, client }) => {
+      expectTypeOf(queryKey).toEqualTypeOf<TaggedPolicyKey>();
+      expectTypeOf(client.getQueryData(queryKey)).toEqualTypeOf<
+        GetPolicyData | undefined
+      >();
+      expectTypeOf(client.getQueryState(queryKey)?.error).toEqualTypeOf<
+        OperationError<GetPolicyError> | null | undefined
+      >();
+      return policyDataStub;
+    },
+  });
+expectTypeOf(ensurePolicyInlinePromise).toEqualTypeOf<Promise<GetPolicyData>>();
+
+// fetchInfiniteQuery / prefetchInfiniteQuery / ensureInfiniteQueryData
+const fetchFilesInfiniteTaggedPromise =
+  fullClient.files.getFiles.fetchInfiniteQuery({
+    queryKey: taggedFilesInfiniteKey,
+    initialPageParam: { query: { page: '1' } },
+    getNextPageParam: () => undefined,
+    queryFn: taggedFilesInfiniteQueryFn,
+  });
+expectTypeOf(fetchFilesInfiniteTaggedPromise).toEqualTypeOf<
+  Promise<OperationInfiniteData<GetFilesData, GetFilesParams>>
+>();
+
+const fetchFilesInfiniteUntaggedPromise =
+  fullClient.files.getFiles.fetchInfiniteQuery({
+    queryKey: manualUntaggedFilesInfiniteKey,
+    initialPageParam: { query: { page: '1' } },
+    getNextPageParam: () => undefined,
+    queryFn: untaggedFilesInfiniteQueryFn,
+  });
+expectTypeOf(fetchFilesInfiniteUntaggedPromise).toEqualTypeOf<
+  Promise<OperationInfiniteData<GetFilesData, GetFilesParams>>
+>();
+
+const fetchFilesInfiniteInlinePromise =
+  fullClient.files.getFiles.fetchInfiniteQuery({
+    parameters: filesParams,
+    initialPageParam: { query: { page: '1' } },
+    getNextPageParam: () => undefined,
+    queryFn: async ({ queryKey, pageParam, client }) => {
+      expectTypeOf(queryKey).toEqualTypeOf<TaggedFilesInfiniteKey>();
+      expectTypeOf(pageParam).toEqualTypeOf<
+        PartialParameters<DeepReadonly<GetFilesParams>>
+      >();
+      expectTypeOf(client.getQueryData(queryKey)).toEqualTypeOf<
+        OperationInfiniteData<GetFilesData, GetFilesParams> | undefined
+      >();
+      expectTypeOf(client.getQueryState(queryKey)?.error).toEqualTypeOf<
+        OperationError<GetFilesError> | null | undefined
+      >();
+      return filesDataStub;
+    },
+  });
+expectTypeOf(fetchFilesInfiniteInlinePromise).toEqualTypeOf<
+  Promise<OperationInfiniteData<GetFilesData, GetFilesParams>>
+>();
+
+const prefetchFilesInfiniteTaggedPromise =
+  fullClient.files.getFiles.prefetchInfiniteQuery({
+    queryKey: taggedFilesInfiniteKey,
+    initialPageParam: { query: { page: '1' } },
+    getNextPageParam: () => undefined,
+    queryFn: taggedFilesInfiniteQueryFn,
+  });
+expectTypeOf(prefetchFilesInfiniteTaggedPromise).toEqualTypeOf<Promise<void>>();
+
+const prefetchFilesInfiniteUntaggedPromise =
+  fullClient.files.getFiles.prefetchInfiniteQuery({
+    queryKey: manualUntaggedFilesInfiniteKey,
+    initialPageParam: { query: { page: '1' } },
+    getNextPageParam: () => undefined,
+    queryFn: untaggedFilesInfiniteQueryFn,
+  });
+expectTypeOf(prefetchFilesInfiniteUntaggedPromise).toEqualTypeOf<
+  Promise<void>
+>();
+
+const prefetchFilesInfiniteInlinePromise =
+  fullClient.files.getFiles.prefetchInfiniteQuery({
+    queryKey: manualUntaggedFilesInfiniteKey,
+    initialPageParam: { query: { page: '1' } },
+    getNextPageParam: () => undefined,
+    queryFn: async ({ queryKey, pageParam, client }) => {
+      expectTypeOf(queryKey).toEqualTypeOf<TaggedFilesInfiniteKey>();
+      expectTypeOf(pageParam).toEqualTypeOf<
+        PartialParameters<DeepReadonly<GetFilesParams>>
+      >();
+      expectTypeOf(client.getQueryData(queryKey)).toEqualTypeOf<
+        OperationInfiniteData<GetFilesData, GetFilesParams> | undefined
+      >();
+      expectTypeOf(client.getQueryState(queryKey)?.error).toEqualTypeOf<
+        OperationError<GetFilesError> | null | undefined
+      >();
+      return filesDataStub;
+    },
+  });
+expectTypeOf(prefetchFilesInfiniteInlinePromise).toEqualTypeOf<Promise<void>>();
+
+const ensureFilesInfiniteTaggedPromise =
+  fullClient.files.getFiles.ensureInfiniteQueryData({
+    queryKey: taggedFilesInfiniteKey,
+    initialPageParam: { query: { page: '1' } },
+    getNextPageParam: () => undefined,
+    queryFn: taggedFilesInfiniteQueryFn,
+  });
+expectTypeOf(ensureFilesInfiniteTaggedPromise).toEqualTypeOf<
+  Promise<OperationInfiniteData<GetFilesData, GetFilesParams>>
+>();
+
+const ensureFilesInfiniteUntaggedPromise =
+  fullClient.files.getFiles.ensureInfiniteQueryData({
+    queryKey: manualUntaggedFilesInfiniteKey,
+    initialPageParam: { query: { page: '1' } },
+    getNextPageParam: () => undefined,
+    queryFn: untaggedFilesInfiniteQueryFn,
+  });
+expectTypeOf(ensureFilesInfiniteUntaggedPromise).toEqualTypeOf<
+  Promise<OperationInfiniteData<GetFilesData, GetFilesParams>>
+>();
+
+const ensureFilesInfiniteInlinePromise =
+  fullClient.files.getFiles.ensureInfiniteQueryData({
+    parameters: filesParams,
+    initialPageParam: { query: { page: '1' } },
+    getNextPageParam: () => undefined,
+    queryFn: async ({ queryKey, pageParam, client }) => {
+      expectTypeOf(queryKey).toEqualTypeOf<TaggedFilesInfiniteKey>();
+      expectTypeOf(pageParam).toEqualTypeOf<
+        PartialParameters<DeepReadonly<GetFilesParams>>
+      >();
+      expectTypeOf(client.getQueryData(queryKey)).toEqualTypeOf<
+        OperationInfiniteData<GetFilesData, GetFilesParams> | undefined
+      >();
+      expectTypeOf(client.getQueryState(queryKey)?.error).toEqualTypeOf<
+        OperationError<GetFilesError> | null | undefined
+      >();
+      return filesDataStub;
+    },
+  });
+expectTypeOf(ensureFilesInfiniteInlinePromise).toEqualTypeOf<
+  Promise<OperationInfiniteData<GetFilesData, GetFilesParams>>
+>();
+
+// Imperative query
+const imperativeQueryTaggedPromise =
+  fullClient.approvalPolicies.getApprovalPoliciesId.query({
+    queryKey: taggedPolicyKey,
+    queryFn: taggedPolicyQueryFn,
+    select: (data) => data.path?.approval_policy_id ?? 'none',
+  });
+expectTypeOf(imperativeQueryTaggedPromise).toEqualTypeOf<Promise<string>>();
+
+const imperativeQueryUntaggedPromise =
+  fullClient.approvalPolicies.getApprovalPoliciesId.query({
+    queryKey: manualUntaggedPolicyKey,
+    queryFn: untaggedPolicyQueryFn,
+  });
+expectTypeOf(imperativeQueryUntaggedPromise).toEqualTypeOf<
+  Promise<GetPolicyData>
+>();
+
+const imperativeQueryInlinePromise =
+  fullClient.approvalPolicies.getApprovalPoliciesId.query({
+    parameters: policyParams,
+    queryFn: async ({ queryKey, client }) => {
+      expectTypeOf(queryKey).toEqualTypeOf<TaggedPolicyKey>();
+      expectTypeOf(client.getQueryData(queryKey)).toEqualTypeOf<
+        GetPolicyData | undefined
+      >();
+      expectTypeOf(client.getQueryState(queryKey)?.error).toEqualTypeOf<
+        OperationError<GetPolicyError> | null | undefined
+      >();
+      return policyDataStub;
+    },
+  });
+expectTypeOf(imperativeQueryInlinePromise).toEqualTypeOf<
+  Promise<GetPolicyData>
+>();
+
+// Imperative infiniteQuery
+const imperativeInfiniteTaggedPromise = fullClient.files.getFiles.infiniteQuery(
+  {
+    queryKey: taggedFilesInfiniteKey,
+    initialPageParam: { query: { page: '1' } },
+    getNextPageParam: () => undefined,
+    queryFn: taggedFilesInfiniteQueryFn,
+    select: (data) => data.pages.length,
+  }
+);
+expectTypeOf(imperativeInfiniteTaggedPromise).toEqualTypeOf<Promise<number>>();
+
+const imperativeInfiniteUntaggedPromise =
+  fullClient.files.getFiles.infiniteQuery({
+    queryKey: manualUntaggedFilesInfiniteKey,
+    initialPageParam: { query: { page: '1' } },
+    getNextPageParam: () => undefined,
+    queryFn: untaggedFilesInfiniteQueryFn,
+  });
+expectTypeOf(imperativeInfiniteUntaggedPromise).toEqualTypeOf<
+  Promise<OperationInfiniteData<GetFilesData, GetFilesParams>>
+>();
+
+const imperativeInfiniteInlinePromise = fullClient.files.getFiles.infiniteQuery(
+  {
+    parameters: filesParams,
+    initialPageParam: { query: { page: '1' } },
+    getNextPageParam: () => undefined,
+    queryFn: async ({ queryKey, pageParam, client }) => {
+      expectTypeOf(queryKey).toEqualTypeOf<TaggedFilesInfiniteKey>();
+      expectTypeOf(pageParam).toEqualTypeOf<
+        PartialParameters<DeepReadonly<GetFilesParams>>
+      >();
+      expectTypeOf(client.getQueryData(queryKey)).toEqualTypeOf<
+        OperationInfiniteData<GetFilesData, GetFilesParams> | undefined
+      >();
+      expectTypeOf(client.getQueryState(queryKey)?.error).toEqualTypeOf<
+        OperationError<GetFilesError> | null | undefined
+      >();
+      return filesDataStub;
+    },
+  }
+);
+expectTypeOf(imperativeInfiniteInlinePromise).toEqualTypeOf<
+  Promise<OperationInfiniteData<GetFilesData, GetFilesParams>>
+>();
+
+// ============================================================================
+// 6. Untagged Input Keys on Cache/Filter Methods & Negative Type-Safety Checks
+// ============================================================================
+
+expectTypeOf(
+  fullClient.approvalPolicies.getApprovalPoliciesId.getQueryData(
+    manualUntaggedPolicyKey
+  )
+).toEqualTypeOf<GetPolicyData | undefined>();
+fullClient.approvalPolicies.getApprovalPoliciesId.setQueryData(
+  manualUntaggedPolicyKey,
+  policyDataStub
+);
+expectTypeOf(
+  fullClient.files.getFiles.getInfiniteQueryData(manualUntaggedFilesInfiniteKey)
+).toEqualTypeOf<
+  OperationInfiniteData<GetFilesData, GetFilesParams> | undefined
+>();
+fullClient.files.getFiles.setInfiniteQueryData(
+  manualUntaggedFilesInfiniteKey,
+  filesInitialDataStub
+);
+void queryClient.invalidateQueries(
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryFilter({
+    queryKey: manualUntaggedPolicyKey,
+  })
+);
+void queryClient.invalidateQueries(
+  fullClient.files.getFiles.infiniteQueryFilter({
+    queryKey: manualUntaggedFilesInfiniteKey,
+  })
+);
+void fullClient.approvalPolicies.getApprovalPoliciesId.invalidateQueries({
+  queryKey: manualUntaggedPolicyKey,
+});
+
+// Reject DataTag with mismatched data type
+type WrongDataTaggedPolicyKey = DataTag<
+  UntaggedPolicyKey,
+  string,
+  OperationError<GetPolicyError>
+>;
+fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
+  // @ts-expect-error - queryFn must reject DataTag with mismatched data type
+  queryFn: async ({ queryKey }: { queryKey: WrongDataTaggedPolicyKey }) => {
+    expectTypeOf(queryKey).toEqualTypeOf<WrongDataTaggedPolicyKey>();
+    return policyDataStub;
+  },
+});
+
+// Reject DataTag with unwrapped error type (proves DataTag error param is OperationError<TError>)
+type UnwrappedErrorTaggedPolicyKey = DataTag<
+  UntaggedPolicyKey,
+  GetPolicyData,
+  GetPolicyError
+>;
+fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
+  // @ts-expect-error - queryFn must reject DataTag whose error omits Error via bare TError
+  queryFn: async ({
+    queryKey,
+  }: {
+    queryKey: UnwrappedErrorTaggedPolicyKey;
+  }) => {
+    expectTypeOf(queryKey).toEqualTypeOf<UnwrappedErrorTaggedPolicyKey>();
+    return policyDataStub;
+  },
+});
+
+// Reject wrong operation's tagged key on regular query methods
+fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
+  // @ts-expect-error - regular queryOptions rejects infinite files tagged key
+  queryFn: taggedFilesInfiniteQueryFn,
+});
+fullClient.approvalPolicies.getApprovalPoliciesId.useQuery(policyParams, {
+  // @ts-expect-error - regular useQuery rejects infinite files tagged key
+  queryFn: taggedFilesInfiniteQueryFn,
+});
+fullClient.approvalPolicies.getApprovalPoliciesId.useSuspenseQuery(
+  policyParams,
+  {
+    // @ts-expect-error - regular useSuspenseQuery rejects infinite files tagged key
+    queryFn: taggedFilesInfiniteQueryFn,
+  }
+);
+fullClient.approvalPolicies.getApprovalPoliciesId.useQueries({
+  queries: [
+    {
+      parameters: policyParams,
+      // @ts-expect-error - useQueries rejects infinite files tagged key
+      queryFn: taggedFilesInfiniteQueryFn,
+    },
+  ],
+});
+fullClient.approvalPolicies.getApprovalPoliciesId.useSuspenseQueries({
+  queries: [
+    {
+      parameters: policyParams,
+      // @ts-expect-error - useSuspenseQueries rejects infinite files tagged key
+      queryFn: taggedFilesInfiniteQueryFn,
+    },
+  ],
+});
+void fullClient.approvalPolicies.getApprovalPoliciesId.fetchQuery({
+  parameters: policyParams,
+  // @ts-expect-error - fetchQuery rejects infinite files tagged key
+  queryFn: taggedFilesInfiniteQueryFn,
+});
+void fullClient.approvalPolicies.getApprovalPoliciesId.query({
+  parameters: policyParams,
+  // @ts-expect-error - imperative query rejects infinite files tagged key
+  queryFn: taggedFilesInfiniteQueryFn,
+});
+
+// Reject regular tagged key on infinite query methods
+fullClient.files.getFiles.infiniteQueryOptions(filesParams, {
+  initialPageParam: { query: { page: '1' } },
+  getNextPageParam: () => undefined,
+  // @ts-expect-error - infiniteQueryOptions rejects regular policy tagged key
+  queryFn: taggedPolicyQueryFn,
+});
+fullClient.files.getFiles.useInfiniteQuery(filesParams, {
+  initialPageParam: { query: { page: '1' } },
+  getNextPageParam: () => undefined,
+  // @ts-expect-error - useInfiniteQuery rejects regular policy tagged key
+  queryFn: taggedPolicyQueryFn,
+});
+fullClient.files.getFiles.useSuspenseInfiniteQuery(filesParams, {
+  initialPageParam: { query: { page: '1' } },
+  getNextPageParam: () => undefined,
+  // @ts-expect-error - useSuspenseInfiniteQuery rejects regular policy tagged key
+  queryFn: taggedPolicyQueryFn,
+});
+void fullClient.files.getFiles.fetchInfiniteQuery({
+  parameters: filesParams,
+  initialPageParam: { query: { page: '1' } },
+  getNextPageParam: () => undefined,
+  // @ts-expect-error - fetchInfiniteQuery rejects regular policy tagged key
+  queryFn: taggedPolicyQueryFn,
+});
+void fullClient.files.getFiles.infiniteQuery({
+  parameters: filesParams,
+  initialPageParam: { query: { page: '1' } },
+  getNextPageParam: () => undefined,
+  // @ts-expect-error - imperative infiniteQuery rejects regular policy tagged key
+  queryFn: taggedPolicyQueryFn,
+});
+
+// Reject cross-kind untagged input query keys
+fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(
+  // @ts-expect-error - regular queryOptions rejects infinite untagged key
+  manualUntaggedFilesInfiniteKey
+);
+fullClient.approvalPolicies.getApprovalPoliciesId.useQuery(
+  // @ts-expect-error - regular useQuery rejects infinite untagged key
+  manualUntaggedFilesInfiniteKey
+);
+fullClient.files.getFiles.infiniteQueryOptions(
+  // @ts-expect-error - infiniteQueryOptions rejects regular untagged key
+  manualUntaggedPolicyKey,
+  {
+    initialPageParam: { query: { page: '1' } },
+    getNextPageParam: () => undefined,
+  }
+);
+fullClient.files.getFiles.useInfiniteQuery(
+  // @ts-expect-error - useInfiniteQuery rejects regular untagged key
+  manualUntaggedPolicyKey,
+  {
+    initialPageParam: { query: { page: '1' } },
+    getNextPageParam: () => undefined,
+  }
+);
+
+// ============================================================================
+// Supporting queryFn Helpers
+// ============================================================================
+
+async function taggedPolicyQueryFn({
+  queryKey,
+  client,
+}: {
+  queryKey: typeof taggedPolicyKey;
+  client: QueryClient;
+}): Promise<GetPolicyData> {
+  expectTypeOf(client.getQueryData(queryKey)).toEqualTypeOf<
+    GetPolicyData | undefined
+  >();
+  expectTypeOf(client.getQueryState(queryKey)?.error).toEqualTypeOf<
+    OperationError<GetPolicyError> | null | undefined
+  >();
+  return policyDataStub;
+}
+
+async function untaggedPolicyQueryFn({
+  queryKey,
+}: {
+  queryKey: UntaggedPolicyKey;
+}): Promise<GetPolicyData> {
+  expectTypeOf(queryKey).toEqualTypeOf<UntaggedPolicyKey>();
+  return policyDataStub;
+}
+
+async function taggedFilesInfiniteQueryFn({
+  queryKey,
+  pageParam,
+  client,
+}: {
+  queryKey: typeof taggedFilesInfiniteKey;
+  pageParam: PartialParameters<DeepReadonly<GetFilesParams>>;
+  client: QueryClient;
+}): Promise<GetFilesData> {
+  expectTypeOf(pageParam).toEqualTypeOf<
+    PartialParameters<DeepReadonly<GetFilesParams>>
+  >();
+  expectTypeOf(client.getQueryData(queryKey)).toEqualTypeOf<
+    OperationInfiniteData<GetFilesData, GetFilesParams> | undefined
+  >();
+  expectTypeOf(client.getQueryState(queryKey)?.error).toEqualTypeOf<
+    OperationError<GetFilesError> | null | undefined
+  >();
+  return filesDataStub;
+}
+
+async function untaggedFilesInfiniteQueryFn({
+  queryKey,
+  pageParam,
+}: {
+  queryKey: UntaggedFilesInfiniteKey;
+  pageParam: PartialParameters<DeepReadonly<GetFilesParams>>;
+}): Promise<GetFilesData> {
+  expectTypeOf(queryKey).toEqualTypeOf<UntaggedFilesInfiniteKey>();
+  expectTypeOf(pageParam).toEqualTypeOf<
+    PartialParameters<DeepReadonly<GetFilesParams>>
+  >();
+  return filesDataStub;
+}
