@@ -222,9 +222,9 @@ expectTypeOf(
 // Conditional skipToken overload: tagged queryFn + select inference
 const policyTaggedConditionalSkipOpts =
   fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(
-    Math.random() > 0.5 ? taggedPolicyKey : skipToken,
+    taggedPolicyKey,
     {
-      queryFn: taggedPolicyQueryFn,
+      queryFn: Math.random() > 0.5 ? taggedPolicyQueryFn : skipToken,
       select: (data) => data.path?.approval_policy_id ?? 'none',
     }
   );
@@ -233,6 +233,41 @@ expectTypeOf(useQuery(policyTaggedConditionalSkipOpts).data).toEqualTypeOf<
 >();
 // @ts-expect-error - conditional skipToken queryOptions cannot be passed to useSuspenseQuery
 useSuspenseQuery(policyTaggedConditionalSkipOpts);
+
+const policyLiteralSkipOpts =
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(
+    taggedPolicyKey,
+    {
+      queryFn: skipToken,
+    }
+  );
+expectTypeOf(
+  queryClient.getQueryData(policyLiteralSkipOpts.queryKey)
+).toEqualTypeOf<GetPolicyData | undefined>();
+expectTypeOf(
+  queryClient.getQueryState(policyLiteralSkipOpts.queryKey)?.error
+).toEqualTypeOf<OperationError<GetPolicyError> | null | undefined>();
+// @ts-expect-error - literal queryFn: skipToken queryOptions cannot be passed to useSuspenseQuery
+useSuspenseQuery(policyLiteralSkipOpts);
+
+const policyConditionalUndefinedSkipOpts =
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(
+    taggedPolicyKey,
+    {
+      queryFn: Math.random() > 0.5 ? undefined : skipToken,
+    }
+  );
+expectTypeOf(
+  queryClient.getQueryData(policyConditionalUndefinedSkipOpts.queryKey)
+).toEqualTypeOf<GetPolicyData | undefined>();
+expectTypeOf(
+  queryClient.getQueryState(policyConditionalUndefinedSkipOpts.queryKey)?.error
+).toEqualTypeOf<OperationError<GetPolicyError> | null | undefined>();
+// @ts-expect-error - conditional undefined | skipToken queryOptions cannot be passed to useSuspenseQuery
+useSuspenseQuery(policyConditionalUndefinedSkipOpts);
+
+// @ts-expect-error - skipToken is not accepted as the first (parameters) argument
+fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(skipToken);
 
 // Backward compatibility: manually constructed untagged key + untagged queryFn across all 3 overloads
 const policyUntaggedUnusedSkipTokenOpts =
@@ -269,9 +304,9 @@ expectTypeOf(
 
 const policyUntaggedConditionalSkipOpts =
   fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(
-    Math.random() > 0.5 ? manualUntaggedPolicyKey : skipToken,
+    manualUntaggedPolicyKey,
     {
-      queryFn: untaggedPolicyQueryFn,
+      queryFn: Math.random() > 0.5 ? untaggedPolicyQueryFn : skipToken,
       select: (data) => data.path?.approval_policy_id ?? 'none',
     }
   );
@@ -325,21 +360,21 @@ expectTypeOf(
 ).toEqualTypeOf<GetPolicyData>();
 
 const policyInlineConditionalSkipOpts =
-  fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(
-    Math.random() > 0.5 ? policyParams : skipToken,
-    {
-      queryFn: async ({ queryKey, client }) => {
-        expectTypeOf(queryKey).toEqualTypeOf<TaggedPolicyKey>();
-        expectTypeOf(client.getQueryData(queryKey)).toEqualTypeOf<
-          GetPolicyData | undefined
-        >();
-        expectTypeOf(client.getQueryState(queryKey)?.error).toEqualTypeOf<
-          OperationError<GetPolicyError> | null | undefined
-        >();
-        return policyDataStub;
-      },
-    }
-  );
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
+    queryFn:
+      Math.random() > 0.5
+        ? async ({ queryKey, client }) => {
+            expectTypeOf(queryKey).toEqualTypeOf<TaggedPolicyKey>();
+            expectTypeOf(client.getQueryData(queryKey)).toEqualTypeOf<
+              GetPolicyData | undefined
+            >();
+            expectTypeOf(client.getQueryState(queryKey)?.error).toEqualTypeOf<
+              OperationError<GetPolicyError> | null | undefined
+            >();
+            return policyDataStub;
+          }
+        : skipToken,
+  });
 expectTypeOf(useQuery(policyInlineConditionalSkipOpts).data).toEqualTypeOf<
   GetPolicyData | undefined
 >();
@@ -399,20 +434,61 @@ expectTypeOf<
 
 // Conditional skipToken overload: tagged queryFn + select inference
 const filesInfiniteTaggedConditionalSkipOpts =
-  fullClient.files.getFiles.infiniteQueryOptions(
-    Math.random() > 0.5 ? taggedFilesInfiniteKey : skipToken,
-    {
-      initialPageParam: { query: { page: '1' } },
-      getNextPageParam: () => undefined,
-      queryFn: taggedFilesInfiniteQueryFn,
-      select: (data) => data.pages.length,
-    }
-  );
+  fullClient.files.getFiles.infiniteQueryOptions(taggedFilesInfiniteKey, {
+    initialPageParam: { query: { page: '1' } },
+    getNextPageParam: () => undefined,
+    queryFn: Math.random() > 0.5 ? taggedFilesInfiniteQueryFn : skipToken,
+    select: (data) => data.pages.length,
+  });
 expectTypeOf(
   useInfiniteQuery(filesInfiniteTaggedConditionalSkipOpts).data
 ).toEqualTypeOf<number | undefined>();
 // @ts-expect-error - conditional skipToken infiniteQueryOptions cannot be passed to useSuspenseInfiniteQuery
 useSuspenseInfiniteQuery(filesInfiniteTaggedConditionalSkipOpts);
+
+const filesInfiniteLiteralSkipOpts =
+  fullClient.files.getFiles.infiniteQueryOptions(taggedFilesInfiniteKey, {
+    initialPageParam: { query: { page: '1' } },
+    getNextPageParam: () => undefined,
+    queryFn: skipToken,
+  });
+expectTypeOf(
+  queryClient.getQueryData(filesInfiniteLiteralSkipOpts.queryKey)
+).toEqualTypeOf<
+  OperationInfiniteData<GetFilesData, GetFilesParams> | undefined
+>();
+expectTypeOf(
+  queryClient.getQueryState(filesInfiniteLiteralSkipOpts.queryKey)?.error
+).toEqualTypeOf<OperationError<GetFilesError> | null | undefined>();
+// @ts-expect-error - literal queryFn: skipToken infiniteQueryOptions cannot be passed to useSuspenseInfiniteQuery
+useSuspenseInfiniteQuery(filesInfiniteLiteralSkipOpts);
+
+const filesInfiniteConditionalUndefinedSkipOpts =
+  fullClient.files.getFiles.infiniteQueryOptions(taggedFilesInfiniteKey, {
+    initialPageParam: { query: { page: '1' } },
+    getNextPageParam: () => undefined,
+    queryFn: Math.random() > 0.5 ? undefined : skipToken,
+  });
+expectTypeOf(
+  queryClient.getQueryData(filesInfiniteConditionalUndefinedSkipOpts.queryKey)
+).toEqualTypeOf<
+  OperationInfiniteData<GetFilesData, GetFilesParams> | undefined
+>();
+expectTypeOf(
+  queryClient.getQueryState(filesInfiniteConditionalUndefinedSkipOpts.queryKey)
+    ?.error
+).toEqualTypeOf<OperationError<GetFilesError> | null | undefined>();
+// @ts-expect-error - conditional undefined | skipToken infiniteQueryOptions cannot be passed to useSuspenseInfiniteQuery
+useSuspenseInfiniteQuery(filesInfiniteConditionalUndefinedSkipOpts);
+
+fullClient.files.getFiles.infiniteQueryOptions(
+  // @ts-expect-error - skipToken is not accepted as the first (parameters) argument
+  skipToken,
+  {
+    initialPageParam: { query: { page: '1' } },
+    getNextPageParam: () => undefined,
+  }
+);
 
 // Backward compatibility: manually constructed untagged infinite key + untagged queryFn across all 3 overloads
 const filesInfiniteUntaggedUnusedSkipTokenOpts =
@@ -451,11 +527,11 @@ expectTypeOf(
 
 const filesInfiniteUntaggedConditionalSkipOpts =
   fullClient.files.getFiles.infiniteQueryOptions(
-    Math.random() > 0.5 ? manualUntaggedFilesInfiniteKey : skipToken,
+    manualUntaggedFilesInfiniteKey,
     {
       initialPageParam: { query: { page: '1' } },
       getNextPageParam: () => undefined,
-      queryFn: untaggedFilesInfiniteQueryFn,
+      queryFn: Math.random() > 0.5 ? untaggedFilesInfiniteQueryFn : skipToken,
       select: (data) => data.pages.length,
     }
   );
@@ -501,26 +577,26 @@ fullClient.files.getFiles.infiniteQueryOptions(manualUntaggedFilesInfiniteKey, {
   },
 });
 
-fullClient.files.getFiles.infiniteQueryOptions(
-  Math.random() > 0.5 ? filesParams : skipToken,
-  {
-    initialPageParam: { query: { page: '1' } },
-    getNextPageParam: () => undefined,
-    queryFn: async ({ queryKey, pageParam, client }) => {
-      expectTypeOf(queryKey).toEqualTypeOf<TaggedFilesInfiniteKey>();
-      expectTypeOf(pageParam).toEqualTypeOf<
-        PartialParameters<DeepReadonly<GetFilesParams>>
-      >();
-      expectTypeOf(client.getQueryData(queryKey)).toEqualTypeOf<
-        OperationInfiniteData<GetFilesData, GetFilesParams> | undefined
-      >();
-      expectTypeOf(client.getQueryState(queryKey)?.error).toEqualTypeOf<
-        OperationError<GetFilesError> | null | undefined
-      >();
-      return filesDataStub;
-    },
-  }
-);
+fullClient.files.getFiles.infiniteQueryOptions(filesParams, {
+  initialPageParam: { query: { page: '1' } },
+  getNextPageParam: () => undefined,
+  queryFn:
+    Math.random() > 0.5
+      ? async ({ queryKey, pageParam, client }) => {
+          expectTypeOf(queryKey).toEqualTypeOf<TaggedFilesInfiniteKey>();
+          expectTypeOf(pageParam).toEqualTypeOf<
+            PartialParameters<DeepReadonly<GetFilesParams>>
+          >();
+          expectTypeOf(client.getQueryData(queryKey)).toEqualTypeOf<
+            OperationInfiniteData<GetFilesData, GetFilesParams> | undefined
+          >();
+          expectTypeOf(client.getQueryState(queryKey)?.error).toEqualTypeOf<
+            OperationError<GetFilesError> | null | undefined
+          >();
+          return filesDataStub;
+        }
+      : skipToken,
+});
 
 // ============================================================================
 // 3. Single-query React Hooks: useQuery, useInfiniteQuery, useSuspenseQuery,
