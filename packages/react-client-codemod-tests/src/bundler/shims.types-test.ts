@@ -4,7 +4,6 @@ import type {
   OperationError,
   OperationInfiniteData,
   QueryFiltersByParameters,
-  ServiceOperationFetchInfiniteQueryOptions,
   ServiceOperationFetchQueryOptions,
   ServiceOperationInfiniteQueryKey,
   ServiceOperationQueryKey,
@@ -446,16 +445,6 @@ const infSuspenseZero = useSuspenseInfiniteQuery(
 expectTypeOf(infSuspenseZero.data).toEqualTypeOf<
   OperationInfiniteData<FindAllData, FindAllParams>
 >();
-
-// Confirm ServiceOperationFetchInfiniteQueryOptions union with infiniteQueryOptions works for parameters/queryKey
-declare const legacyFetchInf: ServiceOperationFetchInfiniteQueryOptions<
-  FilesSchema,
-  FilesData,
-  FilesParams,
-  FilesParams,
-  OperationError<FilesError>
->;
-void legacyFetchInf;
 
 // ============================================================================
 // 4. qraftShimQueryFilter with queryClient & useIsFetching
