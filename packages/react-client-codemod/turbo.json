@@ -5,6 +5,9 @@
     "test": {
       "dependsOn": ["$TURBO_EXTENDS$", "codegen"]
     },
+    "dev": {
+      "dependsOn": ["$TURBO_EXTENDS$", "codegen"]
+    },
     "codegen": {
       "cache": true,
       "dependsOn": ["^build"],
