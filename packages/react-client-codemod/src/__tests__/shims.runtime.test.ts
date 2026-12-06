@@ -1,82 +1,8 @@
-import { execFileSync } from 'node:child_process';
-import fs from 'node:fs';
-import { createRequire } from 'node:module';
-import os from 'node:os';
-import path from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import * as shims from '../shims/qraftMigrationShims.js';
 import { SHIM_NAMES } from '../shims/shimTemplate.js';
-import { writeShimFile } from '../shims/writeShimFile.js';
 
-interface LoadedShimsModule {
-  readonly qraftShimQueryParams: (input: unknown) => unknown;
-  readonly qraftShimInfiniteQueryParams: (input: unknown) => unknown;
-  readonly qraftShimSplitQueryOptions: (
-    legacyOptions?: Record<string, unknown>
-  ) => [unknown, Record<string, unknown>];
-  readonly qraftShimSplitInfiniteQueryOptions: (
-    legacyOptions?: Record<string, unknown>
-  ) => [unknown, Record<string, unknown>];
-  readonly qraftShimWithInfinitePages: (
-    options: Record<string, unknown>,
-    legacyOptions?: Record<string, unknown>
-  ) => Record<string, unknown>;
-  readonly qraftShimQueryFilter: (
-    schema: { readonly url: string; readonly method: string },
-    filters?: Record<string, unknown>
-  ) => Record<string, unknown>;
-}
-
-const require = createRequire(import.meta.url);
-const tscBinaryPath = require.resolve('typescript/bin/tsc');
-
-let tempDir = '';
-let shims: LoadedShimsModule;
-
-beforeAll(async () => {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qraft-shims-runtime-'));
-  fs.writeFileSync(
-    path.join(tempDir, 'package.json'),
-    JSON.stringify({ type: 'module' }),
-    'utf-8'
-  );
-
-  const shimTsPath = path.join(tempDir, 'qraft-migration-shims.ts');
-  const writeResult = writeShimFile({ filePath: shimTsPath });
-  expect(writeResult).toBe('created');
-
-  execFileSync(
-    process.execPath,
-    [
-      tscBinaryPath,
-      '--target',
-      'ES2022',
-      '--module',
-      'ESNext',
-      '--moduleResolution',
-      'Bundler',
-      '--strict',
-      '--skipLibCheck',
-      '--rootDir',
-      tempDir,
-      '--outDir',
-      tempDir,
-      shimTsPath,
-    ],
-    { encoding: 'utf-8', stdio: 'pipe' }
-  );
-
-  const shimJsPath = path.join(tempDir, 'qraft-migration-shims.js');
-  shims = (await import(pathToFileURL(shimJsPath).href)) as LoadedShimsModule;
-});
-
-afterAll(() => {
-  if (tempDir) {
-    fs.rmSync(tempDir, { recursive: true, force: true });
-  }
-});
-
-describe('shims runtime behavior (compiled from SHIM_FILE_SOURCE)', () => {
+describe('shims runtime behavior', () => {
   it('exports the exact set of SHIM_NAMES and nothing extra', () => {
     expect(Object.keys(shims).sort()).toEqual([...SHIM_NAMES].sort());
   });

@@ -5,6 +5,9 @@ import { rollupConfig } from '@openapi-qraft/rollup-config';
 import packageJson from './package.json' with { type: 'json' };
 
 const require = createRequire(import.meta.url);
+const codemodPackageDir = path.dirname(
+  require.resolve('@openapi-qraft/react-client-codemod/package.json')
+);
 
 const TRPC_UPGRADE_MIT_BANNER = `/*!
  * Includes AST manipulation utilities adapted from \`@trpc/upgrade\`
@@ -51,6 +54,15 @@ const config = [
     // Keep named exports (`default` and `parser = 'tsx'`) without MIXED_EXPORTS warnings.
     exports: 'named',
     banner: TRPC_UPGRADE_MIT_BANNER,
+    plugins: [
+      inlineShimFileBodyPlugin({
+        modulePath: path.join(codemodPackageDir, 'dist/shims/shimFileBody.js'),
+        sourcePath: path.join(
+          codemodPackageDir,
+          'src/shims/qraftMigrationShims.ts'
+        ),
+      }),
+    ],
     assets: [
       {
         from: require.resolve('@openapi-qraft/react-client-codemod/schemas/migrate-to-options-and-filters.schema.json'),
@@ -75,7 +87,14 @@ const config = [
 /**
  * Builds a single-file self-contained CommonJS codemod bundle with only `node:*` externals.
  */
-function codemodRollupConfig({ input, outputFile, exports, banner, assets }) {
+function codemodRollupConfig({
+  input,
+  outputFile,
+  exports,
+  banner,
+  plugins,
+  assets,
+}) {
   const baseConfig = rollupConfig(
     { import: moduleDist.import },
     {
@@ -95,6 +114,7 @@ function codemodRollupConfig({ input, outputFile, exports, banner, assets }) {
   return {
     ...baseConfig,
     plugins: [
+      ...(plugins ?? []),
       ...(baseConfig.plugins ?? []),
       ...(assets?.length ? [copyAssetsPlugin(assets)] : []),
     ],
@@ -123,6 +143,53 @@ function copyAssetsPlugin(assets) {
       }
     },
   };
+}
+
+/**
+ * Inlines `qraftMigrationShims.ts` into the bundled `shimFileBody.js` module so
+ * the standalone CommonJS codemod requires no runtime TypeScript source file lookup.
+ */
+function inlineShimFileBodyPlugin({ modulePath, sourcePath }) {
+  const resolvedModulePath = tryRealpath(modulePath);
+  const resolvedSourcePath = tryRealpath(sourcePath);
+  let didInline = false;
+
+  return {
+    name: 'inline-shim-file-body',
+    buildStart() {
+      didInline = false;
+    },
+    load(id) {
+      if (id.startsWith('\0')) {
+        return null;
+      }
+      if (tryRealpath(id) !== resolvedModulePath) {
+        return null;
+      }
+
+      didInline = true;
+      this.addWatchFile(resolvedSourcePath);
+      const source = fs
+        .readFileSync(resolvedSourcePath, 'utf-8')
+        .replace(/\r\n?/g, '\n');
+      return `export const SHIM_FILE_BODY = ${JSON.stringify(source)};\n`;
+    },
+    buildEnd(error) {
+      if (!error && !didInline) {
+        this.error(
+          `Expected to inline shim source into ${resolvedModulePath}, but Rollup never loaded that module.`
+        );
+      }
+    },
+  };
+}
+
+function tryRealpath(filePath) {
+  try {
+    return fs.realpathSync(filePath);
+  } catch {
+    return path.resolve(filePath);
+  }
 }
 
 export default config;
