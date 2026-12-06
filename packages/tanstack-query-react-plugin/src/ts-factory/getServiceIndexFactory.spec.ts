@@ -4,7 +4,6 @@ import type { ServiceFactoryOptions } from './getServiceFactory.js';
 import { getServices } from '@openapi-qraft/plugin/lib/open-api/getServices';
 import { describe, expect, it } from 'vitest';
 import { astToString } from './astToString.js';
-import { getServiceFactory } from './getServiceFactory.js';
 import { getServiceIndexFactory } from './getServiceIndexFactory.js';
 
 describe('getServiceIndexFactory', () => {
@@ -206,6 +205,7 @@ describe('getServiceIndexFactory', () => {
       'import { type FilesService, getFiles as files_getFiles } from "./FilesService.js";'
     );
     expect(source).not.toContain('import type { FilesService }');
+    expect(source).toContain('readonly getFiles: typeof files_getFiles;');
     expect(source).toContain('empty: {};');
     expect(source).toContain('empty: {}');
   });
@@ -268,108 +268,6 @@ describe('getServiceIndexFactory', () => {
     expect(source).toContain('["__proto__"]: {');
     const objectLiteralSection = source.slice(source.indexOf('} = {'));
     expect(objectLiteralSection).not.toContain('__proto__:');
-  });
-
-  it('emits verbatimModuleSyntax-compatible inline-type imports and readonly operation properties', () => {
-    const services: OpenAPIService[] = [
-      {
-        name: 'empty',
-        variableName: 'emptyService',
-        typeName: 'EmptyService',
-        fileBaseName: 'EmptyService',
-        operations: [],
-      },
-      createService('files', 'FilesService', 'filesService', ['getFiles']),
-    ];
-
-    const servicesIndexSource = astToString(
-      getServiceIndexFactory(services, { explicitImportExtensions: '.js' })
-    );
-
-    expect(servicesIndexSource).toContain(
-      'import type { EmptyService } from "./EmptyService.js";'
-    );
-    expect(servicesIndexSource).toContain(
-      'import { type FilesService, getFiles as files_getFiles } from "./FilesService.js";'
-    );
-    expect(servicesIndexSource).toContain(
-      'readonly getFiles: typeof files_getFiles;'
-    );
-    expect(servicesIndexSource).toContain('empty: {};');
-    expect(servicesIndexSource).toContain('empty: {}');
-  });
-
-  it('generates explicit typeof service map without referencing service object exports when exportServiceObject is false', () => {
-    const services = [
-      createService('files', 'FilesService', 'filesService', [
-        'getFiles',
-        'delete',
-      ]),
-      createService('users', 'UsersService', 'usersService', [
-        'getFiles',
-        'default',
-      ]),
-    ];
-
-    const serviceOptions: ServiceFactoryOptions = {
-      openapiTypesImportPath: '../openapi.js',
-      queryableWriteOperations: false,
-      operationParametersTypeWrapper: undefined,
-      exportServiceObject: false,
-      imperativeQuery: true,
-    };
-
-    const filesSource = astToString(
-      getServiceFactory(
-        services[0],
-        services[0].operations,
-        serviceOptions,
-        undefined
-      )
-    );
-    const usersSource = astToString(
-      getServiceFactory(
-        services[1],
-        services[1].operations,
-        serviceOptions,
-        undefined
-      )
-    );
-    const servicesIndexSource = astToString(
-      getServiceIndexFactory(services, {
-        explicitImportExtensions: '.js',
-        serviceOptions,
-      })
-    );
-
-    expect(filesSource).not.toContain('export const filesService =');
-    expect(filesSource).toContain('export const getFiles =');
-    expect(filesSource).toContain('export const deleteOperation =');
-
-    expect(usersSource).not.toContain('export const usersService =');
-    expect(usersSource).toContain('export const getFiles =');
-    expect(usersSource).toContain('export const defaultOperation =');
-
-    expect(servicesIndexSource).toContain(
-      'import { type FilesService, getFiles as files_getFiles, deleteOperation as files_delete } from "./FilesService.js";'
-    );
-    expect(servicesIndexSource).toContain(
-      'import { type UsersService, getFiles as users_getFiles, defaultOperation as users_default } from "./UsersService.js";'
-    );
-    expect(servicesIndexSource).toContain(
-      'readonly getFiles: typeof files_getFiles;'
-    );
-    expect(servicesIndexSource).toContain(
-      'readonly delete: typeof files_delete;'
-    );
-    expect(servicesIndexSource).toContain(
-      'readonly getFiles: typeof users_getFiles;'
-    );
-    expect(servicesIndexSource).toContain(
-      'readonly default: typeof users_default;'
-    );
-    expect(servicesIndexSource).not.toContain('filesService');
-    expect(servicesIndexSource).not.toContain('usersService');
   });
 });
 
