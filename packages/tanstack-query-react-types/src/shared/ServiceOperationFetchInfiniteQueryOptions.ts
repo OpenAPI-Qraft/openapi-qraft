@@ -3,15 +3,19 @@ import type {
   FetchInfiniteQueryOptions,
   FetchQueryOptions,
   GetNextPageParamFunction,
-  InitialPageParam,
   QueryFunction,
 } from '@tanstack/react-query';
 import type { AreAllOptional } from './AreAllOptional.js';
 import type { DeepReadonly } from './DeepReadonly.js';
+import type { OperationError } from './OperationError.js';
 import type { OperationInfiniteData } from './OperationInfiniteData.js';
 import type { PartialParameters } from './PartialParameters.js';
 import type { RequestFn } from './RequestFn.js';
-import type { ServiceOperationInfiniteQueryKey } from './ServiceOperationKey.js';
+import type { ServiceOperationInitialPageParamOptions } from './ServiceOperationInitialPageParamOptions.js';
+import type {
+  ServiceOperationInfiniteQueryKey,
+  ServiceOperationTaggedInfiniteQueryKey,
+} from './ServiceOperationKey.js';
 
 type IsFetchInfiniteQueryNextPageParamRequired =
   'getNextPageParam' extends keyof FetchInfiniteQueryOptions
@@ -98,14 +102,17 @@ type FetchInfiniteQueryOptionsBase<
     TQueryFnData,
     TError,
     OperationInfiniteData<TQueryFnData, TParams>,
-    ServiceOperationInfiniteQueryKey<TSchema, TParams>,
+    ServiceOperationTaggedInfiniteQueryKey<
+      TSchema,
+      TParams,
+      TQueryFnData,
+      OperationError<TError>
+    >,
     PartialParameters<DeepReadonly<TPageParam>>
   >,
   'queryKey' | 'queryFn' | 'initialPageParam'
 > &
-  (AreAllOptional<TParams> extends true
-    ? Partial<InitialPageParam<PartialParameters<DeepReadonly<TPageParam>>>>
-    : InitialPageParam<PartialParameters<DeepReadonly<TPageParam>>>) &
+  ServiceOperationInitialPageParamOptions<TParams, TPageParam> &
   FetchInfiniteQueryPages<TQueryFnData, TPageParam>;
 
 type FetchInfiniteQueryOptionsTarget<
@@ -149,7 +156,12 @@ type FetchInfiniteQueryOptionsQueryFn<
   | {
       queryFn: QueryFunction<
         TQueryFnData,
-        ServiceOperationInfiniteQueryKey<TSchema, TParams>,
+        ServiceOperationTaggedInfiniteQueryKey<
+          TSchema,
+          TParams,
+          TQueryFnData,
+          OperationError<TError>
+        >,
         PartialParameters<DeepReadonly<TPageParam>>
       >;
       requestFn?: never;

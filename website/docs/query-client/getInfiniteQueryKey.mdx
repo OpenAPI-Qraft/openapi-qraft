@@ -23,7 +23,11 @@ const queryKey = api.<service>.<operation>.getInfiniteQueryKey(parameters);
 
 ### Returns
 
-`InfiniteQueryKey` - an infinite query key for the _Infinite Queries_
+`ServiceOperationTaggedInfiniteQueryKey` - a [`DataTag`](../options-and-filters/data-tag.mdx)-typed infinite query key for _Infinite Queries_. Passing it to native `queryClient.getQueryData(key)`, `queryClient.setQueryData(key, updater)`, or `queryClient.getQueryState(key)` automatically infers `OperationInfiniteData` and error types.
+
+:::tip Extending with custom segments
+If you append custom trailing segments to a key (for example, a marker for grouped invalidation), destructure `const [schema, params] = api.<service>.<operation>.getInfiniteQueryKey(...)` instead of spreading `[...getInfiniteQueryKey(...), marker]` so TypeScript preserves strict tuple element types. See [Extending a Tagged Query Key](../options-and-filters/data-tag.mdx#extending-a-tagged-query-key).
+:::
 
 ### Example
 

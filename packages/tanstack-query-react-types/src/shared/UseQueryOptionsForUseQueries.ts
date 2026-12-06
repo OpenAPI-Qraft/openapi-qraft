@@ -3,7 +3,11 @@ import type {
   UseQueryOptions,
 } from '@tanstack/react-query';
 import type { DeepReadonly } from './DeepReadonly.js';
-import type { ServiceOperationQueryKey } from './ServiceOperationKey.js';
+import type { OperationError } from './OperationError.js';
+import type {
+  ServiceOperationQueryKey,
+  ServiceOperationTaggedQueryKey,
+} from './ServiceOperationKey.js';
 
 export type UseQueryOptionsForUseQueries<
   TSchema extends { url: string; method: string },
@@ -16,7 +20,12 @@ export type UseQueryOptionsForUseQueries<
     TQueryFnData,
     TError,
     TData,
-    ServiceOperationQueryKey<TSchema, TParams>
+    ServiceOperationTaggedQueryKey<
+      TSchema,
+      TParams,
+      TQueryFnData,
+      OperationError<TError>
+    >
   >,
   'placeholderData' | 'subscribed' | 'queryKey'
 > & {

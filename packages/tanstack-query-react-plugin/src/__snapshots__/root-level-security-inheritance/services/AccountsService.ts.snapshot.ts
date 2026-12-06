@@ -4,8 +4,8 @@
  */
 
 import type { paths } from "../../openapi.d.ts";
-import type { DeepReadonly, InvalidateQueryFilters, IsFetchingQueryFilters, OperationError, OperationInfiniteData, QueryFiltersByParameters, QueryFiltersByQueryKey, QueryFnOptions, QueryFnOptionsByParameters, QueryFnOptionsByQueryKey, RequestFnResponse, ServiceOperationEnsureInfiniteQueryDataOptions, ServiceOperationEnsureQueryDataOptions, ServiceOperationFetchInfiniteQueryOptions, ServiceOperationFetchInfiniteQueryVoidOption, ServiceOperationFetchQueryOptions, ServiceOperationInfiniteQueryKey, ServiceOperationQueryKey, ServiceOperationUseInfiniteQueryDefinedOptions, ServiceOperationUseInfiniteQueryUndefinedOptions, ServiceOperationUseQueryDefinedOptions, ServiceOperationUseQueryUndefinedOptions, ServiceOperationUseSuspenseInfiniteQueryOptions, ServiceOperationUseSuspenseQueryOptions, UseQueryOptionsForUseQueries, UseQueryOptionsForUseSuspenseQuery, QraftServiceOperationsToken } from "@openapi-qraft/tanstack-query-react-types";
-import type { CancelOptions, DefinedUseInfiniteQueryResult, DefinedUseQueryResult, InvalidateOptions, QueryState, RefetchOptions, ResetOptions, SetDataOptions, Updater, UseInfiniteQueryResult, UseQueryResult, UseSuspenseInfiniteQueryResult, UseSuspenseQueryResult } from "@tanstack/react-query";
+import type { DeepReadonly, InvalidateQueryFilters, IsFetchingQueryFilters, OperationError, OperationInfiniteData, PartialParameters, QueryFiltersByParameters, QueryFiltersByQueryKey, QueryFnOptions, QueryFnOptionsByParameters, QueryFnOptionsByQueryKey, RequestFnResponse, ServiceOperationEnsureInfiniteQueryDataOptions, ServiceOperationEnsureQueryDataOptions, ServiceOperationFetchInfiniteQueryOptions, ServiceOperationFetchInfiniteQueryVoidOption, ServiceOperationFetchQueryOptions, ServiceOperationInfiniteQueryFilterInput, ServiceOperationInfiniteQueryKey, ServiceOperationInfiniteQueryOptionsDefinedInput, ServiceOperationInfiniteQueryOptionsUndefinedInput, ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput, ServiceOperationQueryFilterResult, ServiceOperationQueryKey, ServiceOperationQueryOptionsDefinedInput, ServiceOperationQueryOptionsUndefinedInput, ServiceOperationQueryOptionsUnusedSkipTokenInput, ServiceOperationRegularQueryFilterInput, ServiceOperationTaggedInfiniteQueryKey, ServiceOperationTaggedQueryKey, ServiceOperationUseInfiniteQueryDefinedOptions, ServiceOperationUseInfiniteQueryUndefinedOptions, ServiceOperationUseQueryDefinedOptions, ServiceOperationUseQueryUndefinedOptions, ServiceOperationUseSuspenseInfiniteQueryOptions, ServiceOperationUseSuspenseQueryOptions, UseQueryOptionsForUseQueries, UseQueryOptionsForUseSuspenseQuery, QraftServiceOperationsToken } from "@openapi-qraft/tanstack-query-react-types";
+import type { CancelOptions, DefinedInitialDataInfiniteOptions, DefinedInitialDataOptions, DefinedUseInfiniteQueryResult, DefinedUseQueryResult, InvalidateOptions, QueryFunction, QueryState, RefetchOptions, ResetOptions, SetDataOptions, UndefinedInitialDataInfiniteOptions, UndefinedInitialDataOptions, UnusedSkipTokenInfiniteOptions, UnusedSkipTokenOptions, Updater, UseInfiniteQueryResult, UseQueryResult, UseSuspenseInfiniteQueryResult, UseSuspenseQueryResult } from "@tanstack/react-query";
 import type { ServiceOperationImperativeInfiniteQueryOptions, ServiceOperationImperativeQueryOptions } from "@openapi-qraft/tanstack-query-react-types/imperative-query";
 export interface AccountsService {
     getAccounts: {
@@ -15,8 +15,108 @@ export interface AccountsService {
             signal?: TSignal;
             meta?: TMeta;
         }) => Promise<RequestFnResponse<GetAccountsData, GetAccountsError>>): Promise<RequestFnResponse<GetAccountsData, GetAccountsError>>;
+        /**
+         * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
+         *
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryOptions|`queryOptions(...)` documentation}
+         * @example Query options without parameters
+         * ```ts
+         * const options = qraft.accounts.getAccounts.queryOptions();
+         * const { data } = useQuery(options);
+         * ```
+         */
+        queryOptions<TData = GetAccountsData>(parameters: ServiceOperationQueryKey<GetAccountsSchema, GetAccountsParameters> | (DeepReadonly<GetAccountsParameters> | void), options: ServiceOperationQueryOptionsDefinedInput<GetAccountsSchema, GetAccountsData, GetAccountsParameters, OperationError<GetAccountsError>, TData>): DefinedInitialDataOptions<GetAccountsData, OperationError<GetAccountsError>, TData, ServiceOperationTaggedQueryKey<GetAccountsSchema, GetAccountsParameters, GetAccountsData, OperationError<GetAccountsError>>>;
+        /**
+         * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
+         *
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryOptions|`queryOptions(...)` documentation}
+         * @example Query options without parameters
+         * ```ts
+         * const options = qraft.accounts.getAccounts.queryOptions();
+         * const { data } = useQuery(options);
+         * ```
+         */
+        queryOptions<TData = GetAccountsData>(parameters: ServiceOperationQueryKey<GetAccountsSchema, GetAccountsParameters> | (DeepReadonly<GetAccountsParameters> | void), options?: ServiceOperationQueryOptionsUnusedSkipTokenInput<GetAccountsSchema, GetAccountsData, GetAccountsParameters, OperationError<GetAccountsError>, TData>): UnusedSkipTokenOptions<GetAccountsData, OperationError<GetAccountsError>, TData, ServiceOperationTaggedQueryKey<GetAccountsSchema, GetAccountsParameters, GetAccountsData, OperationError<GetAccountsError>>>;
+        /**
+         * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
+         *
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryOptions|`queryOptions(...)` documentation}
+         * @example Query options without parameters
+         * ```ts
+         * const options = qraft.accounts.getAccounts.queryOptions();
+         * const { data } = useQuery(options);
+         * ```
+         */
+        queryOptions<TData = GetAccountsData>(parameters: ServiceOperationQueryKey<GetAccountsSchema, GetAccountsParameters> | (DeepReadonly<GetAccountsParameters> | void), options?: ServiceOperationQueryOptionsUndefinedInput<GetAccountsSchema, GetAccountsData, GetAccountsParameters, OperationError<GetAccountsError>, TData>): UndefinedInitialDataOptions<GetAccountsData, OperationError<GetAccountsError>, TData, ServiceOperationTaggedQueryKey<GetAccountsSchema, GetAccountsParameters, GetAccountsData, OperationError<GetAccountsError>>>;
+        /**
+         * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
+         *
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         *
+         * @example Infinite query options
+         * ```ts
+         * const options = qraft.accounts.getAccounts.infiniteQueryOptions(undefined, {
+         *     initialPageParam: undefined,
+         *     getNextPageParam: (lastPage, allPages, lastPageParam, allPageParams) => getNextPageParams(lastPage)
+         * });
+         * const { data, fetchNextPage } = useInfiniteQuery(options);
+         * ```
+         */
+        infiniteQueryOptions<TPageParam extends GetAccountsParameters = GetAccountsParameters, TData = OperationInfiniteData<GetAccountsData, GetAccountsParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters> | (DeepReadonly<GetAccountsParameters> | void), options: ServiceOperationInfiniteQueryOptionsDefinedInput<GetAccountsSchema, GetAccountsData, GetAccountsParameters, NoInfer<TPageParam>, OperationError<GetAccountsError>, TData>): DefinedInitialDataInfiniteOptions<GetAccountsData, OperationError<GetAccountsError>, TData, ServiceOperationTaggedInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters, GetAccountsData, OperationError<GetAccountsError>>, PartialParameters<DeepReadonly<TPageParam>>> & {
+            queryFn?: QueryFunction<GetAccountsData, ServiceOperationTaggedInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters, GetAccountsData, OperationError<GetAccountsError>>, PartialParameters<DeepReadonly<TPageParam>>>;
+        };
+        /**
+         * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
+         *
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         *
+         * @example Infinite query options
+         * ```ts
+         * const options = qraft.accounts.getAccounts.infiniteQueryOptions(undefined, {
+         *     initialPageParam: undefined,
+         *     getNextPageParam: (lastPage, allPages, lastPageParam, allPageParams) => getNextPageParams(lastPage)
+         * });
+         * const { data, fetchNextPage } = useInfiniteQuery(options);
+         * ```
+         */
+        infiniteQueryOptions<TPageParam extends GetAccountsParameters = GetAccountsParameters, TData = OperationInfiniteData<GetAccountsData, GetAccountsParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters> | (DeepReadonly<GetAccountsParameters> | void), options: ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput<GetAccountsSchema, GetAccountsData, GetAccountsParameters, NoInfer<TPageParam>, OperationError<GetAccountsError>, TData>): UnusedSkipTokenInfiniteOptions<GetAccountsData, OperationError<GetAccountsError>, TData, ServiceOperationTaggedInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters, GetAccountsData, OperationError<GetAccountsError>>, PartialParameters<DeepReadonly<TPageParam>>>;
+        /**
+         * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
+         *
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         *
+         * @example Infinite query options
+         * ```ts
+         * const options = qraft.accounts.getAccounts.infiniteQueryOptions(undefined, {
+         *     initialPageParam: undefined,
+         *     getNextPageParam: (lastPage, allPages, lastPageParam, allPageParams) => getNextPageParams(lastPage)
+         * });
+         * const { data, fetchNextPage } = useInfiniteQuery(options);
+         * ```
+         */
+        infiniteQueryOptions<TPageParam extends GetAccountsParameters = GetAccountsParameters, TData = OperationInfiniteData<GetAccountsData, GetAccountsParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters> | (DeepReadonly<GetAccountsParameters> | void), options: ServiceOperationInfiniteQueryOptionsUndefinedInput<GetAccountsSchema, GetAccountsData, GetAccountsParameters, NoInfer<TPageParam>, OperationError<GetAccountsError>, TData>): UndefinedInitialDataInfiniteOptions<GetAccountsData, OperationError<GetAccountsError>, TData, ServiceOperationTaggedInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters, GetAccountsData, OperationError<GetAccountsError>>, PartialParameters<DeepReadonly<TPageParam>>>;
+        /**
+         * Creates type-safe TanStack Query filters (`queryKey` and filter options) for matching regular queries of this operation in `queryClient` methods or hooks.
+         *
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryFilter|`queryFilter(...)` documentation}
+         * @example Match all regular queries for this operation
+         * ```ts
+         * await queryClient.invalidateQueries(qraft.accounts.getAccounts.queryFilter());
+         * ```
+         */
+        queryFilter(filters?: ServiceOperationRegularQueryFilterInput<GetAccountsSchema, GetAccountsData, GetAccountsParameters, OperationError<GetAccountsError>>): ServiceOperationQueryFilterResult<GetAccountsSchema, false, GetAccountsParameters>;
+        /**
+         * Creates type-safe TanStack Query filters (`queryKey` and filter options) for matching infinite queries of this operation in `queryClient` methods or hooks.
+         *
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryFilter|`infiniteQueryFilter(...)` documentation}
+         * @example Match all infinite queries for this operation
+         * ```ts
+         * await queryClient.invalidateQueries(qraft.accounts.getAccounts.infiniteQueryFilter());
+         * ```
+         */
+        infiniteQueryFilter(filters?: ServiceOperationInfiniteQueryFilterInput<GetAccountsSchema, GetAccountsData, GetAccountsParameters, OperationError<GetAccountsError>>): ServiceOperationQueryFilterResult<GetAccountsSchema, true, GetAccountsParameters>;
         /**/
-        getQueryKey(parameters: DeepReadonly<GetAccountsParameters> | void): ServiceOperationQueryKey<GetAccountsSchema, GetAccountsParameters>;
+        getQueryKey(parameters: DeepReadonly<GetAccountsParameters> | void): ServiceOperationTaggedQueryKey<GetAccountsSchema, GetAccountsParameters, GetAccountsData, OperationError<GetAccountsError>>;
         /**
          * Performs asynchronous data fetching, manages loading states and error handling.
          *
@@ -38,7 +138,7 @@ export interface AccountsService {
          */
         useQuery<TData = GetAccountsData>(parameters: ServiceOperationQueryKey<GetAccountsSchema, GetAccountsParameters> | (DeepReadonly<GetAccountsParameters> | void), options?: ServiceOperationUseQueryUndefinedOptions<GetAccountsSchema, GetAccountsData, GetAccountsParameters, GetAccountsError, TData>): UseQueryResult<TData, OperationError<GetAccountsError>>;
         /**/
-        getInfiniteQueryKey(parameters: DeepReadonly<GetAccountsParameters> | void): ServiceOperationInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters>;
+        getInfiniteQueryKey(parameters: DeepReadonly<GetAccountsParameters> | void): ServiceOperationTaggedInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters, GetAccountsData, OperationError<GetAccountsError>>;
         /**
          * Performs asynchronous data fetching with support for infinite scrolling scenarios.
          * Manages paginated data and provides utilities for fetching additional pages.
@@ -294,10 +394,10 @@ export interface AccountsService {
         getInfiniteQueryData(parameters: ServiceOperationInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters> | (DeepReadonly<GetAccountsParameters> | void)): OperationInfiniteData<GetAccountsData, GetAccountsParameters> | undefined;
         /**/
         getQueriesData<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, GetAccountsError> | QueryFiltersByQueryKey<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, GetAccountsError>): TInfinite extends true ? Array<[
-            queryKey: ServiceOperationInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters>,
-            data: NoInfer<OperationInfiniteData<GetAccountsData, GetAccountsParameters>> | undefined
+            queryKey: ServiceOperationTaggedInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters, GetAccountsData, OperationError<GetAccountsError>>,
+            data: OperationInfiniteData<GetAccountsData, GetAccountsParameters> | undefined
         ]> : Array<[
-            queryKey: ServiceOperationQueryKey<GetAccountsSchema, GetAccountsParameters>,
+            queryKey: ServiceOperationTaggedQueryKey<GetAccountsSchema, GetAccountsParameters, GetAccountsData, OperationError<GetAccountsError>>,
             data: GetAccountsData | undefined
         ]>;
         /**/
@@ -309,11 +409,11 @@ export interface AccountsService {
         /**/
         setInfiniteQueryData(parameters: (DeepReadonly<GetAccountsParameters> | undefined) | ServiceOperationInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters>, updater: Updater<NoInfer<OperationInfiniteData<GetAccountsData, GetAccountsParameters>> | undefined, NoInfer<DeepReadonly<OperationInfiniteData<GetAccountsData, GetAccountsParameters>>> | undefined>, options?: SetDataOptions): OperationInfiniteData<GetAccountsData, GetAccountsParameters> | undefined;
         /**/
-        setQueriesData<TInfinite extends boolean = false>(filters: QueryFiltersByParameters<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, GetAccountsError> | QueryFiltersByQueryKey<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, GetAccountsError>, updater: TInfinite extends true ? Updater<NoInfer<OperationInfiniteData<GetAccountsData, GetAccountsParameters>> | undefined, NoInfer<DeepReadonly<OperationInfiniteData<GetAccountsData, GetAccountsParameters>>> | undefined> : Updater<NoInfer<GetAccountsData> | undefined, NoInfer<DeepReadonly<GetAccountsData>> | undefined>, options?: SetDataOptions): TInfinite extends true ? Array<[
-            queryKey: ServiceOperationInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters>,
-            data: NoInfer<OperationInfiniteData<GetAccountsData, GetAccountsParameters>> | undefined
+        setQueriesData<TInfinite extends boolean = false>(filters: QueryFiltersByParameters<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, GetAccountsError> | QueryFiltersByQueryKey<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, GetAccountsError>, updater: TInfinite extends true ? Updater<OperationInfiniteData<GetAccountsData, GetAccountsParameters> | undefined, DeepReadonly<OperationInfiniteData<GetAccountsData, GetAccountsParameters>> | undefined> : Updater<GetAccountsData | undefined, DeepReadonly<GetAccountsData> | undefined>, options?: SetDataOptions): TInfinite extends true ? Array<[
+            queryKey: ServiceOperationTaggedInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters, GetAccountsData, OperationError<GetAccountsError>>,
+            data: OperationInfiniteData<GetAccountsData, GetAccountsParameters> | undefined
         ]> : Array<[
-            queryKey: ServiceOperationQueryKey<GetAccountsSchema, GetAccountsParameters>,
+            queryKey: ServiceOperationTaggedQueryKey<GetAccountsSchema, GetAccountsParameters, GetAccountsData, OperationError<GetAccountsError>>,
             data: GetAccountsData | undefined
         ]>;
         /**/
@@ -342,8 +442,108 @@ export interface AccountsService {
             signal?: TSignal;
             meta?: TMeta;
         }) => Promise<RequestFnResponse<GetAccountProfileData, GetAccountProfileError>>): Promise<RequestFnResponse<GetAccountProfileData, GetAccountProfileError>>;
+        /**
+         * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
+         *
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryOptions|`queryOptions(...)` documentation}
+         * @example Query options without parameters
+         * ```ts
+         * const options = qraft.accounts.getAccountProfile.queryOptions();
+         * const { data } = useQuery(options);
+         * ```
+         */
+        queryOptions<TData = GetAccountProfileData>(parameters: ServiceOperationQueryKey<GetAccountProfileSchema, GetAccountProfileParameters> | (DeepReadonly<GetAccountProfileParameters> | void), options: ServiceOperationQueryOptionsDefinedInput<GetAccountProfileSchema, GetAccountProfileData, GetAccountProfileParameters, OperationError<GetAccountProfileError>, TData>): DefinedInitialDataOptions<GetAccountProfileData, OperationError<GetAccountProfileError>, TData, ServiceOperationTaggedQueryKey<GetAccountProfileSchema, GetAccountProfileParameters, GetAccountProfileData, OperationError<GetAccountProfileError>>>;
+        /**
+         * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
+         *
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryOptions|`queryOptions(...)` documentation}
+         * @example Query options without parameters
+         * ```ts
+         * const options = qraft.accounts.getAccountProfile.queryOptions();
+         * const { data } = useQuery(options);
+         * ```
+         */
+        queryOptions<TData = GetAccountProfileData>(parameters: ServiceOperationQueryKey<GetAccountProfileSchema, GetAccountProfileParameters> | (DeepReadonly<GetAccountProfileParameters> | void), options?: ServiceOperationQueryOptionsUnusedSkipTokenInput<GetAccountProfileSchema, GetAccountProfileData, GetAccountProfileParameters, OperationError<GetAccountProfileError>, TData>): UnusedSkipTokenOptions<GetAccountProfileData, OperationError<GetAccountProfileError>, TData, ServiceOperationTaggedQueryKey<GetAccountProfileSchema, GetAccountProfileParameters, GetAccountProfileData, OperationError<GetAccountProfileError>>>;
+        /**
+         * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
+         *
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryOptions|`queryOptions(...)` documentation}
+         * @example Query options without parameters
+         * ```ts
+         * const options = qraft.accounts.getAccountProfile.queryOptions();
+         * const { data } = useQuery(options);
+         * ```
+         */
+        queryOptions<TData = GetAccountProfileData>(parameters: ServiceOperationQueryKey<GetAccountProfileSchema, GetAccountProfileParameters> | (DeepReadonly<GetAccountProfileParameters> | void), options?: ServiceOperationQueryOptionsUndefinedInput<GetAccountProfileSchema, GetAccountProfileData, GetAccountProfileParameters, OperationError<GetAccountProfileError>, TData>): UndefinedInitialDataOptions<GetAccountProfileData, OperationError<GetAccountProfileError>, TData, ServiceOperationTaggedQueryKey<GetAccountProfileSchema, GetAccountProfileParameters, GetAccountProfileData, OperationError<GetAccountProfileError>>>;
+        /**
+         * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
+         *
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         *
+         * @example Infinite query options
+         * ```ts
+         * const options = qraft.accounts.getAccountProfile.infiniteQueryOptions(undefined, {
+         *     initialPageParam: undefined,
+         *     getNextPageParam: (lastPage, allPages, lastPageParam, allPageParams) => getNextPageParams(lastPage)
+         * });
+         * const { data, fetchNextPage } = useInfiniteQuery(options);
+         * ```
+         */
+        infiniteQueryOptions<TPageParam extends GetAccountProfileParameters = GetAccountProfileParameters, TData = OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters> | (DeepReadonly<GetAccountProfileParameters> | void), options: ServiceOperationInfiniteQueryOptionsDefinedInput<GetAccountProfileSchema, GetAccountProfileData, GetAccountProfileParameters, NoInfer<TPageParam>, OperationError<GetAccountProfileError>, TData>): DefinedInitialDataInfiniteOptions<GetAccountProfileData, OperationError<GetAccountProfileError>, TData, ServiceOperationTaggedInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters, GetAccountProfileData, OperationError<GetAccountProfileError>>, PartialParameters<DeepReadonly<TPageParam>>> & {
+            queryFn?: QueryFunction<GetAccountProfileData, ServiceOperationTaggedInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters, GetAccountProfileData, OperationError<GetAccountProfileError>>, PartialParameters<DeepReadonly<TPageParam>>>;
+        };
+        /**
+         * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
+         *
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         *
+         * @example Infinite query options
+         * ```ts
+         * const options = qraft.accounts.getAccountProfile.infiniteQueryOptions(undefined, {
+         *     initialPageParam: undefined,
+         *     getNextPageParam: (lastPage, allPages, lastPageParam, allPageParams) => getNextPageParams(lastPage)
+         * });
+         * const { data, fetchNextPage } = useInfiniteQuery(options);
+         * ```
+         */
+        infiniteQueryOptions<TPageParam extends GetAccountProfileParameters = GetAccountProfileParameters, TData = OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters> | (DeepReadonly<GetAccountProfileParameters> | void), options: ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput<GetAccountProfileSchema, GetAccountProfileData, GetAccountProfileParameters, NoInfer<TPageParam>, OperationError<GetAccountProfileError>, TData>): UnusedSkipTokenInfiniteOptions<GetAccountProfileData, OperationError<GetAccountProfileError>, TData, ServiceOperationTaggedInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters, GetAccountProfileData, OperationError<GetAccountProfileError>>, PartialParameters<DeepReadonly<TPageParam>>>;
+        /**
+         * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
+         *
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         *
+         * @example Infinite query options
+         * ```ts
+         * const options = qraft.accounts.getAccountProfile.infiniteQueryOptions(undefined, {
+         *     initialPageParam: undefined,
+         *     getNextPageParam: (lastPage, allPages, lastPageParam, allPageParams) => getNextPageParams(lastPage)
+         * });
+         * const { data, fetchNextPage } = useInfiniteQuery(options);
+         * ```
+         */
+        infiniteQueryOptions<TPageParam extends GetAccountProfileParameters = GetAccountProfileParameters, TData = OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters> | (DeepReadonly<GetAccountProfileParameters> | void), options: ServiceOperationInfiniteQueryOptionsUndefinedInput<GetAccountProfileSchema, GetAccountProfileData, GetAccountProfileParameters, NoInfer<TPageParam>, OperationError<GetAccountProfileError>, TData>): UndefinedInitialDataInfiniteOptions<GetAccountProfileData, OperationError<GetAccountProfileError>, TData, ServiceOperationTaggedInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters, GetAccountProfileData, OperationError<GetAccountProfileError>>, PartialParameters<DeepReadonly<TPageParam>>>;
+        /**
+         * Creates type-safe TanStack Query filters (`queryKey` and filter options) for matching regular queries of this operation in `queryClient` methods or hooks.
+         *
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryFilter|`queryFilter(...)` documentation}
+         * @example Match all regular queries for this operation
+         * ```ts
+         * await queryClient.invalidateQueries(qraft.accounts.getAccountProfile.queryFilter());
+         * ```
+         */
+        queryFilter(filters?: ServiceOperationRegularQueryFilterInput<GetAccountProfileSchema, GetAccountProfileData, GetAccountProfileParameters, OperationError<GetAccountProfileError>>): ServiceOperationQueryFilterResult<GetAccountProfileSchema, false, GetAccountProfileParameters>;
+        /**
+         * Creates type-safe TanStack Query filters (`queryKey` and filter options) for matching infinite queries of this operation in `queryClient` methods or hooks.
+         *
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryFilter|`infiniteQueryFilter(...)` documentation}
+         * @example Match all infinite queries for this operation
+         * ```ts
+         * await queryClient.invalidateQueries(qraft.accounts.getAccountProfile.infiniteQueryFilter());
+         * ```
+         */
+        infiniteQueryFilter(filters?: ServiceOperationInfiniteQueryFilterInput<GetAccountProfileSchema, GetAccountProfileData, GetAccountProfileParameters, OperationError<GetAccountProfileError>>): ServiceOperationQueryFilterResult<GetAccountProfileSchema, true, GetAccountProfileParameters>;
         /**/
-        getQueryKey(parameters: DeepReadonly<GetAccountProfileParameters> | void): ServiceOperationQueryKey<GetAccountProfileSchema, GetAccountProfileParameters>;
+        getQueryKey(parameters: DeepReadonly<GetAccountProfileParameters> | void): ServiceOperationTaggedQueryKey<GetAccountProfileSchema, GetAccountProfileParameters, GetAccountProfileData, OperationError<GetAccountProfileError>>;
         /**
          * Performs asynchronous data fetching, manages loading states and error handling.
          *
@@ -365,7 +565,7 @@ export interface AccountsService {
          */
         useQuery<TData = GetAccountProfileData>(parameters: ServiceOperationQueryKey<GetAccountProfileSchema, GetAccountProfileParameters> | (DeepReadonly<GetAccountProfileParameters> | void), options?: ServiceOperationUseQueryUndefinedOptions<GetAccountProfileSchema, GetAccountProfileData, GetAccountProfileParameters, GetAccountProfileError, TData>): UseQueryResult<TData, OperationError<GetAccountProfileError>>;
         /**/
-        getInfiniteQueryKey(parameters: DeepReadonly<GetAccountProfileParameters> | void): ServiceOperationInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters>;
+        getInfiniteQueryKey(parameters: DeepReadonly<GetAccountProfileParameters> | void): ServiceOperationTaggedInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters, GetAccountProfileData, OperationError<GetAccountProfileError>>;
         /**
          * Performs asynchronous data fetching with support for infinite scrolling scenarios.
          * Manages paginated data and provides utilities for fetching additional pages.
@@ -621,10 +821,10 @@ export interface AccountsService {
         getInfiniteQueryData(parameters: ServiceOperationInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters> | (DeepReadonly<GetAccountProfileParameters> | void)): OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters> | undefined;
         /**/
         getQueriesData<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, GetAccountProfileError> | QueryFiltersByQueryKey<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, GetAccountProfileError>): TInfinite extends true ? Array<[
-            queryKey: ServiceOperationInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters>,
-            data: NoInfer<OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters>> | undefined
+            queryKey: ServiceOperationTaggedInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters, GetAccountProfileData, OperationError<GetAccountProfileError>>,
+            data: OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters> | undefined
         ]> : Array<[
-            queryKey: ServiceOperationQueryKey<GetAccountProfileSchema, GetAccountProfileParameters>,
+            queryKey: ServiceOperationTaggedQueryKey<GetAccountProfileSchema, GetAccountProfileParameters, GetAccountProfileData, OperationError<GetAccountProfileError>>,
             data: GetAccountProfileData | undefined
         ]>;
         /**/
@@ -636,11 +836,11 @@ export interface AccountsService {
         /**/
         setInfiniteQueryData(parameters: (DeepReadonly<GetAccountProfileParameters> | undefined) | ServiceOperationInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters>, updater: Updater<NoInfer<OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters>> | undefined, NoInfer<DeepReadonly<OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters>>> | undefined>, options?: SetDataOptions): OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters> | undefined;
         /**/
-        setQueriesData<TInfinite extends boolean = false>(filters: QueryFiltersByParameters<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, GetAccountProfileError> | QueryFiltersByQueryKey<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, GetAccountProfileError>, updater: TInfinite extends true ? Updater<NoInfer<OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters>> | undefined, NoInfer<DeepReadonly<OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters>>> | undefined> : Updater<NoInfer<GetAccountProfileData> | undefined, NoInfer<DeepReadonly<GetAccountProfileData>> | undefined>, options?: SetDataOptions): TInfinite extends true ? Array<[
-            queryKey: ServiceOperationInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters>,
-            data: NoInfer<OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters>> | undefined
+        setQueriesData<TInfinite extends boolean = false>(filters: QueryFiltersByParameters<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, GetAccountProfileError> | QueryFiltersByQueryKey<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, GetAccountProfileError>, updater: TInfinite extends true ? Updater<OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters> | undefined, DeepReadonly<OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters>> | undefined> : Updater<GetAccountProfileData | undefined, DeepReadonly<GetAccountProfileData> | undefined>, options?: SetDataOptions): TInfinite extends true ? Array<[
+            queryKey: ServiceOperationTaggedInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters, GetAccountProfileData, OperationError<GetAccountProfileError>>,
+            data: OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters> | undefined
         ]> : Array<[
-            queryKey: ServiceOperationQueryKey<GetAccountProfileSchema, GetAccountProfileParameters>,
+            queryKey: ServiceOperationTaggedQueryKey<GetAccountProfileSchema, GetAccountProfileParameters, GetAccountProfileData, OperationError<GetAccountProfileError>>,
             data: GetAccountProfileData | undefined
         ]>;
         /**/

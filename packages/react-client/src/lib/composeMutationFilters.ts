@@ -3,14 +3,18 @@ import { composeMutationKey } from './composeMutationKey.js';
 
 /**
  * Replaces the `parameters` field in the filters with a `mutationKey` field based on the schema.
- * If no filters are provided, a `mutationKey` will be composed schema's base query key.
+ * If no filters are provided, a `mutationKey` will be composed from the schema's base mutation key.
  * @param schema
  * @param filters
+ * @returns Mutation filters with a resolved `mutationKey`.
+ * @throws Error when both `mutationKey` and `parameters` are defined.
  */
-export function composeMutationFilters<Filters extends object>(
-  schema: OperationSchema,
-  filters: Filters | undefined
-) {
+export function composeMutationFilters<
+  Filters extends object & {
+    mutationKey?: unknown;
+    parameters?: unknown;
+  },
+>(schema: OperationSchema, filters: Filters | undefined) {
   if (!filters) {
     return {
       exact: false,
@@ -18,29 +22,31 @@ export function composeMutationFilters<Filters extends object>(
     };
   }
 
-  if (filters && 'mutationKey' in filters && 'parameters' in filters) {
+  const { mutationKey, parameters, ...filtersRest } = filters;
+
+  if (mutationKey !== undefined && parameters !== undefined) {
     throw new Error(
       `'composeMutationFilters': 'mutationKey' and 'parameters' cannot be used together`
     );
   }
 
-  if ('mutationKey' in filters) {
-    return filters;
+  if (mutationKey !== undefined) {
+    return {
+      ...filtersRest,
+      mutationKey,
+    };
   }
 
-  if ('parameters' in filters) {
-    const { parameters, ...filtersWithoutParameters } = filters;
-
-    Object.assign(filtersWithoutParameters, {
+  if (parameters !== undefined) {
+    return {
+      ...filtersRest,
       mutationKey: composeMutationKey(schema, parameters),
-    });
-
-    return filtersWithoutParameters;
+    };
   }
 
   return {
     exact: false,
+    ...filtersRest,
     mutationKey: composeMutationKey(schema, undefined),
-    ...filters,
   };
 }

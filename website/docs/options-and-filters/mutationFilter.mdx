@@ -1,0 +1,119 @@
+---
+sidebar_position: 7
+sidebar_label: mutationFilter()
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+# mutationFilter(...)
+
+Creates a strictly typed TanStack Query [`MutationFilters` 🌴](https://tanstack.com/query/latest/docs/framework/react/guides/filters#mutation-filters) object for a mutation operation.
+
+Pass the returned filter object directly to native `QueryClient` methods (`isMutating`, `getMutationCache().findAll(...)`) and native React hooks ([`useIsMutating` 🌴](https://tanstack.com/query/latest/docs/framework/react/reference/useIsMutating), [`useMutationState` 🌴](https://tanstack.com/query/latest/docs/framework/react/reference/useMutationState)).
+
+```ts
+const filter = api.<service>.<operation>.mutationFilter(filters);
+```
+
+:::info Available on All Client Tiers & Safe for RSC
+`mutationFilter(...)` has no `'use client'` directive and requires neither `requestFn`/`baseUrl` nor `queryClient`. It works on every client tier — including utility clients (`createAPIClient()`), `QueryClient`-only clients, basic clients, full clients, and Context-based clients.
+:::
+
+## Arguments
+
+1.  `filters?: MutationFiltersByParameters | MutationFiltersByMutationKey`
+    - **Optional.** When omitted, matches all mutations for this operation (`exact: false`, `mutationKey: [{ url, method }, {}]`).
+    - `parameters?: PartialParameters<TMutationParams>` — Filter mutations by partial operation parameters (`path`, `query`, `header`).
+    - `mutationKey?: ServiceOperationMutationKey` — Filter by a typed `MutationKey` (for example from [`getMutationKey(...)`](../query-client/getMutationKey.mdx) or `mutationOptions(...).mutationKey`). Mutually exclusive with `parameters`.
+    - `exact?: boolean` — Match the `mutationKey` exactly.
+    - `status?: 'idle' | 'pending' | 'success' | 'error'` — Filter by mutation execution status.
+    - `predicate?: (mutation: Mutation<TMutationData, OperationError<TError>, MutationVariables<TBody, TMutationParams>, TContext>) => boolean` — Strictly typed predicate receiving the operation's data, error, and variables types.
+
+## Returns
+
+A TanStack Query `MutationFilters` object `{ mutationKey: ServiceOperationMutationKey, ...restFilters }`.
+
+## Examples
+
+<Tabs>
+  <TabItem value="use-is-mutating" label="useIsMutating & isMutating" default>
+    ```tsx title="src/SaveStatusBanner.tsx"
+    import { useIsMutating } from '@tanstack/react-query';
+
+    export function SaveStatusBanner({ itemId }: { itemId: string }) {
+      const pendingUpdates = useIsMutating(
+        api.items.updateItem.mutationFilter({
+          parameters: { path: { id: itemId } },
+        })
+      );
+
+      if (pendingUpdates === 0) return null;
+      return <div>Saving changes...</div>;
+    }
+
+    // Imperative check outside React:
+    const activeMutations = queryClient.isMutating(
+      api.items.updateItem.mutationFilter()
+    );
+    ```
+  </TabItem>
+  <TabItem value="use-mutation-state" label="useMutationState">
+    Read pending or completed mutation state across sibling components without prop drilling:
+
+    ```tsx title="src/PendingItemUpdates.tsx"
+    import { useMutationState } from '@tanstack/react-query';
+
+    export function PendingItemUpdates({ itemId }: { itemId: string }) {
+      const pendingStates = useMutationState({
+        filters: api.items.updateItem.mutationFilter({
+          status: 'pending',
+          parameters: { path: { id: itemId } },
+        }),
+      });
+
+      return <span>Pending saves: {pendingStates.length}</span>;
+    }
+    ```
+  </TabItem>
+  <TabItem value="predicate-and-cache" label="Typed predicate & MutationCache">
+    ```ts
+    const matchingMutations = queryClient.getMutationCache().findAll(
+      api.items.updateItem.mutationFilter({
+        status: 'error',
+        predicate: (mutation) => {
+          // `mutation.state.error` is typed as `OperationError<UpdateItemError> | null`
+          return Boolean(mutation.state.error?.message);
+        },
+      })
+    );
+    ```
+
+    :::note
+    While `predicate` inside `mutationFilter(...)` is fully typed for the operation, the array returned by native `queryClient.getMutationCache().findAll(...)` remains untyped (`Mutation[]`) because TanStack Query's `MutationCache.findAll` does not infer types from its filter argument. If you need typed access to the returned mutations, use Qraft's [`getMutationCache()`](../query-client/getMutationCache.mdx) wrapper: `api.items.updateItem.getMutationCache().findAll(...)`.
+    :::
+  </TabItem>
+  <TabItem value="mutation-key" label="By mutationKey">
+    ```ts
+    const key = api.items.updateItem.getMutationKey({
+      path: { id: 'item-42' },
+    });
+
+    const isSavingExactItem = queryClient.isMutating(
+      api.items.updateItem.mutationFilter({
+        mutationKey: key,
+        exact: true,
+      })
+    );
+    ```
+  </TabItem>
+</Tabs>
+
+## See Also
+
+- [TanStack Query Options & Filters Overview](./index.mdx)
+- [`mutationOptions(...)`](./mutationOptions.mdx)
+- [`queryFilter(...)`](./queryFilter.mdx)
+- [`infiniteQueryFilter(...)`](./infiniteQueryFilter.mdx)
+- [`getMutationKey(...)`](../query-client/getMutationKey.mdx)
+- [Legacy `useMutationState(...)`](../hooks/useMutationState.mdx)

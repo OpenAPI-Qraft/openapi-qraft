@@ -3,6 +3,7 @@ import type {
   DeepReadonly,
   OperationError,
   ServiceOperationQueryKey,
+  ServiceOperationTaggedQueryKey,
   ServiceOperationUseQueryDefinedOptions,
   ServiceOperationUseQueryUndefinedOptions,
 } from '@openapi-qraft/tanstack-query-react-types';
@@ -21,7 +22,12 @@ export interface ServiceOperationUseQuery<
     parameters: AreAllOptional<TQueryParams> extends true
       ? DeepReadonly<TQueryParams> | void
       : DeepReadonly<TQueryParams>
-  ): ServiceOperationQueryKey<TSchema, TQueryParams>;
+  ): ServiceOperationTaggedQueryKey<
+    TSchema,
+    TQueryParams,
+    TOperationQueryFnData,
+    OperationError<TError>
+  >;
 
   useQuery<TData = TOperationQueryFnData>(
     parameters:

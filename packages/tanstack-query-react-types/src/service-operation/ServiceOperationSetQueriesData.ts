@@ -1,10 +1,11 @@
 import type {
   DeepReadonly,
+  OperationError,
   OperationInfiniteData,
   QueryFiltersByParameters,
   QueryFiltersByQueryKey,
-  ServiceOperationInfiniteQueryKey,
-  ServiceOperationQueryKey,
+  ServiceOperationTaggedInfiniteQueryKey,
+  ServiceOperationTaggedQueryKey,
 } from '@openapi-qraft/tanstack-query-react-types';
 import type { SetDataOptions, Updater } from '@tanstack/react-query';
 
@@ -32,34 +33,40 @@ export interface ServiceOperationSetQueriesData<
         >,
     updater: TInfinite extends true
       ? Updater<
-          | NoInfer<OperationInfiniteData<TOperationQueryFnData, TQueryParams>>
+          | OperationInfiniteData<TOperationQueryFnData, TQueryParams>
           | undefined,
-          | NoInfer<
-              DeepReadonly<
-                OperationInfiniteData<TOperationQueryFnData, TQueryParams>
-              >
+          | DeepReadonly<
+              OperationInfiniteData<TOperationQueryFnData, TQueryParams>
             >
           | undefined
         >
       : Updater<
-          NoInfer<TOperationQueryFnData> | undefined,
-          NoInfer<DeepReadonly<TOperationQueryFnData>> | undefined
+          TOperationQueryFnData | undefined,
+          DeepReadonly<TOperationQueryFnData> | undefined
         >,
     options?: SetDataOptions
   ): TInfinite extends true
     ? Array<
         [
-          queryKey: ServiceOperationInfiniteQueryKey<TSchema, TQueryParams>,
+          queryKey: ServiceOperationTaggedInfiniteQueryKey<
+            TSchema,
+            TQueryParams,
+            TOperationQueryFnData,
+            OperationError<TError>
+          >,
           data:
-            | NoInfer<
-                OperationInfiniteData<TOperationQueryFnData, TQueryParams>
-              >
+            | OperationInfiniteData<TOperationQueryFnData, TQueryParams>
             | undefined,
         ]
       >
     : Array<
         [
-          queryKey: ServiceOperationQueryKey<TSchema, TQueryParams>,
+          queryKey: ServiceOperationTaggedQueryKey<
+            TSchema,
+            TQueryParams,
+            TOperationQueryFnData,
+            OperationError<TError>
+          >,
           data: TOperationQueryFnData | undefined,
         ]
       >;

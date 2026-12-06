@@ -69,4 +69,62 @@ describe('composeMutationFilters', () => {
       `'composeMutationFilters': 'mutationKey' and 'parameters' cannot be used together`
     );
   });
+
+  it('composes default mutationKey when mutationKey is explicitly undefined without mutating input', () => {
+    const filters = Object.freeze({
+      mutationKey: undefined,
+      predicate,
+    });
+
+    const result = composeMutationFilters(schema, filters);
+
+    expect(result).toEqual({
+      exact: false,
+      mutationKey: [schema, {}],
+      predicate,
+    });
+  });
+
+  it('composes parameterized mutationKey when mutationKey is undefined and parameters are provided', () => {
+    const parameters = {
+      path: {
+        id: 1,
+      },
+    };
+    const filters = Object.freeze({
+      mutationKey: undefined,
+      parameters,
+      predicate,
+    });
+
+    const result = composeMutationFilters(schema, filters);
+
+    expect(result).toEqual({
+      mutationKey: [schema, parameters],
+      predicate,
+    });
+    expect('parameters' in result).toBe(false);
+  });
+
+  it('preserves explicit mutationKey when parameters is explicitly undefined without leaking parameters', () => {
+    const mutationKey = [
+      {
+        url: '/posts',
+        method: 'post',
+      },
+      {},
+    ];
+
+    const result = composeMutationFilters(
+      schema,
+      Object.freeze({
+        mutationKey,
+        parameters: undefined,
+        predicate,
+      })
+    );
+
+    expect(result).toEqual({ mutationKey, predicate });
+    expect('parameters' in result).toBe(false);
+  });
 });

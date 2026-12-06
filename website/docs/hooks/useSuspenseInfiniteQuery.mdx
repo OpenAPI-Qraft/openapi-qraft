@@ -20,7 +20,7 @@ const query = api.<service>.<operation>.useSuspenseInfiniteQuery(
 
 1.  `parameters: { path, query, header, body } | InfiniteQueryKey | undefined`
     - **Required only if OpenAPI specification defines required parameters**
-    - If the operation has no required parameters according to OpenAPI, you can omit this argument
+    - If the operation has no required parameters according to OpenAPI, pass `undefined` as the first argument
     - `parameters` will be used to generate the _Infinite Query Key_
     - For operations generated with `--queryable-write-operations`, query parameters may also include `body`
     - In that mode, `body` is part of the infinite query key and cache identity
@@ -28,11 +28,12 @@ const query = api.<service>.<operation>.useSuspenseInfiniteQuery(
     - Instead of an object with `{ path, query, header, body }`, you can pass a typed `InfiniteQueryKey` from `getInfiniteQueryKey(...)`
       which is also strictly-typed ✨
 
-2.  `suspenseInfiniteQueryOptions?: UseSuspenseInfiniteQueryOptions`
-    - **Optional**, represents the options of the
+2.  `suspenseInfiniteQueryOptions: UseSuspenseInfiniteQueryOptions`
+    - **Required**, represents the options of the
       [_useSuspenseInfiniteQuery(...) 🌴_](https://tanstack.com/query/latest/docs/framework/react/reference/useSuspenseInfiniteQuery)
       Hook
-      - `queryOptions.queryFn` could be provided to override the default `queryFn` used by Qraft
+      - **`initialPageParam`**: required when the OpenAPI specification defines required parameters for the operation; optional when all operation parameters are optional (or the operation has no parameters). When omitted, `{}` is used as the default at runtime.
+      - `suspenseInfiniteQueryOptions.queryFn` could be provided to override the default `queryFn` used by Qraft
 
 ### Returns
 

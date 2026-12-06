@@ -29,14 +29,12 @@ export const useInfiniteQuery: <
     >['useInfiniteQuery']
   >
 ) => UseInfiniteQueryResult<TData, TError> = (qraftOptions, schema, args) => {
-  // @ts-expect-error - Too complex to type...
   const [queryOptions, queryClient] = useComposeUseQueryOptions(
     qraftOptions,
     schema,
-    // @ts-expect-error - Too complex to type...
     args,
     true
   );
 
-  return useInfiniteQueryBase(queryOptions, queryClient) as never;
+  return useInfiniteQueryBase(queryOptions as never, queryClient) as never;
 };

@@ -48,6 +48,10 @@ guide for more information.
 
 `Promise<void>`: A promise that resolves once the invalidation is complete.
 
+:::tip Native `QueryClient` Alternative (`queryFilter` & `infiniteQueryFilter`)
+You can also invalidate queries directly on a native `QueryClient` with [`queryFilter(...)`](../options-and-filters/queryFilter.mdx) and [`infiniteQueryFilter(...)`](../options-and-filters/infiniteQueryFilter.mdx). Note the scope difference: calling `invalidateQueries()` with no `infinite` flag matches **both** regular and infinite queries for the endpoint, whereas `queryFilter()` strictly targets regular queries (`infinite: false`) and `infiniteQueryFilter()` strictly targets infinite queries (`infinite: true`).
+:::
+
 ### Examples
 
 <Tabs>

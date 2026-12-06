@@ -1,13 +1,14 @@
 import type {
   DefaultError,
   DefinedInitialDataInfiniteOptions,
-  InfiniteQueryPageParamsOptions,
   UndefinedInitialDataInfiniteOptions,
 } from '@tanstack/react-query';
 import type { DeepReadonly } from './DeepReadonly.js';
+import type { OperationError } from './OperationError.js';
 import type { OperationInfiniteData } from './OperationInfiniteData.js';
 import type { PartialParameters } from './PartialParameters.js';
-import type { ServiceOperationInfiniteQueryKey } from './ServiceOperationKey.js';
+import type { ServiceOperationInitialPageParamOptions } from './ServiceOperationInitialPageParamOptions.js';
+import type { ServiceOperationTaggedInfiniteQueryKey } from './ServiceOperationKey.js';
 
 export type ServiceOperationUseInfiniteQueryDefinedOptions<
   TSchema extends { url: string; method: string },
@@ -21,15 +22,17 @@ export type ServiceOperationUseInfiniteQueryDefinedOptions<
     TQueryFnData,
     TError,
     TData,
-    ServiceOperationInfiniteQueryKey<TSchema, TParams>,
+    ServiceOperationTaggedInfiniteQueryKey<
+      TSchema,
+      TParams,
+      TQueryFnData,
+      OperationError<TError>
+    >,
     PartialParameters<DeepReadonly<TPageParam>>
   >,
-  'queryKey' | 'getPreviousPageParam' | 'getNextPageParam' | 'initialPageParam'
+  'queryKey' | 'initialPageParam'
 > &
-  InfiniteQueryPageParamsOptions<
-    TQueryFnData,
-    PartialParameters<DeepReadonly<TPageParam>>
-  >;
+  ServiceOperationInitialPageParamOptions<TParams, TPageParam>;
 
 export type ServiceOperationUseInfiniteQueryUndefinedOptions<
   TSchema extends { url: string; method: string },
@@ -43,12 +46,14 @@ export type ServiceOperationUseInfiniteQueryUndefinedOptions<
     TQueryFnData,
     TError,
     TData,
-    ServiceOperationInfiniteQueryKey<TSchema, TParams>,
+    ServiceOperationTaggedInfiniteQueryKey<
+      TSchema,
+      TParams,
+      TQueryFnData,
+      OperationError<TError>
+    >,
     PartialParameters<DeepReadonly<TPageParam>>
   >,
-  'queryKey' | 'getPreviousPageParam' | 'getNextPageParam' | 'initialPageParam'
+  'queryKey' | 'initialPageParam'
 > &
-  InfiniteQueryPageParamsOptions<
-    TQueryFnData,
-    PartialParameters<DeepReadonly<TPageParam>>
-  >;
+  ServiceOperationInitialPageParamOptions<TParams, TPageParam>;

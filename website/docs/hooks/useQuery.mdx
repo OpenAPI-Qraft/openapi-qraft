@@ -41,6 +41,10 @@ const query = api.<service>.<operation>.useQuery(
     - **Optional**, represents the options of the [_useQuery(...) 🌴_](https://tanstack.com/query/latest/docs/framework/react/reference/useQuery) Hook
       - `queryOptions.queryFn` could be provided to override the default `queryFn` used by Qraft
 
+:::tip Native TanStack Query Alternative
+For React Compiler compatibility, `skipToken` conditional queries, and RSC-safe option sharing, you can also call native `useQuery(api.<service>.<operation>.queryOptions(parameters, options))`. See [`queryOptions(...)`](../options-and-filters/queryOptions.mdx) and [Options & Filters](../options-and-filters/index.mdx).
+:::
+
 :::tip
 By default, `useQuery` hooks are only generated for read operations (_GET_ method). If you want to use query
 hooks for write operations (_POST_, _PUT_, _PATCH_ methods), use the `--queryable-write-operations` CLI option

@@ -20,6 +20,7 @@ import {
   hashKey,
   QueryClient,
   QueryClientProvider,
+  skipToken,
   useQueryClient,
 } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
@@ -434,6 +435,45 @@ describe('Qraft uses Queries', () => {
         parameters.path.approval_policy_id,
       ]);
     });
+  });
+
+  it('supports useQueries with queryFn: skipToken without calling requestFn', async () => {
+    const spyRequestFn = vi.fn(requestFn);
+    const { qraft, queryClient } = createClient({ requestFn: spyRequestFn });
+
+    const { result } = renderHook(
+      () =>
+        qraft.approvalPolicies.getApprovalPoliciesId.useQueries({
+          queries: [
+            { parameters },
+            {
+              parameters: {
+                ...parameters,
+                path: { approval_policy_id: '2' },
+              },
+              queryFn: skipToken,
+            },
+          ],
+        }),
+      {
+        wrapper: (props) => <Providers queryClient={queryClient} {...props} />,
+      }
+    );
+
+    await waitFor(() => {
+      expect(result.current[0]?.data).toEqual(parameters);
+    });
+
+    expect(result.current[1]?.fetchStatus).toBe('idle');
+    expect(result.current[1]?.data).toBeUndefined();
+    expect(spyRequestFn).toHaveBeenCalledTimes(1);
+    expect(spyRequestFn).toHaveBeenCalledWith(
+      {
+        ...qraft.approvalPolicies.getApprovalPoliciesId.schema,
+        infinite: false,
+      },
+      expect.objectContaining({ parameters })
+    );
   });
 });
 
@@ -2593,6 +2633,7 @@ describe('Qraft uses "fetchQuery(...) & "prefetchQuery(...)" & "ensureQueryData(
         url: '/approval_policies/{approval_policy_id}',
         method: 'get',
         security: ['partnerToken'],
+        infinite: false,
       },
       expect.objectContaining({
         baseUrl: 'https://api.sandbox.monite.com/v222',
@@ -2624,6 +2665,7 @@ describe('Qraft uses "fetchQuery(...) & "prefetchQuery(...)" & "ensureQueryData(
         url: '/approval_policies/{approval_policy_id}',
         method: 'get',
         security: ['partnerToken'],
+        infinite: false,
       },
       expect.objectContaining({
         baseUrl: 'https://api.sandbox.monite.com/v333',
@@ -2946,6 +2988,7 @@ describe('Qraft uses "query(...)"', () => {
         url: '/approval_policies/{approval_policy_id}',
         method: 'get',
         security: ['partnerToken'],
+        infinite: false,
       },
       expect.objectContaining({
         baseUrl: 'https://api.sandbox.monite.com/v333',

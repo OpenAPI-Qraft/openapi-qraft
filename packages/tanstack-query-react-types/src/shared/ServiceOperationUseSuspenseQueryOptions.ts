@@ -2,7 +2,8 @@ import type {
   DefaultError,
   UseSuspenseQueryOptions,
 } from '@tanstack/react-query';
-import type { ServiceOperationQueryKey } from './ServiceOperationKey.js';
+import type { OperationError } from './OperationError.js';
+import type { ServiceOperationTaggedQueryKey } from './ServiceOperationKey.js';
 
 export type ServiceOperationUseSuspenseQueryOptions<
   TSchema extends { url: string; method: string },
@@ -15,7 +16,12 @@ export type ServiceOperationUseSuspenseQueryOptions<
     TQueryFnData,
     TError,
     TData,
-    ServiceOperationQueryKey<TSchema, TParams>
+    ServiceOperationTaggedQueryKey<
+      TSchema,
+      TParams,
+      TQueryFnData,
+      OperationError<TError>
+    >
   >,
   'queryKey'
 >;

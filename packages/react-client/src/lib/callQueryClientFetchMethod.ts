@@ -1,98 +1,49 @@
-import type { QueryFunctionContext } from '@tanstack/react-query';
+import type { QueryKey } from '@tanstack/react-query';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
-import type { OperationSchema, RequestFn } from './requestFn.js';
-import { composeInfiniteQueryKey } from './composeInfiniteQueryKey.js';
-import { composeQueryKey } from './composeQueryKey.js';
-import { createQueryRequestFnInfo } from './createRequestFnInfo.js';
-import { prepareRequestFnParameters } from './prepareRequestFnParameters.js';
-import { requestFnResponseRejecter } from './requestFnResponseRejecter.js';
-import { requestFnResponseResolver } from './requestFnResponseResolver.js';
+import type {
+  ComposeQueryOptionsInput,
+  OperationParameters,
+} from './composeQueryOptions.js';
+import type { OperationSchema } from './requestFn.js';
+import { composeQueryOptions } from './composeQueryOptions.js';
 
 /**
  * Calls a query client fetch method with parameters and options,
  * and automatically composes the `QueryKey` based on the schema and parameters.
+ * @returns Promise returned by the underlying `QueryClient` fetch method.
+ * @throws {Error} When both `options.queryKey` and `options.parameters`, or both `options.queryFn` and `options.requestFn`, are provided.
  */
-export function callQueryClientMethodWithQueryKey<
-  QFMethod extends QueryKeyMethods,
->(
+export function callQueryClientFetchMethod<QFMethod extends QueryKeyMethods>(
   qraftOptions: CreateAPIQueryClientOptions,
   queryFilterMethod: QFMethod,
   schema: OperationSchema,
   infinite: boolean,
   args: QueryClientMethodArgs
 ): Promise<unknown> {
-  const {
-    requestFn: requestFnOption,
-    baseUrl: baseUrlOption,
-    queryFn: queryFnOption,
-    parameters,
-    ...options
-  } = args[0] ?? {};
+  const { parameters, queryKey, ...restOptions } = args[0] ?? {};
 
-  const queryClient = qraftOptions.queryClient;
-  const baseUrl = baseUrlOption ?? qraftOptions.baseUrl;
-
-  if (queryFnOption && requestFnOption) {
+  if (queryKey && parameters) {
     throw new Error(
-      'callQueryClientMethodWithQueryKey: options.queryFn and options.requestFn are mutually exclusive'
+      'callQueryClientFetchMethod: options.queryKey and options.parameters are mutually exclusive'
     );
   }
 
-  const requestFn = requestFnOption ?? qraftOptions.requestFn;
-
-  if (options.queryKey && parameters) {
-    throw new Error(
-      'callQueryClientMethodWithQueryKey: options.queryKey and options.parameters are mutually exclusive'
-    );
-  }
-
-  const queryFn =
-    queryFnOption ??
-    (requestFn
-      ? function (context: QueryFunctionContext) {
-          const {
-            queryKey: [, queryParams],
-            meta,
-            pageParam,
-          } = context;
-          const { parameters, body } = prepareRequestFnParameters(
-            queryParams,
-            pageParam,
-            infinite
-          );
-
-          return requestFn(
-            schema,
-            createQueryRequestFnInfo(context, {
-              parameters: parameters as never,
-              baseUrl,
-              body,
-              meta,
-            })
-          ).then(requestFnResponseResolver, requestFnResponseRejecter);
-        }
-      : undefined);
+  const queryOptions = composeQueryOptions(
+    qraftOptions,
+    schema,
+    [queryKey ?? parameters, restOptions],
+    infinite
+  );
 
   // @ts-expect-error - Too complex union to type
-  return queryClient[queryFilterMethod]({
-    ...options,
-    queryFn,
-    queryKey:
-      options.queryKey ??
-      (infinite
-        ? composeInfiniteQueryKey(schema, parameters)
-        : composeQueryKey(schema, parameters)),
-  });
+  return qraftOptions.queryClient[queryFilterMethod](queryOptions);
 }
 
 // Keep option/method types decoupled from QueryClient.prototype so emitted .d.ts
 // stays compatible with @tanstack/react-query < 5.108.1 (e.g., 5.80.0).
-type QueryClientFetchMethodOptions = Record<string, any> & {
-  queryKey?: unknown;
-  queryFn?: (...args: any[]) => unknown;
-  parameters?: unknown;
-  baseUrl?: string;
-  requestFn?: RequestFn<unknown, unknown>;
+type QueryClientFetchMethodOptions = ComposeQueryOptionsInput & {
+  queryKey?: QueryKey;
+  parameters?: OperationParameters;
 };
 
 type QueryClientMethodArgs = [
