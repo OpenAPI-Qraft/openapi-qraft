@@ -24,6 +24,11 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./banners": {
+      "types": "./dist/banners.d.ts",
+      "import": "./dist/banners.js",
+      "default": "./dist/banners.js"
+    },
     "./transforms/migrate-to-options-and-filters": {
       "types": "./dist/transforms/migrate-to-options-and-filters/index.d.ts",
       "import": "./dist/transforms/migrate-to-options-and-filters/index.js",
