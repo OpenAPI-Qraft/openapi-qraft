@@ -1,8 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import jscodeshiftModule from 'jscodeshift';
 import { describe, expect, it } from 'vitest';
-import { SHIM_FILE_SOURCE } from '../shims/shimTemplate.js';
+import { renderShimFileSource } from '../shims/shimTemplate.js';
 import { createTempDir, dedent, runAndVerifyIdempotent } from './testUtils.js';
+
+const j = jscodeshiftModule.withParser('tsx');
 
 describe('migrate-to-options-and-filters (Checkpoint 5: fetchMethods)', () => {
   it('migrates regular fetch methods with 0 args, undefined, or empty object literal', () => {
@@ -352,7 +355,7 @@ describe('migrate-to-options-and-filters (Checkpoint 5: fetchMethods)', () => {
     `);
   });
 
-  it('lazily writes SHIM_FILE_SOURCE to disk when a fetch transform requires a shim', () => {
+  it('lazily writes only used shims to disk when a fetch transform requires a shim', () => {
     const cwd = createTempDir('qraft-codemod-fetch-');
     const shimPath = path.join(cwd, 'src', 'qraft-migration-shims.ts');
     const filePath = path.join(cwd, 'src', 'features', 'StaticOnly.tsx');
@@ -372,7 +375,18 @@ describe('migrate-to-options-and-filters (Checkpoint 5: fetchMethods)', () => {
     });
     expect(output).not.toContain('qraftShimWithInfinitePages');
     expect(fs.existsSync(shimPath)).toBe(true);
-    expect(fs.readFileSync(shimPath, 'utf-8')).toBe(SHIM_FILE_SOURCE);
+    const writtenShimFile = fs.readFileSync(shimPath, 'utf-8');
+    expect(writtenShimFile).toBe(
+      renderShimFileSource(j, {
+        shims: ['qraftShimSplitInfiniteQueryOptions'],
+      })
+    );
+    expect(writtenShimFile).not.toContain(
+      'export function qraftShimQueryParams'
+    );
+    expect(writtenShimFile).not.toContain(
+      'export function qraftShimWithInfinitePages'
+    );
     expect(output).toMatchInlineSnapshot(`
       "import { qraftShimSplitInfiniteQueryOptions } from '../qraft-migration-shims';
       export async function withPagesOnly(queryClient: QueryClient, base: any) {

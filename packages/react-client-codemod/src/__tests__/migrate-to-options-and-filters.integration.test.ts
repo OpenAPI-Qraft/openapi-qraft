@@ -1,11 +1,9 @@
 import type { CodemodUserConfig } from '../config/types.js';
 import fs from 'node:fs';
 import path from 'node:path';
+import jscodeshiftModule from 'jscodeshift';
 import { describe, expect, it } from 'vitest';
-import {
-  renderShimFileSource,
-  SHIM_FILE_SOURCE,
-} from '../shims/shimTemplate.js';
+import { renderShimFileSource } from '../shims/shimTemplate.js';
 import {
   createTempDir,
   dedent,
@@ -13,6 +11,8 @@ import {
   runTransform,
   writeTempConfig,
 } from './testUtils.js';
+
+const j = jscodeshiftModule.withParser('tsx');
 
 describe('migrate-to-options-and-filters (Checkpoint 5: end-to-end integration)', () => {
   it('handles QueryClient resolution across React and non-React scopes (import, scope reuse, and missing TODO)', () => {
@@ -400,8 +400,14 @@ describe('migrate-to-options-and-filters (Checkpoint 5: end-to-end integration)'
     if (firstPassOutput === undefined) {
       throw new Error('Expected codemod transform to modify the source file.');
     }
+    const expectedSubsetShim = renderShimFileSource(j, {
+      shims: ['qraftShimSplitQueryOptions'],
+    });
     expect(fs.existsSync(shimPath)).toBe(true);
-    expect(fs.readFileSync(shimPath, 'utf-8')).toBe(SHIM_FILE_SOURCE);
+    const writtenShimContent = fs.readFileSync(shimPath, 'utf-8');
+    expect(writtenShimContent).toBe(expectedSubsetShim);
+    expect(writtenShimContent).not.toContain('qraftShimQueryParams');
+    expect(writtenShimContent).not.toContain('qraftShimQueryFilter');
 
     const secondPassOutput = runTransform(firstPassOutput, filePath, {
       cwd: workspaceDir,
@@ -409,7 +415,7 @@ describe('migrate-to-options-and-filters (Checkpoint 5: end-to-end integration)'
       dry: false,
     });
     expect(secondPassOutput).toBeUndefined();
-    expect(fs.readFileSync(shimPath, 'utf-8')).toBe(SHIM_FILE_SOURCE);
+    expect(fs.readFileSync(shimPath, 'utf-8')).toBe(expectedSubsetShim);
   });
 
   it('transforms nested legacy calls innermost-first and preserves idempotency', () => {
@@ -486,7 +492,10 @@ describe('migrate-to-options-and-filters (Checkpoint 5: end-to-end integration)'
     });
     expect(eslintOut).toBeDefined();
     expect(fs.readFileSync(eslintShimPath, 'utf-8')).toBe(
-      renderShimFileSource('/* eslint-disable */')
+      renderShimFileSource(j, {
+        shims: ['qraftShimQueryParams'],
+        fileHeader: '/* eslint-disable */',
+      })
     );
 
     const biomeShimPath = path.join(cwd, 'src', 'biome-shims.ts');
@@ -503,9 +512,10 @@ describe('migrate-to-options-and-filters (Checkpoint 5: end-to-end integration)'
     });
     expect(biomeOut).toBeDefined();
     expect(fs.readFileSync(biomeShimPath, 'utf-8')).toBe(
-      renderShimFileSource(
-        '// biome-ignore-all lint: temporary migration shims'
-      )
+      renderShimFileSource(j, {
+        shims: ['qraftShimQueryParams'],
+        fileHeader: '// biome-ignore-all lint: temporary migration shims',
+      })
     );
 
     const emptyShimPath = path.join(cwd, 'src', 'empty-shims.ts');
@@ -522,10 +532,114 @@ describe('migrate-to-options-and-filters (Checkpoint 5: end-to-end integration)'
     });
     expect(emptyOut).toBeDefined();
     const emptyContent = fs.readFileSync(emptyShimPath, 'utf-8');
-    expect(emptyContent).toBe(renderShimFileSource(''));
+    expect(emptyContent).toBe(
+      renderShimFileSource(j, {
+        shims: ['qraftShimQueryParams'],
+        fileHeader: '',
+      })
+    );
     expect(emptyContent.startsWith('type RegularOperationQueryKeyTuple')).toBe(
       true
     );
+  });
+
+  it('incrementally merges shims across multiple transformed files and stays idempotent', () => {
+    const cwd = createTempDir('qraft-codemod-int-merge-');
+    const shimPath = path.join(cwd, 'src', 'api', 'qraft-migration-shims.ts');
+    const customHeader = '// custom-header: incremental migration';
+    const configPath = writeTempConfig(
+      {
+        clients: [{ names: ['api'] }],
+        shim: {
+          filePath: './src/api/qraft-migration-shims.ts',
+          fileHeader: customHeader,
+        },
+      },
+      { dir: cwd }
+    );
+
+    const file1Path = path.join(cwd, 'src', 'features', 'ReadPet.tsx');
+    const file1Source = dedent`
+      export function ReadPet(queryClient: QueryClient, target: unknown) {
+        return api.pet.getPetById.getQueryData(target);
+      }
+    `;
+    const out1 = runTransform(file1Source, file1Path, {
+      cwd,
+      config: configPath,
+      dry: false,
+    });
+    expect(out1).toBeDefined();
+    expect(fs.readFileSync(shimPath, 'utf-8')).toBe(
+      renderShimFileSource(j, {
+        shims: ['qraftShimQueryParams'],
+        fileHeader: customHeader,
+      })
+    );
+
+    const file2Path = path.join(cwd, 'src', 'features', 'InvalidatePets.tsx');
+    const file2Source = dedent`
+      export async function InvalidatePets(queryClient: QueryClient, dynamicFilters: any) {
+        await api.pet.getPetById.invalidateQueries(dynamicFilters);
+      }
+    `;
+    const out2 = runTransform(file2Source, file2Path, {
+      cwd,
+      config: configPath,
+      dry: false,
+    });
+    expect(out2).toBeDefined();
+    const afterFile2 = fs.readFileSync(shimPath, 'utf-8');
+    expect(afterFile2.startsWith(`${customHeader}\n\n`)).toBe(true);
+    expect(afterFile2).toContain('export function qraftShimQueryParams');
+    expect(afterFile2).toContain('export function qraftShimQueryFilter');
+    expect(afterFile2).toContain('type DistributiveOmit');
+    expect(afterFile2).toContain('type SplitOptionsRest');
+    expect(afterFile2).not.toContain('qraftShimSplitQueryOptions');
+    expect(afterFile2).not.toContain('qraftShimWithInfinitePages');
+
+    const file3Path = path.join(cwd, 'src', 'features', 'FetchPosts.tsx');
+    const file3Source = dedent`
+      export async function FetchPosts(queryClient: QueryClient, dynamicOpts: any) {
+        return api.posts.getPosts.infiniteQuery(dynamicOpts);
+      }
+    `;
+    const out3 = runTransform(file3Source, file3Path, {
+      cwd,
+      config: configPath,
+      dry: false,
+    });
+    expect(out3).toBeDefined();
+    const afterFile3 = fs.readFileSync(shimPath, 'utf-8');
+    expect(afterFile3.startsWith(`${customHeader}\n\n`)).toBe(true);
+    expect(afterFile3).toContain('export function qraftShimQueryParams');
+    expect(afterFile3).toContain('export function qraftShimQueryFilter');
+    expect(afterFile3).toContain(
+      'export function qraftShimSplitInfiniteQueryOptions'
+    );
+    expect(afterFile3).toContain('export function qraftShimWithInfinitePages');
+    expect(afterFile3).toContain('type ExtractLegacyQueryOptionsParams');
+    expect(afterFile3).toContain('type ExtractInfinitePagesValue');
+    expect(afterFile3).toContain('type ExtractInfinitePages');
+    expect(afterFile3.match(/\btype DistributiveOmit\b/g)).toHaveLength(1);
+    expect(afterFile3.match(/\btype SplitOptionsRest\b/g)).toHaveLength(1);
+    expect(afterFile3).not.toContain('qraftShimInfiniteQueryParams');
+    expect(afterFile3).not.toContain('qraftShimSplitQueryOptions');
+
+    // Re-running all 3 transformed files is idempotent and leaves shim file unchanged
+    expect(
+      runTransform(out1!, file1Path, { cwd, config: configPath, dry: false })
+    ).toBeUndefined();
+    expect(
+      runTransform(out2!, file2Path, { cwd, config: configPath, dry: false })
+    ).toBeUndefined();
+    expect(
+      runTransform(out3!, file3Path, { cwd, config: configPath, dry: false })
+    ).toBeUndefined();
+    expect(fs.readFileSync(shimPath, 'utf-8')).toBe(afterFile3);
+    expect(fs.readdirSync(path.dirname(shimPath))).toEqual([
+      'qraft-migration-shims.ts',
+    ]);
   });
 
   it('migrates multiple clients in one file with independent queryClient strategies and contextComment values', () => {
