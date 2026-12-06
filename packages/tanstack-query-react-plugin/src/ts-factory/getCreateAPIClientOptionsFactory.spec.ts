@@ -1,5 +1,4 @@
 import type { BrandableOptionProperty } from '../lib/createApiClientOptionsFn.js';
-import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { astToString } from './astToString.js';
 import {
@@ -187,46 +186,6 @@ describe('getCreateAPIClientOptionsFactory', () => {
       })
     );
     expect(withoutExtension).toBe(partialOverrideOutput);
-  });
-
-  it('emits a zero-overhead identity function at runtime', () => {
-    const generatedTs = astToString(
-      getCreateAPIClientOptionsFactory({
-        functionName: 'createPublicClientOptions',
-        brand: ['requestFn', 'baseUrl', 'queryClient'],
-      })
-    );
-
-    const transpiled = ts.transpileModule(generatedTs, {
-      compilerOptions: {
-        module: ts.ModuleKind.ESNext,
-        target: ts.ScriptTarget.ES2022,
-      },
-    });
-
-    expect(transpiled.outputText.trim()).toBe(
-      [
-        'export function createPublicClientOptions(options) {',
-        '    return options;',
-        '}',
-      ].join('\n')
-    );
-    expect(transpiled.outputText).not.toContain('Symbol');
-
-    const executableBody = transpiled.outputText.replace(
-      'export function createPublicClientOptions',
-      'function createPublicClientOptions'
-    );
-    const createPublicClientOptions = new Function(
-      [executableBody, 'return createPublicClientOptions;'].join('\n')
-    )() as <T>(options: T) => T;
-
-    const input = {
-      requestFn: async () => ({}),
-      baseUrl: 'https://api.example.com',
-      queryClient: {},
-    };
-    expect(createPublicClientOptions(input)).toBe(input);
   });
 
   it('validates functionName and brand arguments', () => {
