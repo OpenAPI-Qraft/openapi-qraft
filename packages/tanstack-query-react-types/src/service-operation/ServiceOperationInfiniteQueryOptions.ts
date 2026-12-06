@@ -13,7 +13,6 @@ import type {
 import type {
   DefinedInitialDataInfiniteOptions,
   QueryFunction,
-  SkipToken,
   UndefinedInitialDataInfiniteOptions,
   UnusedSkipTokenInfiniteOptions,
 } from '@tanstack/react-query';
@@ -100,7 +99,6 @@ export interface ServiceOperationInfiniteQueryOptions<
     TData = OperationInfiniteData<TOperationQueryFnData, TQueryParams>,
   >(
     parameters:
-      | SkipToken
       | ServiceOperationInfiniteQueryKey<TSchema, TQueryParams>
       | (AreAllOptional<TQueryParams> extends true
           ? DeepReadonly<TQueryParams> | void

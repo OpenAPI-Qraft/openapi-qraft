@@ -3,6 +3,7 @@ import type {
   InitialDataFunction,
   NonUndefinedGuard,
   QueryFunction,
+  SkipToken,
   UseQueryOptions,
 } from '@tanstack/react-query';
 import type { RequestFn } from './RequestFn.js';
@@ -34,6 +35,23 @@ interface QueryOptionsWithQueryFn<
     TQueryFnData,
     ServiceOperationTaggedQueryKey<TSchema, TParams, TQueryFnData, TError>
   >;
+  requestFn?: never;
+  baseUrl?: never;
+}
+
+interface QueryOptionsWithQueryFnOrSkipToken<
+  TSchema extends { url: string; method: string },
+  TQueryFnData,
+  TParams,
+  TError,
+> {
+  queryFn?:
+    | QueryFunction<
+        TQueryFnData,
+        ServiceOperationTaggedQueryKey<TSchema, TParams, TQueryFnData, TError>
+      >
+    | SkipToken
+    | undefined;
   requestFn?: never;
   baseUrl?: never;
 }
@@ -195,7 +213,12 @@ interface QueryOptionsUndefinedWithQueryFn<
 >
   extends
     QueryOptionsUndefinedBase<TSchema, TQueryFnData, TParams, TError, TData>,
-    QueryOptionsWithQueryFn<TSchema, TQueryFnData, TParams, TError> {}
+    QueryOptionsWithQueryFnOrSkipToken<
+      TSchema,
+      TQueryFnData,
+      TParams,
+      TError
+    > {}
 
 interface QueryOptionsUndefinedWithRequestFn<
   TSchema extends { url: string; method: string },
