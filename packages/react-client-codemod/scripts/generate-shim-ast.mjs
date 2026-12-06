@@ -143,10 +143,11 @@ const NODE_SPECS = {
           `${nodePath}.elements[${index}]`
         );
       });
+      const formattedElements = formatArray(elements);
       return emitBuilderCall(
         'j.arrayExpression',
-        [formatArray(elements)],
-        comments ? { comments } : null
+        [formattedElements],
+        comments ? { elements: formattedElements, comments } : null
       );
     },
   },
