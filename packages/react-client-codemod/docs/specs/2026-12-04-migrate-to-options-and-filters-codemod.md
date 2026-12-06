@@ -40,6 +40,7 @@ packages/
 │   │   └── generate-shim-ast.mjs             # Parses qraftMigrationShims.ts via jscodeshift into pre-generated AST builders
 │   └── src/
 │       ├── index.ts                          # Package entry point
+│       ├── banners.ts                        # Bundle license banners (TRPC_UPGRADE_MIT_BANNER, exported via ./banners)
 │       ├── ast/                              # Adapted layer from @trpc/upgrade (MIT)
 │       │   ├── codemod.ts                    # ensureNamedImport, printSource, findHookScope, isShadowed, addTodo, ...
 │       │   ├── clientDetector.ts             # AST client detection via config, aliases, and factories
@@ -85,7 +86,7 @@ packages/
 Following the bundling pattern in [`packages/asyncapi-plugin/rollup.config.mjs`](../../../../packages/asyncapi-plugin/rollup.config.mjs), without `rollup-plugin-rename-node-modules` or a `_vendor` directory:
 
 - [`packages/react-client/rollup.config.mjs`](../../../../packages/react-client/rollup.config.mjs) adds a configuration to build three self-contained CommonJS single-file bundles (`format: 'commonjs'`, `external: [/^node:/]`) and copy the JSON Schema:
-  - `dist/codemods/migrate-to-options-and-filters.cjs` (`exports: 'named'`, prepended with `TRPC_UPGRADE_MIT_BANNER`)
+  - `dist/codemods/migrate-to-options-and-filters.cjs` (`exports: 'named'`, prepended with `TRPC_UPGRADE_MIT_BANNER` imported from `@openapi-qraft/react-client-codemod/banners`)
   - `dist/codemods/migrate-to-options-and-filters.schema.json` (copied from `packages/react-client-codemod/schemas/migrate-to-options-and-filters.schema.json` for editor autocomplete & validation)
   - `dist/codemods/migrate-to-v2-codemod.cjs` (`exports: 'auto'`)
   - `dist/codemods/migrate-to-v2.6.0-codemod.cjs` (`exports: 'auto'`)
