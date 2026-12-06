@@ -142,6 +142,7 @@ function resolveStrategyQueryClient(
     return resolveImportedQueryClient(
       ctx,
       call.callPath,
+      hookScope,
       queryClientConfig,
       queryClientConfig.importFrom
     );
@@ -179,6 +180,7 @@ function resolveStrategyQueryClient(
     return resolveImportedQueryClient(
       ctx,
       call.callPath,
+      hookScope,
       queryClientConfig,
       queryClientConfig.importFrom
     );
@@ -190,6 +192,7 @@ function resolveStrategyQueryClient(
 function resolveImportedQueryClient(
   ctx: TransformContext,
   at: ASTPath,
+  hookScope: ASTPath<FunctionNode> | null,
   queryClientConfig: ResolvedClientQueryClientConfig,
   importFrom: string
 ): QueryClientResolution {
@@ -199,6 +202,14 @@ function resolveImportedQueryClient(
     queryClientConfig,
     importFrom
   );
+  if (hookScope) {
+    let reserved = ctx.reservedQueryClientNames.get(hookScope.node);
+    if (!reserved) {
+      reserved = new Set<string>();
+      ctx.reservedQueryClientNames.set(hookScope.node, reserved);
+    }
+    reserved.add(importedName);
+  }
   return {
     resolved: true,
     expression: ctx.j.identifier(importedName),
@@ -213,7 +224,7 @@ function importConfiguredQueryClient(
   importFrom: string
 ): string {
   const { j, root } = ctx;
-  const { importName, isDefault, comment } = queryClientConfig;
+  const { comment } = queryClientConfig;
 
   const existingLocalName = findVisibleConfiguredImport(
     j,
@@ -227,27 +238,7 @@ function importConfiguredQueryClient(
 
   const localName =
     existingLocalName ??
-    (isDefault
-      ? ensureDefaultImport(
-          { j, root },
-          {
-            source: importFrom,
-            preferredName: importName,
-            at,
-          }
-        )
-      : ensureNamedImport(
-          { j, root },
-          {
-            source: importFrom,
-            name: importName,
-            at,
-          }
-        ));
-
-  if (existingLocalName === null) {
-    ctx.injectedQueryClientImports.add(`${importFrom}\0${localName}`);
-  }
+    insertConfiguredImport(ctx, at, queryClientConfig, importFrom);
 
   if (comment) {
     if (addLeadingComment(j, at, comment)) {
@@ -256,6 +247,76 @@ function importConfiguredQueryClient(
   }
 
   return localName;
+}
+
+function insertConfiguredImport(
+  ctx: TransformContext,
+  at: ASTPath,
+  queryClientConfig: ResolvedClientQueryClientConfig,
+  importFrom: string
+): string {
+  const { j, root } = ctx;
+  const { importName, isDefault } = queryClientConfig;
+  const targetSource = resolveImportSourceForFile(
+    j,
+    root,
+    importFrom,
+    ctx.config.configDir,
+    ctx.filePath
+  );
+  const localName = isDefault
+    ? ensureDefaultImport(
+        { j, root },
+        {
+          source: targetSource,
+          preferredName: importName,
+          at,
+        }
+      )
+    : ensureNamedImport(
+        { j, root },
+        {
+          source: targetSource,
+          name: importName,
+          at,
+        }
+      );
+  ctx.injectedQueryClientImports.add(`${targetSource}\0${localName}`);
+  return localName;
+}
+
+function resolveImportSourceForFile(
+  j: JSCodeshift,
+  root: Collection,
+  importFrom: string,
+  configDir: string,
+  filePath: string
+): string {
+  for (const importPath of root.find(j.ImportDeclaration).paths()) {
+    if (importPath.node.importKind === 'type') continue;
+    const importedSource = importPath.node.source.value;
+    if (typeof importedSource !== 'string') continue;
+    if (
+      moduleSpecifiersMatch(importedSource, importFrom, configDir, filePath)
+    ) {
+      return importedSource;
+    }
+  }
+
+  if (isRelativeOrAbsolutePath(importFrom) && filePath) {
+    const fromDir = path.dirname(path.resolve(filePath));
+    const resolvedTarget = path.resolve(configDir, importFrom);
+    const relativePath = path
+      .relative(fromDir, resolvedTarget)
+      .split(path.sep)
+      .join('/');
+    if (!relativePath) {
+      return './';
+    }
+    return relativePath.startsWith('.') ? relativePath : `./${relativePath}`;
+  }
+
+  return importFrom;
 }
 
 function findVisibleConfiguredImport(
@@ -315,7 +376,7 @@ function ensureUseQueryClientInHookScope(
   const { j, root } = ctx;
   const cached = ctx.queryClientHookScopes.get(hookScope.node);
   if (cached) {
-    if (queryClientConfig.comment && cached.declaration) {
+    if (queryClientConfig.comment) {
       if (addLeadingComment(j, cached.declaration, queryClientConfig.comment)) {
         ctx.markModified();
       }
@@ -329,7 +390,6 @@ function ensureUseQueryClientInHookScope(
     callPath
   );
   if (existingVar) {
-    ctx.queryClientHookScopes.set(hookScope.node, { varName: existingVar });
     return existingVar;
   }
 
@@ -342,7 +402,11 @@ function ensureUseQueryClientInHookScope(
       at: bodyPath,
     }
   );
-  const varName = uniqueName(j, hookScope, 'queryClient');
+  const varName = pickHookQueryClientVarName(
+    j,
+    hookScope,
+    ctx.reservedQueryClientNames.get(hookScope.node)
+  );
   const declaration = j.variableDeclaration('const', [
     j.variableDeclarator(
       j.identifier(varName),
@@ -360,6 +424,34 @@ function ensureUseQueryClientInHookScope(
   ctx.queryClientHookScopes.set(hookScope.node, { varName, declaration });
   ctx.markModified();
   return varName;
+}
+
+function pickHookQueryClientVarName(
+  j: JSCodeshift,
+  hookScope: ASTPath<FunctionNode>,
+  reserved: ReadonlySet<string> | undefined
+): string {
+  const baseName = uniqueName(j, hookScope, 'queryClient');
+  if (!reserved?.has(baseName)) {
+    return baseName;
+  }
+  const fnCollection = j(hookScope);
+  const used = new Set<string>([
+    ...reserved,
+    ...fnCollection
+      .find(j.Identifier)
+      .nodes()
+      .map((node) => node.name),
+    ...fnCollection
+      .find(j.JSXIdentifier)
+      .nodes()
+      .map((node) => node.name),
+  ]);
+  let index = 2;
+  while (used.has(`queryClient${index}`)) {
+    index++;
+  }
+  return `queryClient${index}`;
 }
 
 function findExistingUseQueryClientDeclarator(
@@ -764,14 +856,19 @@ function checkProgramStatementsForQueryClient(
       const source = statement.source.value;
       if (typeof source !== 'string') continue;
 
-      const isConfiguredImportSource =
-        queryClientConfig.importFrom !== undefined &&
-        moduleSpecifiersMatch(
-          source,
-          queryClientConfig.importFrom,
-          config.configDir,
-          ctx.filePath
-        );
+      const configuredQueryClients = [
+        queryClientConfig,
+        ...config.clients.map((client) => client.queryClient),
+      ].filter(
+        (clientQc) =>
+          clientQc.importFrom !== undefined &&
+          moduleSpecifiersMatch(
+            source,
+            clientQc.importFrom,
+            config.configDir,
+            ctx.filePath
+          )
+      );
 
       for (const specifier of statement.specifiers ?? []) {
         if (
@@ -794,8 +891,9 @@ function checkProgramStatementsForQueryClient(
         }
 
         if (
-          isConfiguredImportSource &&
-          matchesConfiguredSpecifier(j, specifier, queryClientConfig)
+          configuredQueryClients.some((clientQc) =>
+            matchesConfiguredSpecifier(j, specifier, clientQc)
+          )
         ) {
           continue;
         }
