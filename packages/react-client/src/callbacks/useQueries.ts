@@ -77,7 +77,7 @@ export const useQueries: (
                 .then(requestFnResponseResolver, requestFnResponseRejecter);
             },
         };
-      }),
+      }) as never,
     },
     qraftOptions.queryClient
   ) as never;

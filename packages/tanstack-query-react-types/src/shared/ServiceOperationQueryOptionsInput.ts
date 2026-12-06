@@ -6,7 +6,7 @@ import type {
   UseQueryOptions,
 } from '@tanstack/react-query';
 import type { RequestFn } from './RequestFn.js';
-import type { ServiceOperationQueryKey } from './ServiceOperationKey.js';
+import type { ServiceOperationTaggedQueryKey } from './ServiceOperationKey.js';
 
 interface QueryOptionsBaseInput<
   TSchema extends { url: string; method: string },
@@ -19,7 +19,7 @@ interface QueryOptionsBaseInput<
     TQueryFnData,
     TError,
     TData,
-    ServiceOperationQueryKey<TSchema, TParams>
+    ServiceOperationTaggedQueryKey<TSchema, TParams, TQueryFnData, TError>
   >,
   'queryKey' | 'queryFn' | 'initialData'
 > {}
@@ -28,10 +28,11 @@ interface QueryOptionsWithQueryFn<
   TSchema extends { url: string; method: string },
   TQueryFnData,
   TParams,
+  TError,
 > {
   queryFn: QueryFunction<
     TQueryFnData,
-    ServiceOperationQueryKey<TSchema, TParams>
+    ServiceOperationTaggedQueryKey<TSchema, TParams, TQueryFnData, TError>
   >;
   requestFn?: never;
   baseUrl?: never;
@@ -71,7 +72,7 @@ interface QueryOptionsDefinedWithQueryFn<
 >
   extends
     QueryOptionsDefinedBase<TSchema, TQueryFnData, TParams, TError, TData>,
-    QueryOptionsWithQueryFn<TSchema, TQueryFnData, TParams> {}
+    QueryOptionsWithQueryFn<TSchema, TQueryFnData, TParams, TError> {}
 
 interface QueryOptionsDefinedWithRequestFn<
   TSchema extends { url: string; method: string },
@@ -131,7 +132,7 @@ interface QueryOptionsUnusedSkipTokenWithQueryFn<
       TError,
       TData
     >,
-    QueryOptionsWithQueryFn<TSchema, TQueryFnData, TParams> {}
+    QueryOptionsWithQueryFn<TSchema, TQueryFnData, TParams, TError> {}
 
 interface QueryOptionsUnusedSkipTokenWithRequestFn<
   TSchema extends { url: string; method: string },
@@ -194,7 +195,7 @@ interface QueryOptionsUndefinedWithQueryFn<
 >
   extends
     QueryOptionsUndefinedBase<TSchema, TQueryFnData, TParams, TError, TData>,
-    QueryOptionsWithQueryFn<TSchema, TQueryFnData, TParams> {}
+    QueryOptionsWithQueryFn<TSchema, TQueryFnData, TParams, TError> {}
 
 interface QueryOptionsUndefinedWithRequestFn<
   TSchema extends { url: string; method: string },

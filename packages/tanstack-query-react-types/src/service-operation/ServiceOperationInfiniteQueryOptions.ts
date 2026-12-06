@@ -45,18 +45,22 @@ export interface ServiceOperationInfiniteQueryOptions<
     TOperationQueryFnData,
     OperationError<TError>,
     TData,
-    ServiceOperationInfiniteQueryKey<TSchema, TQueryParams>,
-    PartialParameters<DeepReadonly<TPageParam>>
-  > & {
-    queryKey: ServiceOperationTaggedInfiniteQueryKey<
+    ServiceOperationTaggedInfiniteQueryKey<
       TSchema,
       TQueryParams,
       TOperationQueryFnData,
       OperationError<TError>
-    >;
+    >,
+    PartialParameters<DeepReadonly<TPageParam>>
+  > & {
     queryFn?: QueryFunction<
       TOperationQueryFnData,
-      ServiceOperationInfiniteQueryKey<TSchema, TQueryParams>,
+      ServiceOperationTaggedInfiniteQueryKey<
+        TSchema,
+        TQueryParams,
+        TOperationQueryFnData,
+        OperationError<TError>
+      >,
       PartialParameters<DeepReadonly<TPageParam>>
     >;
   };
@@ -82,16 +86,14 @@ export interface ServiceOperationInfiniteQueryOptions<
     TOperationQueryFnData,
     OperationError<TError>,
     TData,
-    ServiceOperationInfiniteQueryKey<TSchema, TQueryParams>,
-    PartialParameters<DeepReadonly<TPageParam>>
-  > & {
-    queryKey: ServiceOperationTaggedInfiniteQueryKey<
+    ServiceOperationTaggedInfiniteQueryKey<
       TSchema,
       TQueryParams,
       TOperationQueryFnData,
       OperationError<TError>
-    >;
-  };
+    >,
+    PartialParameters<DeepReadonly<TPageParam>>
+  >;
 
   infiniteQueryOptions<
     TPageParam extends TQueryParams = TQueryParams,
@@ -115,14 +117,12 @@ export interface ServiceOperationInfiniteQueryOptions<
     TOperationQueryFnData,
     OperationError<TError>,
     TData,
-    ServiceOperationInfiniteQueryKey<TSchema, TQueryParams>,
-    PartialParameters<DeepReadonly<TPageParam>>
-  > & {
-    queryKey: ServiceOperationTaggedInfiniteQueryKey<
+    ServiceOperationTaggedInfiniteQueryKey<
       TSchema,
       TQueryParams,
       TOperationQueryFnData,
       OperationError<TError>
-    >;
-  };
+    >,
+    PartialParameters<DeepReadonly<TPageParam>>
+  >;
 }

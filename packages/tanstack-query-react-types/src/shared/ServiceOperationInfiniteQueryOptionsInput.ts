@@ -11,7 +11,7 @@ import type { OperationInfiniteData } from './OperationInfiniteData.js';
 import type { PartialParameters } from './PartialParameters.js';
 import type { RequestFn } from './RequestFn.js';
 import type { ServiceOperationInitialPageParamOptions } from './ServiceOperationInitialPageParamOptions.js';
-import type { ServiceOperationInfiniteQueryKey } from './ServiceOperationKey.js';
+import type { ServiceOperationTaggedInfiniteQueryKey } from './ServiceOperationKey.js';
 
 interface InfiniteQueryOptionsBaseInput<
   TSchema extends { url: string; method: string },
@@ -25,7 +25,12 @@ interface InfiniteQueryOptionsBaseInput<
     TQueryFnData,
     TError,
     TData,
-    ServiceOperationInfiniteQueryKey<TSchema, TParams>,
+    ServiceOperationTaggedInfiniteQueryKey<
+      TSchema,
+      TParams,
+      TQueryFnData,
+      TError
+    >,
     PartialParameters<DeepReadonly<TPageParam>>
   >,
   'queryKey' | 'queryFn' | 'initialData' | 'initialPageParam'
@@ -36,10 +41,16 @@ interface InfiniteQueryOptionsWithQueryFn<
   TQueryFnData,
   TParams,
   TPageParam,
+  TError,
 > {
   queryFn: QueryFunction<
     TQueryFnData,
-    ServiceOperationInfiniteQueryKey<TSchema, TParams>,
+    ServiceOperationTaggedInfiniteQueryKey<
+      TSchema,
+      TParams,
+      TQueryFnData,
+      TError
+    >,
     PartialParameters<DeepReadonly<TPageParam>>
   >;
   requestFn?: never;
@@ -104,7 +115,8 @@ interface InfiniteQueryOptionsDefinedWithQueryFn<
       TSchema,
       TQueryFnData,
       TParams,
-      TPageParam
+      TPageParam,
+      TError
     > {}
 
 interface InfiniteQueryOptionsDefinedWithRequestFn<
@@ -196,7 +208,8 @@ interface InfiniteQueryOptionsUnusedSkipTokenWithQueryFn<
       TSchema,
       TQueryFnData,
       TParams,
-      TPageParam
+      TPageParam,
+      TError
     > {}
 
 interface InfiniteQueryOptionsUnusedSkipTokenWithRequestFn<
@@ -296,7 +309,8 @@ interface InfiniteQueryOptionsUndefinedWithQueryFn<
       TSchema,
       TQueryFnData,
       TParams,
-      TPageParam
+      TPageParam,
+      TError
     > {}
 
 interface InfiniteQueryOptionsUndefinedWithRequestFn<

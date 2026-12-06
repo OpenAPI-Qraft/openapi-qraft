@@ -3,10 +3,11 @@ import type {
   UseSuspenseInfiniteQueryOptions,
 } from '@tanstack/react-query';
 import type { DeepReadonly } from './DeepReadonly.js';
+import type { OperationError } from './OperationError.js';
 import type { OperationInfiniteData } from './OperationInfiniteData.js';
 import type { PartialParameters } from './PartialParameters.js';
 import type { ServiceOperationInitialPageParamOptions } from './ServiceOperationInitialPageParamOptions.js';
-import type { ServiceOperationInfiniteQueryKey } from './ServiceOperationKey.js';
+import type { ServiceOperationTaggedInfiniteQueryKey } from './ServiceOperationKey.js';
 
 export type ServiceOperationUseSuspenseInfiniteQueryOptions<
   TSchema extends { url: string; method: string },
@@ -20,7 +21,12 @@ export type ServiceOperationUseSuspenseInfiniteQueryOptions<
     TQueryFnData,
     TError,
     TData,
-    ServiceOperationInfiniteQueryKey<TSchema, TParams>,
+    ServiceOperationTaggedInfiniteQueryKey<
+      TSchema,
+      TParams,
+      TQueryFnData,
+      OperationError<TError>
+    >,
     PartialParameters<DeepReadonly<TPageParam>>
   >,
   'queryKey' | 'initialPageParam'
