@@ -226,6 +226,154 @@ describe('migrate-to-options-and-filters typed file snapshots', () => {
     ).toBe(true);
   });
 
+  it('incrementally merges shims across multiple fixtures without duplicating declarations', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qraft-shim-merge-'));
+    tempDirs.push(tempDir);
+    const tempShimPath = path.join(tempDir, 'qraft-migration-shims.ts');
+    const tempConfigPath = writeTempConfig({
+      clients: createBundlerClients(),
+      shim: { filePath: tempShimPath },
+    });
+
+    const queryableFixturePath = path.join(
+      bundlerFixturesDir,
+      'QueryableWriteFixture.tsx'
+    );
+    const queryableSource = fs.readFileSync(queryableFixturePath, 'utf-8');
+    const queryableOutput = runTransform(
+      queryableSource,
+      queryableFixturePath,
+      {
+        dry: false,
+        config: tempConfigPath,
+      }
+    );
+    expect(queryableOutput).toBeDefined();
+    expect(fs.existsSync(tempShimPath)).toBe(true);
+
+    const afterQueryableWrite = fs.readFileSync(tempShimPath, 'utf-8');
+    expect(afterQueryableWrite).toMatch(
+      /export function qraftShimQueryParams\b/
+    );
+    expect(afterQueryableWrite).not.toMatch(
+      /export function qraftShimQueryFilter\b/
+    );
+    expect(afterQueryableWrite).not.toMatch(
+      /export function qraftShimSplitQueryOptions\b/
+    );
+    expect(collectExportedFunctionImplementations(afterQueryableWrite)).toEqual(
+      ['qraftShimQueryParams']
+    );
+    expect(collectTopLevelTypeAliases(afterQueryableWrite)).toEqual([
+      'RegularOperationQueryKeyTuple',
+    ]);
+
+    const unscopedFixturePath = path.join(
+      bundlerFixturesDir,
+      'UnscopedInvalidationScenario.tsx'
+    );
+    const unscopedSource = fs.readFileSync(unscopedFixturePath, 'utf-8');
+    const unscopedOutput = runTransform(unscopedSource, unscopedFixturePath, {
+      dry: false,
+      config: tempConfigPath,
+    });
+    expect(unscopedOutput).toBeDefined();
+
+    const afterUnscopedInvalidation = fs.readFileSync(tempShimPath, 'utf-8');
+    expect(afterUnscopedInvalidation).toMatch(
+      /export function qraftShimQueryParams\b/
+    );
+    expect(afterUnscopedInvalidation).toMatch(
+      /export function qraftShimQueryFilter\b/
+    );
+    expect(afterUnscopedInvalidation).not.toMatch(
+      /export function qraftShimInfiniteQueryParams\b/
+    );
+    expect(afterUnscopedInvalidation).not.toMatch(
+      /export function qraftShimSplitQueryOptions\b/
+    );
+    expect(afterUnscopedInvalidation).not.toMatch(
+      /export function qraftShimSplitInfiniteQueryOptions\b/
+    );
+    expect(afterUnscopedInvalidation).not.toMatch(
+      /export function qraftShimWithInfinitePages\b/
+    );
+    expect(
+      collectExportedFunctionImplementations(afterUnscopedInvalidation)
+    ).toEqual(['qraftShimQueryParams', 'qraftShimQueryFilter']);
+    expect(collectTopLevelTypeAliases(afterUnscopedInvalidation)).toEqual([
+      'RegularOperationQueryKeyTuple',
+      'DistributiveOmit',
+      'SplitOptionsRest',
+    ]);
+
+    const queriesFixturePath = path.join(
+      bundlerFixturesDir,
+      'QueriesAndSuspenseScenario.tsx'
+    );
+    const queriesSource = fs.readFileSync(queriesFixturePath, 'utf-8');
+    const queriesOutput = runTransform(queriesSource, queriesFixturePath, {
+      dry: false,
+      config: tempConfigPath,
+    });
+    expect(queriesOutput).toBeDefined();
+
+    const afterQueriesAndSuspense = fs.readFileSync(tempShimPath, 'utf-8');
+    expect(afterQueriesAndSuspense).toMatch(
+      /export function qraftShimQueryParams\b/
+    );
+    expect(afterQueriesAndSuspense).toMatch(
+      /export function qraftShimQueryFilter\b/
+    );
+    expect(afterQueriesAndSuspense).toMatch(
+      /export function qraftShimSplitQueryOptions\b/
+    );
+    expect(afterQueriesAndSuspense).not.toMatch(
+      /export function qraftShimInfiniteQueryParams\b/
+    );
+    expect(afterQueriesAndSuspense).not.toMatch(
+      /export function qraftShimSplitInfiniteQueryOptions\b/
+    );
+    expect(afterQueriesAndSuspense).not.toMatch(
+      /export function qraftShimWithInfinitePages\b/
+    );
+    expect(
+      collectExportedFunctionImplementations(afterQueriesAndSuspense)
+    ).toEqual([
+      'qraftShimQueryParams',
+      'qraftShimQueryFilter',
+      'qraftShimSplitQueryOptions',
+    ]);
+    expect(collectTopLevelTypeAliases(afterQueriesAndSuspense)).toEqual([
+      'RegularOperationQueryKeyTuple',
+      'DistributiveOmit',
+      'SplitOptionsRest',
+      'ExtractLegacyQueryOptionsParams',
+    ]);
+
+    runTransform(queryableSource, queryableFixturePath, {
+      dry: false,
+      config: tempConfigPath,
+    });
+    runTransform(unscopedSource, unscopedFixturePath, {
+      dry: false,
+      config: tempConfigPath,
+    });
+    expect(fs.readFileSync(tempShimPath, 'utf-8')).toBe(
+      afterQueriesAndSuspense
+    );
+
+    expect(
+      runTransform(afterQueriesAndSuspense, tempShimPath, {
+        dry: false,
+        config: tempConfigPath,
+      })
+    ).toBeUndefined();
+    expect(fs.readFileSync(tempShimPath, 'utf-8')).toBe(
+      afterQueriesAndSuspense
+    );
+  });
+
   it.each([
     'HooksAndQueriesFixture.tsx',
     'FetchFiltersCacheFixture.tsx',
@@ -335,6 +483,29 @@ describe('migrate-to-options-and-filters typed file snapshots', () => {
     await expect(shimContent).toMatchFileSnapshot(
       path.join(nodenextSnapshotsDir, 'qraft-migration-shims.ts')
     );
+
+    expect(shimContent).toMatch(/export function qraftShimQueryParams\b/);
+    expect(shimContent).toMatch(/export function qraftShimSplitQueryOptions\b/);
+    expect(shimContent).not.toMatch(
+      /export function qraftShimInfiniteQueryParams\b/
+    );
+    expect(shimContent).not.toMatch(
+      /export function qraftShimSplitInfiniteQueryOptions\b/
+    );
+    expect(shimContent).not.toMatch(
+      /export function qraftShimWithInfinitePages\b/
+    );
+    expect(shimContent).not.toMatch(/export function qraftShimQueryFilter\b/);
+    expect(collectExportedFunctionImplementations(shimContent)).toEqual([
+      'qraftShimQueryParams',
+      'qraftShimSplitQueryOptions',
+    ]);
+    expect(collectTopLevelTypeAliases(shimContent)).toEqual([
+      'RegularOperationQueryKeyTuple',
+      'DistributiveOmit',
+      'SplitOptionsRest',
+      'ExtractLegacyQueryOptionsParams',
+    ]);
 
     expect(
       runTransform(shimContent, tempShimPath, {
@@ -451,4 +622,39 @@ function runTransform(
       ...options,
     }
   );
+}
+
+function collectExportedFunctionImplementations(source: string): string[] {
+  const root = jscodeshift(source);
+  const program = root.find(jscodeshift.Program).nodes()[0];
+  const exportedNames: string[] = [];
+
+  for (const statement of program?.body ?? []) {
+    if (
+      jscodeshift.ExportNamedDeclaration.check(statement) &&
+      jscodeshift.FunctionDeclaration.check(statement.declaration) &&
+      jscodeshift.Identifier.check(statement.declaration.id)
+    ) {
+      exportedNames.push(statement.declaration.id.name);
+    }
+  }
+
+  return exportedNames;
+}
+
+function collectTopLevelTypeAliases(source: string): string[] {
+  const root = jscodeshift(source);
+  const program = root.find(jscodeshift.Program).nodes()[0];
+  const typeAliasNames: string[] = [];
+
+  for (const statement of program?.body ?? []) {
+    if (
+      jscodeshift.TSTypeAliasDeclaration.check(statement) &&
+      jscodeshift.Identifier.check(statement.id)
+    ) {
+      typeAliasNames.push(statement.id.name);
+    }
+  }
+
+  return typeAliasNames;
 }
