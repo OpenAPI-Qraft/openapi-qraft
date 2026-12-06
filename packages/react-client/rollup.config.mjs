@@ -150,13 +150,15 @@ function copyAssetsPlugin(assets) {
  * the standalone CommonJS codemod requires no runtime TypeScript source file lookup.
  */
 function inlineShimFileBodyPlugin({ modulePath, sourcePath }) {
-  const resolvedModulePath = tryRealpath(modulePath);
-  const resolvedSourcePath = tryRealpath(sourcePath);
+  let resolvedModulePath = '';
+  let resolvedSourcePath = '';
   let didInline = false;
 
   return {
     name: 'inline-shim-file-body',
     buildStart() {
+      resolvedModulePath = tryRealpath(modulePath);
+      resolvedSourcePath = tryRealpath(sourcePath);
       didInline = false;
     },
     load(id) {
