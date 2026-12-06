@@ -35,9 +35,7 @@ export interface FilesService {
          * const { data } = useQuery(options);
          * ```
          */
-        queryOptions<TData = GetFilesData>(parameters: ServiceOperationQueryKey<GetFilesSchema, GetFilesParameters> | (DeepReadonly<GetFilesParameters>), options: ServiceOperationQueryOptionsDefinedInput<GetFilesSchema, GetFilesData, GetFilesParameters, OperationError<GetFilesError>, TData>): DefinedInitialDataOptions<GetFilesData, OperationError<GetFilesError>, TData, ServiceOperationQueryKey<GetFilesSchema, GetFilesParameters>> & {
-            queryKey: ServiceOperationTaggedQueryKey<GetFilesSchema, GetFilesParameters, GetFilesData, OperationError<GetFilesError>>;
-        };
+        queryOptions<TData = GetFilesData>(parameters: ServiceOperationQueryKey<GetFilesSchema, GetFilesParameters> | (DeepReadonly<GetFilesParameters>), options: ServiceOperationQueryOptionsDefinedInput<GetFilesSchema, GetFilesData, GetFilesParameters, OperationError<GetFilesError>, TData>): DefinedInitialDataOptions<GetFilesData, OperationError<GetFilesError>, TData, ServiceOperationTaggedQueryKey<GetFilesSchema, GetFilesParameters, GetFilesData, OperationError<GetFilesError>>>;
         /**
          * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
          *
@@ -56,9 +54,7 @@ export interface FilesService {
          * const { data } = useQuery(options);
          * ```
          */
-        queryOptions<TData = GetFilesData>(parameters: ServiceOperationQueryKey<GetFilesSchema, GetFilesParameters> | (DeepReadonly<GetFilesParameters>), options?: ServiceOperationQueryOptionsUnusedSkipTokenInput<GetFilesSchema, GetFilesData, GetFilesParameters, OperationError<GetFilesError>, TData>): UnusedSkipTokenOptions<GetFilesData, OperationError<GetFilesError>, TData, ServiceOperationQueryKey<GetFilesSchema, GetFilesParameters>> & {
-            queryKey: ServiceOperationTaggedQueryKey<GetFilesSchema, GetFilesParameters, GetFilesData, OperationError<GetFilesError>>;
-        };
+        queryOptions<TData = GetFilesData>(parameters: ServiceOperationQueryKey<GetFilesSchema, GetFilesParameters> | (DeepReadonly<GetFilesParameters>), options?: ServiceOperationQueryOptionsUnusedSkipTokenInput<GetFilesSchema, GetFilesData, GetFilesParameters, OperationError<GetFilesError>, TData>): UnusedSkipTokenOptions<GetFilesData, OperationError<GetFilesError>, TData, ServiceOperationTaggedQueryKey<GetFilesSchema, GetFilesParameters, GetFilesData, OperationError<GetFilesError>>>;
         /**
          * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
          *
@@ -77,8 +73,35 @@ export interface FilesService {
          * const { data } = useQuery(options);
          * ```
          */
-        queryOptions<TData = GetFilesData>(parameters: SkipToken | ServiceOperationQueryKey<GetFilesSchema, GetFilesParameters> | (DeepReadonly<GetFilesParameters>), options?: ServiceOperationQueryOptionsUndefinedInput<GetFilesSchema, GetFilesData, GetFilesParameters, OperationError<GetFilesError>, TData>): UndefinedInitialDataOptions<GetFilesData, OperationError<GetFilesError>, TData, ServiceOperationQueryKey<GetFilesSchema, GetFilesParameters>> & {
-            queryKey: ServiceOperationTaggedQueryKey<GetFilesSchema, GetFilesParameters, GetFilesData, OperationError<GetFilesError>>;
+        queryOptions<TData = GetFilesData>(parameters: SkipToken | ServiceOperationQueryKey<GetFilesSchema, GetFilesParameters> | (DeepReadonly<GetFilesParameters>), options?: ServiceOperationQueryOptionsUndefinedInput<GetFilesSchema, GetFilesData, GetFilesParameters, OperationError<GetFilesError>, TData>): UndefinedInitialDataOptions<GetFilesData, OperationError<GetFilesError>, TData, ServiceOperationTaggedQueryKey<GetFilesSchema, GetFilesParameters, GetFilesData, OperationError<GetFilesError>>>;
+        /**
+         * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
+         *
+         * @summary Get a files by ID
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         *
+         * @example Infinite query options
+         * ```ts
+         * const options = qraft.files.getFiles.infiniteQueryOptions({
+         *     header: {
+         *         "x-monite-version": "2023-06-04"
+         *     },
+         *     query: {
+         *         id__in: idIn
+         *     }
+         * }, {
+         *     initialPageParam: {
+         *         query: {
+         *             id__in: initialIdIn
+         *         }
+         *     },
+         *     getNextPageParam: (lastPage, allPages, lastPageParam, allPageParams) => getNextPageParams(lastPage)
+         * });
+         * const { data, fetchNextPage } = useInfiniteQuery(options);
+         * ```
+         */
+        infiniteQueryOptions<TPageParam extends GetFilesParameters = GetFilesParameters, TData = OperationInfiniteData<GetFilesData, GetFilesParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetFilesSchema, GetFilesParameters> | (DeepReadonly<GetFilesParameters>), options: ServiceOperationInfiniteQueryOptionsDefinedInput<GetFilesSchema, GetFilesData, GetFilesParameters, NoInfer<TPageParam>, OperationError<GetFilesError>, TData>): DefinedInitialDataInfiniteOptions<GetFilesData, OperationError<GetFilesError>, TData, ServiceOperationTaggedInfiniteQueryKey<GetFilesSchema, GetFilesParameters, GetFilesData, OperationError<GetFilesError>>, PartialParameters<DeepReadonly<TPageParam>>> & {
+            queryFn?: QueryFunction<GetFilesData, ServiceOperationTaggedInfiniteQueryKey<GetFilesSchema, GetFilesParameters, GetFilesData, OperationError<GetFilesError>>, PartialParameters<DeepReadonly<TPageParam>>>;
         };
         /**
          * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
@@ -106,10 +129,7 @@ export interface FilesService {
          * const { data, fetchNextPage } = useInfiniteQuery(options);
          * ```
          */
-        infiniteQueryOptions<TPageParam extends GetFilesParameters = GetFilesParameters, TData = OperationInfiniteData<GetFilesData, GetFilesParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetFilesSchema, GetFilesParameters> | (DeepReadonly<GetFilesParameters>), options: ServiceOperationInfiniteQueryOptionsDefinedInput<GetFilesSchema, GetFilesData, GetFilesParameters, NoInfer<TPageParam>, OperationError<GetFilesError>, TData>): DefinedInitialDataInfiniteOptions<GetFilesData, OperationError<GetFilesError>, TData, ServiceOperationInfiniteQueryKey<GetFilesSchema, GetFilesParameters>, PartialParameters<DeepReadonly<TPageParam>>> & {
-            queryKey: ServiceOperationTaggedInfiniteQueryKey<GetFilesSchema, GetFilesParameters, GetFilesData, OperationError<GetFilesError>>;
-            queryFn?: QueryFunction<GetFilesData, ServiceOperationInfiniteQueryKey<GetFilesSchema, GetFilesParameters>, PartialParameters<DeepReadonly<TPageParam>>>;
-        };
+        infiniteQueryOptions<TPageParam extends GetFilesParameters = GetFilesParameters, TData = OperationInfiniteData<GetFilesData, GetFilesParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetFilesSchema, GetFilesParameters> | (DeepReadonly<GetFilesParameters>), options: ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput<GetFilesSchema, GetFilesData, GetFilesParameters, NoInfer<TPageParam>, OperationError<GetFilesError>, TData>): UnusedSkipTokenInfiniteOptions<GetFilesData, OperationError<GetFilesError>, TData, ServiceOperationTaggedInfiniteQueryKey<GetFilesSchema, GetFilesParameters, GetFilesData, OperationError<GetFilesError>>, PartialParameters<DeepReadonly<TPageParam>>>;
         /**
          * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
          *
@@ -136,38 +156,7 @@ export interface FilesService {
          * const { data, fetchNextPage } = useInfiniteQuery(options);
          * ```
          */
-        infiniteQueryOptions<TPageParam extends GetFilesParameters = GetFilesParameters, TData = OperationInfiniteData<GetFilesData, GetFilesParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetFilesSchema, GetFilesParameters> | (DeepReadonly<GetFilesParameters>), options: ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput<GetFilesSchema, GetFilesData, GetFilesParameters, NoInfer<TPageParam>, OperationError<GetFilesError>, TData>): UnusedSkipTokenInfiniteOptions<GetFilesData, OperationError<GetFilesError>, TData, ServiceOperationInfiniteQueryKey<GetFilesSchema, GetFilesParameters>, PartialParameters<DeepReadonly<TPageParam>>> & {
-            queryKey: ServiceOperationTaggedInfiniteQueryKey<GetFilesSchema, GetFilesParameters, GetFilesData, OperationError<GetFilesError>>;
-        };
-        /**
-         * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
-         *
-         * @summary Get a files by ID
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
-         *
-         * @example Infinite query options
-         * ```ts
-         * const options = qraft.files.getFiles.infiniteQueryOptions({
-         *     header: {
-         *         "x-monite-version": "2023-06-04"
-         *     },
-         *     query: {
-         *         id__in: idIn
-         *     }
-         * }, {
-         *     initialPageParam: {
-         *         query: {
-         *             id__in: initialIdIn
-         *         }
-         *     },
-         *     getNextPageParam: (lastPage, allPages, lastPageParam, allPageParams) => getNextPageParams(lastPage)
-         * });
-         * const { data, fetchNextPage } = useInfiniteQuery(options);
-         * ```
-         */
-        infiniteQueryOptions<TPageParam extends GetFilesParameters = GetFilesParameters, TData = OperationInfiniteData<GetFilesData, GetFilesParameters>>(parameters: SkipToken | ServiceOperationInfiniteQueryKey<GetFilesSchema, GetFilesParameters> | (DeepReadonly<GetFilesParameters>), options: ServiceOperationInfiniteQueryOptionsUndefinedInput<GetFilesSchema, GetFilesData, GetFilesParameters, NoInfer<TPageParam>, OperationError<GetFilesError>, TData>): UndefinedInitialDataInfiniteOptions<GetFilesData, OperationError<GetFilesError>, TData, ServiceOperationInfiniteQueryKey<GetFilesSchema, GetFilesParameters>, PartialParameters<DeepReadonly<TPageParam>>> & {
-            queryKey: ServiceOperationTaggedInfiniteQueryKey<GetFilesSchema, GetFilesParameters, GetFilesData, OperationError<GetFilesError>>;
-        };
+        infiniteQueryOptions<TPageParam extends GetFilesParameters = GetFilesParameters, TData = OperationInfiniteData<GetFilesData, GetFilesParameters>>(parameters: SkipToken | ServiceOperationInfiniteQueryKey<GetFilesSchema, GetFilesParameters> | (DeepReadonly<GetFilesParameters>), options: ServiceOperationInfiniteQueryOptionsUndefinedInput<GetFilesSchema, GetFilesData, GetFilesParameters, NoInfer<TPageParam>, OperationError<GetFilesError>, TData>): UndefinedInitialDataInfiniteOptions<GetFilesData, OperationError<GetFilesError>, TData, ServiceOperationTaggedInfiniteQueryKey<GetFilesSchema, GetFilesParameters, GetFilesData, OperationError<GetFilesError>>, PartialParameters<DeepReadonly<TPageParam>>>;
         /**
          * Creates type-safe TanStack Query filters (`queryKey` and filter options) for matching regular queries of this operation in `queryClient` methods or hooks.
          *
@@ -1452,9 +1441,7 @@ export interface FilesService {
          * const { data } = useQuery(options);
          * ```
          */
-        queryOptions<TData = GetFileListData>(parameters: ServiceOperationQueryKey<GetFileListSchema, GetFileListParameters> | (DeepReadonly<GetFileListParameters> | void), options: ServiceOperationQueryOptionsDefinedInput<GetFileListSchema, GetFileListData, GetFileListParameters, OperationError<GetFileListError>, TData>): DefinedInitialDataOptions<GetFileListData, OperationError<GetFileListError>, TData, ServiceOperationQueryKey<GetFileListSchema, GetFileListParameters>> & {
-            queryKey: ServiceOperationTaggedQueryKey<GetFileListSchema, GetFileListParameters, GetFileListData, OperationError<GetFileListError>>;
-        };
+        queryOptions<TData = GetFileListData>(parameters: ServiceOperationQueryKey<GetFileListSchema, GetFileListParameters> | (DeepReadonly<GetFileListParameters> | void), options: ServiceOperationQueryOptionsDefinedInput<GetFileListSchema, GetFileListData, GetFileListParameters, OperationError<GetFileListError>, TData>): DefinedInitialDataOptions<GetFileListData, OperationError<GetFileListError>, TData, ServiceOperationTaggedQueryKey<GetFileListSchema, GetFileListParameters, GetFileListData, OperationError<GetFileListError>>>;
         /**
          * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
          *
@@ -1479,9 +1466,7 @@ export interface FilesService {
          * const { data } = useQuery(options);
          * ```
          */
-        queryOptions<TData = GetFileListData>(parameters: ServiceOperationQueryKey<GetFileListSchema, GetFileListParameters> | (DeepReadonly<GetFileListParameters> | void), options?: ServiceOperationQueryOptionsUnusedSkipTokenInput<GetFileListSchema, GetFileListData, GetFileListParameters, OperationError<GetFileListError>, TData>): UnusedSkipTokenOptions<GetFileListData, OperationError<GetFileListError>, TData, ServiceOperationQueryKey<GetFileListSchema, GetFileListParameters>> & {
-            queryKey: ServiceOperationTaggedQueryKey<GetFileListSchema, GetFileListParameters, GetFileListData, OperationError<GetFileListError>>;
-        };
+        queryOptions<TData = GetFileListData>(parameters: ServiceOperationQueryKey<GetFileListSchema, GetFileListParameters> | (DeepReadonly<GetFileListParameters> | void), options?: ServiceOperationQueryOptionsUnusedSkipTokenInput<GetFileListSchema, GetFileListData, GetFileListParameters, OperationError<GetFileListError>, TData>): UnusedSkipTokenOptions<GetFileListData, OperationError<GetFileListError>, TData, ServiceOperationTaggedQueryKey<GetFileListSchema, GetFileListParameters, GetFileListData, OperationError<GetFileListError>>>;
         /**
          * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
          *
@@ -1506,8 +1491,33 @@ export interface FilesService {
          * const { data } = useQuery(options);
          * ```
          */
-        queryOptions<TData = GetFileListData>(parameters: SkipToken | ServiceOperationQueryKey<GetFileListSchema, GetFileListParameters> | (DeepReadonly<GetFileListParameters> | void), options?: ServiceOperationQueryOptionsUndefinedInput<GetFileListSchema, GetFileListData, GetFileListParameters, OperationError<GetFileListError>, TData>): UndefinedInitialDataOptions<GetFileListData, OperationError<GetFileListError>, TData, ServiceOperationQueryKey<GetFileListSchema, GetFileListParameters>> & {
-            queryKey: ServiceOperationTaggedQueryKey<GetFileListSchema, GetFileListParameters, GetFileListData, OperationError<GetFileListError>>;
+        queryOptions<TData = GetFileListData>(parameters: SkipToken | ServiceOperationQueryKey<GetFileListSchema, GetFileListParameters> | (DeepReadonly<GetFileListParameters> | void), options?: ServiceOperationQueryOptionsUndefinedInput<GetFileListSchema, GetFileListData, GetFileListParameters, OperationError<GetFileListError>, TData>): UndefinedInitialDataOptions<GetFileListData, OperationError<GetFileListError>, TData, ServiceOperationTaggedQueryKey<GetFileListSchema, GetFileListParameters, GetFileListData, OperationError<GetFileListError>>>;
+        /**
+         * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
+         *
+         * @deprecated
+         * @summary Get a file list
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         *
+         * @example Infinite query options
+         * ```ts
+         * const options = qraft.files.getFileList.infiniteQueryOptions({
+         *     header: {
+         *         "x-monite-version": "2023-06-04"
+         *     }
+         * }, {
+         *     initialPageParam: {
+         *         query: {
+         *             id__in: initialIdIn
+         *         }
+         *     },
+         *     getNextPageParam: (lastPage, allPages, lastPageParam, allPageParams) => getNextPageParams(lastPage)
+         * });
+         * const { data, fetchNextPage } = useInfiniteQuery(options);
+         * ```
+         */
+        infiniteQueryOptions<TPageParam extends GetFileListParameters = GetFileListParameters, TData = OperationInfiniteData<GetFileListData, GetFileListParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetFileListSchema, GetFileListParameters> | (DeepReadonly<GetFileListParameters> | void), options: ServiceOperationInfiniteQueryOptionsDefinedInput<GetFileListSchema, GetFileListData, GetFileListParameters, NoInfer<TPageParam>, OperationError<GetFileListError>, TData>): DefinedInitialDataInfiniteOptions<GetFileListData, OperationError<GetFileListError>, TData, ServiceOperationTaggedInfiniteQueryKey<GetFileListSchema, GetFileListParameters, GetFileListData, OperationError<GetFileListError>>, PartialParameters<DeepReadonly<TPageParam>>> & {
+            queryFn?: QueryFunction<GetFileListData, ServiceOperationTaggedInfiniteQueryKey<GetFileListSchema, GetFileListParameters, GetFileListData, OperationError<GetFileListError>>, PartialParameters<DeepReadonly<TPageParam>>>;
         };
         /**
          * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
@@ -1533,10 +1543,7 @@ export interface FilesService {
          * const { data, fetchNextPage } = useInfiniteQuery(options);
          * ```
          */
-        infiniteQueryOptions<TPageParam extends GetFileListParameters = GetFileListParameters, TData = OperationInfiniteData<GetFileListData, GetFileListParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetFileListSchema, GetFileListParameters> | (DeepReadonly<GetFileListParameters> | void), options: ServiceOperationInfiniteQueryOptionsDefinedInput<GetFileListSchema, GetFileListData, GetFileListParameters, NoInfer<TPageParam>, OperationError<GetFileListError>, TData>): DefinedInitialDataInfiniteOptions<GetFileListData, OperationError<GetFileListError>, TData, ServiceOperationInfiniteQueryKey<GetFileListSchema, GetFileListParameters>, PartialParameters<DeepReadonly<TPageParam>>> & {
-            queryKey: ServiceOperationTaggedInfiniteQueryKey<GetFileListSchema, GetFileListParameters, GetFileListData, OperationError<GetFileListError>>;
-            queryFn?: QueryFunction<GetFileListData, ServiceOperationInfiniteQueryKey<GetFileListSchema, GetFileListParameters>, PartialParameters<DeepReadonly<TPageParam>>>;
-        };
+        infiniteQueryOptions<TPageParam extends GetFileListParameters = GetFileListParameters, TData = OperationInfiniteData<GetFileListData, GetFileListParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetFileListSchema, GetFileListParameters> | (DeepReadonly<GetFileListParameters> | void), options: ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput<GetFileListSchema, GetFileListData, GetFileListParameters, NoInfer<TPageParam>, OperationError<GetFileListError>, TData>): UnusedSkipTokenInfiniteOptions<GetFileListData, OperationError<GetFileListError>, TData, ServiceOperationTaggedInfiniteQueryKey<GetFileListSchema, GetFileListParameters, GetFileListData, OperationError<GetFileListError>>, PartialParameters<DeepReadonly<TPageParam>>>;
         /**
          * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
          *
@@ -1561,36 +1568,7 @@ export interface FilesService {
          * const { data, fetchNextPage } = useInfiniteQuery(options);
          * ```
          */
-        infiniteQueryOptions<TPageParam extends GetFileListParameters = GetFileListParameters, TData = OperationInfiniteData<GetFileListData, GetFileListParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetFileListSchema, GetFileListParameters> | (DeepReadonly<GetFileListParameters> | void), options: ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput<GetFileListSchema, GetFileListData, GetFileListParameters, NoInfer<TPageParam>, OperationError<GetFileListError>, TData>): UnusedSkipTokenInfiniteOptions<GetFileListData, OperationError<GetFileListError>, TData, ServiceOperationInfiniteQueryKey<GetFileListSchema, GetFileListParameters>, PartialParameters<DeepReadonly<TPageParam>>> & {
-            queryKey: ServiceOperationTaggedInfiniteQueryKey<GetFileListSchema, GetFileListParameters, GetFileListData, OperationError<GetFileListError>>;
-        };
-        /**
-         * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
-         *
-         * @deprecated
-         * @summary Get a file list
-         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
-         *
-         * @example Infinite query options
-         * ```ts
-         * const options = qraft.files.getFileList.infiniteQueryOptions({
-         *     header: {
-         *         "x-monite-version": "2023-06-04"
-         *     }
-         * }, {
-         *     initialPageParam: {
-         *         query: {
-         *             id__in: initialIdIn
-         *         }
-         *     },
-         *     getNextPageParam: (lastPage, allPages, lastPageParam, allPageParams) => getNextPageParams(lastPage)
-         * });
-         * const { data, fetchNextPage } = useInfiniteQuery(options);
-         * ```
-         */
-        infiniteQueryOptions<TPageParam extends GetFileListParameters = GetFileListParameters, TData = OperationInfiniteData<GetFileListData, GetFileListParameters>>(parameters: SkipToken | ServiceOperationInfiniteQueryKey<GetFileListSchema, GetFileListParameters> | (DeepReadonly<GetFileListParameters> | void), options: ServiceOperationInfiniteQueryOptionsUndefinedInput<GetFileListSchema, GetFileListData, GetFileListParameters, NoInfer<TPageParam>, OperationError<GetFileListError>, TData>): UndefinedInitialDataInfiniteOptions<GetFileListData, OperationError<GetFileListError>, TData, ServiceOperationInfiniteQueryKey<GetFileListSchema, GetFileListParameters>, PartialParameters<DeepReadonly<TPageParam>>> & {
-            queryKey: ServiceOperationTaggedInfiniteQueryKey<GetFileListSchema, GetFileListParameters, GetFileListData, OperationError<GetFileListError>>;
-        };
+        infiniteQueryOptions<TPageParam extends GetFileListParameters = GetFileListParameters, TData = OperationInfiniteData<GetFileListData, GetFileListParameters>>(parameters: SkipToken | ServiceOperationInfiniteQueryKey<GetFileListSchema, GetFileListParameters> | (DeepReadonly<GetFileListParameters> | void), options: ServiceOperationInfiniteQueryOptionsUndefinedInput<GetFileListSchema, GetFileListData, GetFileListParameters, NoInfer<TPageParam>, OperationError<GetFileListError>, TData>): UndefinedInitialDataInfiniteOptions<GetFileListData, OperationError<GetFileListError>, TData, ServiceOperationTaggedInfiniteQueryKey<GetFileListSchema, GetFileListParameters, GetFileListData, OperationError<GetFileListError>>, PartialParameters<DeepReadonly<TPageParam>>>;
         /**
          * Creates type-safe TanStack Query filters (`queryKey` and filter options) for matching regular queries of this operation in `queryClient` methods or hooks.
          *
