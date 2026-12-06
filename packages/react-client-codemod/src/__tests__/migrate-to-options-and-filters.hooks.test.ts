@@ -1323,13 +1323,12 @@ describe('migrate-to-options-and-filters (Checkpoint 4: hooks & contextClient)',
 
       const nonHookSource = dedent`
         export function NonHookCalls({ petId }: { petId: number }) {
-          const fetching = api.pet.getPetById.useIsFetching();
           const onClick = async () => {
             await api.pet.getPetById.fetchQuery({ parameters: { path: { petId } } });
             await api.pet.getPetById.invalidateQueries();
             return api.pet.getPetById.getQueryData({ path: { petId } });
           };
-          return [fetching, onClick];
+          return onClick;
         }
       `;
       expect(

@@ -299,7 +299,7 @@ describe('migrate-to-options-and-filters (Checkpoint 5: filters)', () => {
     `);
   });
 
-  it('migrates useIsFetching under filters group (not hooks) without useQueryClient by default', () => {
+  it('migrates useIsFetching under hooks group (not filters) without useQueryClient by default', () => {
     const source = dedent`
       export function FetchingBadge({ petId }: { petId: number }) {
         const a = api.pet.getPetById.useIsFetching({ infinite: false, parameters: { path: { petId } } });
@@ -308,13 +308,13 @@ describe('migrate-to-options-and-filters (Checkpoint 5: filters)', () => {
       }
     `;
 
-    // Gated by filters, NOT hooks
+    // Gated by hooks, NOT filters
     expect(
-      runTransform(source, undefined, { transforms: 'hooks' })
+      runTransform(source, undefined, { transforms: 'filters' })
     ).toBeUndefined();
 
     const output = runAndVerifyIdempotent(source, undefined, {
-      transforms: 'filters',
+      transforms: 'hooks',
     });
     expect(output).not.toContain('useQueryClient');
     expect(output).not.toContain('qraft-migration-shims');
@@ -342,7 +342,7 @@ describe('migrate-to-options-and-filters (Checkpoint 5: filters)', () => {
     `;
 
     const output = runAndVerifyIdempotent(source, undefined, {
-      transforms: 'filters',
+      transforms: 'hooks',
       codemodConfig: {
         clients: [
           {
@@ -382,7 +382,7 @@ describe('migrate-to-options-and-filters (Checkpoint 5: filters)', () => {
     `;
 
     const output = runAndVerifyIdempotent(source, undefined, {
-      transforms: 'filters',
+      transforms: 'hooks',
       codemodConfig: {
         clients: [
           {

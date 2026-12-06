@@ -37,6 +37,7 @@ const METHOD_REGISTRY: ReadonlyMap<QraftOperationMethod, MethodTransformEntry> =
     ['useSuspenseQueries', { group: 'hooks', transform: transformHookCall }],
     ['useIsMutating', { group: 'hooks', transform: transformHookCall }],
     ['useMutationState', { group: 'hooks', transform: transformHookCall }],
+    ['useIsFetching', { group: 'hooks', transform: transformFilterCall }],
     // Fetch group
     ['query', { group: 'fetch', transform: transformFetchCall }],
     ['fetchQuery', { group: 'fetch', transform: transformFetchCall }],
@@ -53,7 +54,6 @@ const METHOD_REGISTRY: ReadonlyMap<QraftOperationMethod, MethodTransformEntry> =
       { group: 'fetch', transform: transformFetchCall },
     ],
     // Filters group
-    ['useIsFetching', { group: 'filters', transform: transformFilterCall }],
     ['invalidateQueries', { group: 'filters', transform: transformFilterCall }],
     ['cancelQueries', { group: 'filters', transform: transformFilterCall }],
     ['removeQueries', { group: 'filters', transform: transformFilterCall }],
