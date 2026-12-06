@@ -5,7 +5,6 @@ import type {
 import type { QueryFunction, QueryKey, SkipToken } from '@tanstack/react-query';
 import type { CreateAPIBasicClientOptions } from '../qraftAPIClient.js';
 import type { OperationSchema, RequestFnInfo } from './requestFn.js';
-import { skipToken } from '@tanstack/react-query';
 import { composeBaseQueryKey } from './composeBaseQueryKey.js';
 import { qraftQueryFn } from './qraftQueryFn.js';
 
@@ -13,11 +12,7 @@ export type OperationParameters = NonNullable<RequestFnInfo['parameters']> & {
   readonly body?: RequestFnInfo['body'];
 };
 
-export type QueryParametersInput =
-  | OperationParameters
-  | QueryKey
-  | SkipToken
-  | void;
+export type QueryParametersInput = OperationParameters | QueryKey | void;
 
 export interface ResolveQueryFnOptions<
   TQueryFn extends
@@ -61,7 +56,7 @@ export type ComposedQueryOptions<TInfinite extends boolean = boolean> = Record<
 };
 
 /**
- * Resolves an infinite query key from an operation schema and parameters, a prebuilt query key tuple, or `skipToken`.
+ * Resolves an infinite query key from an operation schema and parameters, or a prebuilt query key tuple.
  * Pure non-hook helper safe for RSC and non-React environments.
  * @returns The resolved infinite query key tuple.
  * @internal
@@ -72,7 +67,7 @@ export function resolveQueryKey(
   infinite: true
 ): ResolvedQueryKey<true>;
 /**
- * Resolves a standard query key from an operation schema and parameters, a prebuilt query key tuple, or `skipToken`.
+ * Resolves a standard query key from an operation schema and parameters, or a prebuilt query key tuple.
  * Pure non-hook helper safe for RSC and non-React environments.
  * @returns The resolved standard query key tuple.
  * @internal
@@ -83,7 +78,7 @@ export function resolveQueryKey(
   infinite: false
 ): ResolvedQueryKey<false>;
 /**
- * Resolves a query key from an operation schema and parameters, a prebuilt query key tuple, or `skipToken`.
+ * Resolves a query key from an operation schema and parameters, or a prebuilt query key tuple.
  * Pure non-hook helper safe for RSC and non-React environments.
  * @returns The resolved standard or infinite query key tuple depending on `infinite`.
  * @internal
@@ -98,10 +93,6 @@ export function resolveQueryKey(
   parameters: QueryParametersInput,
   infinite: boolean
 ): ResolvedQueryKey {
-  if (parameters === skipToken) {
-    return composeBaseQueryKey(schema, undefined, infinite);
-  }
-
   if (Array.isArray(parameters)) {
     return parameters as ResolvedQueryKey;
   }
@@ -227,10 +218,7 @@ export function composeQueryOptions(
     ...restOptions
   } = options ?? {};
 
-  const queryFn =
-    parameters === skipToken
-      ? skipToken
-      : resolveQueryFn(qraftOptions, options ?? undefined);
+  const queryFn = resolveQueryFn(qraftOptions, options ?? undefined);
   const queryKey = resolveQueryKey(schema, parameters, infinite);
 
   return {

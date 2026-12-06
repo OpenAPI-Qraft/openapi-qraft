@@ -10,7 +10,6 @@ import type {
 } from '@openapi-qraft/tanstack-query-react-types';
 import type {
   DefinedInitialDataOptions,
-  SkipToken,
   UndefinedInitialDataOptions,
   UnusedSkipTokenOptions,
 } from '@tanstack/react-query';
@@ -73,7 +72,6 @@ export interface ServiceOperationQueryOptions<
 
   queryOptions<TData = TOperationQueryFnData>(
     parameters:
-      | SkipToken
       | ServiceOperationQueryKey<TSchema, TQueryParams>
       | (AreAllOptional<TQueryParams> extends true
           ? DeepReadonly<TQueryParams> | void

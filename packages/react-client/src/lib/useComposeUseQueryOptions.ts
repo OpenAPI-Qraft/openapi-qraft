@@ -8,7 +8,6 @@ import type {
   QueryParametersInput,
 } from './composeQueryOptions.js';
 import type { OperationSchema } from './requestFn.js';
-import { skipToken } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import {
   resolveInitialPageParamDefault,
@@ -31,12 +30,12 @@ export function useComposeUseQueryOptions(
   const { requestFn, baseUrl } = qraftOptions;
   const queryFnOption = options?.queryFn;
 
-  const resolvedQueryFn = useMemo(
-    () => resolveQueryFn({ requestFn, baseUrl }, { queryFn: queryFnOption }),
-    [requestFn, baseUrl, queryFnOption]
+  const defaultQueryFn = useMemo(
+    () => resolveQueryFn({ requestFn, baseUrl }),
+    [requestFn, baseUrl]
   );
 
-  const queryFn = parameters === skipToken ? skipToken : resolvedQueryFn;
+  const queryFn = queryFnOption ?? defaultQueryFn;
 
   const queryKey = useMemo(
     () => resolveQueryKey(schema, parameters as QueryParametersInput, infinite),

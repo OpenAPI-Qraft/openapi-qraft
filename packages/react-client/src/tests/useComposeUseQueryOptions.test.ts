@@ -60,23 +60,23 @@ describe('useComposeUseQueryOptions', () => {
     expect(updatedOptions.queryKey).not.toBe(initialOptions.queryKey);
     expect(updatedOptions.queryFn).toBe(initialOptions.queryFn);
 
-    // Switching parameters to skipToken updates queryFn to skipToken and normalizes queryKey
+    // Switching options.queryFn to skipToken updates queryFn to skipToken while preserving queryKey parameters
     rerender({
-      parameters: skipToken,
-      options: { staleTime: 2000 },
+      parameters: { path: { id: '2' } },
+      options: { staleTime: 2000, queryFn: skipToken },
     });
 
     const [skippedOptions] = result.current;
     expect(skippedOptions.queryKey).toEqual([
       { ...schema, infinite: false },
-      {},
+      { path: { id: '2' } },
     ]);
     expect(skippedOptions.queryFn).toBe(skipToken);
 
-    // Switching back from skipToken preserves the memoized bound queryFn reference
+    // Switching options.queryFn back to undefined (e.g. `cond ? undefined : skipToken`) preserves the memoized bound queryFn reference
     rerender({
       parameters: { path: { id: '3' } },
-      options: { staleTime: 2000 },
+      options: { staleTime: 2000, queryFn: undefined },
     });
 
     const [restoredOptions] = result.current;
@@ -141,5 +141,64 @@ describe('useComposeUseQueryOptions', () => {
     rerender({ options: { initialPageParam: { query: { page: '1' } } } });
     const [explicitValue] = result.current;
     expect(explicitValue.initialPageParam).toEqual({ query: { page: '1' } });
+  });
+
+  it('toggles conditional options.queryFn (undefined vs skipToken) in infinite mode while preserving memoized queryFn', () => {
+    const requestFn = vi.fn(async () => ({
+      data: {},
+      response: new Response(),
+    }));
+    const queryClient = new QueryClient();
+    const baseUrl = 'https://api.example.com';
+    const parameters = { query: { cursor: 'p1' } };
+
+    const { result, rerender } = renderHook(
+      ({ enabled }) =>
+        useComposeUseQueryOptions(
+          { requestFn, baseUrl, queryClient },
+          schema,
+          [
+            parameters,
+            {
+              initialPageParam: { query: { cursor: 'p1' } },
+              queryFn: enabled ? undefined : skipToken,
+            },
+          ],
+          true
+        ),
+      { initialProps: { enabled: true } }
+    );
+
+    const [enabledOptions] = result.current;
+    expect(enabledOptions.queryKey).toEqual([
+      { ...schema, infinite: true },
+      parameters,
+    ]);
+    expect(enabledOptions.initialPageParam).toEqual({
+      query: { cursor: 'p1' },
+    });
+    expect(typeof enabledOptions.queryFn).toBe('function');
+
+    rerender({ enabled: false });
+    const [skippedOptions] = result.current;
+    expect(skippedOptions.queryKey).toEqual([
+      { ...schema, infinite: true },
+      parameters,
+    ]);
+    expect(skippedOptions.initialPageParam).toEqual({
+      query: { cursor: 'p1' },
+    });
+    expect(skippedOptions.queryFn).toBe(skipToken);
+
+    rerender({ enabled: true });
+    const [restoredOptions] = result.current;
+    expect(restoredOptions.queryKey).toEqual([
+      { ...schema, infinite: true },
+      parameters,
+    ]);
+    expect(restoredOptions.initialPageParam).toEqual({
+      query: { cursor: 'p1' },
+    });
+    expect(restoredOptions.queryFn).toBe(enabledOptions.queryFn);
   });
 });

@@ -4,6 +4,7 @@ import type {
   InitialDataFunction,
   NonUndefinedGuard,
   QueryFunction,
+  SkipToken,
   UseInfiniteQueryOptions,
 } from '@tanstack/react-query';
 import type { DeepReadonly } from './DeepReadonly.js';
@@ -53,6 +54,30 @@ interface InfiniteQueryOptionsWithQueryFn<
     >,
     PartialParameters<DeepReadonly<TPageParam>>
   >;
+  requestFn?: never;
+  baseUrl?: never;
+}
+
+interface InfiniteQueryOptionsWithQueryFnOrSkipToken<
+  TSchema extends { url: string; method: string },
+  TQueryFnData,
+  TParams,
+  TPageParam,
+  TError,
+> {
+  queryFn?:
+    | QueryFunction<
+        TQueryFnData,
+        ServiceOperationTaggedInfiniteQueryKey<
+          TSchema,
+          TParams,
+          TQueryFnData,
+          TError
+        >,
+        PartialParameters<DeepReadonly<TPageParam>>
+      >
+    | SkipToken
+    | undefined;
   requestFn?: never;
   baseUrl?: never;
 }
@@ -305,7 +330,7 @@ interface InfiniteQueryOptionsUndefinedWithQueryFn<
       TError,
       TData
     >,
-    InfiniteQueryOptionsWithQueryFn<
+    InfiniteQueryOptionsWithQueryFnOrSkipToken<
       TSchema,
       TQueryFnData,
       TParams,
