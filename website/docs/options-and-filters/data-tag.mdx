@@ -130,6 +130,34 @@ Every Qraft API that produces a typed query key carries `DataTag`, with the infe
   </TabItem>
 </Tabs>
 
+## Extending a Tagged Query Key {#extending-a-tagged-query-key}
+
+Sometimes you may want to append custom trailing segments (such as a polling or feature marker) to a Qraft query key so the query can be invalidated both by the standard Qraft key and by your custom marker.
+
+Because `DataTag<TQueryKey, TData, TError>` is an intersection of a tuple with an object (`[TSchema, TParams] & { ... }`), spreading a tagged key into a new array (`[...getQueryKey(params), marker] as const`) causes TypeScript to widen the spread to an array of unions (`(TSchema | TParams)[]`). As a result, destructuring `queryKey: [, parameters]` inside `queryFn` loses the exact `TParams` type.
+
+Destructure the tuple elements explicitly instead of spreading to preserve strict tuple positions:
+
+```tsx
+const [queryKeySchema, queryKeyParameters] =
+  api.items.getItems.getQueryKey({ query: { limit: 10 } });
+
+const query = useQuery({
+  queryKey: [queryKeySchema, queryKeyParameters, customMarker] as const,
+  queryFn: async ({ queryKey: [, parameters], meta, signal }) => {
+    const { data, error } = await api.items.getItems({
+      parameters,
+      meta,
+      signal,
+    });
+
+    if (error) throw error;
+
+    return data;
+  },
+});
+```
+
 ## Backward Compatibility
 
 In TanStack Query, `DataTag<TQueryKey, TData, TError>` is a compile-time intersection `TQueryKey & { [dataTagSymbol]: TData; [dataTagErrorSymbol]: TError }` with zero runtime overhead. Because it remains fully assignable to `ServiceOperationQueryKey<TSchema, TParams>` and `ServiceOperationInfiniteQueryKey<TSchema, TParams>`, passing keys from `getQueryKey(...)`, `getInfiniteQueryKey(...)`, `queryOptions(...).queryKey`, `getQueriesData(...)`, or `setQueriesData(...)` into any existing Qraft method (`useQuery`, `getQueryData`, `setQueryData`, `fetchQuery`, `queryOptions`, `queryFilter`, etc.) continues to work without changes.
