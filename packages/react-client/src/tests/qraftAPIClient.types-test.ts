@@ -1,5 +1,16 @@
 import type { CreateAPIQueryClientOptions } from '@openapi-qraft/react';
-import type { RequestFnInfo } from '@openapi-qraft/tanstack-query-react-types';
+import type {
+  OperationError,
+  RequestFnInfo,
+  ServiceOperationMutationCacheBase,
+  ServiceOperationUseInfiniteQueryDefinedOptions,
+  ServiceOperationUseInfiniteQueryUndefinedOptions,
+  ServiceOperationUseQueryDefinedOptions,
+  ServiceOperationUseQueryUndefinedOptions,
+  ServiceOperationUseSuspenseInfiniteQueryOptions,
+  ServiceOperationUseSuspenseQueryOptions,
+} from '@openapi-qraft/tanstack-query-react-types';
+import type { ServiceOperationImperativeQueryOptions } from '@openapi-qraft/tanstack-query-react-types/imperative-query';
 import type { MutationFunctionContext } from '@tanstack/react-query';
 import {
   qraftAPIClient,
@@ -582,8 +593,14 @@ client.files.getFiles.setQueriesData(
 >;
 
 //// ServiceOperationMutation getMutationCache ////
-client.files.deleteFiles.getMutationCache().find({ parameters: {} });
-client.files.deleteFiles.getMutationCache().findAll({ exact: true });
+const mutationCache = client.files.deleteFiles.getMutationCache();
+const foundMutation = mutationCache.find({ parameters: {} });
+foundMutation?.state.data satisfies
+  | typeof client.files.deleteFiles.types.data
+  | undefined;
+mutationCache.findAll({ exact: true }).length satisfies number;
+mutationCache.getAll().length satisfies number;
+mutationCache.clear();
 
 //// useQueries subscribed ////
 client.files.getFiles.useQueries({
@@ -605,6 +622,22 @@ client.files.getFiles.query({ parameters }) satisfies Promise<
   typeof client.files.getFiles.types.data
 >;
 client.files.findAll.query();
+client.files.findAll.query({}) satisfies Promise<
+  typeof client.files.findAll.types.data
+>;
+void client.files.findAll.infiniteQuery({
+  getNextPageParam: () => undefined,
+});
+client.files.findAll.infiniteQuery({
+  getNextPageParam: () => undefined,
+  select: (data) => data.pages.length,
+}) satisfies Promise<number>;
+client.files.findAll.infiniteQuery({
+  initialPageParam: {},
+  getNextPageParam: () => undefined,
+  staleTime: 'static',
+  select: (data) => data.pages.length,
+}) satisfies Promise<number>;
 client.files.getFiles.query({
   parameters,
   staleTime: 'static',
@@ -922,3 +955,140 @@ deleteFilesInvokeOnly({ parameters: { query: { all: true } } });
 deleteFilesInvokeOnly.schema.method satisfies 'delete';
 // @ts-expect-error - single-operation invoke-only client must not expose getMutationKey
 deleteFilesInvokeOnly.getMutationKey;
+
+//// Direct hook overload, select, TPageParam, and OperationError inference ////
+const approvalPolicyParameters = {
+  path: { approval_policy_id: 'policy-1' },
+  header: { 'x-monite-version': '1.0.0' },
+} as const;
+
+const definedQuery = client.approvalPolicies.getApprovalPoliciesId.useQuery(
+  approvalPolicyParameters,
+  { initialData: { path: { approval_policy_id: 'policy-1' } } }
+);
+const _definedData: typeof client.approvalPolicies.getApprovalPoliciesId.types.data =
+  definedQuery.data;
+definedQuery.error satisfies OperationError<
+  typeof client.approvalPolicies.getApprovalPoliciesId.types.error
+> | null;
+
+const undefinedQuery = client.approvalPolicies.getApprovalPoliciesId.useQuery(
+  approvalPolicyParameters
+);
+undefinedQuery.data satisfies
+  | typeof client.approvalPolicies.getApprovalPoliciesId.types.data
+  | undefined;
+// @ts-expect-error - undefined overload includes undefined in data
+const _undefinedData: typeof client.approvalPolicies.getApprovalPoliciesId.types.data =
+  undefinedQuery.data;
+
+const selectedQuery = client.files.findAll.useQuery(undefined, {
+  select: (data) => data.data.length,
+  queryFn: skipToken,
+});
+selectedQuery.data satisfies number | undefined;
+client.files.findAll.useQuery(undefined, {
+  // @ts-expect-error - queryKey is omitted from options
+  queryKey: client.files.findAll.getQueryKey(),
+});
+
+const suspenseQuery =
+  client.approvalPolicies.getApprovalPoliciesId.useSuspenseQuery(
+    approvalPolicyParameters,
+    { select: (data) => data.path?.approval_policy_id?.length ?? 0 }
+  );
+suspenseQuery.data satisfies number;
+suspenseQuery.error satisfies OperationError<
+  typeof client.approvalPolicies.getApprovalPoliciesId.types.error
+> | null;
+client.files.findAll.useSuspenseQuery(undefined, {
+  // @ts-expect-error - queryKey is omitted from options
+  queryKey: client.files.findAll.getQueryKey(),
+});
+client.files.findAll.useSuspenseQuery(undefined, {
+  // @ts-expect-error - skipToken is not allowed in useSuspenseQuery
+  queryFn: skipToken,
+});
+
+const definedInfinite = client.files.getFiles.useInfiniteQuery(parameters, {
+  initialPageParam: { query: { page: '1' } } as const,
+  getNextPageParam: (_lastPage, _allPages, lastPageParam) => {
+    lastPageParam.query?.page satisfies string | undefined;
+    return undefined;
+  },
+  initialData: { pages: [{}], pageParams: [{}] },
+});
+const _definedInfinitePages: Array<typeof client.files.getFiles.types.data> =
+  definedInfinite.data.pages;
+
+const undefinedInfinite = client.files.getFiles.useInfiniteQuery(parameters, {
+  initialPageParam: { query: { page: '1' } } as const,
+  getNextPageParam: () => undefined,
+  getPreviousPageParam: (_firstPage, _allPages, firstPageParam) => {
+    firstPageParam.query?.page satisfies string | undefined;
+    return undefined;
+  },
+  select: (data) => data.pages.length,
+  queryFn: skipToken,
+});
+undefinedInfinite.data satisfies number | undefined;
+// @ts-expect-error - undefined infinite overload includes undefined in data
+const _undefinedInfiniteData: number = undefinedInfinite.data;
+
+void [
+  _definedData,
+  _undefinedData,
+  _definedInfinitePages,
+  _undefinedInfiniteData,
+];
+
+//// Readonly service operation properties on generated services index ////
+const deleteFilesOp: typeof deleteFiles = services.files.deleteFiles;
+// @ts-expect-error - service operation properties are readonly
+services.files.deleteFiles = deleteFilesOp;
+void deleteFilesOp;
+
+//// Shared service operation option aliases ////
+type _SharedOptionAliases = [
+  ServiceOperationMutationCacheBase,
+  ServiceOperationUseQueryDefinedOptions<
+    { url: '/items'; method: 'get' },
+    string,
+    { query?: { cursor?: string } }
+  >,
+  ServiceOperationUseQueryUndefinedOptions<
+    { url: '/items'; method: 'get' },
+    string,
+    { query?: { cursor?: string } }
+  >,
+  ServiceOperationUseSuspenseQueryOptions<
+    { url: '/items'; method: 'get' },
+    string,
+    { query?: { cursor?: string } }
+  >,
+  ServiceOperationUseInfiniteQueryDefinedOptions<
+    { url: '/items'; method: 'get' },
+    string,
+    { query?: { cursor?: string } },
+    { query?: { cursor?: string } }
+  >,
+  ServiceOperationUseInfiniteQueryUndefinedOptions<
+    { url: '/items'; method: 'get' },
+    string,
+    { query?: { cursor?: string } },
+    { query?: { cursor?: string } }
+  >,
+  ServiceOperationUseSuspenseInfiniteQueryOptions<
+    { url: '/items'; method: 'get' },
+    string,
+    { query?: { cursor?: string } },
+    { query?: { cursor?: string } }
+  >,
+  ServiceOperationImperativeQueryOptions<
+    { url: '/items'; method: 'get' },
+    string,
+    { query?: { cursor?: string } }
+  >,
+];
+declare const _sharedOptionAliases: _SharedOptionAliases;
+void _sharedOptionAliases;

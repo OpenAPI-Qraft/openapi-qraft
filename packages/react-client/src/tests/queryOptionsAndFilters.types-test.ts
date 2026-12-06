@@ -4,6 +4,7 @@ import type {
   OperationInfiniteData,
   OperationSchema,
   ServiceOperationInfiniteQueryKey,
+  ServiceOperationQuery,
   ServiceOperationQueryKey,
 } from '@openapi-qraft/tanstack-query-react-types';
 import type { Mutation } from '@tanstack/react-query';
@@ -222,6 +223,20 @@ const definedSelectedQuery = useQuery(
 );
 expectTypeOf(definedSelectedQuery.data).toEqualTypeOf<number>();
 
+const selectedWithBaseUrlOpts = fullClient.files.findAll.queryOptions(
+  undefined,
+  {
+    select: (data) => data.data.length,
+    baseUrl,
+  }
+);
+expectTypeOf(useQuery(selectedWithBaseUrlOpts).data).toEqualTypeOf<
+  number | undefined
+>();
+expectTypeOf(
+  useSuspenseQuery(selectedWithBaseUrlOpts).data
+).toEqualTypeOf<number>();
+
 // initialData: undefined / () => undefined must NOT select the defined overload
 const undefinedInitialDataOpts =
   fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
@@ -331,14 +346,20 @@ expectTypeOf(useSuspenseInfiniteQuery(definedInfiniteOpts).data).toEqualTypeOf<
   OperationInfiniteData<GetFilesData, GetFilesParams>
 >();
 
-const selectedInfinite = useInfiniteQuery(
-  fullClient.files.getFiles.infiniteQueryOptions(filesParams, {
+const selectedInfiniteOpts = fullClient.files.getFiles.infiniteQueryOptions(
+  filesParams,
+  {
     initialPageParam: { query: { page: '1' } },
     getNextPageParam: () => undefined,
     select: (data) => data.pages.length,
-  })
+  }
 );
-expectTypeOf(selectedInfinite.data).toEqualTypeOf<number | undefined>();
+expectTypeOf(useInfiniteQuery(selectedInfiniteOpts).data).toEqualTypeOf<
+  number | undefined
+>();
+expectTypeOf(
+  useSuspenseInfiniteQuery(selectedInfiniteOpts).data
+).toEqualTypeOf<number>();
 
 const suspenseInfinite = useSuspenseInfiniteQuery(filesInfiniteOpts);
 expectTypeOf(suspenseInfinite.data).toEqualTypeOf<
@@ -400,9 +421,126 @@ expectTypeOf(findAllOmittedUseSuspenseInfinite.data).toEqualTypeOf<
   OperationInfiniteData<FindAllFilesData, FindAllFilesParams>
 >();
 
+const findAllOmittedDefinedInfiniteOpts =
+  fullClient.files.findAll.infiniteQueryOptions(undefined, {
+    getNextPageParam: () => undefined,
+    initialData: { pages: [{ data: [] }], pageParams: [{}] },
+  });
+expectTypeOf(
+  useInfiniteQuery(findAllOmittedDefinedInfiniteOpts).data.pages
+).toEqualTypeOf<Array<FindAllFilesData>>();
+expectTypeOf(
+  useSuspenseInfiniteQuery(findAllOmittedDefinedInfiniteOpts).data.pages
+).toEqualTypeOf<Array<FindAllFilesData>>();
+
+const findAllOmittedSelectedInfiniteOpts =
+  fullClient.files.findAll.infiniteQueryOptions(undefined, {
+    getNextPageParam: () => undefined,
+    select: (data) => data.pages.length,
+    queryFn: ({ pageParam }) => {
+      pageParam.query?.id__in satisfies readonly string[] | undefined;
+      return { data: [] };
+    },
+  });
+expectTypeOf(
+  useInfiniteQuery(findAllOmittedSelectedInfiniteOpts).data
+).toEqualTypeOf<number | undefined>();
+expectTypeOf(
+  useSuspenseInfiniteQuery(findAllOmittedSelectedInfiniteOpts).data
+).toEqualTypeOf<number>();
+
+const findAllSkippedOmittedOpts = fullClient.files.findAll.infiniteQueryOptions(
+  skipToken,
+  {
+    getNextPageParam: () => undefined,
+  }
+);
+expectTypeOf(useInfiniteQuery(findAllSkippedOmittedOpts).data).toEqualTypeOf<
+  OperationInfiniteData<FindAllFilesData, FindAllFilesParams> | undefined
+>();
+// @ts-expect-error - skipToken infiniteQueryOptions cannot be passed to useSuspenseInfiniteQuery
+useSuspenseInfiniteQuery(findAllSkippedOmittedOpts);
+
+fullClient.files.findAll.infiniteQueryOptions(skipToken, {
+  initialPageParam: undefined,
+  getNextPageParam: () => undefined,
+});
+
+const findAllOmittedDefinedUseInfinite =
+  fullClient.files.findAll.useInfiniteQuery(undefined, {
+    getNextPageParam: () => undefined,
+    initialData: { pages: [{ data: [] }], pageParams: [{}] },
+  });
+expectTypeOf(findAllOmittedDefinedUseInfinite.data.pages).toEqualTypeOf<
+  Array<FindAllFilesData>
+>();
+
+const findAllOmittedSelectedUseInfinite =
+  fullClient.files.findAll.useInfiniteQuery(undefined, {
+    getNextPageParam: (_lastPage, _allPages, lastPageParam) => {
+      lastPageParam.query?.id__in satisfies readonly string[] | undefined;
+      return undefined;
+    },
+    select: (data) => data.pages.length,
+  });
+expectTypeOf(findAllOmittedSelectedUseInfinite.data).toEqualTypeOf<
+  number | undefined
+>();
+
+const findAllOmittedSelectedUseSuspenseInfinite =
+  fullClient.files.findAll.useSuspenseInfiniteQuery(undefined, {
+    getNextPageParam: (_lastPage, _allPages, lastPageParam) => {
+      lastPageParam.query?.id__in satisfies readonly string[] | undefined;
+      return undefined;
+    },
+    select: (data) => data.pages.length,
+  });
+expectTypeOf(
+  findAllOmittedSelectedUseSuspenseInfinite.data
+).toEqualTypeOf<number>();
+
+// Parameterless operation (TParams = undefined) omits initialPageParam
+declare const parameterlessOp: ServiceOperationQuery<
+  { url: '/items/health'; method: 'get' },
+  { ok: boolean },
+  undefined,
+  { message: string }
+>;
+
+const healthInfOpts = parameterlessOp.infiniteQueryOptions(undefined, {
+  getNextPageParam: () => undefined,
+});
+expectTypeOf(useInfiniteQuery(healthInfOpts).data).toEqualTypeOf<
+  OperationInfiniteData<{ ok: boolean }, undefined> | undefined
+>();
+expectTypeOf(useSuspenseInfiniteQuery(healthInfOpts).data.pages).toEqualTypeOf<
+  Array<{ ok: boolean }>
+>();
+
+parameterlessOp.infiniteQueryOptions(undefined, {
+  initialPageParam: undefined,
+  getNextPageParam: () => undefined,
+});
+expectTypeOf(
+  parameterlessOp.useInfiniteQuery(undefined, {
+    getNextPageParam: () => undefined,
+  }).data
+).toEqualTypeOf<
+  OperationInfiniteData<{ ok: boolean }, undefined> | undefined
+>();
+expectTypeOf(
+  parameterlessOp.useSuspenseInfiniteQuery(undefined, {
+    getNextPageParam: () => undefined,
+  }).data.pages
+).toEqualTypeOf<Array<{ ok: boolean }>>();
+
 // Required parameters still require initialPageParam
 // @ts-expect-error - initialPageParam is required when parameters are required
 fullClient.files.getFiles.infiniteQueryOptions(filesParams, {
+  getNextPageParam: () => undefined,
+});
+// @ts-expect-error - initialPageParam is required even with skipToken when parameters are required
+fullClient.files.getFiles.infiniteQueryOptions(skipToken, {
   getNextPageParam: () => undefined,
 });
 // @ts-expect-error - initialPageParam is required in useInfiniteQuery when parameters are required
@@ -424,6 +562,8 @@ const boundPatchMutation = useMutation(
   )
 );
 boundPatchMutation.mutate({ name: 'New Policy', description: 'Updated' });
+// @ts-expect-error - body is required when requestBody.required is true
+boundPatchMutation.mutate();
 expectTypeOf(boundPatchMutation.data).toEqualTypeOf<
   PatchPolicyData | undefined
 >();
@@ -670,8 +810,35 @@ const writeQueryOpts =
     header: { 'x-monite-version': '2023-06-04' },
     body: { name: 'Search Policy' },
   });
+expectTypeOf(useQuery(writeQueryOpts).data).toEqualTypeOf<
+  PatchPolicyData | undefined
+>();
 expectTypeOf(queryClient.getQueryData(writeQueryOpts.queryKey)).toEqualTypeOf<
   PatchPolicyData | undefined
+>();
+// @ts-expect-error - required parameters and body cannot be omitted on queryable write operation
+queryableWriteClient.approvalPolicies.patchApprovalPoliciesId.queryOptions();
+
+const writeInfiniteOpts =
+  queryableWriteClient.approvalPolicies.patchApprovalPoliciesId.infiniteQueryOptions(
+    {
+      path: { approval_policy_id: 'policy-1' },
+      header: { 'x-monite-version': '2023-06-04' },
+      body: { name: 'Search Policy' },
+    },
+    {
+      initialPageParam: { query: { limit: 10 } },
+      getNextPageParam: () => undefined,
+    }
+  );
+expectTypeOf(useInfiniteQuery(writeInfiniteOpts).data).toEqualTypeOf<
+  | OperationInfiniteData<
+      PatchPolicyData,
+      typeof queryableWriteClient.approvalPolicies.patchApprovalPoliciesId.types.parameters & {
+        body: PatchPolicyBody;
+      }
+    >
+  | undefined
 >();
 void queryClient.invalidateQueries(
   queryableWriteClient.approvalPolicies.patchApprovalPoliciesId.queryFilter({
@@ -695,6 +862,11 @@ queryableWriteClient.approvalPolicies.patchApprovalPoliciesId.infiniteQueryFilte
     infinite: true,
   }
 );
+useMutation(
+  queryableWriteClient.approvalPolicies.patchApprovalPoliciesId.mutationOptions(
+    policyParams
+  )
+).mutate({ name: 'Updated Policy' });
 queryClient.isMutating(
   queryableWriteClient.approvalPolicies.patchApprovalPoliciesId.mutationFilter()
 );
