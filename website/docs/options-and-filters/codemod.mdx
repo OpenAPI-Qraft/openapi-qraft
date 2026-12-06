@@ -162,10 +162,10 @@ By default, the codemod migrates all four groups (`hooks`, `fetch`, `filters`, `
 |---|---|---|
 | `hooks` | `useQuery`, `useSuspenseQuery`, `useInfiniteQuery`, `useSuspenseInfiniteQuery`, `useMutation` | Native TanStack Query hook wrapping `op.queryOptions(...)`, `op.infiniteQueryOptions(...)`, or `op.mutationOptions(...)` |
 | `hooks` | `useQueries`, `useSuspenseQueries` | Native `useQueries` / `useSuspenseQueries` mapping items to `op.queryOptions(...)` |
+| `hooks` | `useIsFetching` | Native `useIsFetching(op.queryFilter(...) \| op.infiniteQueryFilter(...) \| { queryKey: [op.schema] })` |
 | `hooks` | `useIsMutating`, `useMutationState` | Native `useIsMutating(op.mutationFilter(...))` / `useMutationState({ ...opts, filters: op.mutationFilter(...) })` |
 | `fetch` | `query`, `fetchQuery`, `prefetchQuery`, `ensureQueryData` | `queryClient.<method>(op.queryOptions(...))` |
 | `fetch` | `infiniteQuery`, `fetchInfiniteQuery`, `prefetchInfiniteQuery`, `ensureInfiniteQueryData` | `queryClient.<method>(op.infiniteQueryOptions(...))` |
-| `filters` | `useIsFetching` | Native `useIsFetching(op.queryFilter(...) \| op.infiniteQueryFilter(...) \| { queryKey: [op.schema] })` |
 | `filters` | `invalidateQueries`, `cancelQueries`, `removeQueries`, `resetQueries`, `refetchQueries`, `isFetching` | `queryClient.<method>(op.queryFilter(...) \| op.infiniteQueryFilter(...) \| { queryKey: [op.schema] })` |
 | `filters` | `isMutating` | `queryClient.isMutating(op.mutationFilter(...))` |
 | `cache` | `getQueryData`, `setQueryData`, `getQueryState` | `queryClient.<method>(op.getQueryKey(...), ...)` (or existing `QueryKey` passed straight through) |
@@ -173,7 +173,7 @@ By default, the codemod migrates all four groups (`hooks`, `fetch`, `filters`, `
 | `cache` _(TODO only)_ | `getQueriesData`, `setQueriesData`, `getMutationCache` | Kept untouched to preserve type inference; annotated when `markUnmigratedTodo` is enabled |
 
 :::note Group Membership Details
-- **`useIsFetching` belongs to `filters` (not `hooks`)** because it shares query filter semantics (`unscopedFilterMode`, `queryFilter`, `infiniteQueryFilter`, and `qraftShimQueryFilter`). By contrast, `useIsMutating` and `useMutationState` belong to `hooks`.
+- **`useIsFetching` belongs to `hooks`**, while still using the same query filter semantics (`unscopedFilterMode`, `queryFilter`, `infiniteQueryFilter`, and `qraftShimQueryFilter`) as the `filters` group.
 - **`getQueriesData`, `setQueriesData`, and `getMutationCache` belong to `cache`**, so `markUnmigratedTodo: true` only inserts `TODO` comments above them when `cache` is enabled in `transforms`.
 :::
 
