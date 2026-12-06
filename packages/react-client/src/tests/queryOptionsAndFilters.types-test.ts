@@ -1,12 +1,18 @@
 import type { CreateAPIQueryClientOptions } from '@openapi-qraft/react';
 import type {
+  DeepReadonly,
   OperationError,
   OperationInfiniteData,
   OperationSchema,
+  PartialParameters,
   ServiceOperationInfiniteQueryKey,
   ServiceOperationQueryKey,
 } from '@openapi-qraft/tanstack-query-react-types';
-import type { Mutation } from '@tanstack/react-query';
+import type {
+  Mutation,
+  UnusedSkipTokenInfiniteOptions,
+  UnusedSkipTokenOptions,
+} from '@tanstack/react-query';
 import type { ComposedQueryOptions } from '../lib/composeQueryOptions.js';
 import {
   qraftAPIClient,
@@ -64,6 +70,7 @@ type GetPolicyError =
   typeof fullClient.approvalPolicies.getApprovalPoliciesId.types.error;
 
 type GetFilesData = typeof fullClient.files.getFiles.types.data;
+type GetFilesError = typeof fullClient.files.getFiles.types.error;
 type GetFilesParams = typeof fullClient.files.getFiles.types.parameters;
 
 type FindAllFilesData = typeof fullClient.files.findAll.types.data;
@@ -250,6 +257,23 @@ const suspenseQuery = useSuspenseQuery(
 );
 expectTypeOf(suspenseQuery.data).toEqualTypeOf<GetPolicyData>();
 
+// Explicit queryFn: undefined resolves to UnusedSkipTokenOptions and is accepted by useSuspenseQuery
+const explicitUndefinedQueryFnOpts =
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
+    queryFn: undefined,
+  });
+expectTypeOf(explicitUndefinedQueryFnOpts).toEqualTypeOf<
+  UnusedSkipTokenOptions<
+    GetPolicyData,
+    OperationError<GetPolicyError>,
+    GetPolicyData,
+    typeof policyKey
+  >
+>();
+expectTypeOf(
+  useSuspenseQuery(explicitUndefinedQueryFnOpts).data
+).toEqualTypeOf<GetPolicyData>();
+
 const combinedQueries = useQueries({
   queries: [
     fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(
@@ -397,6 +421,26 @@ const suspenseInfinite = useSuspenseInfiniteQuery(filesInfiniteOpts);
 expectTypeOf(suspenseInfinite.data).toEqualTypeOf<
   OperationInfiniteData<GetFilesData, GetFilesParams>
 >();
+
+// Explicit queryFn: undefined resolves to UnusedSkipTokenInfiniteOptions and is accepted by useSuspenseInfiniteQuery
+const explicitUndefinedInfiniteQueryFnOpts =
+  fullClient.files.getFiles.infiniteQueryOptions(filesParams, {
+    initialPageParam: { query: { page: '1' } },
+    getNextPageParam: () => undefined,
+    queryFn: undefined,
+  });
+expectTypeOf(explicitUndefinedInfiniteQueryFnOpts).toEqualTypeOf<
+  UnusedSkipTokenInfiniteOptions<
+    GetFilesData,
+    OperationError<GetFilesError>,
+    OperationInfiniteData<GetFilesData, GetFilesParams>,
+    typeof filesInfiniteKey,
+    PartialParameters<DeepReadonly<GetFilesParams>>
+  >
+>();
+expectTypeOf(
+  useSuspenseInfiniteQuery(explicitUndefinedInfiniteQueryFnOpts).data
+).toEqualTypeOf<OperationInfiniteData<GetFilesData, GetFilesParams>>();
 
 const skippedInfiniteOpts = fullClient.files.getFiles.infiniteQueryOptions(
   filesParams,
@@ -557,6 +601,11 @@ expectTypeOf(findAllOmittedUseSuspenseInfinite.data).toEqualTypeOf<
 // Required parameters still require initialPageParam
 // @ts-expect-error - initialPageParam is required when parameters are required
 fullClient.files.getFiles.infiniteQueryOptions(filesParams, {
+  getNextPageParam: () => undefined,
+});
+// @ts-expect-error - initialPageParam is required when parameters are required, even with queryFn: skipToken
+fullClient.files.getFiles.infiniteQueryOptions(filesParams, {
+  queryFn: skipToken,
   getNextPageParam: () => undefined,
 });
 // @ts-expect-error - initialPageParam is required in useInfiniteQuery when parameters are required
