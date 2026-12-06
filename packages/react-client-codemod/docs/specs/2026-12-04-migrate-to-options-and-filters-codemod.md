@@ -32,9 +32,12 @@ packages/
 ├── react-client-codemod/                     # "private": true, not published to npm
 │   ├── package.json                          # No runtime "dependencies"
 │   │                                         # devDependencies: jscodeshift, @types/jscodeshift, vitest, typescript, eslint, ...
+│   ├── turbo.json                            # Package-local Turbo codegen task (inputs/outputs + test dependsOn codegen)
 │   ├── docs/specs/                           # Design specification
 │   ├── schemas/                              # Published JSON Schema for qraft-codemod.json
 │   │   └── migrate-to-options-and-filters.schema.json
+│   ├── scripts/
+│   │   └── generate-shim-ast.mjs             # Parses qraftMigrationShims.ts via jscodeshift into pre-generated AST builders
 │   └── src/
 │       ├── index.ts                          # Package entry point
 │       ├── ast/                              # Adapted layer from @trpc/upgrade (MIT)
@@ -45,10 +48,10 @@ packages/
 │       │   ├── loadConfig.ts                 # Minimal CLI flag parsing & strict JSON config validation
 │       │   └── types.ts
 │       ├── shims/
-│       │   ├── qraftMigrationShims.ts        # Real TS source for generated qraft-migration-shims.ts
-│       │   ├── shimFileBody.ts               # Loads qraftMigrationShims.ts (inlined by Rollup)
-│       │   ├── shimTemplate.ts               # Renders qraft-migration-shims.ts with configurable header
-│       │   └── writeShimFile.ts              # Lazy atomic write (flag: 'wx', skipped on --dry)
+│       │   ├── qraftMigrationShims.ts            # Real TS source of truth for generated qraft-migration-shims.ts
+│       │   ├── qraftMigrationShims.generated.ts  # Gitignored pre-generated jscodeshift AST builders & dep graph (via Turbo codegen)
+│       │   ├── shimTemplate.ts                   # Subset dependency resolution, AST rendering, and incremental AST merge
+│       │   └── writeShimFile.ts                  # Lazy cross-process safe create/merge (lockfile + atomic rename, skipped on --dry)
 │       ├── transforms/
 │       │   ├── migrate-to-options-and-filters/
 │       │   │   ├── index.ts                  # jscodeshift entry point (+ export const parser = 'tsx')
@@ -862,8 +865,9 @@ By default, these calls are left untouched. When `markUnmigratedTodo: true` is s
 
 ### 6.1. Generation and Lifecycle
 
-- The file is created **lazily** (only if at least one shim was actually inserted into a transformed file and `--dry` is not passed).
-- Writes are **atomic** via `fs.writeFileSync(shimPath, renderShimFileSource(fileHeader), { encoding: 'utf-8', flag: 'wx' })` (`EEXIST` is ignored) — safe under parallel `jscodeshift` workers.
+- **Build-time AST codegen**: [`qraftMigrationShims.ts`](../../src/shims/qraftMigrationShims.ts) is the real, typechecked, unit-tested TypeScript source of truth. Before `build`, `test`, `typecheck`, and `lint`, Turbo runs the package `codegen` task (`node ./scripts/generate-shim-ast.mjs`), which parses `qraftMigrationShims.ts` with `jscodeshift` and writes the gitignored `src/shims/qraftMigrationShims.generated.ts` module exporting canonical symbol order (`GENERATED_SHIM_NAMES`, `SHIM_HELPER_TYPE_NAMES`), dependency maps (`SHIM_DIRECT_SHIM_DEPENDENCIES`, `SHIM_DIRECT_HELPER_TYPE_DEPENDENCIES`, `SHIM_HELPER_TYPE_DEPENDENCIES`), and per-symbol `jscodeshift` AST builder functions (`SHIM_HELPER_TYPE_BUILDERS`, `SHIM_DECLARATION_BUILDERS`) with JSDoc and overload signatures preserved. Rollup bundles this generated module directly into `dist/codemods/migrate-to-options-and-filters.cjs` without any custom file-inlining Rollup plugin.
+- **Lazy minimal subset emission**: `transformContext` records only the shims actually inserted (`ctx.usedShims`). `writeShimFile(...)` skips all filesystem I/O when `--dry` is passed or `ctx.usedShims` is empty. `resolveShimDependencies(...)` computes the transitive closure of requested shims and required helper types in canonical order, and `renderShimFileSource(j, { shims, fileHeader })` constructs and prints only that subset via `jscodeshift` AST nodes (so unused shims and unrelated helper types are omitted).
+- **Safe cross-process incremental merge**: When `qraft-migration-shims.ts` already exists (across parallel `jscodeshift` workers or multi-pass runs), `writeShimFile` first runs a lock-free monotonic fast-path (`mergeShimFileSource`) and returns `'exists'` immediately if every requested shim is already declared at top level. Otherwise, it acquires a sibling exclusive lockfile (`.<filename>.lock` via `flag: 'wx'` with `{ pid, createdAt, nonce }`, backoff, 15s timeout, and stale-lock recovery for dead PIDs or >10s locks), re-reads the file under the lock, and uses `mergeShimFileSource` to insert only missing helper types (after the last existing top-level type alias, or appended if none) and missing shim declarations while preserving existing user edits, narrowed signatures, header, and line endings (`\n` / `\r\n`), writing via a sibling temp file (`flag: 'wx'`) + atomic `fs.renameSync` (with Windows retry on `EPERM`/`EACCES`/`EBUSY`).
 - By default, `DEFAULT_SHIM_FILE_HEADER` prepends a neutral JSDoc banner (configurable or suppressible via `shim.fileHeader`), and relative shim import extensions are controlled via `shim.importExtension` (`".js"` | `".ts"` | `""`).
 - All shims carry a **`@deprecated`** JSDoc tag, `@returns`, and step-by-step removal instructions.
 
@@ -911,7 +915,7 @@ Why this is reliable:
 
 #### 2) `qraftShimSplitQueryOptions`, `qraftShimSplitInfiniteQueryOptions`, `qraftShimWithInfinitePages`, and `qraftShimQueryFilter`
 
-Each of these 4 shims is defined in [`qraftMigrationShims.ts`](../../src/shims/qraftMigrationShims.ts) (rendered with a configurable header by [`shimTemplate.ts`](../../src/shims/shimTemplate.ts)) with internal helper types (`DistributiveOmit`, `SplitOptionsRest`, `ExtractLegacyQueryOptionsParams`, `ExtractInfinitePagesValue`, `ExtractInfinitePages`), **two overload signatures** (0-arg / 1-arg or 2-arg) plus an implementation signature, and strict-mode compatibility (`isolatedDeclarations`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`):
+Each of these 4 shims is defined in [`qraftMigrationShims.ts`](../../src/shims/qraftMigrationShims.ts) (compiled into AST builders in `qraftMigrationShims.generated.ts` and assembled/merged on demand with a configurable header by [`shimTemplate.ts`](../../src/shims/shimTemplate.ts)) with internal helper types (`DistributiveOmit`, `SplitOptionsRest`, `ExtractLegacyQueryOptionsParams`, `ExtractInfinitePagesValue`, `ExtractInfinitePages`), **two overload signatures** (0-arg / 1-arg or 2-arg) plus an implementation signature, and strict-mode compatibility (`isolatedDeclarations`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`):
 
 - `qraftShimSplitQueryOptions(legacyOptions?)` → `[parametersOrKey, restOptions]` for `op.queryOptions(...args)`.
 - `qraftShimSplitInfiniteQueryOptions(legacyOptions?)` → `[parametersOrKey, restOptionsWithoutPages]` for `op.infiniteQueryOptions(...args)`.
@@ -940,14 +944,14 @@ Not ported from `@trpc/upgrade`: `scanners.ts` (TypeScript Compiler API), `pkgmg
 Testing follows a multi-layered approach combining `@trpc/upgrade`'s methodology with Qraft's infrastructure (`Vitest` + `@testing-library/react` + `msw` + `tsc`):
 
 1. **Unit & Integration AST Tests (`packages/react-client-codemod`):**
-   - `src/__tests__/` contains fast direct-invocation unit, inline-snapshot, and runtime tests (no `tsc`, no `ts.createProgram`, and no `jscodeshift/src/Runner`) for `hooks`, `fetch`, `filters`, `cache`, `clientDetector`, `loadConfig`, `queryClientResolver`, `codemod`, `shims.runtime`, `writeShimFile`, and `migrate-to-options-and-filters.integration` (including **idempotency**, lazy creation of `qraft-migration-shims.ts` for `dry: true` / `dry: false`, 3 Proxy depth levels, destructuring, `?.` / `!`, shadowing, `markUnmigratedTodo`, and multi-client `queryClient` isolation).
+   - `src/__tests__/` contains fast direct-invocation unit, inline-snapshot, and runtime tests (no `tsc`, no `ts.createProgram`, and no `jscodeshift/src/Runner`) for `hooks`, `fetch`, `filters`, `cache`, `clientDetector`, `loadConfig`, `queryClientResolver`, `codemod`, `shimAstGenerator`, `shims.runtime`, `writeShimFile`, and `migrate-to-options-and-filters.integration` (including **idempotency**, lazy subset creation and incremental merging of `qraft-migration-shims.ts` for `dry: true` / `dry: false`, 3 Proxy depth levels, destructuring, `?.` / `!`, shadowing, `markUnmigratedTodo`, and multi-client `queryClient` isolation).
    - Dedicated direct-invocation test suites and fixtures for the migrated `migrate-to-v2-codemod` and `migrate-to-v2.6.0-codemod`.
 2. **Typed Snapshot, Equivalence, and Static Typecheck Tests (`packages/react-client-codemod-tests`):**
    - **Typed Snapshots (`src/migrate-to-options-and-filters.snapshots.test.ts`):** tests `src/bundler/` and `src/nodenext/` fixtures against generated clients using `--config` JSON files (`shim.importExtension: '.js'` for NodeNext).
    - **Runtime Equivalence (`src/migrate-to-options-and-filters.equivalence.test.tsx`):** runs the same `@testing-library/react` + `msw` scenarios on both original fixture components and post-transform snapshots (queries, `skipToken`, `initialPageParam`, invalidations, optimistic updates via shims, `Context`).
    - **Static Typecheck Tests (`tsc --noEmit` + `src/bundler/shims.types-test.ts`):** `yarn typecheck` runs `tsc --noEmit` across `Bundler` and `NodeNext` fixtures/snapshots/shims (without spawning `tsc` inside Vitest or adding strict-flag test suites), while `src/bundler/shims.types-test.ts` statically verifies structural key matching, `DataTag` preservation, overload/narrowing behavior, and the 2-step shim-removal `input` narrowing workflow via `expectTypeOf` and `@ts-expect-error`.
 3. **E2E Verification of Published `.cjs` Bundles & Schema (`e2e/projects/codemods-migration`):**
-   - Runs as part of the `e2e/` Verdaccio test suite (`e2e:pre-build` → `build` → `e2e:post-build`) against the published `@openapi-qraft/react` and `@openapi-qraft/cli` packages in an isolated directory outside the monorepo: executes the real `jscodeshift` CLI against copied `dist/codemods/migrate-to-options-and-filters.cjs`, `dist/codemods/migrate-to-v2-codemod.cjs`, and `dist/codemods/migrate-to-v2.6.0-codemod.cjs` bundles from a temporary directory without `node_modules` (verifying runtime self-containment), checks `--dry`, lazy generation of `qraft-migration-shims.ts`, idempotency, strict `tsc --noEmit` against a generated OpenAPI client, `@trpc/upgrade` MIT banner, bundled `dist/codemods/migrate-to-options-and-filters.schema.json` structure, and Prettier-formatted output parity against `expected/`.
+   - Runs as part of the `e2e/` Verdaccio test suite (`e2e:pre-build` → `build` → `e2e:post-build`) against the published `@openapi-qraft/react` and `@openapi-qraft/cli` packages in an isolated directory outside the monorepo: executes the real `jscodeshift` CLI against copied `dist/codemods/migrate-to-options-and-filters.cjs`, `dist/codemods/migrate-to-v2-codemod.cjs`, and `dist/codemods/migrate-to-v2.6.0-codemod.cjs` bundles from a temporary directory without `node_modules` (verifying runtime self-containment), checks `--dry`, lazy minimal subset generation of `qraft-migration-shims.ts`, idempotency, strict `tsc --noEmit` against a generated OpenAPI client, `@trpc/upgrade` MIT banner, bundled `dist/codemods/migrate-to-options-and-filters.schema.json` structure, and Prettier-formatted output parity against `expected/`.
 
 ---
 

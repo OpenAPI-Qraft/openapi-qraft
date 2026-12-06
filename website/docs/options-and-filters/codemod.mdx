@@ -690,7 +690,8 @@ Add `"$schema": "./node_modules/@openapi-qraft/react/dist/codemods/migrate-to-op
 
 When dynamic arguments cannot be split statically (for example, variables passed to `useQueries`, `fetchQuery`, `invalidateQueries`, or `getQueryData`), the codemod preserves strict type inference by inserting a `@deprecated` helper from `qraft-migration-shims.ts`.
 
-- **Lazy & atomic creation**: The shim file is created only if at least one transformed file imports a shim, using exclusive creation (`flag: 'wx'`) so parallel `jscodeshift` workers never overwrite an existing file.
+- **Lazy, minimal emission**: `qraft-migration-shims.ts` is created only if at least one transformed file imports a shim, and emits **only** the shim helpers actually used by your migrated files together with their required internal helper types — unused shims are not emitted.
+- **Incremental & worker-safe merging**: Running the codemod across multiple passes (such as separate `--transforms` groups or directories) or with parallel `jscodeshift` workers safely merges only newly needed shims and missing helper types into an existing `qraft-migration-shims.ts` using a cross-process lockfile and atomic writes. Already-declared shims, custom edits, and manual type narrowing are preserved and never overwritten.
 - **Dry-run safe**: Running with `--dry` never writes `qraft-migration-shims.ts`.
 - **Self-skipping**: The codemod automatically skips transforming `qraft-migration-shims.ts` itself even when it lives inside `./src/`.
 - **Safe across codegen**: Placing shims in `<output-dir>/qraft-migration-shims.ts` (via `shim.filePath`) survives `openapi-qraft --clean`, which cleans only `services/`.
@@ -698,6 +699,8 @@ When dynamic arguments cannot be split statically (for example, variables passed
 - **Configurable header**: Generated shim files start with a neutral comment by default (no linter-specific directives). Override it with `shim.fileHeader` in `qraft-codemod.json` (for example `"/* eslint-disable */"` for ESLint or `"// biome-ignore-all lint: temporary migration shims"` for Biome), or set `""` to omit the header completely.
 
 ### Generated Shim Helpers
+
+Only the helpers actually imported by your migrated files (plus their required internal helper types) are emitted into `qraft-migration-shims.ts`:
 
 | Helper | Purpose |
 |---|---|

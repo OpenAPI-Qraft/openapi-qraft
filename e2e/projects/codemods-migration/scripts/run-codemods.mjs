@@ -121,9 +121,40 @@ function runOptionsAndFiltersScenario(
     'write pass must transform PetPanel.tsx'
   );
   assert.ok(
+    generatedShim.includes('type RegularOperationQueryKeyTuple'),
+    'generated shim file must include required RegularOperationQueryKeyTuple helper type'
+  );
+  assert.ok(
     generatedShim.includes('export function qraftShimQueryParams'),
     'generated shim file must export qraftShimQueryParams'
   );
+  for (const unusedShimName of [
+    'qraftShimInfiniteQueryParams',
+    'qraftShimSplitQueryOptions',
+    'qraftShimSplitInfiniteQueryOptions',
+    'qraftShimWithInfinitePages',
+    'qraftShimQueryFilter',
+  ]) {
+    assert.equal(
+      generatedShim.includes(`export function ${unusedShimName}`),
+      false,
+      `generated shim file must not export unused shim ${unusedShimName}`
+    );
+  }
+  for (const unusedHelperType of [
+    'InfiniteOperationQueryKeyTuple',
+    'DistributiveOmit',
+    'SplitOptionsRest',
+    'ExtractLegacyQueryOptionsParams',
+    'ExtractInfinitePagesValue',
+    'ExtractInfinitePages',
+  ]) {
+    assert.equal(
+      generatedShim.includes(`type ${unusedHelperType}`),
+      false,
+      `generated shim file must not include unused helper type ${unusedHelperType}`
+    );
+  }
 
   // Re-running on both the migrated TSX file and the generated shim must be a no-op.
   runJscodeshiftCli({
