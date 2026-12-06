@@ -40,10 +40,10 @@ export interface ScopeContextUsage {
   readonly callPaths: ASTPath[];
 }
 
-/** Tracked `useQueryClient()` binding injected or reused in a React hook scope. */
+/** Tracked `useQueryClient()` binding injected in a React hook scope. */
 export interface QueryClientHookScopeEntry {
   readonly varName: string;
-  readonly declaration?: VariableDeclaration;
+  readonly declaration: VariableDeclaration;
 }
 
 /** Shared mutable transformation state for a single file pass. */
@@ -57,6 +57,7 @@ export interface TransformContext {
   readonly contextScopes: WeakMap<ASTNode, Map<string, ScopeContextHandle>>;
   readonly contextScopeUsages: WeakMap<ASTNode, Map<string, ScopeContextUsage>>;
   readonly queryClientHookScopes: WeakMap<ASTNode, QueryClientHookScopeEntry>;
+  readonly reservedQueryClientNames: WeakMap<ASTNode, Set<string>>;
   readonly injectedQueryClientDeclarations: WeakSet<VariableDeclaration>;
   readonly injectedQueryClientImports: Set<string>;
   markModified(): void;
@@ -109,6 +110,7 @@ export function createTransformContext(params: {
     contextScopes: new WeakMap(),
     contextScopeUsages: new WeakMap(),
     queryClientHookScopes: new WeakMap(),
+    reservedQueryClientNames: new WeakMap(),
     injectedQueryClientDeclarations: new WeakSet(),
     injectedQueryClientImports: new Set(),
     markModified() {

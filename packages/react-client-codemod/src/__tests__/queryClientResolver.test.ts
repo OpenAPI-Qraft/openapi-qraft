@@ -649,7 +649,13 @@ describe('queryClientResolver', () => {
         secondSetup.analysis.calls[1]
       );
       expect(resB1).toMatchObject({ resolved: true, source: 'imported' });
+      if (resB1.resolved) {
+        expect(j(resB1.expression).toSource()).toBe('queryClient');
+      }
       expect(resB2).toMatchObject({ resolved: true, source: 'reactHook' });
+      if (resB2.resolved) {
+        expect(j(resB2.expression).toSource()).toBe('queryClient2');
+      }
       const printedB = printSource(
         { j, root: secondSetup.root },
         importFirstSource
@@ -657,7 +663,7 @@ describe('queryClientResolver', () => {
       expect(printedB).toContain(
         "import { queryClient } from '@/lib/storeQueryClient';"
       );
-      expect(printedB).toContain('const queryClient = useQueryClient();');
+      expect(printedB).toContain('const queryClient2 = useQueryClient();');
     });
 
     it('reuses lexical queryClient declared in ClassMethod params and CatchClause params', () => {
@@ -800,6 +806,206 @@ describe('queryClientResolver', () => {
 
       const printed = printSource({ j, root }, source);
       expect(printed).toContain('queryClient as queryClient2');
+    });
+
+    it('re-checks shadowing for an existing useQueryClient() binding across multiple calls in the same hook scope', () => {
+      const source = [
+        "import { useQueryClient } from '@tanstack/react-query';",
+        'export function MixedShadowComp({ petId }: { petId: number }) {',
+        '  const qc = useQueryClient();',
+        '  const first = api.pet.getPetById.getQueryData({ path: { petId } });',
+        '  const run = (qc: string) => {',
+        '    void qc;',
+        '    return api.pet.getPetById.getQueryData({ path: { petId } });',
+        '  };',
+        '  return [qc, first, run];',
+        '}',
+      ].join('\n');
+
+      const { ctx, root, analysis } = setupContext(source);
+
+      const res1 = resolveQueryClientForImperative(ctx, analysis.calls[0]);
+      expect(res1).toMatchObject({ resolved: true, source: 'reactHook' });
+      if (res1.resolved) {
+        expect(j(res1.expression).toSource()).toBe('qc');
+      }
+
+      const res2 = resolveQueryClientForImperative(ctx, analysis.calls[1]);
+      expect(res2).toMatchObject({ resolved: true, source: 'reactHook' });
+      if (res2.resolved) {
+        expect(j(res2.expression).toSource()).toBe('queryClient');
+      }
+
+      const printed = printSource({ j, root }, source);
+      expect(printed).toContain('const queryClient = useQueryClient();');
+    });
+
+    it('computes file-relative specifiers for newly inserted relative queryClient.importFrom and merges aliased equivalents', () => {
+      const cwd = createTempDir('qraft-qc-relative-insert-');
+      const configDir = path.join(cwd, 'apps', 'web');
+      const filePath = path.join(
+        configDir,
+        'src',
+        'features',
+        'pets',
+        'PetCard.tsx'
+      );
+      const relativeConfigPath = writeTempConfig(
+        {
+          clients: [
+            {
+              names: ['api'],
+              queryClient: {
+                source: 'import',
+                importFrom: './src/lib/queryClient',
+                importName: 'queryClient',
+              },
+            },
+          ],
+        },
+        { dir: configDir }
+      );
+      const relativeConfig = loadCodemodConfig(
+        { config: relativeConfigPath },
+        { cwd }
+      );
+
+      // Case A: inserting a brand-new relative import produces ../../lib/queryClient
+      const freshSource = [
+        'export async function refreshPet(petId: number) {',
+        '  await api.pet.getPetById.invalidateQueries({ parameters: { path: { petId } } });',
+        '}',
+      ].join('\n');
+      const rootA = j(freshSource);
+      const analysisA = analyzeClients(
+        { j, root: rootA },
+        filePath,
+        relativeConfig
+      );
+      const ctxA = createTransformContext({
+        j,
+        root: rootA,
+        filePath,
+        config: relativeConfig,
+        analysis: analysisA,
+      });
+      const resA = resolveQueryClientForImperative(ctxA, analysisA.calls[0]);
+      expect(resA).toMatchObject({ resolved: true, source: 'imported' });
+      if (resA.resolved) {
+        expect(j(resA.expression).toSource()).toBe('queryClient');
+      }
+      const printedA = printSource({ j, root: rootA }, freshSource);
+      expect(printedA).toContain(
+        "import { queryClient } from '../../lib/queryClient';"
+      );
+      expect(printedA).not.toContain("'./src/lib/queryClient'");
+
+      // Case B: aliasing when shadowed against existing relative .js import merges into it
+      const shadowedRelativeSource = [
+        "import { queryClient } from '../../lib/queryClient.js';",
+        'export async function refreshPet(queryClient: QueryClient, petId: number) {',
+        '  await api.pet.getPetById.invalidateQueries({ parameters: { path: { petId } } });',
+        '}',
+      ].join('\n');
+      const rootB = j(shadowedRelativeSource);
+      const analysisB = analyzeClients(
+        { j, root: rootB },
+        filePath,
+        relativeConfig
+      );
+      const ctxB = createTransformContext({
+        j,
+        root: rootB,
+        filePath,
+        config: relativeConfig,
+        analysis: analysisB,
+      });
+      const resB = resolveQueryClientForImperative(ctxB, analysisB.calls[0]);
+      expect(resB).toMatchObject({ resolved: true, source: 'imported' });
+      if (resB.resolved) {
+        expect(j(resB.expression).toSource()).toBe('queryClient2');
+      }
+      const printedB = printSource({ j, root: rootB }, shadowedRelativeSource);
+      expect(
+        printedB.match(/from '\.\.\/\.\.\/lib\/queryClient\.js'/g)
+      ).toHaveLength(1);
+      expect(printedB).toContain(
+        "import { queryClient, queryClient as queryClient2 } from '../../lib/queryClient.js';"
+      );
+
+      // Case C: aliasing when shadowed against existing alias .js import merges into it
+      const shadowedAliasSource = [
+        "import { queryClient } from '@/lib/queryClient.js';",
+        'export async function refreshPet(queryClient: QueryClient, petId: number) {',
+        '  await api.pet.getPetById.invalidateQueries({ parameters: { path: { petId } } });',
+        '}',
+      ].join('\n');
+      const aliasSetup = setupContext(shadowedAliasSource, {
+        clients: [
+          {
+            names: ['api'],
+            queryClient: {
+              source: 'import',
+              importFrom: '@/lib/queryClient',
+              importName: 'queryClient',
+            },
+          },
+        ],
+      });
+      const resC = resolveQueryClientForImperative(
+        aliasSetup.ctx,
+        aliasSetup.analysis.calls[0]
+      );
+      expect(resC).toMatchObject({ resolved: true, source: 'imported' });
+      if (resC.resolved) {
+        expect(j(resC.expression).toSource()).toBe('queryClient2');
+      }
+      const printedC = printSource(
+        { j, root: aliasSetup.root },
+        shadowedAliasSource
+      );
+      expect(
+        printedC.match(/from '@\/lib\/queryClient(?:\.js)?'/g)
+      ).toHaveLength(1);
+      expect(printedC).toContain(
+        "import { queryClient, queryClient as queryClient2 } from '@/lib/queryClient.js';"
+      );
+    });
+
+    it('does not reuse another client configured QueryClient import when resolving a useQueryClient client', () => {
+      const source = [
+        "import { queryClient } from '@/lib/storeQueryClient';",
+        'export function PetPanel() {',
+        '  const a = petsApi.pet.findPetsByStatus.getQueryData();',
+        '  return [queryClient, a];',
+        '}',
+      ].join('\n');
+
+      const { ctx, root, analysis } = setupContext(source, {
+        clients: [
+          {
+            names: ['petsApi'],
+            queryClient: { source: 'useQueryClient' },
+          },
+          {
+            names: ['storeApi'],
+            queryClient: {
+              source: 'import',
+              importFrom: '@/lib/storeQueryClient',
+              importName: 'queryClient',
+            },
+          },
+        ],
+      });
+
+      const res = resolveQueryClientForImperative(ctx, analysis.calls[0]);
+      expect(res).toMatchObject({ resolved: true, source: 'reactHook' });
+      if (res.resolved) {
+        expect(j(res.expression).toSource()).toBe('queryClient2');
+      }
+
+      const printed = printSource({ j, root }, source);
+      expect(printed).toContain('const queryClient2 = useQueryClient();');
     });
   });
 });
