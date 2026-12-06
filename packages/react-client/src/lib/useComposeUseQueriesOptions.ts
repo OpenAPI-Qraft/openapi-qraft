@@ -1,36 +1,31 @@
 'use client';
 
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
-import type {
-  CreateAPIBasicClientOptions,
-  CreateAPIQueryClientOptions,
-} from '../qraftAPIClient.js';
+import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
 import type {
   ComposedQueryOptions,
-  ComposeQueryOptionsInput,
   QueryParametersInput,
 } from './composeQueryOptions.js';
 import type { OperationSchema } from './requestFn.js';
 import { useMemo } from 'react';
-import { composeQueryOptions, resolveQueryFn } from './composeQueryOptions.js';
+import { resolveQueryFn, resolveQueryKey } from './composeQueryOptions.js';
 
 /**
  * Composes the options for `useQueries` and `useSuspenseQueries`.
  * @returns Tuple of resolved TanStack Query options and the optional `QueryClient`.
- * @throws {Error} When a query entry provides both `queryKey` and `parameters`, or both `queryFn` and `requestFn`.
+ * @throws {Error} When a query entry provides both `queryKey` and `parameters`.
  * @internal
  */
 export function useComposeUseQueriesOptions<
   TOptions extends UseQueriesOptionsInput,
 >(
-  qraftOptions: Partial<CreateAPIQueryClientOptions> | undefined,
+  qraftOptions: CreateAPIQueryClientOptions,
   schema: OperationSchema,
   args: [options: TOptions]
 ): [ComposedUseQueriesOptions<TOptions>, QueryClient | undefined] {
   const [options] = args;
   const { queries: queriesOption, ...restOptions } = options;
-  const requestFn = qraftOptions?.requestFn;
-  const baseUrl = qraftOptions?.baseUrl;
+  const { requestFn, baseUrl } = qraftOptions;
 
   const defaultQueryFn = useMemo(
     () => resolveQueryFn({ requestFn, baseUrl }),
@@ -40,14 +35,9 @@ export function useComposeUseQueriesOptions<
   const queries = useMemo(
     () =>
       queriesOption.map((queryOptions) =>
-        composeUseQueriesItemOptions(
-          { requestFn, baseUrl },
-          schema,
-          queryOptions,
-          defaultQueryFn
-        )
+        composeUseQueriesItemOptions(schema, queryOptions, defaultQueryFn)
       ),
-    [queriesOption, requestFn, baseUrl, schema, defaultQueryFn]
+    [queriesOption, schema, defaultQueryFn]
   );
 
   return [
@@ -55,12 +45,11 @@ export function useComposeUseQueriesOptions<
       ...restOptions,
       queries,
     },
-    qraftOptions?.queryClient,
+    qraftOptions.queryClient,
   ];
 }
 
 function composeUseQueriesItemOptions(
-  qraftOptions: Partial<CreateAPIBasicClientOptions>,
   schema: OperationSchema,
   queryOptions: UseQueriesItemOptionsInput,
   defaultQueryFn: ComposedQueryOptions<false>['queryFn']
@@ -73,29 +62,23 @@ function composeUseQueriesItemOptions(
     );
   }
 
-  const hasPerQueryRequestOptions =
-    restOptions.requestFn !== undefined || restOptions.baseUrl !== undefined;
-
-  return composeQueryOptions(
-    qraftOptions,
-    schema,
-    [
+  return {
+    ...restOptions,
+    queryKey: resolveQueryKey(
+      schema,
       (queryKey ?? parameters) as QueryParametersInput,
-      hasPerQueryRequestOptions
-        ? restOptions
-        : {
-            ...restOptions,
-            queryFn: restOptions.queryFn ?? defaultQueryFn,
-          },
-    ],
-    false
-  );
+      false
+    ),
+    queryFn: restOptions.queryFn ?? defaultQueryFn,
+  };
 }
 
-export type UseQueriesItemOptionsInput = ComposeQueryOptionsInput & {
+export interface UseQueriesItemOptionsInput {
   queryKey?: QueryKey;
   parameters?: unknown;
-};
+  queryFn?: ComposedQueryOptions<false>['queryFn'];
+  [key: string]: unknown;
+}
 
 export interface UseQueriesOptionsInput {
   queries: ReadonlyArray<UseQueriesItemOptionsInput>;

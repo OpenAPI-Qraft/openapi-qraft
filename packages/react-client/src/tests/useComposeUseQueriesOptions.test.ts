@@ -80,8 +80,6 @@ describe('useComposeUseQueriesOptions', () => {
     ]);
     expect(firstItem.staleTime).toBe(1000);
     expect('parameters' in firstItem).toBe(false);
-    expect('requestFn' in firstItem).toBe(false);
-    expect('baseUrl' in firstItem).toBe(false);
 
     expect(secondItem.queryKey).toBe(prebuiltKey);
     expect('parameters' in secondItem).toBe(false);
@@ -188,115 +186,11 @@ describe('useComposeUseQueriesOptions', () => {
     expect(restoredOptions.queries[0].queryFn).toBe(defaultQueryFn);
   });
 
-  it('supports per-query requestFn and baseUrl overrides without leaking Qraft fields and handles missing requestFn', async () => {
-    const clientRequestFn = vi.fn(async () => ({
-      data: { source: 'client' },
-      response: new Response(),
-    }));
-    const customRequestFn = vi.fn(async () => ({
-      data: { source: 'custom' },
-      response: new Response(),
-    }));
-    const queryClient = new QueryClient();
-    const parameters = { path: { id: '42' } };
-
-    const { result } = renderHook(() =>
-      useComposeUseQueriesOptions(
-        { requestFn: clientRequestFn, baseUrl, queryClient },
-        schema,
-        [
-          {
-            queries: [
-              {
-                parameters,
-                requestFn: customRequestFn,
-                baseUrl: 'https://custom.example.com',
-              },
-              {
-                parameters,
-                baseUrl: '',
-              },
-              {
-                parameters,
-                queryFn: skipToken,
-                baseUrl: 'https://ignored.example.com',
-              },
-              {
-                parameters,
-                requestFn: undefined,
-                baseUrl: undefined,
-              },
-            ],
-          },
-        ]
-      )
-    );
-
-    const [composedOptions] = result.current;
-    const [
-      customRequestItem,
-      emptyBaseUrlItem,
-      skippedWithBaseUrlItem,
-      explicitUndefinedOverridesItem,
-    ] = composedOptions.queries;
-
-    for (const item of composedOptions.queries) {
-      expect('requestFn' in item).toBe(false);
-      expect('baseUrl' in item).toBe(false);
-      expect('parameters' in item).toBe(false);
-    }
-
-    const customFn = customRequestItem.queryFn as (
-      ctx: QueryFunctionContext<ResolvedQueryKey<false>>
-    ) => Promise<unknown>;
-    await expect(
-      customFn(createQueryContext(customRequestItem.queryKey))
-    ).resolves.toEqual({ source: 'custom' });
-    expect(customRequestFn).toHaveBeenCalledWith(
-      { ...schema, infinite: false },
-      expect.objectContaining({
-        baseUrl: 'https://custom.example.com',
-        parameters,
-      })
-    );
-
-    const emptyBaseUrlFn = emptyBaseUrlItem.queryFn as (
-      ctx: QueryFunctionContext<ResolvedQueryKey<false>>
-    ) => Promise<unknown>;
-    await expect(
-      emptyBaseUrlFn(createQueryContext(emptyBaseUrlItem.queryKey))
-    ).resolves.toEqual({ source: 'client' });
-    expect(clientRequestFn).toHaveBeenCalledWith(
-      { ...schema, infinite: false },
-      expect.objectContaining({
-        baseUrl: '',
-        parameters,
-      })
-    );
-
-    expect(skippedWithBaseUrlItem.queryFn).toBe(skipToken);
-    expect(typeof explicitUndefinedOverridesItem.queryFn).toBe('function');
-
-    // Missing qraftOptions leaves queryFn and queryClient undefined
-    const { result: missingQraftResult } = renderHook(() =>
-      useComposeUseQueriesOptions(undefined, schema, [
-        { queries: [{ parameters }] },
-      ])
-    );
-    expect(missingQraftResult.current[1]).toBeUndefined();
-    expect(missingQraftResult.current[0].queries[0].queryFn).toBeUndefined();
-    expect(missingQraftResult.current[0].queries[0].queryKey).toEqual([
-      { ...schema, infinite: false },
-      parameters,
-    ]);
-  });
-
-  it('throws on mutually exclusive options per query entry while allowing queryKey with undefined parameters', () => {
+  it('throws when both queryKey and parameters are provided while allowing queryKey with undefined parameters', () => {
     const requestFn = vi.fn(async () => ({
       data: {},
       response: new Response(),
     }));
-    const customQueryFn = vi.fn(async () => ({}));
     const queryClient = new QueryClient();
     const prebuiltKey = [
       { ...schema, infinite: false },
@@ -338,45 +232,5 @@ describe('useComposeUseQueriesOptions', () => {
     );
     expect(validKeyResult.current[0].queries[0].queryKey).toBe(prebuiltKey);
     expect('parameters' in validKeyResult.current[0].queries[0]).toBe(false);
-
-    expect(() =>
-      renderHook(() =>
-        useComposeUseQueriesOptions(
-          { requestFn, baseUrl, queryClient },
-          schema,
-          [
-            {
-              queries: [
-                {
-                  parameters: { path: { id: '5' } },
-                  queryFn: customQueryFn,
-                  requestFn,
-                },
-              ],
-            },
-          ]
-        )
-      )
-    ).toThrow(/options\.queryFn and options\.requestFn are mutually exclusive/);
-
-    expect(() =>
-      renderHook(() =>
-        useComposeUseQueriesOptions(
-          { requestFn, baseUrl, queryClient },
-          schema,
-          [
-            {
-              queries: [
-                {
-                  parameters: { path: { id: '5' } },
-                  queryFn: skipToken,
-                  requestFn,
-                },
-              ],
-            },
-          ]
-        )
-      )
-    ).toThrow(/options\.queryFn and options\.requestFn are mutually exclusive/);
   });
 });
