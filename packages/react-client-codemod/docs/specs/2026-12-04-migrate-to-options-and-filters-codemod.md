@@ -253,9 +253,10 @@ Native `@tanstack/react-query` hooks and methods (unlike legacy `api.op.*`) do n
 
 ### 4.2. Outside React (Loaders, Service Functions, Stores, Handlers)
 
-1. If a `queryClient` (or `client.queryClient.importName`) variable/parameter already exists in the current lexical `scope` → reuse it.
-2. Otherwise, if `client.queryClient.importFrom` is set → import `queryClient` from the configured module via `ensureNamedImport` (or `ensureDefaultImport`); if `queryClient.comment` is set, insert that comment above the statement.
-3. Otherwise → the call is **left untransformed** (stays working), and `// TODO(@openapi-qraft/codemod): configure clients[].queryClient.importFrom to migrate <method>` is inserted above it.
+1. If `queryClient.source === "import"` → import `queryClient` from `importFrom` via `ensureNamedImport` (or `ensureDefaultImport`), aliasing if shadowed by an in-scope `queryClient`, and insert `queryClient.comment` above the statement if configured.
+2. Otherwise, if a `queryClient` (or `client.queryClient.importName`) variable/parameter or non-configured import already exists in the current lexical `scope` → reuse it.
+3. Otherwise, if `client.queryClient.importFrom` is set → import `queryClient` from the configured module via `ensureNamedImport` (or `ensureDefaultImport`); if `queryClient.comment` is set, insert that comment above the statement.
+4. Otherwise → the call is **left untransformed** (stays working), and `// TODO(@openapi-qraft/codemod): configure clients[].queryClient.importFrom to migrate <method>` is inserted above it.
 
 ### Example 1: SPA with Pre-Created `export default` Client and `queryClient.passToHooks: true`
 
