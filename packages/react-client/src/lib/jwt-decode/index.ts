@@ -96,6 +96,11 @@ function decodeBase64Url(input: string): string {
   const base64 = input.replace(/-/g, '+').replace(/_/g, '/') + padding;
   const binary = atob(base64);
 
+  // Pure ASCII bytes are identical in UTF-8 and Latin-1, so skip Uint8Array/TextDecoder.
+  if (!/[\x80-\xff]/.test(binary)) {
+    return binary;
+  }
+
   if (typeof TextDecoder === 'function') {
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i++) {
