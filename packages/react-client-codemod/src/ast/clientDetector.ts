@@ -199,6 +199,17 @@ type ResolvedContextClientConfig = Extract<
   { readonly context: string }
 >;
 
+/** Built-in `@openapi-qraft/react` API client factory function name. */
+export type BuiltinQraftFactoryName = 'qraftAPIClient' | 'qraftReactAPIClient';
+
+/** Originating built-in `qraftAPIClient` / `qraftReactAPIClient` call site. */
+export interface BuiltinFactoryOrigin {
+  readonly factoryName: BuiltinQraftFactoryName;
+  readonly callPath: ASTPath<CallExpression | OptionalCallExpression>;
+  readonly callNode: CallExpression | OptionalCallExpression;
+  readonly importSource?: string;
+}
+
 interface ClientBindingBase {
   readonly localName: string;
   readonly source: ClientRootSource;
@@ -208,6 +219,7 @@ interface ClientBindingBase {
   readonly maxRemainingSegments: 0 | 1 | 2;
   readonly segmentsFromRoot: readonly string[];
   readonly importSource?: string;
+  readonly builtinFactory?: BuiltinFactoryOrigin;
   readonly queryClient: ResolvedClientQueryClientConfig;
 }
 
@@ -236,6 +248,7 @@ interface DetectedClientCallBase {
   readonly rootSource: ClientRootSource;
   readonly binding: ClientBinding | null;
   readonly importSource?: string;
+  readonly builtinFactory?: BuiltinFactoryOrigin;
   readonly queryClient: ResolvedClientQueryClientConfig;
 }
 
@@ -247,6 +260,7 @@ export type DetectedClientCall = DetectedClientCallBase &
 export interface ClientAnalysis {
   readonly bindings: readonly ClientBinding[];
   readonly calls: readonly DetectedClientCall[];
+  readonly builtinFactoryCalls: readonly BuiltinFactoryOrigin[];
   readonly matchCall: (
     path: ASTPath<CallExpression | OptionalCallExpression>,
     options?: { readonly includeModern?: boolean }
@@ -262,7 +276,7 @@ interface FactoryDescriptor {
   readonly importFrom?: string;
   readonly importSource?: string;
   readonly queryClient: ResolvedClientQueryClientConfig;
-  readonly isBuiltin: false | 'qraftAPIClient' | 'qraftReactAPIClient';
+  readonly isBuiltin: false | BuiltinQraftFactoryName;
 }
 
 interface NamespaceImportInfo {
@@ -273,10 +287,15 @@ interface NamespaceImportInfo {
 type AnalyzedFactoryCall = {
   readonly queryClient: ResolvedClientQueryClientConfig;
   readonly importSource?: string;
+  readonly builtinFactory?: BuiltinFactoryOrigin;
 } & ContextRole;
 
 interface CollectedBindingsState {
   readonly bindings: ClientBinding[];
+  readonly builtinFactoryByNode: Map<
+    CallExpression | OptionalCallExpression,
+    BuiltinFactoryOrigin
+  >;
   readonly factoryClients: readonly ResolvedClientConfig[];
   readonly currentFileDir: string;
   readonly importedFactories: ReadonlyMap<string, FactoryDescriptor>;
@@ -409,15 +428,6 @@ export function analyzeClients(
   ): AnalyzedFactoryCall | null =>
     analyzeFactoryCall(j, callPath, programPath, state);
 
-  collectFactoryDeclarators(j, root, programPath, state, matchFactoryCall);
-  resolveAliasFixedPoint(j, root, programPath, state, matchFactoryCall);
-
-  const matchCall = (
-    callPath: ASTPath<CallExpression | OptionalCallExpression>,
-    options?: { readonly includeModern?: boolean }
-  ): DetectedClientCall | null =>
-    matchClientCall(j, callPath, resolveBinding, matchFactoryCall, options);
-
   const seenCallNodes = new Set<ASTNode>();
   const callPaths = [
     ...root.find(j.CallExpression).paths(),
@@ -428,18 +438,34 @@ export function analyzeClients(
     return true;
   });
 
+  // Pre-scan all call sites so every built-in factory call in the file is registered
+  // with its canonical ASTPath before collecting declarators, aliases, and client calls.
+  for (const callPath of callPaths) {
+    matchFactoryCall(callPath);
+  }
+
+  const builtinFactoryCalls = Array.from(
+    state.builtinFactoryByNode.values()
+  ).sort((a, b) => compareNodeStart(a.callNode, b.callNode));
+
+  collectFactoryDeclarators(j, root, programPath, state, matchFactoryCall);
+  resolveAliasFixedPoint(j, root, programPath, state, matchFactoryCall);
+
+  const matchCall = (
+    callPath: ASTPath<CallExpression | OptionalCallExpression>,
+    options?: { readonly includeModern?: boolean }
+  ): DetectedClientCall | null =>
+    matchClientCall(j, callPath, resolveBinding, matchFactoryCall, options);
+
   const calls = callPaths
     .map((callPath) => matchCall(callPath))
     .filter((detected): detected is DetectedClientCall => detected !== null)
-    .sort((a, b) => {
-      const startA = (a.callPath.node as { start?: number | null }).start ?? 0;
-      const startB = (b.callPath.node as { start?: number | null }).start ?? 0;
-      return startA - startB;
-    });
+    .sort((a, b) => compareNodeStart(a.callPath.node, b.callPath.node));
 
   return {
     bindings: state.bindings,
     calls,
+    builtinFactoryCalls,
     matchCall,
     resolveBinding,
   };
@@ -830,6 +856,7 @@ function collectInitialState(
 
   return {
     bindings,
+    builtinFactoryByNode: new Map(),
     factoryClients,
     currentFileDir,
     importedFactories,
@@ -842,7 +869,7 @@ function collectInitialState(
 
 function toBuiltinFactoryKind(
   factoryName: string
-): false | 'qraftAPIClient' | 'qraftReactAPIClient' {
+): false | BuiltinQraftFactoryName {
   if (
     factoryName === 'qraftAPIClient' ||
     factoryName === 'qraftReactAPIClient'
@@ -1177,6 +1204,9 @@ function collectFactoryDeclarators(
         ...(factoryInfo.importSource !== undefined
           ? { importSource: factoryInfo.importSource }
           : {}),
+        ...(factoryInfo.builtinFactory !== undefined
+          ? { builtinFactory: factoryInfo.builtinFactory }
+          : {}),
         queryClient: factoryInfo.queryClient,
       },
       state.bindings
@@ -1224,6 +1254,7 @@ function resolveAliasFixedPoint(
             readonly maxRemainingSegments: 0 | 1 | 2;
             readonly segmentsFromRoot: readonly string[];
             readonly importSource?: string;
+            readonly builtinFactory?: BuiltinFactoryOrigin;
             readonly queryClient: ResolvedClientQueryClientConfig;
           } & ContextRole)
         | undefined;
@@ -1253,6 +1284,9 @@ function resolveAliasFixedPoint(
           ...(factoryCall.importSource !== undefined
             ? { importSource: factoryCall.importSource }
             : {}),
+          ...(factoryCall.builtinFactory !== undefined
+            ? { builtinFactory: factoryCall.builtinFactory }
+            : {}),
           queryClient: factoryCall.queryClient,
         };
       }
@@ -1278,6 +1312,9 @@ function resolveAliasFixedPoint(
           segmentsFromRoot: nextSegments,
           ...(baseBinding.importSource !== undefined
             ? { importSource: baseBinding.importSource }
+            : {}),
+          ...(baseBinding.builtinFactory !== undefined
+            ? { builtinFactory: baseBinding.builtinFactory }
             : {}),
           queryClient: baseBinding.queryClient,
         },
@@ -1422,6 +1459,9 @@ function matchClientCall(
       ...toCallContextRole(binding),
       rootSource: binding.source,
       binding,
+      ...(binding.builtinFactory !== undefined
+        ? { builtinFactory: binding.builtinFactory }
+        : {}),
       queryClient: binding.queryClient,
     };
   }
@@ -1450,6 +1490,9 @@ function matchClientCall(
       binding: null,
       ...(factoryInfo.importSource !== undefined
         ? { importSource: factoryInfo.importSource }
+        : {}),
+      ...(factoryInfo.builtinFactory !== undefined
+        ? { builtinFactory: factoryInfo.builtinFactory }
         : {}),
       queryClient: factoryInfo.queryClient,
     };
@@ -1481,6 +1524,13 @@ function analyzeFactoryCall(
 
   if (j.Identifier.check(calleePath.node)) {
     const name = calleePath.node.name;
+    let candidate = state.importedFactories.get(name);
+    if (!candidate && !state.unrelatedImportedLocals.has(name)) {
+      candidate = state.ambientFactories.get(name);
+    }
+    if (!candidate) {
+      return null;
+    }
     if (
       isShadowed(j, calleePath, {
         scope: programPath,
@@ -1491,10 +1541,7 @@ function analyzeFactoryCall(
       return null;
     }
 
-    descriptor = state.importedFactories.get(name);
-    if (!descriptor && !state.unrelatedImportedLocals.has(name)) {
-      descriptor = state.ambientFactories.get(name);
-    }
+    descriptor = candidate;
   } else if (
     (j.MemberExpression.check(calleePath.node) ||
       j.OptionalMemberExpression.check(calleePath.node)) &&
@@ -1536,14 +1583,27 @@ function analyzeFactoryCall(
       : {};
 
   if (descriptor.isBuiltin === 'qraftAPIClient') {
+    const builtinFactory = getOrCreateBuiltinFactoryOrigin(
+      state,
+      callPath,
+      'qraftAPIClient',
+      descriptor.importSource
+    );
     return {
       kind: 'regular',
       queryClient: descriptor.queryClient,
+      builtinFactory,
       ...importSourceField,
     };
   }
 
   if (descriptor.isBuiltin === 'qraftReactAPIClient') {
+    const builtinFactory = getOrCreateBuiltinFactoryOrigin(
+      state,
+      callPath,
+      'qraftReactAPIClient',
+      descriptor.importSource
+    );
     const thirdArg = args[2];
     if (thirdArg && j.Node.check(thirdArg)) {
       const unwrappedArg = unwrapExpression(j, thirdArg);
@@ -1562,6 +1622,7 @@ function analyzeFactoryCall(
         return {
           kind: 'context',
           queryClient: matchedClient?.queryClient ?? descriptor.queryClient,
+          builtinFactory,
           ...importSourceField,
           context: {
             factoryName: descriptor.name,
@@ -1578,6 +1639,7 @@ function analyzeFactoryCall(
     return {
       kind: 'regular',
       queryClient: descriptor.queryClient,
+      builtinFactory,
       ...importSourceField,
     };
   }
@@ -1606,6 +1668,33 @@ function analyzeFactoryCall(
     queryClient: descriptor.queryClient,
     ...importSourceField,
   };
+}
+
+function getOrCreateBuiltinFactoryOrigin(
+  state: CollectedBindingsState,
+  callPath: ASTPath<CallExpression | OptionalCallExpression>,
+  factoryName: BuiltinQraftFactoryName,
+  importSource: string | undefined
+): BuiltinFactoryOrigin {
+  const existing = state.builtinFactoryByNode.get(callPath.node);
+  if (existing) {
+    return existing;
+  }
+
+  const origin: BuiltinFactoryOrigin = {
+    factoryName,
+    callPath,
+    callNode: callPath.node,
+    ...(importSource !== undefined ? { importSource } : {}),
+  };
+  state.builtinFactoryByNode.set(callPath.node, origin);
+  return origin;
+}
+
+function compareNodeStart(nodeA: ASTNode, nodeB: ASTNode): number {
+  const startA = (nodeA as { readonly start?: number | null }).start ?? 0;
+  const startB = (nodeB as { readonly start?: number | null }).start ?? 0;
+  return startA - startB;
 }
 
 function isZeroArgContextCall(

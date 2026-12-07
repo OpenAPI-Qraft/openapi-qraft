@@ -2,12 +2,15 @@ import type {
   ASTNode,
   ASTPath,
   BlockStatement,
+  CallExpression,
   Collection,
   JSCodeshift,
+  OptionalCallExpression,
   VariableDeclaration,
   VariableDeclarator,
 } from 'jscodeshift';
 import type {
+  BuiltinFactoryOrigin,
   ClientAnalysis,
   DetectedClientCall,
   QraftOperationMethod,
@@ -22,6 +25,26 @@ import {
   isInside,
 } from '../../ast/codemod.js';
 import { resolveShimImportSpecifier } from '../../shims/writeShimFile.js';
+
+/** Modern Qraft callback method names introduced when migrating legacy calls. */
+export type IntroducedCallbackMethod =
+  | 'queryOptions'
+  | 'infiniteQueryOptions'
+  | 'mutationOptions'
+  | 'queryFilter'
+  | 'infiniteQueryFilter'
+  | 'mutationFilter'
+  | 'getQueryKey'
+  | 'getInfiniteQueryKey';
+
+/** Per-factory summary of detected calls, migration outcomes, and introduced callbacks. */
+export interface BuiltinFactoryMigrationSummary {
+  readonly origin: BuiltinFactoryOrigin;
+  readonly calls: readonly DetectedClientCall[];
+  readonly migratedCalls: readonly DetectedClientCall[];
+  readonly unmigratedCalls: readonly DetectedClientCall[];
+  readonly introducedCallbacks: ReadonlySet<IntroducedCallbackMethod>;
+}
 
 /** Per-context declarations tracked within a single React component/hook scope. */
 export interface ScopeContextHandle {
@@ -54,6 +77,10 @@ export interface TransformContext {
   readonly config: ResolvedCodemodConfig;
   readonly analysis: ClientAnalysis;
   readonly usedShims: Set<ShimName>;
+  readonly migratedCalls: ReadonlyMap<
+    DetectedClientCall,
+    ReadonlySet<IntroducedCallbackMethod>
+  >;
   readonly contextScopes: WeakMap<ASTNode, Map<string, ScopeContextHandle>>;
   readonly contextScopeUsages: WeakMap<ASTNode, Map<string, ScopeContextUsage>>;
   readonly queryClientHookScopes: WeakMap<ASTNode, QueryClientHookScopeEntry>;
@@ -62,6 +89,10 @@ export interface TransformContext {
   readonly injectedQueryClientImports: Set<string>;
   markModified(): void;
   isModified(): boolean;
+  recordMigratedCall(
+    call: DetectedClientCall,
+    introducedCallbacks?: readonly IntroducedCallbackMethod[]
+  ): void;
   ensureShimImport(shimName: ShimName, at?: ASTPath | null): string;
 }
 
@@ -99,6 +130,10 @@ export function createTransformContext(params: {
   let modified = false;
   let cachedShimSpecifier: string | undefined;
   const usedShims = new Set<ShimName>();
+  const migratedCalls = new Map<
+    DetectedClientCall,
+    Set<IntroducedCallbackMethod>
+  >();
 
   return {
     j: params.j,
@@ -107,6 +142,7 @@ export function createTransformContext(params: {
     config: params.config,
     analysis: params.analysis,
     usedShims,
+    migratedCalls,
     contextScopes: new WeakMap(),
     contextScopeUsages: new WeakMap(),
     queryClientHookScopes: new WeakMap(),
@@ -118,6 +154,19 @@ export function createTransformContext(params: {
     },
     isModified() {
       return modified;
+    },
+    recordMigratedCall(
+      call: DetectedClientCall,
+      introducedCallbacks: readonly IntroducedCallbackMethod[] = []
+    ) {
+      let recorded = migratedCalls.get(call);
+      if (!recorded) {
+        recorded = new Set();
+        migratedCalls.set(call, recorded);
+      }
+      for (const callbackName of introducedCallbacks) {
+        recorded.add(callbackName);
+      }
     },
     ensureShimImport(shimName: ShimName, at: ASTPath | null = null): string {
       usedShims.add(shimName);
@@ -138,6 +187,70 @@ export function createTransformContext(params: {
       );
     },
   };
+}
+
+/**
+ * Aggregates all detected calls associated with each built-in `qraftAPIClient` or
+ * `qraftReactAPIClient` call site into migrated vs unmigrated sets and the exact
+ * modern callback methods introduced by migrated calls.
+ *
+ * @returns Source-ordered per-factory {@link BuiltinFactoryMigrationSummary} entries.
+ */
+export function collectBuiltinFactoryMigrationSummaries(
+  ctx: TransformContext
+): readonly BuiltinFactoryMigrationSummary[] {
+  interface MutableSummary {
+    readonly origin: BuiltinFactoryOrigin;
+    readonly calls: DetectedClientCall[];
+    readonly migratedCalls: DetectedClientCall[];
+    readonly unmigratedCalls: DetectedClientCall[];
+    readonly introducedCallbacks: Set<IntroducedCallbackMethod>;
+  }
+
+  const byNode = new Map<
+    CallExpression | OptionalCallExpression,
+    MutableSummary
+  >();
+
+  const getOrCreateSummary = (origin: BuiltinFactoryOrigin): MutableSummary => {
+    const existing = byNode.get(origin.callNode);
+    if (existing) {
+      return existing;
+    }
+    const created: MutableSummary = {
+      origin,
+      calls: [],
+      migratedCalls: [],
+      unmigratedCalls: [],
+      introducedCallbacks: new Set(),
+    };
+    byNode.set(origin.callNode, created);
+    return created;
+  };
+
+  for (const origin of ctx.analysis.builtinFactoryCalls) {
+    getOrCreateSummary(origin);
+  }
+
+  for (const call of ctx.analysis.calls) {
+    if (!call.builtinFactory) {
+      continue;
+    }
+    const bucket = getOrCreateSummary(call.builtinFactory);
+    bucket.calls.push(call);
+
+    const introduced = ctx.migratedCalls.get(call);
+    if (introduced !== undefined) {
+      bucket.migratedCalls.push(call);
+      for (const callbackName of introduced) {
+        bucket.introducedCallbacks.add(callbackName);
+      }
+    } else {
+      bucket.unmigratedCalls.push(call);
+    }
+  }
+
+  return Array.from(byNode.values());
 }
 
 /**

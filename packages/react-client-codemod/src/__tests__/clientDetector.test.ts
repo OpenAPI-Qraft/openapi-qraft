@@ -1280,4 +1280,222 @@ describe('ast/clientDetector', () => {
       ).toBe('modern');
     });
   });
+
+  describe('built-in factory origin tracking', () => {
+    it('tracks named, aliased, namespace, ambient, useMemo, and optional built-in factory calls in source order', () => {
+      const source = [
+        "import { createContext, useMemo } from 'react';",
+        "import { qraftAPIClient, qraftReactAPIClient as makeReactClient } from '@openapi-qraft/react';",
+        "import * as qraftNs from '@openapi-qraft/react';",
+        '',
+        'const AppContext = createContext(undefined);',
+        'const namedApi = qraftAPIClient(services, callbacks);',
+        'const aliasedReactCtx = makeReactClient(services, callbacks, AppContext);',
+        'const nsRegular = qraftNs.qraftAPIClient?.(services, callbacks);',
+        'const nsReactRegular = qraftNs.qraftReactAPIClient(services, callbacks, {});',
+        'const unusedAmbient = qraftAPIClient(services, callbacks);',
+        '',
+        'export function Widget() {',
+        '  const memoApi = useMemo(() => qraftAPIClient(services, callbacks), []);',
+        '  namedApi.pet.getPetById.useQuery();',
+        '  aliasedReactCtx.pet.getPetById.useQuery();',
+        '  nsRegular?.pet.getPetById.fetchQuery();',
+        '  nsReactRegular.pet.getPetById.useMutation();',
+        '  memoApi.pet.getPetById.useQuery();',
+        '}',
+      ].join('\n');
+
+      const analysis = detect(source, '/repo/src/BuiltinTracking.tsx', {
+        clients: [{ names: ['other'] }],
+      });
+
+      expect(analysis.builtinFactoryCalls).toHaveLength(6);
+      expect(
+        analysis.builtinFactoryCalls.map((origin) => ({
+          factoryName: origin.factoryName,
+          importSource: origin.importSource,
+          matchesNode: origin.callPath.node === origin.callNode,
+        }))
+      ).toEqual([
+        {
+          factoryName: 'qraftAPIClient',
+          importSource: '@openapi-qraft/react',
+          matchesNode: true,
+        },
+        {
+          factoryName: 'qraftReactAPIClient',
+          importSource: '@openapi-qraft/react',
+          matchesNode: true,
+        },
+        {
+          factoryName: 'qraftAPIClient',
+          importSource: '@openapi-qraft/react',
+          matchesNode: true,
+        },
+        {
+          factoryName: 'qraftReactAPIClient',
+          importSource: '@openapi-qraft/react',
+          matchesNode: true,
+        },
+        {
+          factoryName: 'qraftAPIClient',
+          importSource: '@openapi-qraft/react',
+          matchesNode: true,
+        },
+        {
+          factoryName: 'qraftAPIClient',
+          importSource: '@openapi-qraft/react',
+          matchesNode: true,
+        },
+      ]);
+
+      expect(analysis.calls).toHaveLength(5);
+      expect(analysis.calls[0].builtinFactory).toBe(
+        analysis.builtinFactoryCalls[0]
+      );
+      expect(analysis.calls[1].builtinFactory).toBe(
+        analysis.builtinFactoryCalls[1]
+      );
+      expect(analysis.calls[1].clientKind).toBe('context');
+      expect(analysis.calls[2].builtinFactory).toBe(
+        analysis.builtinFactoryCalls[2]
+      );
+      expect(analysis.calls[3].builtinFactory).toBe(
+        analysis.builtinFactoryCalls[3]
+      );
+      expect(analysis.calls[3].clientKind).toBe('regular');
+      expect(analysis.calls[4].builtinFactory).toBe(
+        analysis.builtinFactoryCalls[5]
+      );
+    });
+
+    it('detects ambient built-in factory calls without explicit importSource', () => {
+      const source = [
+        'const ambientApi = qraftAPIClient(services, callbacks);',
+        'ambientApi.pet.getPetById.useQuery();',
+      ].join('\n');
+
+      const analysis = detect(source, '/repo/src/AmbientBuiltin.tsx', {
+        clients: [{ names: ['other'] }],
+      });
+
+      expect(analysis.builtinFactoryCalls).toHaveLength(1);
+      expect(analysis.builtinFactoryCalls[0].factoryName).toBe(
+        'qraftAPIClient'
+      );
+      expect(analysis.builtinFactoryCalls[0].importSource).toBeUndefined();
+      expect(analysis.calls).toHaveLength(1);
+      expect(analysis.calls[0].builtinFactory).toBe(
+        analysis.builtinFactoryCalls[0]
+      );
+    });
+
+    it('propagates builtinFactory identity across multi-hop aliases, nested destructuring, chained declarators, inline factories, and modern opt-in calls', () => {
+      const source = [
+        "import { qraftAPIClient } from '@openapi-qraft/react';",
+        '',
+        'const qraft = qraftAPIClient(services, callbacks);',
+        'const svc = qraft.pet;',
+        'const op = svc.getPetById;',
+        'const { pet: { updatePet } } = qraft;',
+        'const chainedOp = qraftAPIClient(services, callbacks).store.getInventory;',
+        '',
+        'op.useQuery();',
+        'updatePet.useMutation();',
+        'chainedOp.fetchQuery();',
+        'qraftAPIClient(services, callbacks).pet.findPetsByStatus.fetchQuery();',
+        'op.queryOptions();',
+      ].join('\n');
+
+      const root = j(source);
+      const analysis = analyzeClients(
+        { j, root },
+        '/repo/src/Propagation.tsx',
+        createConfig({ clients: [{ names: ['unrelatedClient'] }] })
+      );
+
+      expect(analysis.builtinFactoryCalls).toHaveLength(3);
+      const [rootOrigin, chainedOrigin, inlineOrigin] =
+        analysis.builtinFactoryCalls;
+
+      const byLocalName = new Map(
+        analysis.bindings.map((binding) => [binding.localName, binding])
+      );
+      expect(byLocalName.get('qraft')?.builtinFactory).toBe(rootOrigin);
+      expect(byLocalName.get('svc')?.builtinFactory).toBe(rootOrigin);
+      expect(byLocalName.get('op')?.builtinFactory).toBe(rootOrigin);
+      expect(byLocalName.get('updatePet')?.builtinFactory).toBe(rootOrigin);
+      expect(byLocalName.get('chainedOp')?.builtinFactory).toBe(chainedOrigin);
+
+      expect(analysis.calls).toHaveLength(4);
+      expect(analysis.calls[0].builtinFactory).toBe(rootOrigin);
+      expect(analysis.calls[1].builtinFactory).toBe(rootOrigin);
+      expect(analysis.calls[2].builtinFactory).toBe(chainedOrigin);
+      expect(analysis.calls[3].builtinFactory).toBe(inlineOrigin);
+      expect(analysis.calls[3].rootSource).toBe('inlineFactory');
+
+      const modernCallPath = root
+        .find(j.CallExpression)
+        .paths()
+        .find((callPath) => {
+          const callee = callPath.node.callee;
+          return (
+            j.MemberExpression.check(callee) &&
+            j.Identifier.check(callee.property) &&
+            callee.property.name === 'queryOptions'
+          );
+        });
+      expect(modernCallPath).toBeDefined();
+      if (modernCallPath) {
+        const modernCall = analysis.matchCall(modernCallPath, {
+          includeModern: true,
+        });
+        expect(modernCall?.category).toBe('modern');
+        expect(modernCall?.builtinFactory).toBe(rootOrigin);
+      }
+    });
+
+    it('excludes non-builtin factories, preCreated/named clients, and shadowed qraftAPIClient from builtinFactoryCalls', () => {
+      const source = [
+        "import preCreated from './client';",
+        "import { createAPIClient, ctxApi } from './ctx';",
+        '',
+        'const customApi = createAPIClient();',
+        'function Shadowed(qraftAPIClient: any) {',
+        '  const local = qraftAPIClient(services, callbacks);',
+        '  local.pet.getPetById.useQuery();',
+        '}',
+        '',
+        'preCreated.pet.getPetById.useQuery();',
+        'ctxApi.pet.getPetById.useQuery();',
+        'customApi.pet.getPetById.useQuery();',
+        'api.pet.getPetById.useQuery();',
+      ].join('\n');
+
+      const analysis = detect(source, '/repo/src/NonBuiltin.tsx', {
+        clients: [
+          {
+            modules: [{ filePath: '/repo/src/client.ts', export: 'default' }],
+          },
+          {
+            factory: 'createAPIClient',
+            context: 'APIClientContext',
+            names: ['ctxApi'],
+          },
+          { names: ['api'] },
+        ],
+      });
+
+      expect(analysis.builtinFactoryCalls).toHaveLength(0);
+      expect(analysis.calls).toHaveLength(4);
+      expect(
+        analysis.calls.every((call) => call.builtinFactory === undefined)
+      ).toBe(true);
+      expect(
+        analysis.bindings.every(
+          (binding) => binding.builtinFactory === undefined
+        )
+      ).toBe(true);
+    });
+  });
 });
