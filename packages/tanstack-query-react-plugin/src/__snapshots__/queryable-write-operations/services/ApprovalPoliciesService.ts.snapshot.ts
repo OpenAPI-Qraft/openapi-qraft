@@ -872,12 +872,12 @@ export interface ApprovalPoliciesService {
          * @summary Get an approval policy by ID
          * @description Retrieve a specific approval policy.
          */
-        setQueryData(parameters: (DeepReadonly<GetApprovalPoliciesIdParameters>) | ServiceOperationQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters>, updater: Updater<NoInfer<GetApprovalPoliciesIdData> | undefined, NoInfer<DeepReadonly<GetApprovalPoliciesIdData>> | undefined>, options?: SetDataOptions): GetApprovalPoliciesIdData | undefined;
+        setQueryData(parameters: (DeepReadonly<GetApprovalPoliciesIdParameters>) | ServiceOperationQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters>, updater: Updater<GetApprovalPoliciesIdData | undefined, DeepReadonly<GetApprovalPoliciesIdData> | undefined>, options?: SetDataOptions): GetApprovalPoliciesIdData | undefined;
         /**
          * @summary Get an approval policy by ID
          * @description Retrieve a specific approval policy.
          */
-        setInfiniteQueryData(parameters: (DeepReadonly<GetApprovalPoliciesIdParameters>) | ServiceOperationInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters>, updater: Updater<NoInfer<OperationInfiniteData<GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters>> | undefined, NoInfer<DeepReadonly<OperationInfiniteData<GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters>>> | undefined>, options?: SetDataOptions): OperationInfiniteData<GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters> | undefined;
+        setInfiniteQueryData(parameters: (DeepReadonly<GetApprovalPoliciesIdParameters>) | ServiceOperationInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters>, updater: Updater<OperationInfiniteData<GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters> | undefined, DeepReadonly<OperationInfiniteData<GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters>> | undefined>, options?: SetDataOptions): OperationInfiniteData<GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters> | undefined;
         /**
          * @summary Get an approval policy by ID
          * @description Retrieve a specific approval policy.
@@ -1781,12 +1781,12 @@ export interface ApprovalPoliciesService {
          * @summary Delete an approval policy
          * @description Delete an existing approval policy.
          */
-        setQueryData(parameters: (DeepReadonly<DeleteApprovalPoliciesIdParameters>) | ServiceOperationQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>, updater: Updater<NoInfer<DeleteApprovalPoliciesIdData> | undefined, NoInfer<DeepReadonly<DeleteApprovalPoliciesIdData>> | undefined>, options?: SetDataOptions): DeleteApprovalPoliciesIdData | undefined;
+        setQueryData(parameters: (DeepReadonly<DeleteApprovalPoliciesIdParameters>) | ServiceOperationQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>, updater: Updater<DeleteApprovalPoliciesIdData | undefined, DeepReadonly<DeleteApprovalPoliciesIdData> | undefined>, options?: SetDataOptions): DeleteApprovalPoliciesIdData | undefined;
         /**
          * @summary Delete an approval policy
          * @description Delete an existing approval policy.
          */
-        setInfiniteQueryData(parameters: (DeepReadonly<DeleteApprovalPoliciesIdParameters>) | ServiceOperationInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>, updater: Updater<NoInfer<OperationInfiniteData<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters>> | undefined, NoInfer<DeepReadonly<OperationInfiniteData<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters>>> | undefined>, options?: SetDataOptions): OperationInfiniteData<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters> | undefined;
+        setInfiniteQueryData(parameters: (DeepReadonly<DeleteApprovalPoliciesIdParameters>) | ServiceOperationInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>, updater: Updater<OperationInfiniteData<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters> | undefined, DeepReadonly<OperationInfiniteData<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters>> | undefined>, options?: SetDataOptions): OperationInfiniteData<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters> | undefined;
         /**
          * @summary Delete an approval policy
          * @description Delete an existing approval policy.
@@ -3046,12 +3046,12 @@ export interface ApprovalPoliciesService {
          * @summary Update an approval policy
          * @description Update an existing approval policy.
          */
-        setQueryData(parameters: (DeepReadonly<PatchApprovalPoliciesIdQueryParameters>) | ServiceOperationQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters>, updater: Updater<NoInfer<PatchApprovalPoliciesIdData> | undefined, NoInfer<DeepReadonly<PatchApprovalPoliciesIdData>> | undefined>, options?: SetDataOptions): PatchApprovalPoliciesIdData | undefined;
+        setQueryData(parameters: (DeepReadonly<PatchApprovalPoliciesIdQueryParameters>) | ServiceOperationQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters>, updater: Updater<PatchApprovalPoliciesIdData | undefined, DeepReadonly<PatchApprovalPoliciesIdData> | undefined>, options?: SetDataOptions): PatchApprovalPoliciesIdData | undefined;
         /**
          * @summary Update an approval policy
          * @description Update an existing approval policy.
          */
-        setInfiniteQueryData(parameters: (DeepReadonly<PatchApprovalPoliciesIdQueryParameters>) | ServiceOperationInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters>, updater: Updater<NoInfer<OperationInfiniteData<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters>> | undefined, NoInfer<DeepReadonly<OperationInfiniteData<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters>>> | undefined>, options?: SetDataOptions): OperationInfiniteData<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters> | undefined;
+        setInfiniteQueryData(parameters: (DeepReadonly<PatchApprovalPoliciesIdQueryParameters>) | ServiceOperationInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters>, updater: Updater<OperationInfiniteData<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters> | undefined, DeepReadonly<OperationInfiniteData<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters>> | undefined>, options?: SetDataOptions): OperationInfiniteData<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters> | undefined;
         /**
          * @summary Update an approval policy
          * @description Update an existing approval policy.
