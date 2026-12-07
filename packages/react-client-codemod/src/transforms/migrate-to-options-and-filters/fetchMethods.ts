@@ -411,7 +411,7 @@ function extractTrailingOuterProperties(
 } {
   const inspection = inspectObjectKeys(j, objectExpr, outerKeys);
   const trailingEntries: Array<{
-    readonly key: string;
+    readonly key: OuterFetchOptionKey;
     readonly index: number;
   }> = [];
 
@@ -438,12 +438,25 @@ function extractTrailingOuterProperties(
   const hoistedKeys: ReadonlySet<string> = new Set(
     trailingEntries.map((entry) => entry.key)
   );
-  const outerProps = trailingEntries
-    .map((entry) => objectExpr.properties[entry.index])
-    .filter(
-      (prop): prop is ObjectPropertyEntry =>
-        prop !== undefined && !isUndefinedPropertyValue(j, prop)
-    );
+  const hasPrecedingDynamicKey =
+    inspection.lastSpreadIndex !== -1 || inspection.lastComputedIndex !== -1;
+  // `qraftShimSplitInfiniteQueryOptions` strips `pages` at runtime, so omitting trailing
+  // `pages: undefined` is always safe. Neither split shim strips `revalidateIfStale`, so
+  // keep trailing `revalidateIfStale: undefined` when a spread or computed key precedes it
+  // to preserve the runtime override.
+  const outerProps = trailingEntries.flatMap((entry) => {
+    const prop = objectExpr.properties[entry.index];
+    if (prop === undefined) {
+      return [];
+    }
+    if (
+      isUndefinedPropertyValue(j, prop) &&
+      (entry.key === 'pages' || !hasPrecedingDynamicKey)
+    ) {
+      return [];
+    }
+    return [prop];
+  });
   const remainingProps = objectExpr.properties.filter((prop) => {
     if (isSpreadLike(j, prop)) {
       return true;
