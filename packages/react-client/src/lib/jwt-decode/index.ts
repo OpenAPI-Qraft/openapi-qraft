@@ -23,46 +23,31 @@ export class InvalidTokenError extends Error {}
 InvalidTokenError.prototype.name = 'InvalidTokenError';
 
 /**
- * Decode a base64 string to a UTF-8 string.
- * Could be used in Node.js or in the browser.
+ * Decodes the header of a JWT without verifying its signature.
+ *
+ * @returns The decoded JWT header object.
+ * @throws {@link InvalidTokenError} When the token is not a string, is missing the header part, or contains invalid Base64URL or JSON.
  */
-export function b64DecodeUnicode(data: string): string {
-  if (typeof atob === 'function')
-    return decodeURIComponent(Array.from(atob(data), byteToPercent).join(''));
-
-  return Buffer.from(data, 'base64').toString('utf-8');
-}
-
-function base64UrlDecode(str: string) {
-  let output = str.replace(/-/g, '+').replace(/_/g, '/');
-  switch (output.length % 4) {
-    case 0:
-      break;
-    case 2:
-      output += '==';
-      break;
-    case 3:
-      output += '=';
-      break;
-    default:
-      throw new Error('base64 string is not of the correct length');
-  }
-
-  try {
-    return b64DecodeUnicode(output);
-  } catch (_err) {
-    return atob(output);
-  }
-}
-
 export function jwtDecode<T = JwtHeader>(
   token: string,
   options: JwtDecodeOptions & { header: true }
 ): T;
+/**
+ * Decodes the payload of a JWT without verifying its signature.
+ *
+ * @returns The decoded JWT payload object.
+ * @throws {@link InvalidTokenError} When the token is not a string, is missing the payload part, or contains invalid Base64URL or JSON.
+ */
 export function jwtDecode<T = JwtPayload>(
   token: string,
   options?: JwtDecodeOptions
 ): T;
+/**
+ * Decodes either the header or payload of a JWT without verifying its signature.
+ *
+ * @returns The decoded JWT header or payload object.
+ * @throws {@link InvalidTokenError} When the token is not a string, is missing the requested part, or contains invalid Base64URL or JSON.
+ */
 export function jwtDecode<T = JwtHeader | JwtPayload>(
   token: string,
   options?: JwtDecodeOptions
@@ -71,9 +56,7 @@ export function jwtDecode<T = JwtHeader | JwtPayload>(
     throw new InvalidTokenError('Invalid token specified: must be a string');
   }
 
-  options ||= {};
-
-  const pos = options.header === true ? 0 : 1;
+  const pos = options?.header === true ? 0 : 1;
   const part = token.split('.')[pos];
 
   if (typeof part !== 'string') {
@@ -84,22 +67,76 @@ export function jwtDecode<T = JwtHeader | JwtPayload>(
 
   let decoded: string;
   try {
-    decoded = base64UrlDecode(part);
-  } catch (e) {
+    decoded = decodeBase64Url(part);
+  } catch (error) {
     throw new InvalidTokenError(
-      `Invalid token specified: invalid base64 for part #${pos + 1} (${(e as Error).message})`
+      `Invalid token specified: invalid base64 for part #${pos + 1} (${getErrorMessage(error)})`
     );
   }
 
   try {
     return JSON.parse(decoded) as T;
-  } catch (e) {
+  } catch (error) {
     throw new InvalidTokenError(
-      `Invalid token specified: invalid json for part #${pos + 1} (${(e as Error).message})`
+      `Invalid token specified: invalid json for part #${pos + 1} (${getErrorMessage(error)})`
     );
   }
 }
 
-function byteToPercent(b: string) {
-  return `%${`00${b.charCodeAt(0).toString(16)}`.slice(-2)}`;
+function decodeBase64Url(input: string): string {
+  if (input.length % 4 === 1) {
+    throw new Error('Base64URL string has an invalid length');
+  }
+
+  if (/[^A-Za-z0-9_-]/.test(input)) {
+    throw new Error('Invalid Base64URL character');
+  }
+
+  const padding = '='.repeat((4 - (input.length % 4)) % 4);
+  const base64 = input.replace(/-/g, '+').replace(/_/g, '/') + padding;
+  const binary = atob(base64);
+
+  // Pure ASCII bytes are identical in UTF-8 and Latin-1, so skip Uint8Array/TextDecoder.
+  if (!/[\x80-\xff]/.test(binary)) {
+    return binary;
+  }
+
+  if (typeof TextDecoder === 'function') {
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+
+    const utf8Decoder = new TextDecoder('utf-8', { fatal: true });
+
+    try {
+      return utf8Decoder.decode(bytes);
+    } catch (error) {
+      if (!(error instanceof TypeError)) {
+        throw error;
+      }
+    }
+  } else {
+    let percentEncoded = '';
+    for (let i = 0; i < binary.length; i++) {
+      percentEncoded += `%${binary.charCodeAt(i).toString(16).padStart(2, '0')}`;
+    }
+
+    try {
+      return decodeURIComponent(percentEncoded);
+    } catch (error) {
+      if (!(error instanceof URIError)) {
+        throw error;
+      }
+    }
+  }
+
+  // atob already returns a Latin-1 binary string (1 byte per code unit), used
+  // here as the fallback for legacy non-UTF-8 tokens when strict UTF-8
+  // decoding fails (safe because JSON.parse validates the output next).
+  return binary;
+}
+
+function getErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
