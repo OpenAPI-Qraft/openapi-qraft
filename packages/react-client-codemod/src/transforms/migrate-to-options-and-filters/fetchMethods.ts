@@ -1,9 +1,4 @@
-import type {
-  JSCodeshift,
-  ObjectExpression,
-  ObjectProperty,
-  Property,
-} from 'jscodeshift';
+import type { JSCodeshift, ObjectExpression } from 'jscodeshift';
 import type {
   DetectedClientCall,
   QraftOperationMethod,
@@ -35,6 +30,20 @@ import {
   splitStaticQueryOptionsObject,
 } from './optionsObject.js';
 import { resolveCallHookScope } from './transformContext.js';
+
+type ObjectPropertyEntry = ObjectExpression['properties'][number];
+
+type OuterFetchOptionKey = 'pages' | 'revalidateIfStale';
+
+const OUTER_FETCH_OPTION_KEYS: Readonly<
+  Partial<Record<QraftOperationMethod, readonly OuterFetchOptionKey[]>>
+> = {
+  ensureQueryData: ['revalidateIfStale'],
+  infiniteQuery: ['pages'],
+  fetchInfiniteQuery: ['pages'],
+  prefetchInfiniteQuery: ['pages'],
+  ensureInfiniteQueryData: ['pages', 'revalidateIfStale'],
+};
 
 const REGULAR_FETCH_METHODS: ReadonlySet<QraftOperationMethod> = new Set([
   'query',
@@ -122,6 +131,7 @@ function buildFetchOptionsArgument(
 ): ExpressionKind {
   const { j } = ctx;
   const factoryMethod = isInfinite ? 'infiniteQueryOptions' : 'queryOptions';
+  const outerKeys = OUTER_FETCH_OPTION_KEYS[call.methodName] ?? [];
 
   // Case 1: 0 arguments or `undefined`
   if (!arg0 || isUndefinedExpression(j, arg0)) {
@@ -137,53 +147,37 @@ function buildFetchOptionsArgument(
   // Case 2: Static object literal without spreads or computed keys
   const split = splitStaticQueryOptionsObject(j, arg0);
   if (split) {
-    if (!isInfinite) {
-      const factoryArgs = buildQueryOptionsFactoryArgs(
-        j,
-        split.firstArg,
-        split.restProperties
-      );
-      return buildOperationMethodCall(
-        j,
-        operationNode,
-        'queryOptions',
-        factoryArgs,
-        callMeta
-      );
-    }
-
-    const { pagesProp, restWithoutPages } = splitPagesProperty(
+    const { outerProps, innerProps } = splitOuterProperties(
       j,
-      split.restProperties
+      split.restProperties,
+      outerKeys
     );
     const factoryArgs = buildQueryOptionsFactoryArgs(
       j,
       split.firstArg,
-      restWithoutPages
+      innerProps
     );
-    const infCall = buildOperationMethodCall(
+    const factoryCall = buildOperationMethodCall(
       j,
       operationNode,
-      'infiniteQueryOptions',
+      factoryMethod,
       factoryArgs,
       callMeta
     );
 
-    if (pagesProp && !isUndefinedPropertyValue(j, pagesProp)) {
-      return j.objectExpression([j.spreadElement(infCall), pagesProp]);
-    }
-    return infCall;
+    return wrapWithOuterProperties(j, factoryCall, outerProps);
   }
 
   // Case 3: Variable, arbitrary expression, or object literal with spreads/computed keys
   if (!isInfinite) {
-    return buildShimSplitFactoryCall(ctx, call, {
+    return buildDynamicRegularFetchOptions(
+      ctx,
+      call,
       operationNode,
-      factoryMethod: 'queryOptions',
-      shimName: 'qraftShimSplitQueryOptions',
-      inputExpr: arg0,
-      callMeta,
-    });
+      arg0,
+      outerKeys,
+      callMeta
+    );
   }
 
   return buildDynamicInfiniteFetchOptions(
@@ -191,8 +185,43 @@ function buildFetchOptionsArgument(
     call,
     operationNode,
     arg0,
+    outerKeys,
     callMeta
   );
+}
+
+function buildDynamicRegularFetchOptions(
+  ctx: TransformContext,
+  call: DetectedClientCall,
+  operationNode: ExpressionKind,
+  arg0: ExpressionKind,
+  outerKeys: readonly OuterFetchOptionKey[],
+  callMeta: CallOptionalAndTypeParams
+): ExpressionKind {
+  const { j } = ctx;
+  const unwrapped = unwrapExpression(j, arg0, { nonNull: false });
+
+  if (outerKeys.length > 0 && j.ObjectExpression.check(unwrapped)) {
+    const trailing = extractTrailingOuterProperties(j, unwrapped, outerKeys);
+    if (trailing.hoistedKeys.size > 0) {
+      const queryCall = buildShimSplitFactoryCall(ctx, call, {
+        operationNode,
+        factoryMethod: 'queryOptions',
+        shimName: 'qraftShimSplitQueryOptions',
+        inputExpr: trailing.remainingObjectExpr,
+        callMeta,
+      });
+      return wrapWithOuterProperties(j, queryCall, trailing.outerProps);
+    }
+  }
+
+  return buildShimSplitFactoryCall(ctx, call, {
+    operationNode,
+    factoryMethod: 'queryOptions',
+    shimName: 'qraftShimSplitQueryOptions',
+    inputExpr: arg0,
+    callMeta,
+  });
 }
 
 function buildDynamicInfiniteFetchOptions(
@@ -200,37 +229,35 @@ function buildDynamicInfiniteFetchOptions(
   call: DetectedClientCall,
   operationNode: ExpressionKind,
   arg0: ExpressionKind,
+  outerKeys: readonly OuterFetchOptionKey[],
   callMeta: CallOptionalAndTypeParams
 ): ExpressionKind {
   const { j } = ctx;
   const unwrapped = unwrapExpression(j, arg0, { nonNull: false });
+  let inputExpr: ExpressionKind = arg0;
+  let outerProps: ObjectPropertyEntry[] = [];
 
   if (j.ObjectExpression.check(unwrapped)) {
-    const inspection = inspectObjectKeys(j, unwrapped, ['pages']);
+    const trailing = extractTrailingOuterProperties(j, unwrapped, outerKeys);
+    const { inspection, hoistedKeys } = trailing;
     const lastPagesIndex = inspection.lastIndexByKey.get('pages') ?? -1;
+
+    if (hoistedKeys.size > 0) {
+      inputExpr = trailing.remainingObjectExpr;
+      outerProps = trailing.outerProps;
+    }
 
     // Explicit trailing `pages` in an object literal overrides earlier spreads,
     // so only `qraftShimSplitInfiniteQueryOptions` is needed.
-    if (
-      lastPagesIndex > inspection.lastSpreadIndex &&
-      lastPagesIndex > inspection.lastComputedIndex
-    ) {
-      const pagesProp = unwrapped.properties[lastPagesIndex];
-      const remainingProps = unwrapped.properties.filter(
-        (prop) => isSpreadLike(j, prop) || staticKeyName(j, prop) !== 'pages'
-      );
+    if (hoistedKeys.has('pages')) {
       const infCall = buildShimSplitFactoryCall(ctx, call, {
         operationNode,
         factoryMethod: 'infiniteQueryOptions',
         shimName: 'qraftShimSplitInfiniteQueryOptions',
-        inputExpr: j.objectExpression(remainingProps),
+        inputExpr,
         callMeta,
       });
-
-      if (pagesProp && !isUndefinedPropertyValue(j, pagesProp)) {
-        return j.objectExpression([j.spreadElement(infCall), pagesProp]);
-      }
-      return infCall;
+      return wrapWithOuterProperties(j, infCall, outerProps);
     }
 
     // Plain object literal without `pages`, spreads, or computed keys (e.g. `{ queryKey, parameters }`):
@@ -240,13 +267,14 @@ function buildDynamicInfiniteFetchOptions(
       lastPagesIndex === -1 &&
       inspection.lastComputedIndex === -1
     ) {
-      return buildShimSplitFactoryCall(ctx, call, {
+      const infCall = buildShimSplitFactoryCall(ctx, call, {
         operationNode,
         factoryMethod: 'infiniteQueryOptions',
         shimName: 'qraftShimSplitInfiniteQueryOptions',
-        inputExpr: arg0,
+        inputExpr,
         callMeta,
       });
+      return wrapWithOuterProperties(j, infCall, outerProps);
     }
 
     // Single reusable spread without `pages` or computed keys (e.g. `{ ...base, staleTime: 5_000 }`):
@@ -258,9 +286,11 @@ function buildDynamicInfiniteFetchOptions(
       inspection.lastComputedIndex === -1
     ) {
       const spreadProp = unwrapped.properties[inspection.spreadIndices[0]];
-      const spreadArg = (spreadProp as { readonly argument: ExpressionKind })
-        .argument;
-      if (isSimpleReusableExpression(j, spreadArg)) {
+      if (
+        (j.SpreadElement.check(spreadProp) ||
+          j.SpreadProperty.check(spreadProp)) &&
+        isSimpleReusableExpression(j, spreadProp.argument)
+      ) {
         const splitShim = ctx.ensureShimImport(
           'qraftShimSplitInfiniteQueryOptions',
           call.callPath
@@ -274,13 +304,14 @@ function buildDynamicInfiniteFetchOptions(
           factoryMethod: 'infiniteQueryOptions',
           shimName: 'qraftShimSplitInfiniteQueryOptions',
           shimFnName: splitShim,
-          inputExpr: arg0,
+          inputExpr,
           callMeta,
         });
-        return j.callExpression(j.identifier(withPagesShim), [
+        const withPagesCall = j.callExpression(j.identifier(withPagesShim), [
           infCall,
-          cloneAstNode(spreadArg),
+          cloneAstNode(spreadProp.argument),
         ]);
+        return wrapWithOuterProperties(j, withPagesCall, outerProps);
       }
     }
   }
@@ -294,24 +325,25 @@ function buildDynamicInfiniteFetchOptions(
     call.callPath
   );
 
-  if (isSimpleReusableExpression(j, arg0)) {
+  if (isSimpleReusableExpression(j, inputExpr)) {
     const infCall = buildShimSplitFactoryCall(ctx, call, {
       operationNode,
       factoryMethod: 'infiniteQueryOptions',
       shimName: 'qraftShimSplitInfiniteQueryOptions',
       shimFnName: splitShim,
-      inputExpr: arg0,
+      inputExpr,
       callMeta,
     });
-    return j.callExpression(j.identifier(withPagesShim), [
+    const withPagesCall = j.callExpression(j.identifier(withPagesShim), [
       infCall,
-      cloneAstNode(unwrapped),
+      cloneAstNode(unwrapExpression(j, inputExpr, { nonNull: false })),
     ]);
+    return wrapWithOuterProperties(j, withPagesCall, outerProps);
   }
 
   // Complex expression (e.g. `getOpts()` or `{ ...a, ...b }`): bind once in an IIFE
   // to avoid evaluating side effects or allocations twice.
-  return buildBindOnceIIFE(j, arg0, {
+  const iifeCall = buildBindOnceIIFE(j, inputExpr, {
     primaryParam: 'options',
     astNodesToAvoid: [operationNode],
     extraNamesToAvoid: [splitShim, withPagesShim],
@@ -331,36 +363,120 @@ function buildDynamicInfiniteFetchOptions(
       ]);
     },
   });
+  return wrapWithOuterProperties(j, iifeCall, outerProps);
 }
 
-function splitPagesProperty(
+function splitOuterProperties(
   j: JSCodeshift,
-  properties: ObjectExpression['properties']
+  properties: ObjectExpression['properties'],
+  outerKeys: readonly OuterFetchOptionKey[]
 ): {
-  readonly pagesProp: ObjectExpression['properties'][number] | undefined;
-  readonly restWithoutPages: ObjectExpression['properties'];
+  readonly outerProps: ObjectPropertyEntry[];
+  readonly innerProps: ObjectExpression['properties'];
 } {
-  let pagesProp: ObjectExpression['properties'][number] | undefined;
-  const restWithoutPages: ObjectExpression['properties'] = [];
+  if (outerKeys.length === 0) {
+    return { outerProps: [], innerProps: properties };
+  }
+
+  const outerKeySet = new Set<string>(outerKeys);
+  const outerPropByKey = new Map<string, ObjectPropertyEntry>();
+  const innerProps: ObjectExpression['properties'] = [];
 
   for (const prop of properties) {
-    if (!isSpreadLike(j, prop) && staticKeyName(j, prop) === 'pages') {
-      pagesProp = prop;
+    const keyName = !isSpreadLike(j, prop) ? staticKeyName(j, prop) : null;
+    if (keyName !== null && outerKeySet.has(keyName)) {
+      // Delete before setting so duplicate keys keep both the last value and last-seen order.
+      outerPropByKey.delete(keyName);
+      outerPropByKey.set(keyName, prop);
     } else {
-      restWithoutPages.push(prop);
+      innerProps.push(prop);
     }
   }
 
-  return { pagesProp, restWithoutPages };
+  const outerProps = [...outerPropByKey.values()].filter(
+    (prop) => !isUndefinedPropertyValue(j, prop)
+  );
+  return { outerProps, innerProps };
+}
+
+function extractTrailingOuterProperties(
+  j: JSCodeshift,
+  objectExpr: ObjectExpression,
+  outerKeys: readonly OuterFetchOptionKey[]
+): {
+  readonly inspection: ReturnType<typeof inspectObjectKeys>;
+  readonly hoistedKeys: ReadonlySet<string>;
+  readonly outerProps: ObjectPropertyEntry[];
+  readonly remainingObjectExpr: ObjectExpression;
+} {
+  const inspection = inspectObjectKeys(j, objectExpr, outerKeys);
+  const trailingEntries: Array<{
+    readonly key: string;
+    readonly index: number;
+  }> = [];
+
+  for (const key of outerKeys) {
+    const lastIndex = inspection.lastIndexByKey.get(key) ?? -1;
+    if (
+      lastIndex > inspection.lastSpreadIndex &&
+      lastIndex > inspection.lastComputedIndex
+    ) {
+      trailingEntries.push({ key, index: lastIndex });
+    }
+  }
+
+  if (trailingEntries.length === 0) {
+    return {
+      inspection,
+      hoistedKeys: new Set<string>(),
+      outerProps: [],
+      remainingObjectExpr: objectExpr,
+    };
+  }
+
+  trailingEntries.sort((a, b) => a.index - b.index);
+  const hoistedKeys: ReadonlySet<string> = new Set(
+    trailingEntries.map((entry) => entry.key)
+  );
+  const outerProps = trailingEntries
+    .map((entry) => objectExpr.properties[entry.index])
+    .filter(
+      (prop): prop is ObjectPropertyEntry =>
+        prop !== undefined && !isUndefinedPropertyValue(j, prop)
+    );
+  const remainingProps = objectExpr.properties.filter((prop) => {
+    if (isSpreadLike(j, prop)) {
+      return true;
+    }
+    const keyName = staticKeyName(j, prop);
+    return keyName === null || !hoistedKeys.has(keyName);
+  });
+
+  return {
+    inspection,
+    hoistedKeys,
+    outerProps,
+    remainingObjectExpr: j.objectExpression(remainingProps),
+  };
+}
+
+function wrapWithOuterProperties(
+  j: JSCodeshift,
+  optionsExpr: ExpressionKind,
+  outerProps: readonly ObjectPropertyEntry[]
+): ExpressionKind {
+  if (outerProps.length === 0) {
+    return optionsExpr;
+  }
+  return j.objectExpression([j.spreadElement(optionsExpr), ...outerProps]);
 }
 
 function isUndefinedPropertyValue(
   j: JSCodeshift,
-  prop: ObjectExpression['properties'][number]
+  prop: ObjectPropertyEntry
 ): boolean {
-  if (!j.ObjectProperty.check(prop) && !j.Property.check(prop)) {
-    return false;
+  if (j.ObjectProperty.check(prop) || j.Property.check(prop)) {
+    return isUndefinedExpression(j, prop.value);
   }
-  const typedProp = prop as ObjectProperty | Property;
-  return isUndefinedExpression(j, typedProp.value);
+  return false;
 }

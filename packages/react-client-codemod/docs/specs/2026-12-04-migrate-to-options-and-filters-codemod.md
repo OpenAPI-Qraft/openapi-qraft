@@ -620,22 +620,26 @@ Methods:
 - **Regular (`queryOptions`):** `query`, `fetchQuery`, `prefetchQuery`, `ensureQueryData`
 - **Infinite (`infiniteQueryOptions`):** `infiniteQuery`, `fetchInfiniteQuery`, `prefetchInfiniteQuery`, `ensureInfiniteQueryData`
 
+Outer-only `QueryClient` fetch options hoisted out of `op.[infinite]QueryOptions(...)` into `{ ...op.[infinite]QueryOptions(...), <outerProps> }` (with last-occurrence-wins semantics for duplicate keys and explicit `undefined` values omitted):
+
+- `pages` on `infiniteQuery`, `fetchInfiniteQuery`, `prefetchInfiniteQuery`, `ensureInfiniteQueryData`
+- `revalidateIfStale` on `ensureQueryData`, `ensureInfiniteQueryData`
+
 Argument transformation rules (see [`callQueryClientFetchMethod.ts`](../../../../packages/react-client/src/lib/callQueryClientFetchMethod.ts)):
 
 1. **0 arguments / `undefined`:**
    - Regular → `queryClient.<method>(op.queryOptions())`
    - Infinite → `queryClient.<method>(op.infiniteQueryOptions())`
-2. **Object literal without `...spread`:**
-   - Extracts `parameters` / `queryKey` as the 1st factory argument, hoists `pages` (if defined on an infinite fetch method; explicit `pages: undefined` is omitted!) to the outer object, and passes remaining properties as the 2nd argument:
-     - Regular: `queryClient.<method>(op.queryOptions(paramsOrKey, rest))` (if `rest` is empty, the 2nd argument is omitted).
-     - Infinite without `pages`: `queryClient.<method>(op.infiniteQueryOptions(paramsOrKey, rest))`.
-     - Infinite with `pages`: `queryClient.<method>({ ...op.infiniteQueryOptions(paramsOrKey, restWithoutPages), pages })`.
-3. **Variable, complex expression, or object with `...spread`:**
-   - Regular → `queryClient.<method>(op.queryOptions(...qraftShimSplitQueryOptions(arg)))`.
+2. **Object literal without `...spread` or computed keys:**
+   - Extracts `parameters` / `queryKey` as the 1st factory argument, hoists defined outer-only properties (`pages` for infinite fetch methods; `revalidateIfStale` for `ensureQueryData` / `ensureInfiniteQueryData`; explicit `undefined` is omitted) to the outer object, and passes remaining properties as the 2nd argument (omitting the 2nd argument and `undefined` placeholder when no inner options remain):
+     - Without hoisted outer properties: `queryClient.<method>(op.[infinite]QueryOptions(paramsOrKey, rest))`.
+     - With hoisted outer properties (e.g. `pages`, `revalidateIfStale`): `queryClient.<method>({ ...op.[infinite]QueryOptions(paramsOrKey, innerRest), ...outerProps })`.
+3. **Variable, complex expression, dual-key object (`{ queryKey, parameters }`), or object with `...spread` / computed keys:**
+   - Regular → `queryClient.<method>(op.queryOptions(...qraftShimSplitQueryOptions(arg)))`. For `ensureQueryData`, explicit trailing `revalidateIfStale` after all spreads and computed keys (or in dual-key object literals) is hoisted into `{ ...op.queryOptions(...qraftShimSplitQueryOptions(rest)), revalidateIfStale }` (or omitted when `revalidateIfStale: undefined`); pure variables such as `ensureQueryData(opts)` stay on `qraftShimSplitQueryOptions(opts)` without extra runtime shims.
    - Infinite variable / reusable expression → `queryClient.<method>(qraftShimWithInfinitePages(op.infiniteQueryOptions(...qraftShimSplitInfiniteQueryOptions(arg)), arg))`.
    - Infinite non-reusable call expression (e.g. `getOpts()`) → wrapped in a bind-once arrow IIFE `((options) => qraftShimWithInfinitePages(op.infiniteQueryOptions(...qraftShimSplitInfiniteQueryOptions(options)), options))(expr)` so `expr` is evaluated once.
-   - Infinite object with `...spread` without explicit `pages`: passes the spread target (`base` in `{ ...base, staleTime: 1_000 }`) to `qraftShimWithInfinitePages`, or omits `qraftShimWithInfinitePages` when a plain object literal without `pages`, spreads, or computed keys falls back to shims.
-   - Infinite with explicit `pages` in `{ ...base, pages: 2 }` → `queryClient.<method>({ ...op.infiniteQueryOptions(...qraftShimSplitInfiniteQueryOptions({ ...base })), pages: 2 })` (or without `pages` when `pages: undefined`).
+   - Infinite object with `...spread` without explicit trailing `pages`: passes the spread target (`base` in `{ ...base, staleTime: 1_000 }`) to `qraftShimWithInfinitePages`, or omits `qraftShimWithInfinitePages` when a plain object literal without `pages`, spreads, or computed keys falls back to shims. On `ensureInfiniteQueryData`, an explicit trailing `revalidateIfStale` without trailing `pages` is hoisted outside the `qraftShimWithInfinitePages` (or bind-once IIFE / plain object) result.
+   - Infinite with explicit trailing `pages` (and optional trailing `revalidateIfStale` on `ensureInfiniteQueryData`) in `{ ...base, pages: 2 }` → `queryClient.<method>({ ...op.infiniteQueryOptions(...qraftShimSplitInfiniteQueryOptions({ ...base })), pages: 2 })` (omitting `qraftShimWithInfinitePages`, and omitting `pages` / `revalidateIfStale` when set to `undefined`).
    - Spread call args `fetchMethod(...args)` are left untransformed with a `TODO` comment.
 
 **Before:**
