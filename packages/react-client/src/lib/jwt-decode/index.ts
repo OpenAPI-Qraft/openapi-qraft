@@ -84,11 +84,6 @@ export function jwtDecode<T = JwtHeader | JwtPayload>(
 }
 
 function decodeBase64Url(input: string): string {
-  const bytes = decodeBase64UrlToBytes(input);
-  return decodeBytes(bytes);
-}
-
-function decodeBase64UrlToBytes(input: string): Uint8Array {
   if (input.length % 4 === 1) {
     throw new Error('Base64URL string has an invalid length');
   }
@@ -100,35 +95,41 @@ function decodeBase64UrlToBytes(input: string): Uint8Array {
   const padding = '='.repeat((4 - (input.length % 4)) % 4);
   const base64 = input.replace(/-/g, '+').replace(/_/g, '/') + padding;
   const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
 
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
+  if (typeof TextDecoder === 'function') {
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
 
-  return bytes;
-}
+    const utf8Decoder = new TextDecoder('utf-8', { fatal: true });
 
-function decodeBytes(bytes: Uint8Array): string {
-  const utf8Decoder = new TextDecoder('utf-8', { fatal: true });
+    try {
+      return utf8Decoder.decode(bytes);
+    } catch (error) {
+      if (!(error instanceof TypeError)) {
+        throw error;
+      }
+    }
+  } else {
+    let percentEncoded = '';
+    for (let i = 0; i < binary.length; i++) {
+      percentEncoded += `%${binary.charCodeAt(i).toString(16).padStart(2, '0')}`;
+    }
 
-  try {
-    return utf8Decoder.decode(bytes);
-  } catch (error) {
-    if (!(error instanceof TypeError)) {
-      throw error;
+    try {
+      return decodeURIComponent(percentEncoded);
+    } catch (error) {
+      if (!(error instanceof URIError)) {
+        throw error;
+      }
     }
   }
 
-  // Legacy tokens may encode non-UTF-8 Latin-1/ISO-8859-1 bytes, which cause
-  // strict UTF-8 decoding to throw a TypeError. Falling back to Latin-1 is
-  // safe because TextDecoder was already constructed above, bytes is a freshly
-  // decoded Uint8Array, and JSON.parse validates the decoded string next.
-  let result = '';
-  for (let i = 0; i < bytes.length; i++) {
-    result += String.fromCharCode(bytes[i]);
-  }
-  return result;
+  // atob already returns a Latin-1 binary string (1 byte per code unit), used
+  // here as the fallback for legacy non-UTF-8 tokens when strict UTF-8
+  // decoding fails (safe because JSON.parse validates the output next).
+  return binary;
 }
 
 function getErrorMessage(error: unknown): string {
