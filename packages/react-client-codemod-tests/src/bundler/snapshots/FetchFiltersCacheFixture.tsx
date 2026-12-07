@@ -177,6 +177,25 @@ export function FetchFiltersCacheFixture({
         api.approvalPolicies.getApprovalPoliciesId.queryOptions(...qraftShimSplitQueryOptions(legacyFetchOpts))
       );
     assertType<AssertEqual<typeof ensuredPolicy, PolicyData>>();
+    const ensuredPolicyRevalidate =
+      await queryClient.ensureQueryData({
+        ...api.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
+          staleTime: 60_000
+        }),
+
+        revalidateIfStale: true
+      });
+    assertType<AssertEqual<typeof ensuredPolicyRevalidate, PolicyData>>();
+    const ensuredPolicyFromSpread =
+      await queryClient.ensureQueryData({
+        ...api.approvalPolicies.getApprovalPoliciesId.queryOptions(...qraftShimSplitQueryOptions({
+          ...sharedOpts,
+          parameters: policyParams
+        })),
+
+        revalidateIfStale: true
+      });
+    assertType<AssertEqual<typeof ensuredPolicyFromSpread, PolicyData>>();
 
     const infLiteralWithPages = await queryClient.infiniteQuery({
       ...api.files.getFiles.infiniteQueryOptions(filesParams, {
@@ -211,6 +230,43 @@ export function FetchFiltersCacheFixture({
       ));
     assertType<
       AssertEqual<typeof fetchedInfFromSingleSpread.pages, FilesData[]>
+    >();
+    const ensuredInfStatic = await queryClient.ensureInfiniteQueryData({
+      ...api.files.getFiles.infiniteQueryOptions(filesParams, {
+        initialPageParam: { query: { page: '1' } },
+        getNextPageParam: () => undefined
+      }),
+
+      pages: 2,
+      revalidateIfStale: true
+    });
+    assertType<AssertEqual<typeof ensuredInfStatic.pages, FilesData[]>>();
+    const ensuredInfFromSpread =
+      await queryClient.ensureInfiniteQueryData({
+        ...api.files.getFiles.infiniteQueryOptions(...qraftShimSplitInfiniteQueryOptions({
+          ...sharedOpts,
+          parameters: filesParams,
+          initialPageParam: { query: { page: '1' } },
+          getNextPageParam: () => undefined
+        })),
+
+        pages: 2,
+        revalidateIfStale: true
+      });
+    assertType<AssertEqual<typeof ensuredInfFromSpread.pages, FilesData[]>>();
+    const ensuredInfFromSingleSpread =
+      await queryClient.ensureInfiniteQueryData({
+        ...qraftShimWithInfinitePages(
+          api.files.getFiles.infiniteQueryOptions(...qraftShimSplitInfiniteQueryOptions({
+            ...sharedInfiniteOpts
+          })),
+          sharedInfiniteOpts
+        ),
+
+        revalidateIfStale: true
+      });
+    assertType<
+      AssertEqual<typeof ensuredInfFromSingleSpread.pages, FilesData[]>
     >();
 
     await queryClient.invalidateQueries({
@@ -303,8 +359,13 @@ export function FetchFiltersCacheFixture({
       findAllRes,
       fetchedPolicy,
       ensuredPolicy,
+      ensuredPolicyRevalidate,
+      ensuredPolicyFromSpread,
       infLiteralWithPages,
       fetchedInfFromSingleSpread,
+      ensuredInfStatic,
+      ensuredInfFromSpread,
+      ensuredInfFromSingleSpread,
       fetchingCount,
       mutatingCount,
       updatedPolicy,

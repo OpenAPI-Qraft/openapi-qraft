@@ -165,6 +165,20 @@ export function FetchFiltersCacheFixture({
         legacyFetchOpts
       );
     assertType<AssertEqual<typeof ensuredPolicy, PolicyData>>();
+    const ensuredPolicyRevalidate =
+      await api.approvalPolicies.getApprovalPoliciesId.ensureQueryData({
+        parameters: policyParams,
+        staleTime: 60_000,
+        revalidateIfStale: true,
+      });
+    assertType<AssertEqual<typeof ensuredPolicyRevalidate, PolicyData>>();
+    const ensuredPolicyFromSpread =
+      await api.approvalPolicies.getApprovalPoliciesId.ensureQueryData({
+        ...sharedOpts,
+        parameters: policyParams,
+        revalidateIfStale: true,
+      });
+    assertType<AssertEqual<typeof ensuredPolicyFromSpread, PolicyData>>();
 
     const infLiteralWithPages = await api.files.getFiles.infiniteQuery({
       parameters: filesParams,
@@ -187,6 +201,32 @@ export function FetchFiltersCacheFixture({
       await api.files.getFiles.fetchInfiniteQuery({ ...sharedInfiniteOpts });
     assertType<
       AssertEqual<typeof fetchedInfFromSingleSpread.pages, FilesData[]>
+    >();
+    const ensuredInfStatic = await api.files.getFiles.ensureInfiniteQueryData({
+      parameters: filesParams,
+      initialPageParam: { query: { page: '1' } },
+      getNextPageParam: () => undefined,
+      pages: 2,
+      revalidateIfStale: true,
+    });
+    assertType<AssertEqual<typeof ensuredInfStatic.pages, FilesData[]>>();
+    const ensuredInfFromSpread =
+      await api.files.getFiles.ensureInfiniteQueryData({
+        ...sharedOpts,
+        parameters: filesParams,
+        initialPageParam: { query: { page: '1' } },
+        getNextPageParam: () => undefined,
+        pages: 2,
+        revalidateIfStale: true,
+      });
+    assertType<AssertEqual<typeof ensuredInfFromSpread.pages, FilesData[]>>();
+    const ensuredInfFromSingleSpread =
+      await api.files.getFiles.ensureInfiniteQueryData({
+        ...sharedInfiniteOpts,
+        revalidateIfStale: true,
+      });
+    assertType<
+      AssertEqual<typeof ensuredInfFromSingleSpread.pages, FilesData[]>
     >();
 
     await api.files.getFiles.invalidateQueries();
@@ -273,8 +313,13 @@ export function FetchFiltersCacheFixture({
       findAllRes,
       fetchedPolicy,
       ensuredPolicy,
+      ensuredPolicyRevalidate,
+      ensuredPolicyFromSpread,
       infLiteralWithPages,
       fetchedInfFromSingleSpread,
+      ensuredInfStatic,
+      ensuredInfFromSpread,
+      ensuredInfFromSingleSpread,
       fetchingCount,
       mutatingCount,
       updatedPolicy,

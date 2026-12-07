@@ -33,6 +33,8 @@ import {
   DefaultContextPolicyView as LegacyDefaultContextPolicyView,
 } from './bundler/fixtures/ContextClientScenario';
 import {
+  ImperativeEnsureDataView as LegacyImperativeEnsureDataView,
+  ImperativeEnsureInfiniteDataView as LegacyImperativeEnsureInfiniteDataView,
   ImperativeFetchView as LegacyImperativeFetchView,
   ImperativeInfiniteFetchView as LegacyImperativeInfiniteFetchView,
 } from './bundler/fixtures/ImperativeFetchScenario';
@@ -75,6 +77,8 @@ import {
   DefaultContextPolicyView as MigratedDefaultContextProviderPolicyView,
 } from './bundler/snapshots/ContextClientScenarioProvider';
 import {
+  ImperativeEnsureDataView as MigratedImperativeEnsureDataView,
+  ImperativeEnsureInfiniteDataView as MigratedImperativeEnsureInfiniteDataView,
   ImperativeFetchView as MigratedImperativeFetchView,
   ImperativeInfiniteFetchView as MigratedImperativeInfiniteFetchView,
 } from './bundler/snapshots/ImperativeFetchScenario';
@@ -709,6 +713,98 @@ describe.each(['legacy', 'migrated'] as const)(
         );
       });
       expect(counters.infiniteFilesGets).toHaveLength(2);
+    });
+
+    it('executes imperative ensureQueryData with revalidateIfStale: true identically', async () => {
+      const ImperativeEnsureDataView =
+        mode === 'legacy'
+          ? LegacyImperativeEnsureDataView
+          : MigratedImperativeEnsureDataView;
+
+      const policyId = 'ensure-1';
+
+      render(
+        <QueryProviderWrapper client={queryClient}>
+          <ImperativeEnsureDataView
+            params={{
+              path: { approval_policy_id: policyId },
+              header: DEFAULT_HEADER,
+            }}
+          />
+        </QueryProviderWrapper>
+      );
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Ensure policy data' })
+      );
+
+      await waitFor(() => {
+        expect(screen.getByTestId('ensured-id').textContent).toBe(policyId);
+      });
+      expect(counters.policyGets).toHaveLength(1);
+
+      // Cached entry is immediately stale (staleTime: 0), so revalidateIfStale: true
+      // triggers a background refetch while returning cached data.
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Ensure policy data' })
+      );
+
+      await waitFor(() => {
+        expect(counters.policyGets).toHaveLength(2);
+        expect(queryClient.isFetching()).toBe(0);
+      });
+      expect(screen.getByTestId('ensured-id').textContent).toBe(policyId);
+    });
+
+    it('executes imperative ensureInfiniteQueryData with pages: 2 and revalidateIfStale: true identically', async () => {
+      const ImperativeEnsureInfiniteDataView =
+        mode === 'legacy'
+          ? LegacyImperativeEnsureInfiniteDataView
+          : MigratedImperativeEnsureInfiniteDataView;
+
+      render(
+        <QueryProviderWrapper client={queryClient}>
+          <ImperativeEnsureInfiniteDataView
+            filesParams={{
+              query: { id__in: ['inf-ensure-1'] },
+              header: DEFAULT_HEADER,
+            }}
+          />
+        </QueryProviderWrapper>
+      );
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Ensure infinite files data' })
+      );
+
+      await waitFor(() => {
+        expect(screen.getByTestId('ensured-infinite-pages').textContent).toBe(
+          '1,2'
+        );
+      });
+      expect(counters.infiniteFilesGets).toEqual([
+        { idIn: ['inf-ensure-1'], page: '1' },
+        { idIn: ['inf-ensure-1'], page: '2' },
+      ]);
+
+      // Cached entry is immediately stale (staleTime: 0), so revalidateIfStale: true
+      // triggers a background refetch of both pages while returning cached data.
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Ensure infinite files data' })
+      );
+
+      await waitFor(() => {
+        expect(counters.infiniteFilesGets).toEqual([
+          { idIn: ['inf-ensure-1'], page: '1' },
+          { idIn: ['inf-ensure-1'], page: '2' },
+          { idIn: ['inf-ensure-1'], page: '1' },
+          { idIn: ['inf-ensure-1'], page: '2' },
+        ]);
+        expect(queryClient.isFetching()).toBe(0);
+      });
+      expect(screen.getByTestId('ensured-infinite-pages').textContent).toBe(
+        '1,2'
+      );
     });
 
     it('stays idle with skipToken until parameters are provided', async () => {
