@@ -1,5 +1,6 @@
 import type {
   IsFetchingQueryFilters,
+  OperationError,
   OperationInfiniteData,
   QueryFiltersByParameters,
 } from '@openapi-qraft/tanstack-query-react-types';
@@ -87,14 +88,14 @@ export function FetchFiltersCacheFixture({
     FilesData,
     false,
     FilesParams,
-    FilesError
+    OperationError<FilesError>
   >;
   dynamicFetchingFilter: IsFetchingQueryFilters<
     FilesSchema,
     FilesData,
     boolean,
     FilesParams,
-    FilesError
+    OperationError<FilesError>
   >;
   paramsOrRegKey: PolicyParams | PolicyKey;
   paramsOrInfKey: FilesParams | FilesInfKey;
