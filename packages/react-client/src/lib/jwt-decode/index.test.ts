@@ -147,12 +147,20 @@ describe('jwtDecode', () => {
     expect(jwtDecode(token)).toEqual({ sub: 'no-buffer', exp: 42 });
   });
 
+  it('skips TextDecoder for pure ASCII payloads', () => {
+    const decodeSpy = vi.spyOn(TextDecoder.prototype, 'decode');
+    const token = createJwt({ alg: 'HS256' }, { sub: 'ascii-only' });
+
+    expect(jwtDecode(token)).toEqual({ sub: 'ascii-only' });
+    expect(decodeSpy).not.toHaveBeenCalled();
+  });
+
   it('rethrows non-TypeError errors from TextDecoder.decode', () => {
     vi.spyOn(TextDecoder.prototype, 'decode').mockImplementation(() => {
       throw new RangeError('unexpected decoder failure');
     });
 
-    const token = createJwt({ alg: 'HS256' }, { sub: '123' });
+    const token = createJwt({ alg: 'HS256' }, { sub: 'José' });
 
     expect(() => jwtDecode(token)).toThrow(
       /Invalid token specified: invalid base64 for part #2 \(unexpected decoder failure\)/
@@ -165,7 +173,7 @@ describe('jwtDecode', () => {
       throw new RangeError('unexpected decodeURIComponent failure');
     });
 
-    const token = createJwt({ alg: 'HS256' }, { sub: '123' });
+    const token = createJwt({ alg: 'HS256' }, { sub: 'José' });
 
     expect(() => jwtDecode(token)).toThrow(
       /Invalid token specified: invalid base64 for part #2 \(unexpected decodeURIComponent failure\)/
