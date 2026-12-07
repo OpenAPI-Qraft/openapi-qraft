@@ -231,8 +231,10 @@ export function migrateBuiltinFactoryCallbacks(ctx: TransformContext): void {
       if (summary.origin.importSource) {
         group.factoryImportSources.add(summary.origin.importSource);
       }
-      for (const callbackName of combinedIntroduced) {
-        group.introducedCallbacks.add(callbackName);
+      if (liveCallPaths.length > 0) {
+        for (const callbackName of combinedIntroduced) {
+          group.introducedCallbacks.add(callbackName);
+        }
       }
       for (const call of summary.migratedCalls) {
         if (LEGACY_QRAFT_METHODS.has(call.methodName)) {
@@ -1184,21 +1186,69 @@ function isReassignedInScope(
     });
 }
 
-function isWriteTargetPath(j: JSCodeshift, identPath: ASTPath): boolean {
-  const parent = identPath.parent?.node;
-  if (!parent) {
+function isWriteTargetPath(j: JSCodeshift, exprPath: ASTPath): boolean {
+  let currentPath: ASTPath = exprPath;
+  let crossedPattern = false;
+
+  while (currentPath.parent?.node) {
+    const parentPath: ASTPath = currentPath.parent;
+    const parent = parentPath.node;
+
+    if (
+      j.AssignmentExpression.check(parent) &&
+      parent.left === currentPath.node
+    ) {
+      return true;
+    }
+    if (
+      !crossedPattern &&
+      j.UpdateExpression.check(parent) &&
+      parent.argument === currentPath.node
+    ) {
+      return true;
+    }
+    if (
+      (j.ForInStatement.check(parent) || j.ForOfStatement.check(parent)) &&
+      parent.left === currentPath.node
+    ) {
+      return true;
+    }
+
+    if (
+      j.ParenthesizedExpression.check(parent) ||
+      j.TSNonNullExpression.check(parent)
+    ) {
+      currentPath = parentPath;
+      continue;
+    }
+    if (
+      (j.ObjectProperty.check(parent) || j.Property.check(parent)) &&
+      parent.value === currentPath.node
+    ) {
+      crossedPattern = true;
+      currentPath = parentPath;
+      continue;
+    }
+    if (j.AssignmentPattern.check(parent) && parent.left === currentPath.node) {
+      crossedPattern = true;
+      currentPath = parentPath;
+      continue;
+    }
+    if (j.RestElement.check(parent) && parent.argument === currentPath.node) {
+      crossedPattern = true;
+      currentPath = parentPath;
+      continue;
+    }
+    if (j.ObjectPattern.check(parent) || j.ArrayPattern.check(parent)) {
+      crossedPattern = true;
+      currentPath = parentPath;
+      continue;
+    }
+
     return false;
   }
-  if (j.AssignmentExpression.check(parent) && parent.left === identPath.node) {
-    return true;
-  }
-  if (j.UpdateExpression.check(parent) && parent.argument === identPath.node) {
-    return true;
-  }
-  return (
-    (j.ForInStatement.check(parent) || j.ForOfStatement.check(parent)) &&
-    parent.left === identPath.node
-  );
+
+  return false;
 }
 
 function statementDeclaresName(
@@ -1924,7 +1974,7 @@ function classifyClientExpressionUsage(
     segments.length >= 1 &&
     segments[segments.length - 1] === 'schema' &&
     segments.length - 1 <= maxRemainingSegments &&
-    !isMutatedExpressionPath(j, currentPath)
+    !isWriteTargetPath(j, currentPath)
   ) {
     return { kind: 'ok' };
   }
@@ -2075,23 +2125,6 @@ function isFullyTrackedAliasPattern(
     return true;
   }
   return false;
-}
-
-function isMutatedExpressionPath(j: JSCodeshift, exprPath: ASTPath): boolean {
-  const parent = exprPath.parent?.node;
-  if (!parent) {
-    return false;
-  }
-  if (j.AssignmentExpression.check(parent) && parent.left === exprPath.node) {
-    return true;
-  }
-  if (j.UpdateExpression.check(parent) && parent.argument === exprPath.node) {
-    return true;
-  }
-  return (
-    (j.ForInStatement.check(parent) || j.ForOfStatement.check(parent)) &&
-    parent.left === exprPath.node
-  );
 }
 
 function computeRemovableMethods(
@@ -2323,13 +2356,17 @@ function preserveLeadingCommentsOnRemoval(
   removedNode: ImportDeclaration,
   body: ASTNode[]
 ): void {
-  const comments = (removedNode as { readonly comments?: unknown[] }).comments;
+  const comments = removedNode.comments;
   if (!comments || comments.length === 0) {
+    return;
+  }
+  const leadingComments = comments.filter((comment) => !comment.trailing);
+  if (leadingComments.length === 0) {
     return;
   }
   if (body[0] !== removedNode || body.length < 2) {
     return;
   }
-  const nextNode = body[1] as { comments?: unknown[] };
-  nextNode.comments = [...comments, ...(nextNode.comments ?? [])];
+  const nextNode = body[1] as { comments?: typeof comments };
+  nextNode.comments = [...leadingComments, ...(nextNode.comments ?? [])];
 }
