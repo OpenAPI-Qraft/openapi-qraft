@@ -1,0 +1,94 @@
+import type { API, FileInfo, Options } from 'jscodeshift';
+import type { ResolvedCodemodConfig } from '../../config/types.js';
+import path from 'node:path';
+import { analyzeClients } from '../../ast/clientDetector.js';
+import { printSource } from '../../ast/codemod.js';
+import { loadCodemodConfig } from '../../config/loadConfig.js';
+import { writeShimFile } from '../../shims/writeShimFile.js';
+import { migrateBuiltinFactoryCallbacks } from './callbacksMigration.js';
+import {
+  cleanupUnusedContextClients,
+  precomputeContextApiClientScopes,
+} from './contextClient.js';
+import { dispatchCallTransform, isCallEnabled } from './methodRegistry.js';
+import {
+  createTransformContext,
+  orderCallsInnermostFirst,
+} from './transformContext.js';
+
+/** Default jscodeshift parser for the options-and-filters migration codemod. */
+export const parser = 'tsx';
+
+/**
+ * jscodeshift entrypoint migrating legacy `@openapi-qraft/react` proxy hooks
+ * and wrapper methods to native TanStack Query APIs with `queryOptions`,
+ * `queryFilter`, and `DataTag` query keys.
+ *
+ * @returns The transformed source code string when modified, or `undefined` if untouched.
+ */
+export default function transform(
+  fileInfo: FileInfo,
+  api: API,
+  options: Options = {}
+): string | undefined {
+  const config = loadCodemodConfig(options);
+  const resolvedFilePath = fileInfo.path ? path.resolve(fileInfo.path) : '';
+
+  if (isShimFile(resolvedFilePath, config)) {
+    return undefined;
+  }
+
+  const j = api.jscodeshift;
+  const root = j(fileInfo.source);
+  const analysis = analyzeClients({ j, root }, resolvedFilePath, config);
+  const enabledCalls = analysis.calls.filter((call) =>
+    isCallEnabled(call, config)
+  );
+
+  if (enabledCalls.length === 0) {
+    return undefined;
+  }
+
+  const ctx = createTransformContext({
+    j,
+    root,
+    filePath: resolvedFilePath,
+    config,
+    analysis,
+  });
+
+  precomputeContextApiClientScopes(ctx, enabledCalls);
+
+  for (const call of orderCallsInnermostFirst(enabledCalls)) {
+    dispatchCallTransform(ctx, call);
+  }
+
+  cleanupUnusedContextClients(ctx);
+  migrateBuiltinFactoryCallbacks(ctx);
+
+  if (!ctx.isModified()) {
+    return undefined;
+  }
+
+  const output = printSource({ j, root }, fileInfo.source);
+
+  if (ctx.usedShims.size > 0) {
+    writeShimFile({
+      j,
+      filePath: config.shim.filePath,
+      shims: ctx.usedShims,
+      fileHeader: config.shim.fileHeader,
+      dry: config.dry,
+      cwd: config.cwd,
+    });
+  }
+
+  return output;
+}
+
+function isShimFile(
+  resolvedFilePath: string,
+  config: ResolvedCodemodConfig
+): boolean {
+  return resolvedFilePath !== '' && resolvedFilePath === config.shim.filePath;
+}

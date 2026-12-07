@@ -3,10 +3,8 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     exclude: ['./dist/**'],
-    // Increased timeout is required because cold dynamic imports, code generation,
-    // and TypeScript compiler tests run in parallel on CI runners (typically 2 vCPU
-    // GitHub Actions). Default Vitest limits (10000ms hook / 5000ms test) are too
-    // tight under CI CPU load, causing flaky failures.
+    // Keep generous timeouts for shared 2-vCPU CI runners where Turbo runs package test
+    // suites in parallel and cold dynamic imports + codegen in beforeAll can exceed 10s.
     hookTimeout: 30_000,
     testTimeout: 30_000,
   },

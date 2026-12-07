@@ -1,0 +1,33 @@
+{
+  "name": "codemods-migration",
+  "private": true,
+  "version": "1.0.0",
+  "description": "E2E verification of published @openapi-qraft/react codemod bundles",
+  "type": "module",
+  "scripts": {
+    "prepare:work": "node ./scripts/prepare-work.mjs",
+    "codegen": "openapi-qraft --plugin tanstack-query-react --plugin openapi-typescript ./openapi.json --clean -o work/options-and-filters/src/api/generated --openapi-types-import-path '../schema.js' --explicit-import-extensions --openapi-types-file-name schema.ts",
+    "codemods": "node ./scripts/run-codemods.mjs",
+    "build": "tsc --noEmit",
+    "e2e:pre-build": "npm run prepare:work && npm run codegen && npm run codemods",
+    "e2e:post-build": "node ./scripts/assert-migration.mjs",
+    "update:expected": "npm run e2e:pre-build && node ./scripts/assert-migration.mjs --update"
+  },
+  "dependencies": {
+    "@openapi-qraft/cli": "latest",
+    "@openapi-qraft/react": "latest",
+    "@tanstack/react-query": "^5.80.0",
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "latest",
+    "@types/react": "^19.0.0",
+    "jscodeshift": "^17.3.0",
+    "prettier": "^3.8.2",
+    "typescript": "latest"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/OpenAPI-Qraft/openapi-qraft.git"
+  }
+}

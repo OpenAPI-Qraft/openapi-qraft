@@ -1,0 +1,21 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "test": {
+      "dependsOn": ["$TURBO_EXTENDS$", "codegen"]
+    },
+    "dev": {
+      "dependsOn": ["$TURBO_EXTENDS$", "codegen"]
+    },
+    "codegen": {
+      "cache": true,
+      "dependsOn": ["^build"],
+      "outputs": ["src/shims/qraftMigrationShims.generated.ts"],
+      "inputs": [
+        "src/shims/qraftMigrationShims.ts",
+        "scripts/generate-shim-ast.mjs"
+      ]
+    }
+  }
+}

@@ -1,5 +1,11 @@
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { TRPC_UPGRADE_MIT_BANNER } from '@openapi-qraft/react-client-codemod/banners';
 import { rollupConfig } from '@openapi-qraft/rollup-config';
 import packageJson from './package.json' with { type: 'json' };
+
+const require = createRequire(import.meta.url);
 
 const moduleDist = {
   import: packageJson['exports']['.']['import'],
@@ -14,6 +20,85 @@ const config = [
     input: 'src/qraftPredefinedParametersRequestFn.ts',
   }),
   rollupConfig(moduleDist, { input: 'src/unstable__responseUtils.ts' }),
+  codemodRollupConfig({
+    input:
+      require.resolve('@openapi-qraft/react-client-codemod/transforms/migrate-to-options-and-filters'),
+    outputFile: 'dist/codemods/migrate-to-options-and-filters.cjs',
+    // Keep named exports (`default` and `parser = 'tsx'`) without MIXED_EXPORTS warnings.
+    exports: 'named',
+    banner: TRPC_UPGRADE_MIT_BANNER,
+    assets: [
+      {
+        from: require.resolve('@openapi-qraft/react-client-codemod/schemas/migrate-to-options-and-filters.schema.json'),
+        to: 'dist/codemods/migrate-to-options-and-filters.schema.json',
+      },
+    ],
+  }),
+  codemodRollupConfig({
+    input:
+      require.resolve('@openapi-qraft/react-client-codemod/transforms/migrate-to-v2-codemod'),
+    outputFile: 'dist/codemods/migrate-to-v2-codemod.cjs',
+    exports: 'auto',
+  }),
+  codemodRollupConfig({
+    input:
+      require.resolve('@openapi-qraft/react-client-codemod/transforms/migrate-to-v2.6.0-codemod'),
+    outputFile: 'dist/codemods/migrate-to-v2.6.0-codemod.cjs',
+    exports: 'auto',
+  }),
 ];
+
+/**
+ * Builds a single-file self-contained CommonJS codemod bundle with only `node:*` externals.
+ */
+function codemodRollupConfig({ input, outputFile, exports, banner, assets }) {
+  const baseConfig = rollupConfig(
+    { import: moduleDist.import },
+    {
+      input,
+      // Trigger @rollup/plugin-node-resolve, json, and commonjs inside rollupConfig.
+      externalDependencies: ['node:'],
+      esmOnly: true,
+      swc: {
+        tsconfig: false,
+        swcrc: false,
+        sourceMaps: false,
+        jsc: { target: 'es2022' },
+      },
+    }
+  );
+
+  return {
+    ...baseConfig,
+    plugins: [
+      ...(baseConfig.plugins ?? []),
+      ...(assets?.length ? [copyAssetsPlugin(assets)] : []),
+    ],
+    external: [/^node:/],
+    output: {
+      file: outputFile,
+      format: 'commonjs',
+      exports,
+      interop: 'auto',
+      sourcemap: false,
+      ...(banner ? { banner } : {}),
+    },
+  };
+}
+
+/**
+ * Copies static codemod assets (such as JSON Schema files) into `dist/` after Rollup writes the bundle.
+ */
+function copyAssetsPlugin(assets) {
+  return {
+    name: 'copy-codemod-assets',
+    writeBundle() {
+      for (const { from, to } of assets) {
+        fs.mkdirSync(path.dirname(to), { recursive: true });
+        fs.copyFileSync(from, to);
+      }
+    },
+  };
+}
 
 export default config;

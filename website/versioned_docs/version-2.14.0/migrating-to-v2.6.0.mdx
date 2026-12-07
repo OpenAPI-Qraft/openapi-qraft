@@ -20,8 +20,7 @@ While v2.6.0 is technically a minor version update, it includes a small breaking
 
 2. **More Precise Type Definitions**: To support these new options, we needed to make the return type from `сreateAPIClient()` function more specific than before.
 
-3. **Simplified Manual Creation**: When creating manually using the `qraftAPIClient()` utility, you no longer need to specify custom types.
-  The `сreateAPIClient()` function now acts as a direct proxy for `qraftAPIClient()`, with some additional code generation features.
+3. **Simplified Manual Creation**: When creating manually using the `qraftAPIClient()` utility, you no longer need to specify custom types. The `сreateAPIClient()` function now acts as a direct proxy for `qraftAPIClient()`, with some additional code generation features.
 
 4. **Increased Flexibility**: These changes significantly increase the flexibility of the API Client and simplify its maintenance going forward.
 
@@ -35,11 +34,13 @@ With these benefits in mind, we made the difficult decision to introduce this mi
 - **Impact**: You no longer need to specify `<Services, Callbacks>` when calling `qraftAPIClient`. The types are now inferred automatically from the arguments.
 
 **Before:**
+
 ```tsx
 const api = qraftAPIClient<Services, Callbacks>(services, callbacks, options);
 ```
 
 **After:**
+
 ```tsx
 const api = qraftAPIClient(services, callbacks, options);
 ```
@@ -50,15 +51,19 @@ const api = qraftAPIClient(services, callbacks, options);
 - **Impact**: If you're using the return type of `createAPIClient` in contexts or other variables, you'll need to update those types.
 
 **Before:**
+
 ```tsx
-const APIContext = createContext<ReturnType<typeof createAPIClient>>>(null!);
+const APIContext = createContext<ReturnType<typeof createAPIClient>>(null!);
 ```
 
 **After:**
+
 ```tsx
 import { type services } from './api';
 import { type APIDefaultQueryClientServices } from '@openapi-qraft/react';
-const APIContext = createContext<APIDefaultQueryClientServices<typeof services>>(null!);
+const APIContext = createContext<
+  APIDefaultQueryClientServices<typeof services>
+>(null!);
 ```
 
 ## Migration Steps
@@ -80,13 +85,13 @@ to automate most of the migration process.
 Run this command in your project root to apply the migrations:
 
 ```bash
-npx jscodeshift@latest --extensions=tsx,ts --parser=tsx -t https://raw.githubusercontent.com/OpenAPI-Qraft/openapi-qraft/main/packages/react-client/src/migrate-to-v2.6.0-codemod.ts ./src/
+npx jscodeshift@latest --extensions=tsx,ts --parser=tsx -t https://raw.githubusercontent.com/OpenAPI-Qraft/openapi-qraft/refs/tags/@openapi-qraft/react@2.14.2/packages/react-client/src/migrate-to-v2.6.0-codemod.ts ./src/
 ```
 
 If you're using a custom package name (not `@openapi-qraft/react-client`), you can specify it with the `--packageName` option:
 
 ```bash
-npx jscodeshift@latest --extensions=tsx,ts --parser=tsx -t https://raw.githubusercontent.com/OpenAPI-Qraft/openapi-qraft/main/packages/react-client/src/migrate-to-v2.6.0-codemod.ts --packageName='@custom/package' ./src/
+npx jscodeshift@latest --extensions=tsx,ts --parser=tsx -t https://raw.githubusercontent.com/OpenAPI-Qraft/openapi-qraft/refs/tags/@openapi-qraft/react@2.14.2/packages/react-client/src/migrate-to-v2.6.0-codemod.ts --packageName='@custom/package' ./src/
 ```
 
 This command will transform all `.tsx` and `.ts` files in your `src` directory.

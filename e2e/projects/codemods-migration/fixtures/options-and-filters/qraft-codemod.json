@@ -1,0 +1,18 @@
+{
+  "$schema": "../../node_modules/@openapi-qraft/react/dist/codemods/migrate-to-options-and-filters.schema.json",
+  "clients": [
+    {
+      "modules": [
+        {
+          "filePath": "./src/api/client.ts",
+          "export": "default"
+        }
+      ]
+    }
+  ],
+  "shim": {
+    "filePath": "./src/api/qraft-migration-shims.ts",
+    "importExtension": ".js"
+  },
+  "markUnmigratedTodo": true
+}
