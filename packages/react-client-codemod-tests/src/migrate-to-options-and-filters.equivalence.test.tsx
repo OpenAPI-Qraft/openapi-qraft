@@ -22,6 +22,13 @@ import {
   PolicyQueryView as LegacyPolicyQueryView,
 } from './bundler/fixtures/BasicHooksScenario';
 import {
+  ExternalCallbacksView as LegacyExternalCallbacksView,
+  InlineSubpathCallbacksView as LegacyInlineSubpathCallbacksView,
+  LocalBarrelCallbacksView as LegacyLocalBarrelCallbacksView,
+  NamespaceCallbacksView as LegacyNamespaceCallbacksView,
+  ReactContextCallbacksView as LegacyReactContextCallbacksView,
+} from './bundler/fixtures/CallbacksMigrationScenario';
+import {
   ContextPolicyView as LegacyContextPolicyView,
   DefaultContextPolicyView as LegacyDefaultContextPolicyView,
 } from './bundler/fixtures/ContextClientScenario';
@@ -52,6 +59,13 @@ import {
   PatchPolicyView as MigratedPatchPolicyView,
   PolicyQueryView as MigratedPolicyQueryView,
 } from './bundler/snapshots/BasicHooksScenario';
+import {
+  ExternalCallbacksView as MigratedExternalCallbacksView,
+  InlineSubpathCallbacksView as MigratedInlineSubpathCallbacksView,
+  LocalBarrelCallbacksView as MigratedLocalBarrelCallbacksView,
+  NamespaceCallbacksView as MigratedNamespaceCallbacksView,
+  ReactContextCallbacksView as MigratedReactContextCallbacksView,
+} from './bundler/snapshots/CallbacksMigrationScenario';
 import {
   ContextPolicyView as MigratedContextApiOptionsPolicyView,
   DefaultContextPolicyView as MigratedDefaultContextApiOptionsPolicyView,
@@ -729,6 +743,167 @@ describe.each(['legacy', 'migrated'] as const)(
         );
       });
       expect(counters.policyGets).toHaveLength(1);
+    });
+
+    it('executes tree-shaken inline qraftAPIClient across all 8 callback families and aliased operation identically', async () => {
+      const InlineSubpathCallbacksView =
+        mode === 'legacy'
+          ? LegacyInlineSubpathCallbacksView
+          : MigratedInlineSubpathCallbacksView;
+
+      render(
+        <QueryProviderWrapper client={queryClient}>
+          <InlineSubpathCallbacksView policyId="cb-inline-1" />
+        </QueryProviderWrapper>
+      );
+
+      await waitFor(() => {
+        expect(screen.getByTestId('cb-inline-policy-id').textContent).toBe(
+          'cb-inline-1'
+        );
+        expect(
+          screen.getByTestId('cb-inline-cached-policy-id').textContent
+        ).toBe('cb-inline-1');
+        expect(screen.getByTestId('cb-inline-infinite-pages').textContent).toBe(
+          '1'
+        );
+        expect(
+          screen.getByTestId('cb-inline-cached-infinite-pages').textContent
+        ).toBe('1');
+        expect(screen.getByTestId('cb-inline-mutating').textContent).toBe('0');
+      });
+
+      expect(counters.policyGets).toHaveLength(1);
+      expect(counters.infiniteFilesGets).toHaveLength(1);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Probe fetch' }));
+
+      await waitFor(() => {
+        expect(screen.getByTestId('cb-inline-probe-id').textContent).toBe(
+          'cb-inline-1-probe'
+        );
+      });
+      expect(counters.policyGets).toHaveLength(2);
+      expect(counters.policyGets[1]?.id).toBe('cb-inline-1-probe');
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Patch inline policy' })
+      );
+
+      await waitFor(() => {
+        expect(screen.getByTestId('cb-inline-mutation').textContent).toBe(
+          'Inline Updated'
+        );
+      });
+      expect(counters.policyPatches).toEqual([
+        {
+          id: 'cb-inline-1',
+          name: 'Inline Updated',
+          description: 'Migrated callbacks',
+        },
+      ]);
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Invalidate inline' })
+      );
+
+      await waitFor(() => {
+        expect(counters.policyGets).toHaveLength(3);
+        expect(counters.infiniteFilesGets).toHaveLength(2);
+      });
+    });
+
+    it('executes barrel+spread, namespace, external, and qraftReactAPIClient context callbacks identically', async () => {
+      const NamespaceCallbacksView =
+        mode === 'legacy'
+          ? LegacyNamespaceCallbacksView
+          : MigratedNamespaceCallbacksView;
+      const LocalBarrelCallbacksView =
+        mode === 'legacy'
+          ? LegacyLocalBarrelCallbacksView
+          : MigratedLocalBarrelCallbacksView;
+      const ExternalCallbacksView =
+        mode === 'legacy'
+          ? LegacyExternalCallbacksView
+          : MigratedExternalCallbacksView;
+      const ReactContextCallbacksView =
+        mode === 'legacy'
+          ? LegacyReactContextCallbacksView
+          : MigratedReactContextCallbacksView;
+
+      const contextQueryClient = new QueryClient({
+        defaultOptions: {
+          queries: { retry: false },
+          mutations: { retry: false },
+        },
+      });
+      const contextOptions = {
+        requestFn,
+        baseUrl: DEFAULT_BASE_URL,
+        queryClient: contextQueryClient,
+      };
+
+      render(
+        <>
+          <QueryProviderWrapper client={queryClient}>
+            <NamespaceCallbacksView policyId="cb-shared-1" />
+            <LocalBarrelCallbacksView policyId="cb-shared-1" />
+            <ExternalCallbacksView policyId="cb-ext-1" />
+          </QueryProviderWrapper>
+          <QueryProviderWrapper client={contextQueryClient}>
+            <APIClientContext.Provider value={contextOptions}>
+              <ReactContextCallbacksView policyId="cb-ctx-1" />
+            </APIClientContext.Provider>
+          </QueryProviderWrapper>
+        </>
+      );
+
+      await waitFor(() => {
+        expect(screen.getByTestId('cb-ns-policy-id').textContent).toBe(
+          'cb-shared-1'
+        );
+        expect(screen.getByTestId('cb-barrel-mutation-key').textContent).toBe(
+          '/approval_policies/{approval_policy_id}'
+        );
+        expect(screen.getByTestId('cb-ctx-policy-id').textContent).toBe(
+          'cb-ctx-1'
+        );
+        expect(screen.getByTestId('cb-ctx-fetching').textContent).toBe('0');
+      });
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Read cached barrel policy' })
+      );
+      expect(screen.getByTestId('cb-barrel-cached-policy-id').textContent).toBe(
+        'cb-shared-1'
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'Fetch external' }));
+
+      await waitFor(() => {
+        expect(screen.getByTestId('cb-ext-policy-id').textContent).toBe(
+          'cb-ext-1'
+        );
+      });
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Patch barrel policy' })
+      );
+
+      await waitFor(() => {
+        expect(screen.getByTestId('cb-barrel-mutation').textContent).toBe(
+          'Barrel Updated'
+        );
+      });
+      expect(counters.policyPatches).toEqual([
+        {
+          id: 'cb-shared-1',
+          name: 'Barrel Updated',
+          description: 'Migrated barrel callbacks',
+        },
+      ]);
+
+      contextQueryClient.clear();
     });
   }
 );

@@ -126,6 +126,22 @@ describe('migrate-to-options-and-filters typed file snapshots', () => {
     },
   };
 
+  const nodeNextConfig: CodemodTestConfig = {
+    clients: nodenextClients,
+    shim: {
+      filePath: path.join(nodenextFixturesDir, 'qraft-migration-shims.ts'),
+      importExtension: '.js',
+    },
+  };
+
+  const nodeNextSnapshotConfig: CodemodTestConfig = {
+    clients: nodenextClients,
+    shim: {
+      filePath: path.join(nodenextSnapshotsDir, 'qraft-migration-shims.ts'),
+      importExtension: '.js',
+    },
+  };
+
   it('generates and snapshots qraft-migration-shims.ts and skips transforming it', async () => {
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qraft-shim-snap-'));
     tempDirs.push(tempDir);
@@ -384,6 +400,7 @@ describe('migrate-to-options-and-filters typed file snapshots', () => {
     'OptimisticCacheScenario.tsx',
     'ImperativeFetchScenario.tsx',
     'SkipTokenQueryFixture.tsx',
+    'CallbacksMigrationScenario.tsx',
   ] as const)(
     'matches snapshot and is idempotent for %s',
     async (fixtureRelPath) => {
@@ -433,21 +450,6 @@ describe('migrate-to-options-and-filters typed file snapshots', () => {
   });
 
   it('matches snapshot and is idempotent for NodeNext explicit .js imports', async () => {
-    const nodeNextConfig: CodemodTestConfig = {
-      clients: nodenextClients,
-      shim: {
-        filePath: path.join(nodenextFixturesDir, 'qraft-migration-shims.ts'),
-        importExtension: '.js',
-      },
-    };
-    const nodeNextSnapshotConfig: CodemodTestConfig = {
-      clients: nodenextClients,
-      shim: {
-        filePath: path.join(nodenextSnapshotsDir, 'qraft-migration-shims.ts'),
-        importExtension: '.js',
-      },
-    };
-
     await transformFixtureAndVerifySnapshot({
       fixturesDir: nodenextFixturesDir,
       snapshotsDir: nodenextSnapshotsDir,
@@ -512,6 +514,17 @@ describe('migrate-to-options-and-filters typed file snapshots', () => {
         config: tempConfigPath,
       })
     ).toBeUndefined();
+  });
+
+  it('matches snapshot and is idempotent for NodeNext callbacks migration', async () => {
+    await transformFixtureAndVerifySnapshot({
+      fixturesDir: nodenextFixturesDir,
+      snapshotsDir: nodenextSnapshotsDir,
+      fixtureRelPath: 'NodeNextCallbacksFixture.tsx',
+      snapshotRelPath: 'NodeNextCallbacksFixture.tsx',
+      codemodConfig: nodeNextConfig,
+      snapshotSecondPassConfig: nodeNextSnapshotConfig,
+    });
   });
 });
 
