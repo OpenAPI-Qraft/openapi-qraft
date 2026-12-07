@@ -5,7 +5,7 @@ const NO_NAME_MATCH_CONFIG = {
   clients: [{ names: ['unrelatedClient'] }],
 } as const;
 
-describe('migrate-to-options-and-filters (Checkpoint 2: callbacksMigration)', () => {
+describe('migrate-to-options-and-filters (callbacks migration)', () => {
   it('updates inline ObjectExpression with subpath imports and removes migrated old callback & import', () => {
     const source = dedent`
       import { qraftAPIClient } from '@openapi-qraft/react';
@@ -930,5 +930,635 @@ describe('migrate-to-options-and-filters (Checkpoint 2: callbacksMigration)', ()
     });
     expect(untouched).toBeDefined();
     expect(untouched).not.toContain('ensure callbacks imported');
+  });
+
+  it('migrates useInfiniteQuery to infiniteQueryOptions and useMutation to mutationOptions callbacks and imports', () => {
+    const source = dedent`
+      import { qraftAPIClient } from '@openapi-qraft/react';
+      import { useInfiniteQuery as useQraftInfiniteQuery } from '@openapi-qraft/react/callbacks/useInfiniteQuery';
+      import { useMutation as useQraftMutation } from '@openapi-qraft/react/callbacks/useMutation';
+      import { services } from './services';
+
+      const client = qraftAPIClient(services, {
+        useInfiniteQuery: useQraftInfiniteQuery,
+        useMutation: useQraftMutation,
+      });
+
+      export function PetFeed() {
+        const feed = client.pet.listPets.useInfiniteQuery(
+          { query: { limit: 10 } },
+          { initialPageParam: 1, getNextPageParam: () => undefined }
+        );
+        const mutation = client.pet.updatePet.useMutation();
+        return { feed, mutation };
+      }
+    `;
+
+    const output = runAndVerifyIdempotent(source, undefined, {
+      codemodConfig: NO_NAME_MATCH_CONFIG,
+    });
+
+    expect(output).not.toContain(
+      '@openapi-qraft/react/callbacks/useInfiniteQuery'
+    );
+    expect(output).not.toContain('@openapi-qraft/react/callbacks/useMutation');
+    expect(output).not.toContain('useQraftInfiniteQuery');
+    expect(output).not.toContain('useQraftMutation');
+    expect(output).toContain(
+      "import { infiniteQueryOptions } from '@openapi-qraft/react/callbacks/infiniteQueryOptions';"
+    );
+    expect(output).toContain(
+      "import { mutationOptions } from '@openapi-qraft/react/callbacks/mutationOptions';"
+    );
+    expect(output).toContain(
+      'const client = qraftAPIClient(services, {\n  infiniteQueryOptions,\n  mutationOptions,\n});'
+    );
+    expect(output).toContain(
+      'const feed = useInfiniteQuery(client.pet.listPets.infiniteQueryOptions('
+    );
+    expect(output).toContain(
+      'const mutation = useMutation(client.pet.updatePet.mutationOptions());'
+    );
+  });
+
+  it('migrates regular and infinite filter calls to queryFilter and infiniteQueryFilter callbacks and imports', () => {
+    const barrelInvalidateSource = dedent`
+      import { qraftAPIClient } from '@openapi-qraft/react';
+      import { invalidateQueries } from '@openapi-qraft/react/callbacks';
+      import { services } from './services';
+
+      const client = qraftAPIClient(services, { invalidateQueries });
+
+      export function refreshPets(queryClient: QueryClient) {
+        client.pet.listPets.invalidateQueries({ parameters: { query: { page: 1 } } });
+        client.pet.listPets.invalidateQueries({ infinite: true });
+      }
+    `;
+
+    const barrelInvalidateOutput = runAndVerifyIdempotent(
+      barrelInvalidateSource,
+      undefined,
+      { codemodConfig: NO_NAME_MATCH_CONFIG }
+    );
+
+    expect(barrelInvalidateOutput).toContain(
+      "import { queryFilter, infiniteQueryFilter } from '@openapi-qraft/react/callbacks';"
+    );
+    expect(barrelInvalidateOutput).not.toContain('listPets.invalidateQueries(');
+    expect(barrelInvalidateOutput).not.toContain('{ invalidateQueries');
+    expect(barrelInvalidateOutput).toContain(
+      'const client = qraftAPIClient(services, {\n  queryFilter,\n  infiniteQueryFilter\n});'
+    );
+    expect(barrelInvalidateOutput).toContain(
+      'queryClient.invalidateQueries(client.pet.listPets.queryFilter({'
+    );
+    expect(barrelInvalidateOutput).toContain(
+      'queryClient.invalidateQueries(client.pet.listPets.infiniteQueryFilter());'
+    );
+
+    const regularFetchingSource = dedent`
+      import { qraftAPIClient } from '@openapi-qraft/react';
+      import { useIsFetching as useQraftIsFetching } from '@openapi-qraft/react/callbacks/useIsFetching';
+      import { services } from './services';
+
+      const client = qraftAPIClient(services, {
+        useIsFetching: useQraftIsFetching,
+      });
+
+      export function PetFetchingCount() {
+        return client.pet.getPetById.useIsFetching({ infinite: false });
+      }
+    `;
+
+    const regularFetchingOutput = runAndVerifyIdempotent(
+      regularFetchingSource,
+      undefined,
+      { codemodConfig: NO_NAME_MATCH_CONFIG }
+    );
+
+    expect(regularFetchingOutput).not.toContain(
+      '@openapi-qraft/react/callbacks/useIsFetching'
+    );
+    expect(regularFetchingOutput).not.toContain('useQraftIsFetching');
+    expect(regularFetchingOutput).toContain(
+      "import { queryFilter } from '@openapi-qraft/react/callbacks/queryFilter';"
+    );
+    expect(regularFetchingOutput).not.toContain('infiniteQueryFilter');
+    expect(regularFetchingOutput).toContain(
+      'const client = qraftAPIClient(services, {\n  queryFilter,\n});'
+    );
+    expect(regularFetchingOutput).toContain(
+      'return useIsFetching(client.pet.getPetById.queryFilter());'
+    );
+
+    const infiniteFetchingSource = dedent`
+      import { qraftAPIClient } from '@openapi-qraft/react';
+      import { useIsFetching as useQraftIsFetching } from '@openapi-qraft/react/callbacks/useIsFetching';
+      import { services } from './services';
+
+      const client = qraftAPIClient(services, {
+        useIsFetching: useQraftIsFetching,
+      });
+
+      export function InfinitePetFetchingCount() {
+        return client.pet.listPets.useIsFetching({ infinite: true });
+      }
+    `;
+
+    const infiniteFetchingOutput = runAndVerifyIdempotent(
+      infiniteFetchingSource,
+      undefined,
+      { codemodConfig: NO_NAME_MATCH_CONFIG }
+    );
+
+    expect(infiniteFetchingOutput).not.toContain(
+      '@openapi-qraft/react/callbacks/useIsFetching'
+    );
+    expect(infiniteFetchingOutput).not.toContain('useQraftIsFetching');
+    expect(infiniteFetchingOutput).toContain(
+      "import { infiniteQueryFilter } from '@openapi-qraft/react/callbacks/infiniteQueryFilter';"
+    );
+    expect(infiniteFetchingOutput).not.toContain(
+      '@openapi-qraft/react/callbacks/queryFilter'
+    );
+    expect(infiniteFetchingOutput).toContain(
+      'const client = qraftAPIClient(services, {\n  infiniteQueryFilter,\n});'
+    );
+    expect(infiniteFetchingOutput).toContain(
+      'return useIsFetching(client.pet.listPets.infiniteQueryFilter());'
+    );
+  });
+
+  it('migrates useIsMutating, useMutationState, and isMutating to mutationFilter callback and import', () => {
+    const source = dedent`
+      import { qraftAPIClient } from '@openapi-qraft/react';
+      import { isMutating } from '@openapi-qraft/react/callbacks/isMutating';
+      import { useIsMutating as useQraftIsMutating } from '@openapi-qraft/react/callbacks/useIsMutating';
+      import { useMutationState as useQraftMutationState } from '@openapi-qraft/react/callbacks/useMutationState';
+      import { services } from './services';
+
+      const client = qraftAPIClient(services, {
+        useIsMutating: useQraftIsMutating,
+        useMutationState: useQraftMutationState,
+        isMutating,
+      });
+
+      export function PetMutationStatus() {
+        const active = client.pet.updatePet.useIsMutating();
+        const states = client.pet.updatePet.useMutationState();
+        return { active, states };
+      }
+
+      export function countPetMutations(queryClient: QueryClient) {
+        return client.pet.updatePet.isMutating();
+      }
+    `;
+
+    const output = runAndVerifyIdempotent(source, undefined, {
+      codemodConfig: NO_NAME_MATCH_CONFIG,
+    });
+
+    expect(output).not.toContain(
+      '@openapi-qraft/react/callbacks/useIsMutating'
+    );
+    expect(output).not.toContain(
+      '@openapi-qraft/react/callbacks/useMutationState'
+    );
+    expect(output).not.toContain('@openapi-qraft/react/callbacks/isMutating');
+    expect(output).not.toContain('useQraftIsMutating');
+    expect(output).not.toContain('useQraftMutationState');
+    expect(output).toContain(
+      "import { mutationFilter } from '@openapi-qraft/react/callbacks/mutationFilter';"
+    );
+    expect(output).toContain(
+      'const client = qraftAPIClient(services, {\n  mutationFilter\n});'
+    );
+    expect(output).toContain(
+      'const active = useIsMutating(client.pet.updatePet.mutationFilter());'
+    );
+    expect(output).toContain('filters: client.pet.updatePet.mutationFilter()');
+    expect(output).toContain(
+      'return queryClient.isMutating(client.pet.updatePet.mutationFilter());'
+    );
+  });
+
+  it('migrates regular and infinite cache methods to getQueryKey and getInfiniteQueryKey callbacks and imports', () => {
+    const regularCacheSource = dedent`
+      import { qraftAPIClient } from '@openapi-qraft/react';
+      import { getQueryData } from '@openapi-qraft/react/callbacks/getQueryData';
+      import { getQueryState } from '@openapi-qraft/react/callbacks/getQueryState';
+      import { setQueryData } from '@openapi-qraft/react/callbacks/setQueryData';
+      import { services } from './services';
+
+      const client = qraftAPIClient(services, {
+        getQueryData,
+        setQueryData,
+        getQueryState,
+      });
+
+      export function managePetCache(queryClient: QueryClient, next: unknown) {
+        const cached = client.pet.getPetById.getQueryData({ path: { petId: 1 } });
+        client.pet.getPetById.setQueryData({ path: { petId: 1 } }, next);
+        const state = client.pet.getPetById.getQueryState({ path: { petId: 1 } });
+        return { cached, state };
+      }
+    `;
+
+    const regularCacheOutput = runAndVerifyIdempotent(
+      regularCacheSource,
+      undefined,
+      { codemodConfig: NO_NAME_MATCH_CONFIG }
+    );
+
+    expect(regularCacheOutput).not.toContain(
+      '@openapi-qraft/react/callbacks/getQueryData'
+    );
+    expect(regularCacheOutput).not.toContain(
+      '@openapi-qraft/react/callbacks/setQueryData'
+    );
+    expect(regularCacheOutput).not.toContain(
+      '@openapi-qraft/react/callbacks/getQueryState'
+    );
+    expect(regularCacheOutput).toContain(
+      "import { getQueryKey } from '@openapi-qraft/react/callbacks/getQueryKey';"
+    );
+    expect(regularCacheOutput).toContain(
+      'const client = qraftAPIClient(services, {\n  getQueryKey\n});'
+    );
+    expect(regularCacheOutput).toContain(
+      'queryClient.getQueryData(client.pet.getPetById.getQueryKey({ path: { petId: 1 } }))'
+    );
+    expect(regularCacheOutput).toContain(
+      'queryClient.setQueryData(client.pet.getPetById.getQueryKey({ path: { petId: 1 } }), next);'
+    );
+    expect(regularCacheOutput).toContain(
+      'queryClient.getQueryState(client.pet.getPetById.getQueryKey({ path: { petId: 1 } }))'
+    );
+
+    const infiniteCacheSource = dedent`
+      import { qraftAPIClient } from '@openapi-qraft/react';
+      import { getInfiniteQueryData } from '@openapi-qraft/react/callbacks/getInfiniteQueryData';
+      import { getInfiniteQueryState } from '@openapi-qraft/react/callbacks/getInfiniteQueryState';
+      import { setInfiniteQueryData } from '@openapi-qraft/react/callbacks/setInfiniteQueryData';
+      import { services } from './services';
+
+      const client = qraftAPIClient(services, {
+        getInfiniteQueryData,
+        setInfiniteQueryData,
+        getInfiniteQueryState,
+      });
+
+      export function manageInfiniteCache(queryClient: QueryClient, next: unknown) {
+        const cached = client.pet.listPets.getInfiniteQueryData({ query: { page: 1 } });
+        client.pet.listPets.setInfiniteQueryData({ query: { page: 1 } }, next);
+        const state = client.pet.listPets.getInfiniteQueryState({ query: { page: 1 } });
+        return { cached, state };
+      }
+    `;
+
+    const infiniteCacheOutput = runAndVerifyIdempotent(
+      infiniteCacheSource,
+      undefined,
+      { codemodConfig: NO_NAME_MATCH_CONFIG }
+    );
+
+    expect(infiniteCacheOutput).not.toContain(
+      '@openapi-qraft/react/callbacks/getInfiniteQueryData'
+    );
+    expect(infiniteCacheOutput).not.toContain(
+      '@openapi-qraft/react/callbacks/setInfiniteQueryData'
+    );
+    expect(infiniteCacheOutput).not.toContain(
+      '@openapi-qraft/react/callbacks/getInfiniteQueryState'
+    );
+    expect(infiniteCacheOutput).toContain(
+      "import { getInfiniteQueryKey } from '@openapi-qraft/react/callbacks/getInfiniteQueryKey';"
+    );
+    expect(infiniteCacheOutput).toContain(
+      'const client = qraftAPIClient(services, {\n  getInfiniteQueryKey\n});'
+    );
+    expect(infiniteCacheOutput).toContain(
+      'queryClient.getQueryData(client.pet.listPets.getInfiniteQueryKey({ query: { page: 1 } }))'
+    );
+    expect(infiniteCacheOutput).toContain(
+      'queryClient.setQueryData(client.pet.listPets.getInfiniteQueryKey({ query: { page: 1 } }), next);'
+    );
+    expect(infiniteCacheOutput).toContain(
+      'queryClient.getQueryState(client.pet.listPets.getInfiniteQueryKey({ query: { page: 1 } }))'
+    );
+  });
+
+  it("preserves unmigrated hook callbacks when partially migrating with transforms: ['fetch']", () => {
+    const source = dedent`
+      import { qraftAPIClient } from '@openapi-qraft/react';
+      import { fetchQuery } from '@openapi-qraft/react/callbacks/fetchQuery';
+      import { useQuery } from '@openapi-qraft/react/callbacks/useQuery';
+      import { services } from './services';
+
+      const client = qraftAPIClient(services, { fetchQuery, useQuery });
+
+      export function PetView() {
+        return client.pet.getPetById.useQuery({ path: { petId: 1 } });
+      }
+
+      export function fetchPet(queryClient: QueryClient) {
+        return client.pet.getPetById.fetchQuery({ parameters: { path: { petId: 1 } } });
+      }
+    `;
+
+    const output = runAndVerifyIdempotent(source, undefined, {
+      codemodConfig: {
+        ...NO_NAME_MATCH_CONFIG,
+        transforms: ['fetch'],
+      },
+    });
+
+    expect(output).not.toContain('@openapi-qraft/react/callbacks/fetchQuery');
+    expect(output).toContain(
+      "import { useQuery } from '@openapi-qraft/react/callbacks/useQuery';"
+    );
+    expect(output).toContain(
+      "import { queryOptions } from '@openapi-qraft/react/callbacks/queryOptions';"
+    );
+    expect(output).toContain(
+      'const client = qraftAPIClient(services, { useQuery, queryOptions });'
+    );
+    expect(output).toContain(
+      'return client.pet.getPetById.useQuery({ path: { petId: 1 } });'
+    );
+    expect(output).toContain(
+      'return queryClient.fetchQuery(client.pet.getPetById.queryOptions({ path: { petId: 1 } }));'
+    );
+  });
+
+  it('migrates non-shorthand callback properties for both qraft and custom callback values', () => {
+    const qraftNonShorthandSource = dedent`
+      import { qraftAPIClient } from '@openapi-qraft/react';
+      import { fetchQuery } from '@openapi-qraft/react/callbacks/fetchQuery';
+      import { services } from './services';
+
+      const client = qraftAPIClient(services, { fetchQuery: fetchQuery });
+
+      export function fetchPet(queryClient: QueryClient) {
+        return client.pet.getPetById.fetchQuery({ parameters: { path: { petId: 1 } } });
+      }
+    `;
+
+    const qraftNonShorthandOutput = runAndVerifyIdempotent(
+      qraftNonShorthandSource,
+      undefined,
+      { codemodConfig: NO_NAME_MATCH_CONFIG }
+    );
+
+    expect(qraftNonShorthandOutput).not.toContain(
+      '@openapi-qraft/react/callbacks/fetchQuery'
+    );
+    expect(qraftNonShorthandOutput).toContain(
+      "import { queryOptions } from '@openapi-qraft/react/callbacks/queryOptions';"
+    );
+    expect(qraftNonShorthandOutput).toContain(
+      'const client = qraftAPIClient(services, { queryOptions });'
+    );
+
+    const customNonShorthandSource = dedent`
+      import { qraftAPIClient } from '@openapi-qraft/react';
+      import { myCustomFetchQuery } from './customCallbacks';
+      import { services } from './services';
+
+      const client = qraftAPIClient(services, { fetchQuery: myCustomFetchQuery });
+
+      export function fetchPet(queryClient: QueryClient) {
+        return client.pet.getPetById.fetchQuery({ parameters: { path: { petId: 1 } } });
+      }
+    `;
+
+    const customNonShorthandOutput = runAndVerifyIdempotent(
+      customNonShorthandSource,
+      undefined,
+      { codemodConfig: NO_NAME_MATCH_CONFIG }
+    );
+
+    expect(customNonShorthandOutput).toContain(
+      "import { myCustomFetchQuery } from './customCallbacks';"
+    );
+    expect(customNonShorthandOutput).toContain(
+      "import { queryOptions } from '@openapi-qraft/react/callbacks/queryOptions';"
+    );
+    expect(customNonShorthandOutput).toContain(
+      'const client = qraftAPIClient(services, { queryOptions });'
+    );
+    expect(customNonShorthandOutput).not.toContain(
+      'fetchQuery: myCustomFetchQuery'
+    );
+  });
+
+  it('preserves spread elements in inline and local callbacks objects while migrating explicit callbacks', () => {
+    const inlineWithSpreadSource = dedent`
+      import { qraftAPIClient } from '@openapi-qraft/react';
+      import { fetchQuery } from '@openapi-qraft/react/callbacks/fetchQuery';
+      import { baseCallbacks } from './baseCallbacks';
+      import { services } from './services';
+
+      const client = qraftAPIClient(services, { ...baseCallbacks, fetchQuery });
+
+      export function fetchPet(queryClient: QueryClient) {
+        return client.pet.getPetById.fetchQuery({ parameters: { path: { petId: 1 } } });
+      }
+    `;
+
+    const inlineWithSpreadOutput = runAndVerifyIdempotent(
+      inlineWithSpreadSource,
+      undefined,
+      { codemodConfig: NO_NAME_MATCH_CONFIG }
+    );
+
+    expect(inlineWithSpreadOutput).not.toContain(
+      '@openapi-qraft/react/callbacks/fetchQuery'
+    );
+    expect(inlineWithSpreadOutput).toContain(
+      "import { queryOptions } from '@openapi-qraft/react/callbacks/queryOptions';"
+    );
+    expect(inlineWithSpreadOutput).toContain(
+      'const client = qraftAPIClient(services, { ...baseCallbacks, queryOptions });'
+    );
+    expect(inlineWithSpreadOutput).not.toMatch(/\bfetchQuery\b(?!\()/);
+
+    const localWithSpreadSource = dedent`
+      import { qraftAPIClient } from '@openapi-qraft/react';
+      import { fetchQuery } from '@openapi-qraft/react/callbacks/fetchQuery';
+      import { baseCallbacks } from './baseCallbacks';
+      import { services } from './services';
+
+      const callbacks = { ...baseCallbacks, fetchQuery };
+      const client = qraftAPIClient(services, callbacks);
+
+      export function fetchPet(queryClient: QueryClient) {
+        return client.pet.getPetById.fetchQuery({ parameters: { path: { petId: 1 } } });
+      }
+    `;
+
+    const localWithSpreadOutput = runAndVerifyIdempotent(
+      localWithSpreadSource,
+      undefined,
+      { codemodConfig: NO_NAME_MATCH_CONFIG }
+    );
+
+    expect(localWithSpreadOutput).not.toContain(
+      '@openapi-qraft/react/callbacks/fetchQuery'
+    );
+    expect(localWithSpreadOutput).toContain(
+      "import { queryOptions } from '@openapi-qraft/react/callbacks/queryOptions';"
+    );
+    expect(localWithSpreadOutput).toContain(
+      'const callbacks = { ...baseCallbacks, queryOptions };'
+    );
+    expect(localWithSpreadOutput).not.toMatch(/\bfetchQuery\b(?!\()/);
+
+    const spreadOnlySource = dedent`
+      import { qraftAPIClient } from '@openapi-qraft/react';
+      import { baseCallbacks } from './baseCallbacks';
+      import { services } from './services';
+
+      const client = qraftAPIClient(services, { ...baseCallbacks });
+
+      export function fetchPet(queryClient: QueryClient) {
+        return client.pet.getPetById.fetchQuery({ parameters: { path: { petId: 1 } } });
+      }
+    `;
+
+    const spreadOnlyOutput = runAndVerifyIdempotent(
+      spreadOnlySource,
+      undefined,
+      { codemodConfig: NO_NAME_MATCH_CONFIG }
+    );
+
+    expect(spreadOnlyOutput).not.toContain('TODO(@openapi-qraft/codemod)');
+    expect(spreadOnlyOutput).toContain(
+      "import { queryOptions } from '@openapi-qraft/react/callbacks/queryOptions';"
+    );
+    expect(spreadOnlyOutput).toContain(
+      'const client = qraftAPIClient(services, {\n  ...baseCallbacks,\n  queryOptions\n});'
+    );
+  });
+
+  it('migrates callbacks for multi-level aliased service and operation bindings on qraftAPIClient and qraftReactAPIClient', () => {
+    const qraftClientAliasSource = dedent`
+      import { qraftAPIClient } from '@openapi-qraft/react';
+      import { fetchQuery } from '@openapi-qraft/react/callbacks/fetchQuery';
+      import { services } from './services';
+
+      const qraft = qraftAPIClient(services, { fetchQuery });
+      const pets = qraft.pets;
+      const probe = pets.getPet;
+      const directProbe = qraft.pets.listPets;
+
+      export async function loadPets(queryClient: QueryClient) {
+        const one = await probe.fetchQuery({ parameters: { path: { petId: 1 } } });
+        const list = await directProbe.fetchQuery({ parameters: { query: { page: 1 } } });
+        return [one, list];
+      }
+    `;
+
+    const qraftClientAliasOutput = runAndVerifyIdempotent(
+      qraftClientAliasSource,
+      undefined,
+      { codemodConfig: NO_NAME_MATCH_CONFIG }
+    );
+
+    expect(qraftClientAliasOutput).not.toContain(
+      '@openapi-qraft/react/callbacks/fetchQuery'
+    );
+    expect(qraftClientAliasOutput).toContain(
+      "import { queryOptions } from '@openapi-qraft/react/callbacks/queryOptions';"
+    );
+    expect(qraftClientAliasOutput).toContain(
+      'const qraft = qraftAPIClient(services, { queryOptions });'
+    );
+    expect(qraftClientAliasOutput).toContain(
+      'await queryClient.fetchQuery(probe.queryOptions({ path: { petId: 1 } }))'
+    );
+    expect(qraftClientAliasOutput).toContain(
+      'await queryClient.fetchQuery(directProbe.queryOptions({ query: { page: 1 } }))'
+    );
+
+    const reactContextAliasSource = dedent`
+      import { createContext } from 'react';
+      import { qraftReactAPIClient, type CreateAPIQueryClientOptions } from '@openapi-qraft/react';
+      import { fetchQuery } from '@openapi-qraft/react/callbacks/fetchQuery';
+      import { services } from './services';
+
+      const MyCtx = createContext<CreateAPIQueryClientOptions | undefined>(undefined);
+      const qraft = qraftReactAPIClient(services, { fetchQuery }, MyCtx);
+      const pets = qraft.pets;
+      const probe = pets.getPet;
+
+      export function PetLoader() {
+        const handleLoad = async () => {
+          return await probe.fetchQuery({ parameters: { path: { petId: 1 } } });
+        };
+        return handleLoad;
+      }
+    `;
+
+    const reactContextAliasOutput = runAndVerifyIdempotent(
+      reactContextAliasSource,
+      undefined,
+      { codemodConfig: NO_NAME_MATCH_CONFIG }
+    );
+
+    expect(reactContextAliasOutput).not.toContain(
+      '@openapi-qraft/react/callbacks/fetchQuery'
+    );
+    expect(reactContextAliasOutput).toContain(
+      "import { queryOptions } from '@openapi-qraft/react/callbacks/queryOptions';"
+    );
+    expect(reactContextAliasOutput).toContain(
+      'const qraft = qraftReactAPIClient(services, { queryOptions }, MyCtx);'
+    );
+    expect(reactContextAliasOutput).toContain(
+      'const apiOptions = useContext(MyCtx);'
+    );
+    expect(reactContextAliasOutput).toContain(
+      'const apiClient = qraftReactAPIClient(services, {\n    queryOptions\n  }, apiOptions!);'
+    );
+    expect(reactContextAliasOutput).toContain(
+      'const queryClient = useQueryClient();'
+    );
+    expect(reactContextAliasOutput).toContain(
+      'return await queryClient.fetchQuery(apiClient.pets.getPet.queryOptions({ path: { petId: 1 } }));'
+    );
+
+    const reactRegularAliasSource = dedent`
+      import { qraftReactAPIClient } from '@openapi-qraft/react';
+      import { fetchQuery } from '@openapi-qraft/react/callbacks/fetchQuery';
+      import { apiOptions } from './apiOptions';
+      import { services } from './services';
+
+      const qraft = qraftReactAPIClient(services, { fetchQuery }, apiOptions);
+      const probe = qraft.pets.getPet;
+
+      export async function loadPet(queryClient: QueryClient) {
+        return await probe.fetchQuery({ parameters: { path: { petId: 1 } } });
+      }
+    `;
+
+    const reactRegularAliasOutput = runAndVerifyIdempotent(
+      reactRegularAliasSource,
+      undefined,
+      { codemodConfig: NO_NAME_MATCH_CONFIG }
+    );
+
+    expect(reactRegularAliasOutput).not.toContain(
+      '@openapi-qraft/react/callbacks/fetchQuery'
+    );
+    expect(reactRegularAliasOutput).toContain(
+      "import { queryOptions } from '@openapi-qraft/react/callbacks/queryOptions';"
+    );
+    expect(reactRegularAliasOutput).toContain(
+      'const qraft = qraftReactAPIClient(services, { queryOptions }, apiOptions);'
+    );
+    expect(reactRegularAliasOutput).toContain(
+      'return await queryClient.fetchQuery(probe.queryOptions({ path: { petId: 1 } }));'
+    );
   });
 });
