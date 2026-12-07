@@ -200,7 +200,7 @@ function transformUseMutationStateCall(
       ): CallExpression | OptionalCallExpression =>
         buildOperationMethodCall(
           j,
-          cloneAstNode(operationNode),
+          cloneOperationNodeForCall(ctx, call, operationNode),
           'mutationFilter',
           filterArg ? [filterArg] : [],
           {
@@ -276,7 +276,7 @@ function transformUseQueriesCall(
         introducedQueryOptions = true;
         return buildOperationMethodCall(
           j,
-          cloneAstNode(operationNode),
+          cloneOperationNodeForCall(ctx, call, operationNode),
           'queryOptions',
           buildQueryOptionsFactoryArgs(j, split.firstArg, split.restProperties),
           {
@@ -292,7 +292,7 @@ function transformUseQueriesCall(
       ): ExpressionKind => {
         introducedQueryOptions = true;
         return buildShimSplitFactoryCall(ctx, call, {
-          operationNode: cloneAstNode(operationNode),
+          operationNode: cloneOperationNodeForCall(ctx, call, operationNode),
           factoryMethod: 'queryOptions',
           shimName: 'qraftShimSplitQueryOptions',
           shimFnName,
@@ -624,4 +624,29 @@ function splitMutationStateTypeParameters(
     };
   }
   return { filterTypeParams: undefined, outerTypeParams: undefined };
+}
+
+function cloneOperationNodeForCall(
+  ctx: TransformContext,
+  call: DetectedClientCall,
+  operationNode: ExpressionKind
+): ExpressionKind {
+  const cloned = cloneAstNode(operationNode);
+  if (call.rootSource === 'inlineFactory' && call.builtinFactory) {
+    const { j } = ctx;
+    let current: ASTNode = unwrapExpression(j, cloned);
+    while (
+      j.MemberExpression.check(current) ||
+      j.OptionalMemberExpression.check(current)
+    ) {
+      current = unwrapExpression(j, current.object);
+    }
+    if (
+      j.CallExpression.check(current) ||
+      j.OptionalCallExpression.check(current)
+    ) {
+      ctx.recordClonedBuiltinFactoryCall(call.builtinFactory, current);
+    }
+  }
+  return cloned;
 }

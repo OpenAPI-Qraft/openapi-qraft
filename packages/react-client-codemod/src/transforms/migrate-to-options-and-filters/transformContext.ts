@@ -52,6 +52,7 @@ export interface ScopeContextHandle {
   readonly optionsDeclaration: VariableDeclaration;
   readonly optionsDeclaratorPath: ASTPath | null;
   clientVarName?: string;
+  clientFactoryCallNode?: CallExpression;
 }
 
 /** Precomputed Context-client usage metadata within a React component/hook scope. */
@@ -81,6 +82,14 @@ export interface TransformContext {
     DetectedClientCall,
     ReadonlySet<IntroducedCallbackMethod>
   >;
+  readonly clonedBuiltinFactoryCalls: ReadonlyMap<
+    CallExpression | OptionalCallExpression,
+    readonly (CallExpression | OptionalCallExpression)[]
+  >;
+  readonly reusedContextFactoryCalls: ReadonlyMap<
+    DetectedClientCall,
+    CallExpression
+  >;
   readonly contextScopes: WeakMap<ASTNode, Map<string, ScopeContextHandle>>;
   readonly contextScopeUsages: WeakMap<ASTNode, Map<string, ScopeContextUsage>>;
   readonly queryClientHookScopes: WeakMap<ASTNode, QueryClientHookScopeEntry>;
@@ -92,6 +101,14 @@ export interface TransformContext {
   recordMigratedCall(
     call: DetectedClientCall,
     introducedCallbacks?: readonly IntroducedCallbackMethod[]
+  ): void;
+  recordClonedBuiltinFactoryCall(
+    origin: BuiltinFactoryOrigin,
+    clonedCallNode: CallExpression | OptionalCallExpression
+  ): void;
+  recordReusedContextFactoryCall(
+    call: DetectedClientCall,
+    targetCallNode: CallExpression
   ): void;
   ensureShimImport(shimName: ShimName, at?: ASTPath | null): string;
 }
@@ -134,6 +151,14 @@ export function createTransformContext(params: {
     DetectedClientCall,
     Set<IntroducedCallbackMethod>
   >();
+  const clonedBuiltinFactoryCalls = new Map<
+    CallExpression | OptionalCallExpression,
+    Array<CallExpression | OptionalCallExpression>
+  >();
+  const reusedContextFactoryCalls = new Map<
+    DetectedClientCall,
+    CallExpression
+  >();
 
   return {
     j: params.j,
@@ -143,6 +168,8 @@ export function createTransformContext(params: {
     analysis: params.analysis,
     usedShims,
     migratedCalls,
+    clonedBuiltinFactoryCalls,
+    reusedContextFactoryCalls,
     contextScopes: new WeakMap(),
     contextScopeUsages: new WeakMap(),
     queryClientHookScopes: new WeakMap(),
@@ -167,6 +194,25 @@ export function createTransformContext(params: {
       for (const callbackName of introducedCallbacks) {
         recorded.add(callbackName);
       }
+    },
+    recordClonedBuiltinFactoryCall(
+      origin: BuiltinFactoryOrigin,
+      clonedCallNode: CallExpression | OptionalCallExpression
+    ) {
+      let cloned = clonedBuiltinFactoryCalls.get(origin.callNode);
+      if (!cloned) {
+        cloned = [];
+        clonedBuiltinFactoryCalls.set(origin.callNode, cloned);
+      }
+      if (!cloned.includes(clonedCallNode)) {
+        cloned.push(clonedCallNode);
+      }
+    },
+    recordReusedContextFactoryCall(
+      call: DetectedClientCall,
+      targetCallNode: CallExpression
+    ) {
+      reusedContextFactoryCalls.set(call, targetCallNode);
     },
     ensureShimImport(shimName: ShimName, at: ASTPath | null = null): string {
       usedShims.add(shimName);

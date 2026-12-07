@@ -5,6 +5,7 @@ import { analyzeClients } from '../../ast/clientDetector.js';
 import { printSource } from '../../ast/codemod.js';
 import { loadCodemodConfig } from '../../config/loadConfig.js';
 import { writeShimFile } from '../../shims/writeShimFile.js';
+import { migrateBuiltinFactoryCallbacks } from './callbacksMigration.js';
 import {
   cleanupUnusedContextClients,
   precomputeContextApiClientScopes,
@@ -63,6 +64,7 @@ export default function transform(
   }
 
   cleanupUnusedContextClients(ctx);
+  migrateBuiltinFactoryCallbacks(ctx);
 
   if (!ctx.isModified()) {
     return undefined;

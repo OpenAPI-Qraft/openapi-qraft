@@ -397,6 +397,9 @@ function ensureContextApiClient(
   }
 
   if (handle.clientVarName) {
+    if (factoryName === 'qraftReactAPIClient' && handle.clientFactoryCallNode) {
+      ctx.recordReusedContextFactoryCall(call, handle.clientFactoryCallNode);
+    }
     return {
       optionsVarName: handle.optionsVarName,
       clientVarName: handle.clientVarName,
@@ -417,7 +420,7 @@ function ensureContextApiClient(
   const targetCallPaths =
     usage && usage.callPaths.length > 0 ? usage.callPaths : [call.callPath];
 
-  const existingClientVar = findExistingFactoryClientDeclarator(
+  const existingClient = findExistingFactoryClientDeclarator(
     j,
     hookScope,
     factoryLocalName,
@@ -426,11 +429,15 @@ function ensureContextApiClient(
     cutoff,
     targetCallPaths
   );
-  if (existingClientVar) {
-    handle.clientVarName = existingClientVar;
+  if (existingClient) {
+    handle.clientVarName = existingClient.varName;
+    handle.clientFactoryCallNode = existingClient.callNode;
+    if (factoryName === 'qraftReactAPIClient') {
+      ctx.recordReusedContextFactoryCall(call, existingClient.callNode);
+    }
     return {
       optionsVarName: handle.optionsVarName,
-      clientVarName: existingClientVar,
+      clientVarName: existingClient.varName,
     };
   }
 
@@ -467,6 +474,10 @@ function ensureContextApiClient(
   }
 
   handle.clientVarName = clientVarName;
+  handle.clientFactoryCallNode = factoryCall;
+  if (factoryName === 'qraftReactAPIClient' && call.builtinFactory) {
+    ctx.recordClonedBuiltinFactoryCall(call.builtinFactory, factoryCall);
+  }
   ctx.markModified();
 
   return {
@@ -908,7 +919,7 @@ function findExistingFactoryClientDeclarator(
     readonly declarator: VariableDeclarator | null;
   },
   callPaths: readonly ASTPath[]
-): string | null {
+): { readonly varName: string; readonly callNode: CallExpression } | null {
   if (!j.BlockStatement.check(hookScope.node.body) || cutoff.stmtIndex === -1) {
     return null;
   }
@@ -970,7 +981,10 @@ function findExistingFactoryClientDeclarator(
         if (isCandidateShadowed) {
           continue;
         }
-        return candidateName;
+        return {
+          varName: candidateName,
+          callNode: init,
+        };
       }
     }
   }
