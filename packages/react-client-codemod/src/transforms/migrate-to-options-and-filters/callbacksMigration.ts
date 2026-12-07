@@ -1116,49 +1116,88 @@ function unwrapInitializerPath(
   initPath: ASTPath
 ): ASTPath | null {
   const unwrapped = unwrapExpressionPath(j, initPath, { typeAssertions: true });
-  const node = unwrapped.node;
+  return (
+    unwrapUseMemoBodyPath(j, unwrapped, { typeAssertions: true }) ?? unwrapped
+  );
+}
 
-  if (j.CallExpression.check(node)) {
-    const callee = unwrapExpression(j, node.callee);
-    const isUseMemo =
-      (j.Identifier.check(callee) && callee.name === 'useMemo') ||
-      (j.MemberExpression.check(callee) &&
-        !callee.computed &&
-        j.Identifier.check(callee.property) &&
-        callee.property.name === 'useMemo');
+function isUseMemoCallee(j: JSCodeshift, calleeNode: ASTNode): boolean {
+  const callee = unwrapExpression(j, calleeNode);
+  return (
+    (j.Identifier.check(callee) && callee.name === 'useMemo') ||
+    (j.MemberExpression.check(callee) &&
+      !callee.computed &&
+      j.Identifier.check(callee.property) &&
+      callee.property.name === 'useMemo')
+  );
+}
 
-    if (isUseMemo && node.arguments.length >= 1) {
-      const callbackPath = unwrapExpressionPath(
-        j,
-        unwrapped.get('arguments', 0),
-        { typeAssertions: true }
-      );
-      const cb = callbackPath.node;
-      if (
-        j.ArrowFunctionExpression.check(cb) ||
-        j.FunctionExpression.check(cb)
-      ) {
-        if (!j.BlockStatement.check(cb.body)) {
-          return unwrapExpressionPath(j, callbackPath.get('body') as ASTPath, {
-            typeAssertions: true,
-          });
-        }
-        if (
-          cb.body.body.length === 1 &&
-          j.ReturnStatement.check(cb.body.body[0]) &&
-          cb.body.body[0].argument
-        ) {
-          return unwrapExpressionPath(
-            j,
-            callbackPath.get('body', 'body', 0, 'argument') as ASTPath,
-            { typeAssertions: true }
-          );
-        }
-      }
-    }
+function unwrapUseMemoBodyPath(
+  j: JSCodeshift,
+  callPath: ASTPath,
+  options?: { readonly typeAssertions?: boolean }
+): ASTPath | null {
+  const node = callPath.node;
+  if (
+    !j.CallExpression.check(node) ||
+    !isUseMemoCallee(j, node.callee) ||
+    node.arguments.length < 1
+  ) {
+    return null;
   }
+  const callbackPath = unwrapExpressionPath(
+    j,
+    callPath.get('arguments', 0),
+    options
+  );
+  const cb = callbackPath.node;
+  if (!j.ArrowFunctionExpression.check(cb) && !j.FunctionExpression.check(cb)) {
+    return null;
+  }
+  if (!j.BlockStatement.check(cb.body)) {
+    return unwrapExpressionPath(
+      j,
+      callbackPath.get('body') as ASTPath,
+      options
+    );
+  }
+  if (
+    cb.body.body.length === 1 &&
+    j.ReturnStatement.check(cb.body.body[0]) &&
+    cb.body.body[0].argument
+  ) {
+    return unwrapExpressionPath(
+      j,
+      callbackPath.get('body', 'body', 0, 'argument') as ASTPath,
+      options
+    );
+  }
+  return null;
+}
 
-  return unwrapped;
+function unwrapUseMemoBodyNode(j: JSCodeshift, node: ASTNode): ASTNode | null {
+  if (
+    !j.CallExpression.check(node) ||
+    !isUseMemoCallee(j, node.callee) ||
+    node.arguments.length < 1
+  ) {
+    return null;
+  }
+  const cb = unwrapExpression(j, node.arguments[0]);
+  if (!j.ArrowFunctionExpression.check(cb) && !j.FunctionExpression.check(cb)) {
+    return null;
+  }
+  if (!j.BlockStatement.check(cb.body)) {
+    return unwrapExpression(j, cb.body);
+  }
+  if (
+    cb.body.body.length === 1 &&
+    j.ReturnStatement.check(cb.body.body[0]) &&
+    cb.body.body[0].argument
+  ) {
+    return unwrapExpression(j, cb.body.body[0].argument);
+  }
+  return null;
 }
 
 function isReassignedInScope(
@@ -1866,33 +1905,9 @@ function countDeclaratorRhsMemberSegments(
   if (!declarator.init) {
     return 0;
   }
-  let current: ASTNode = unwrapExpression(j, declarator.init);
-  if (j.CallExpression.check(current)) {
-    const callee = unwrapExpression(j, current.callee);
-    const isUseMemo =
-      (j.Identifier.check(callee) && callee.name === 'useMemo') ||
-      (j.MemberExpression.check(callee) &&
-        !callee.computed &&
-        j.Identifier.check(callee.property) &&
-        callee.property.name === 'useMemo');
-    if (isUseMemo && current.arguments.length >= 1) {
-      const cb = unwrapExpression(j, current.arguments[0]);
-      if (
-        j.ArrowFunctionExpression.check(cb) ||
-        j.FunctionExpression.check(cb)
-      ) {
-        if (!j.BlockStatement.check(cb.body)) {
-          current = unwrapExpression(j, cb.body);
-        } else if (
-          cb.body.body.length === 1 &&
-          j.ReturnStatement.check(cb.body.body[0]) &&
-          cb.body.body[0].argument
-        ) {
-          current = unwrapExpression(j, cb.body.body[0].argument);
-        }
-      }
-    }
-  }
+  const unwrappedInit = unwrapExpression(j, declarator.init);
+  let current: ASTNode =
+    unwrapUseMemoBodyNode(j, unwrappedInit) ?? unwrappedInit;
 
   let segments = 0;
   while (
@@ -2062,14 +2077,7 @@ function findEnclosingTrackedAliasDeclarator(
     return null;
   }
 
-  const callee = unwrapExpression(j, memoCall.callee);
-  const isUseMemo =
-    (j.Identifier.check(callee) && callee.name === 'useMemo') ||
-    (j.MemberExpression.check(callee) &&
-      !callee.computed &&
-      j.Identifier.check(callee.property) &&
-      callee.property.name === 'useMemo');
-  if (!isUseMemo) {
+  if (!isUseMemoCallee(j, memoCall.callee)) {
     return null;
   }
 
