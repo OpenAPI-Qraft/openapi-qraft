@@ -1,4 +1,7 @@
-import type { InvalidateQueryFilters } from '@openapi-qraft/tanstack-query-react-types';
+import type {
+  InvalidateQueryFilters,
+  OperationError,
+} from '@openapi-qraft/tanstack-query-react-types';
 import type { Services } from '../generated/api';
 import { api } from '../clients/apiClient';
 import { useQuery, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
@@ -15,7 +18,7 @@ export type DynamicFilesInvalidateFilter = InvalidateQueryFilters<
   FilesData,
   boolean,
   FilesParams,
-  FilesError
+  OperationError<FilesError>
 >;
 
 const DEFAULT_HEADER = { 'x-monite-version': '2023-06-04' } as const;
