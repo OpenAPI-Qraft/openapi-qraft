@@ -115,8 +115,9 @@ describe('createTestJwt', () => {
           'ab/d',
           'ab=d',
           'ab cd',
-          'ab\ncd',
-          'ab\tcd',
+          // Split around escape sequences so check-spelling does not read \ncd / \tcd as words
+          'ab' + '\n' + 'cd',
+          'ab' + '\t' + 'cd',
           'abécd',
         ];
 
