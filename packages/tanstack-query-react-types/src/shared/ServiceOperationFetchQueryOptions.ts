@@ -1,7 +1,6 @@
 import type { FetchQueryOptions, QueryFunction } from '@tanstack/react-query';
 import type { AreAllOptional } from './AreAllOptional.js';
 import type { DeepReadonly } from './DeepReadonly.js';
-import type { OperationError } from './OperationError.js';
 import type { RequestFn } from './RequestFn.js';
 import type {
   ServiceOperationQueryKey,
@@ -41,12 +40,7 @@ type FetchQueryOptionsBase<
     TQueryFnData,
     TError,
     TQueryFnData,
-    ServiceOperationTaggedQueryKey<
-      TSchema,
-      TParams,
-      TQueryFnData,
-      OperationError<TError>
-    >
+    ServiceOperationTaggedQueryKey<TSchema, TParams, TQueryFnData, TError>
   >,
   'queryKey' | 'queryFn'
 >;
@@ -91,12 +85,7 @@ type FetchQueryOptionsQueryFn<
   | {
       queryFn: QueryFunction<
         TQueryFnData,
-        ServiceOperationTaggedQueryKey<
-          TSchema,
-          TParams,
-          TQueryFnData,
-          OperationError<TError>
-        >
+        ServiceOperationTaggedQueryKey<TSchema, TParams, TQueryFnData, TError>
       >;
       requestFn?: never;
       baseUrl?: never;

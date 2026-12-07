@@ -1,7 +1,6 @@
 import type {
   AreAllOptional,
   DeepReadonly,
-  OperationError,
   RequestFn,
   ServiceOperationQueryKey,
   ServiceOperationTaggedQueryKey,
@@ -34,12 +33,7 @@ type ImperativeQueryOptionsBase<
     TError,
     TData,
     TQueryFnData,
-    ServiceOperationTaggedQueryKey<
-      TSchema,
-      TParams,
-      TQueryFnData,
-      OperationError<TError>
-    >
+    ServiceOperationTaggedQueryKey<TSchema, TParams, TQueryFnData, TError>
   >,
   'queryKey' | 'queryFn'
 >;
@@ -84,12 +78,7 @@ type ImperativeQueryOptionsQueryFn<
   | {
       queryFn: QueryFunction<
         TQueryFnData,
-        ServiceOperationTaggedQueryKey<
-          TSchema,
-          TParams,
-          TQueryFnData,
-          OperationError<TError>
-        >
+        ServiceOperationTaggedQueryKey<TSchema, TParams, TQueryFnData, TError>
       >;
       requestFn?: never;
       baseUrl?: never;

@@ -1,6 +1,5 @@
 import type { UseSuspenseQueryOptions } from '@tanstack/react-query';
 import type { DeepReadonly } from './DeepReadonly.js';
-import type { OperationError } from './OperationError.js';
 import type {
   ServiceOperationQueryKey,
   ServiceOperationTaggedQueryKey,
@@ -17,12 +16,7 @@ export type UseQueryOptionsForUseSuspenseQuery<
     TQueryFnData,
     TError,
     TData,
-    ServiceOperationTaggedQueryKey<
-      TSchema,
-      TParams,
-      TQueryFnData,
-      OperationError<TError>
-    >
+    ServiceOperationTaggedQueryKey<TSchema, TParams, TQueryFnData, TError>
   >,
   'queryKey'
 > & {

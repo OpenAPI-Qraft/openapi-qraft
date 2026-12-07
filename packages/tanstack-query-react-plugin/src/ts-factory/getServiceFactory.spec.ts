@@ -200,7 +200,7 @@ describe('imperativeQuery and deprecatedMethods codegen', () => {
     );
     expect(optionalSource).toContain('query<TData = ListItemsData>(');
     expect(optionalSource).toContain(
-      'ServiceOperationImperativeQueryOptions<ListItemsSchema, ListItemsData, ListItemsParameters, ListItemsError, TData> | void'
+      'ServiceOperationImperativeQueryOptions<ListItemsSchema, ListItemsData, ListItemsParameters, OperationError<ListItemsError>, TData> | void'
     );
     expect(optionalSource).toContain('infiniteQuery<TPageParam extends');
   });
@@ -283,7 +283,7 @@ describe('imperativeQuery and deprecatedMethods codegen', () => {
       source.indexOf('): Promise<TData>;', querySignatureStart)
     );
     expect(querySignature).toContain(
-      'ServiceOperationImperativeQueryOptions<GetItemSchema, GetItemData, GetItemParameters, GetItemError, TData>'
+      'ServiceOperationImperativeQueryOptions<GetItemSchema, GetItemData, GetItemParameters, OperationError<GetItemError>, TData>'
     );
     expect(querySignature).not.toContain('| void');
   });

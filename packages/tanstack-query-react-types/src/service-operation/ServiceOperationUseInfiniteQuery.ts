@@ -45,7 +45,7 @@ export interface ServiceOperationUseInfiniteQuery<
       TQueryFnData,
       TQueryParams,
       TPageParam,
-      TError,
+      OperationError<TError>,
       TData
     >
   ): DefinedUseInfiniteQueryResult<TData, OperationError<TError>>;
@@ -65,7 +65,7 @@ export interface ServiceOperationUseInfiniteQuery<
       TQueryFnData,
       TQueryParams,
       TPageParam,
-      TError,
+      OperationError<TError>,
       TData
     >
   ): UseInfiniteQueryResult<TData, OperationError<TError>>;
