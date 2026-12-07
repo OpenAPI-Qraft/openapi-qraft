@@ -1,4 +1,7 @@
-import type { InvalidateQueryFilters } from '@openapi-qraft/tanstack-query-react-types';
+import type {
+  InvalidateQueryFilters,
+  OperationError,
+} from '@openapi-qraft/tanstack-query-react-types';
 import type { InvalidateOptions } from '@tanstack/react-query';
 
 export interface ServiceOperationInvalidateQueries<
@@ -13,7 +16,7 @@ export interface ServiceOperationInvalidateQueries<
       TOperationQueryFnData,
       TInfinite,
       TQueryParams,
-      TError
+      OperationError<TError>
     >,
     options?: InvalidateOptions
   ): Promise<void>;

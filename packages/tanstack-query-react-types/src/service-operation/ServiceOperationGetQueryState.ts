@@ -1,6 +1,7 @@
 import type {
   AreAllOptional,
   DeepReadonly,
+  OperationError,
   OperationInfiniteData,
   ServiceOperationInfiniteQueryKey,
   ServiceOperationQueryKey,
@@ -19,7 +20,7 @@ export interface ServiceOperationGetQueryState<
       | (AreAllOptional<TQueryParams> extends true
           ? DeepReadonly<TQueryParams> | void
           : DeepReadonly<TQueryParams>)
-  ): QueryState<TOperationQueryFnData, TError> | undefined;
+  ): QueryState<TOperationQueryFnData, OperationError<TError>> | undefined;
 
   getInfiniteQueryState(
     parameters: AreAllOptional<TQueryParams> extends true
@@ -33,7 +34,7 @@ export interface ServiceOperationGetQueryState<
   ):
     | QueryState<
         OperationInfiniteData<TOperationQueryFnData, TQueryParams>,
-        TError
+        OperationError<TError>
       >
     | undefined;
 }

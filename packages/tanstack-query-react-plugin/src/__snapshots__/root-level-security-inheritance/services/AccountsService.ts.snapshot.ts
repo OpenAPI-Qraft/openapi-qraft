@@ -186,7 +186,7 @@ export interface AccountsService {
          * const getAccountsTotal = qraft.accounts.getAccounts.useIsFetching()
          * ```
          */
-        useIsFetching<TInfinite extends boolean = false>(filters?: IsFetchingQueryFilters<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, GetAccountsError>): number;
+        useIsFetching<TInfinite extends boolean = false>(filters?: IsFetchingQueryFilters<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, OperationError<GetAccountsError>>): number;
         /**
          * Allows you to execute multiple asynchronous data fetching operations concurrently. This is especially useful for managing complex data dependencies in parallel.
          *
@@ -213,9 +213,9 @@ export interface AccountsService {
          * getAccountsCombinedResults.forEach(data => console.log({ data }));
          * ```
          */
-        useQueries<T extends Array<UseQueryOptionsForUseQueries<GetAccountsSchema, GetAccountsParameters, GetAccountsData, OperationError<GetAccountsError>>>, TCombinedResult = Array<UseQueryResult<GetAccountsData, GetAccountsError>>>(options: {
+        useQueries<T extends Array<UseQueryOptionsForUseQueries<GetAccountsSchema, GetAccountsParameters, GetAccountsData, OperationError<GetAccountsError>>>, TCombinedResult = Array<UseQueryResult<GetAccountsData, OperationError<GetAccountsError>>>>(options: {
             queries: T;
-            combine?: (results: Array<UseQueryResult<GetAccountsData, GetAccountsError>>) => TCombinedResult;
+            combine?: (results: Array<UseQueryResult<GetAccountsData, OperationError<GetAccountsError>>>) => TCombinedResult;
             subscribed?: boolean;
         }): TCombinedResult;
         /**
@@ -275,9 +275,9 @@ export interface AccountsService {
          * getAccountsCombinedData.forEach(data => console.log({ data }));
          * ```
          */
-        useSuspenseQueries<T extends Array<UseQueryOptionsForUseSuspenseQuery<GetAccountsSchema, GetAccountsParameters, GetAccountsData, OperationError<GetAccountsError>>>, TCombinedResult = Array<UseSuspenseQueryResult<GetAccountsData, GetAccountsError>>>(options: {
+        useSuspenseQueries<T extends Array<UseQueryOptionsForUseSuspenseQuery<GetAccountsSchema, GetAccountsParameters, GetAccountsData, OperationError<GetAccountsError>>>, TCombinedResult = Array<UseSuspenseQueryResult<GetAccountsData, OperationError<GetAccountsError>>>>(options: {
             queries: T;
-            combine?: (results: Array<UseSuspenseQueryResult<GetAccountsData, GetAccountsError>>) => TCombinedResult;
+            combine?: (results: Array<UseSuspenseQueryResult<GetAccountsData, OperationError<GetAccountsError>>>) => TCombinedResult;
         }): TCombinedResult;
         /**
          * Performs an asynchronous data fetching operation and caches the result.
@@ -393,7 +393,7 @@ export interface AccountsService {
         /**/
         getInfiniteQueryData(parameters: ServiceOperationInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters> | (DeepReadonly<GetAccountsParameters> | void)): OperationInfiniteData<GetAccountsData, GetAccountsParameters> | undefined;
         /**/
-        getQueriesData<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, GetAccountsError> | QueryFiltersByQueryKey<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, GetAccountsError>): TInfinite extends true ? Array<[
+        getQueriesData<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, OperationError<GetAccountsError>> | QueryFiltersByQueryKey<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, OperationError<GetAccountsError>>): TInfinite extends true ? Array<[
             queryKey: ServiceOperationTaggedInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters, GetAccountsData, OperationError<GetAccountsError>>,
             data: OperationInfiniteData<GetAccountsData, GetAccountsParameters> | undefined
         ]> : Array<[
@@ -401,15 +401,15 @@ export interface AccountsService {
             data: GetAccountsData | undefined
         ]>;
         /**/
-        getQueryState(parameters: ServiceOperationQueryKey<GetAccountsSchema, GetAccountsParameters> | (DeepReadonly<GetAccountsParameters> | void)): QueryState<GetAccountsData, GetAccountsError> | undefined;
+        getQueryState(parameters: ServiceOperationQueryKey<GetAccountsSchema, GetAccountsParameters> | (DeepReadonly<GetAccountsParameters> | void)): QueryState<GetAccountsData, OperationError<GetAccountsError>> | undefined;
         /**/
-        getInfiniteQueryState(parameters: DeepReadonly<GetAccountsParameters> | ServiceOperationInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters> | void): QueryState<OperationInfiniteData<GetAccountsData, GetAccountsParameters>, GetAccountsError> | undefined;
+        getInfiniteQueryState(parameters: DeepReadonly<GetAccountsParameters> | ServiceOperationInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters> | void): QueryState<OperationInfiniteData<GetAccountsData, GetAccountsParameters>, OperationError<GetAccountsError>> | undefined;
         /**/
         setQueryData(parameters: (DeepReadonly<GetAccountsParameters> | undefined) | ServiceOperationQueryKey<GetAccountsSchema, GetAccountsParameters>, updater: Updater<GetAccountsData | undefined, DeepReadonly<GetAccountsData> | undefined>, options?: SetDataOptions): GetAccountsData | undefined;
         /**/
         setInfiniteQueryData(parameters: (DeepReadonly<GetAccountsParameters> | undefined) | ServiceOperationInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters>, updater: Updater<OperationInfiniteData<GetAccountsData, GetAccountsParameters> | undefined, DeepReadonly<OperationInfiniteData<GetAccountsData, GetAccountsParameters>> | undefined>, options?: SetDataOptions): OperationInfiniteData<GetAccountsData, GetAccountsParameters> | undefined;
         /**/
-        setQueriesData<TInfinite extends boolean = false>(filters: QueryFiltersByParameters<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, GetAccountsError> | QueryFiltersByQueryKey<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, GetAccountsError>, updater: TInfinite extends true ? Updater<OperationInfiniteData<GetAccountsData, GetAccountsParameters> | undefined, DeepReadonly<OperationInfiniteData<GetAccountsData, GetAccountsParameters>> | undefined> : Updater<GetAccountsData | undefined, DeepReadonly<GetAccountsData> | undefined>, options?: SetDataOptions): TInfinite extends true ? Array<[
+        setQueriesData<TInfinite extends boolean = false>(filters: QueryFiltersByParameters<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, OperationError<GetAccountsError>> | QueryFiltersByQueryKey<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, OperationError<GetAccountsError>>, updater: TInfinite extends true ? Updater<OperationInfiniteData<GetAccountsData, GetAccountsParameters> | undefined, DeepReadonly<OperationInfiniteData<GetAccountsData, GetAccountsParameters>> | undefined> : Updater<GetAccountsData | undefined, DeepReadonly<GetAccountsData> | undefined>, options?: SetDataOptions): TInfinite extends true ? Array<[
             queryKey: ServiceOperationTaggedInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters, GetAccountsData, OperationError<GetAccountsError>>,
             data: OperationInfiniteData<GetAccountsData, GetAccountsParameters> | undefined
         ]> : Array<[
@@ -417,17 +417,17 @@ export interface AccountsService {
             data: GetAccountsData | undefined
         ]>;
         /**/
-        invalidateQueries<TInfinite extends boolean = false>(filters?: InvalidateQueryFilters<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, GetAccountsError>, options?: InvalidateOptions): Promise<void>;
+        invalidateQueries<TInfinite extends boolean = false>(filters?: InvalidateQueryFilters<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, OperationError<GetAccountsError>>, options?: InvalidateOptions): Promise<void>;
         /**/
-        refetchQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, GetAccountsError> | QueryFiltersByQueryKey<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, GetAccountsError>, options?: RefetchOptions): Promise<void>;
+        refetchQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, OperationError<GetAccountsError>> | QueryFiltersByQueryKey<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, OperationError<GetAccountsError>>, options?: RefetchOptions): Promise<void>;
         /**/
-        cancelQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, GetAccountsError> | QueryFiltersByQueryKey<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, GetAccountsError>, options?: CancelOptions): Promise<void>;
+        cancelQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, OperationError<GetAccountsError>> | QueryFiltersByQueryKey<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, OperationError<GetAccountsError>>, options?: CancelOptions): Promise<void>;
         /**/
-        removeQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, GetAccountsError> | QueryFiltersByQueryKey<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, GetAccountsError>): void;
+        removeQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, OperationError<GetAccountsError>> | QueryFiltersByQueryKey<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, OperationError<GetAccountsError>>): void;
         /**/
-        resetQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, GetAccountsError> | QueryFiltersByQueryKey<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, GetAccountsError>, options?: ResetOptions): Promise<void>;
+        resetQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, OperationError<GetAccountsError>> | QueryFiltersByQueryKey<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, OperationError<GetAccountsError>>, options?: ResetOptions): Promise<void>;
         /**/
-        isFetching<TInfinite extends boolean = false>(filters?: IsFetchingQueryFilters<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, GetAccountsError>): number;
+        isFetching<TInfinite extends boolean = false>(filters?: IsFetchingQueryFilters<GetAccountsSchema, GetAccountsData, TInfinite, GetAccountsParameters, OperationError<GetAccountsError>>): number;
         schema: GetAccountsSchema;
         types: {
             parameters: GetAccountsParameters;
@@ -613,7 +613,7 @@ export interface AccountsService {
          * const getAccountProfileTotal = qraft.accounts.getAccountProfile.useIsFetching()
          * ```
          */
-        useIsFetching<TInfinite extends boolean = false>(filters?: IsFetchingQueryFilters<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, GetAccountProfileError>): number;
+        useIsFetching<TInfinite extends boolean = false>(filters?: IsFetchingQueryFilters<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, OperationError<GetAccountProfileError>>): number;
         /**
          * Allows you to execute multiple asynchronous data fetching operations concurrently. This is especially useful for managing complex data dependencies in parallel.
          *
@@ -640,9 +640,9 @@ export interface AccountsService {
          * getAccountProfileCombinedResults.forEach(data => console.log({ data }));
          * ```
          */
-        useQueries<T extends Array<UseQueryOptionsForUseQueries<GetAccountProfileSchema, GetAccountProfileParameters, GetAccountProfileData, OperationError<GetAccountProfileError>>>, TCombinedResult = Array<UseQueryResult<GetAccountProfileData, GetAccountProfileError>>>(options: {
+        useQueries<T extends Array<UseQueryOptionsForUseQueries<GetAccountProfileSchema, GetAccountProfileParameters, GetAccountProfileData, OperationError<GetAccountProfileError>>>, TCombinedResult = Array<UseQueryResult<GetAccountProfileData, OperationError<GetAccountProfileError>>>>(options: {
             queries: T;
-            combine?: (results: Array<UseQueryResult<GetAccountProfileData, GetAccountProfileError>>) => TCombinedResult;
+            combine?: (results: Array<UseQueryResult<GetAccountProfileData, OperationError<GetAccountProfileError>>>) => TCombinedResult;
             subscribed?: boolean;
         }): TCombinedResult;
         /**
@@ -702,9 +702,9 @@ export interface AccountsService {
          * getAccountProfileCombinedData.forEach(data => console.log({ data }));
          * ```
          */
-        useSuspenseQueries<T extends Array<UseQueryOptionsForUseSuspenseQuery<GetAccountProfileSchema, GetAccountProfileParameters, GetAccountProfileData, OperationError<GetAccountProfileError>>>, TCombinedResult = Array<UseSuspenseQueryResult<GetAccountProfileData, GetAccountProfileError>>>(options: {
+        useSuspenseQueries<T extends Array<UseQueryOptionsForUseSuspenseQuery<GetAccountProfileSchema, GetAccountProfileParameters, GetAccountProfileData, OperationError<GetAccountProfileError>>>, TCombinedResult = Array<UseSuspenseQueryResult<GetAccountProfileData, OperationError<GetAccountProfileError>>>>(options: {
             queries: T;
-            combine?: (results: Array<UseSuspenseQueryResult<GetAccountProfileData, GetAccountProfileError>>) => TCombinedResult;
+            combine?: (results: Array<UseSuspenseQueryResult<GetAccountProfileData, OperationError<GetAccountProfileError>>>) => TCombinedResult;
         }): TCombinedResult;
         /**
          * Performs an asynchronous data fetching operation and caches the result.
@@ -820,7 +820,7 @@ export interface AccountsService {
         /**/
         getInfiniteQueryData(parameters: ServiceOperationInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters> | (DeepReadonly<GetAccountProfileParameters> | void)): OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters> | undefined;
         /**/
-        getQueriesData<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, GetAccountProfileError> | QueryFiltersByQueryKey<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, GetAccountProfileError>): TInfinite extends true ? Array<[
+        getQueriesData<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, OperationError<GetAccountProfileError>> | QueryFiltersByQueryKey<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, OperationError<GetAccountProfileError>>): TInfinite extends true ? Array<[
             queryKey: ServiceOperationTaggedInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters, GetAccountProfileData, OperationError<GetAccountProfileError>>,
             data: OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters> | undefined
         ]> : Array<[
@@ -828,15 +828,15 @@ export interface AccountsService {
             data: GetAccountProfileData | undefined
         ]>;
         /**/
-        getQueryState(parameters: ServiceOperationQueryKey<GetAccountProfileSchema, GetAccountProfileParameters> | (DeepReadonly<GetAccountProfileParameters> | void)): QueryState<GetAccountProfileData, GetAccountProfileError> | undefined;
+        getQueryState(parameters: ServiceOperationQueryKey<GetAccountProfileSchema, GetAccountProfileParameters> | (DeepReadonly<GetAccountProfileParameters> | void)): QueryState<GetAccountProfileData, OperationError<GetAccountProfileError>> | undefined;
         /**/
-        getInfiniteQueryState(parameters: DeepReadonly<GetAccountProfileParameters> | ServiceOperationInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters> | void): QueryState<OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters>, GetAccountProfileError> | undefined;
+        getInfiniteQueryState(parameters: DeepReadonly<GetAccountProfileParameters> | ServiceOperationInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters> | void): QueryState<OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters>, OperationError<GetAccountProfileError>> | undefined;
         /**/
         setQueryData(parameters: (DeepReadonly<GetAccountProfileParameters> | undefined) | ServiceOperationQueryKey<GetAccountProfileSchema, GetAccountProfileParameters>, updater: Updater<GetAccountProfileData | undefined, DeepReadonly<GetAccountProfileData> | undefined>, options?: SetDataOptions): GetAccountProfileData | undefined;
         /**/
         setInfiniteQueryData(parameters: (DeepReadonly<GetAccountProfileParameters> | undefined) | ServiceOperationInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters>, updater: Updater<OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters> | undefined, DeepReadonly<OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters>> | undefined>, options?: SetDataOptions): OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters> | undefined;
         /**/
-        setQueriesData<TInfinite extends boolean = false>(filters: QueryFiltersByParameters<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, GetAccountProfileError> | QueryFiltersByQueryKey<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, GetAccountProfileError>, updater: TInfinite extends true ? Updater<OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters> | undefined, DeepReadonly<OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters>> | undefined> : Updater<GetAccountProfileData | undefined, DeepReadonly<GetAccountProfileData> | undefined>, options?: SetDataOptions): TInfinite extends true ? Array<[
+        setQueriesData<TInfinite extends boolean = false>(filters: QueryFiltersByParameters<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, OperationError<GetAccountProfileError>> | QueryFiltersByQueryKey<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, OperationError<GetAccountProfileError>>, updater: TInfinite extends true ? Updater<OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters> | undefined, DeepReadonly<OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters>> | undefined> : Updater<GetAccountProfileData | undefined, DeepReadonly<GetAccountProfileData> | undefined>, options?: SetDataOptions): TInfinite extends true ? Array<[
             queryKey: ServiceOperationTaggedInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters, GetAccountProfileData, OperationError<GetAccountProfileError>>,
             data: OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters> | undefined
         ]> : Array<[
@@ -844,17 +844,17 @@ export interface AccountsService {
             data: GetAccountProfileData | undefined
         ]>;
         /**/
-        invalidateQueries<TInfinite extends boolean = false>(filters?: InvalidateQueryFilters<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, GetAccountProfileError>, options?: InvalidateOptions): Promise<void>;
+        invalidateQueries<TInfinite extends boolean = false>(filters?: InvalidateQueryFilters<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, OperationError<GetAccountProfileError>>, options?: InvalidateOptions): Promise<void>;
         /**/
-        refetchQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, GetAccountProfileError> | QueryFiltersByQueryKey<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, GetAccountProfileError>, options?: RefetchOptions): Promise<void>;
+        refetchQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, OperationError<GetAccountProfileError>> | QueryFiltersByQueryKey<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, OperationError<GetAccountProfileError>>, options?: RefetchOptions): Promise<void>;
         /**/
-        cancelQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, GetAccountProfileError> | QueryFiltersByQueryKey<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, GetAccountProfileError>, options?: CancelOptions): Promise<void>;
+        cancelQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, OperationError<GetAccountProfileError>> | QueryFiltersByQueryKey<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, OperationError<GetAccountProfileError>>, options?: CancelOptions): Promise<void>;
         /**/
-        removeQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, GetAccountProfileError> | QueryFiltersByQueryKey<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, GetAccountProfileError>): void;
+        removeQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, OperationError<GetAccountProfileError>> | QueryFiltersByQueryKey<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, OperationError<GetAccountProfileError>>): void;
         /**/
-        resetQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, GetAccountProfileError> | QueryFiltersByQueryKey<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, GetAccountProfileError>, options?: ResetOptions): Promise<void>;
+        resetQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, OperationError<GetAccountProfileError>> | QueryFiltersByQueryKey<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, OperationError<GetAccountProfileError>>, options?: ResetOptions): Promise<void>;
         /**/
-        isFetching<TInfinite extends boolean = false>(filters?: IsFetchingQueryFilters<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, GetAccountProfileError>): number;
+        isFetching<TInfinite extends boolean = false>(filters?: IsFetchingQueryFilters<GetAccountProfileSchema, GetAccountProfileData, TInfinite, GetAccountProfileParameters, OperationError<GetAccountProfileError>>): number;
         schema: GetAccountProfileSchema;
         types: {
             parameters: GetAccountProfileParameters;

@@ -22,14 +22,14 @@ export interface ServiceOperationSetQueriesData<
           TOperationQueryFnData,
           TInfinite,
           TQueryParams,
-          TError
+          OperationError<TError>
         >
       | QueryFiltersByQueryKey<
           TSchema,
           TOperationQueryFnData,
           TInfinite,
           TQueryParams,
-          TError
+          OperationError<TError>
         >,
     updater: TInfinite extends true
       ? Updater<

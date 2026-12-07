@@ -35,7 +35,7 @@ export interface ServiceOperationGetMutationCache<
     ):
       | Mutation<
           TMutationData,
-          TError,
+          OperationError<TError>,
           MutationVariables<TBody, TMutationParams>,
           TContext
         >
@@ -60,7 +60,7 @@ export interface ServiceOperationGetMutationCache<
     ): Array<
       Mutation<
         TMutationData,
-        TError,
+        OperationError<TError>,
         MutationVariables<TBody, TMutationParams>,
         TContext
       >
