@@ -141,7 +141,7 @@ function transformDirectHookCall(
     return false;
   }
 
-  return emitNativeHookCall(ctx, call, hookScope, {
+  const transformed = emitNativeHookCall(ctx, call, hookScope, {
     nativeHook: spec.nativeHook,
     buildFirstArg: () => {
       const callMeta = getCallOptionalAndTypeParams(j, call.callPath);
@@ -164,6 +164,10 @@ function transformDirectHookCall(
       );
     },
   });
+  if (transformed) {
+    ctx.recordMigratedCall(call, [spec.factoryMethod]);
+  }
+  return transformed;
 }
 
 function transformUseMutationStateCall(
@@ -187,7 +191,7 @@ function transformUseMutationStateCall(
   const args = call.callPath.node.arguments;
   const arg0 = args[0];
 
-  return emitNativeHookCall(ctx, call, hookScope, {
+  const transformed = emitNativeHookCall(ctx, call, hookScope, {
     nativeHook: 'useMutationState',
     outerTypeParams,
     buildFirstArg: () => {
@@ -232,6 +236,10 @@ function transformUseMutationStateCall(
       });
     },
   });
+  if (transformed) {
+    ctx.recordMigratedCall(call, ['mutationFilter']);
+  }
+  return transformed;
 }
 
 function transformUseQueriesCall(
@@ -257,12 +265,16 @@ function transformUseQueriesCall(
 
   const arg0 = call.callPath.node.arguments[0] as ExpressionKind;
   const callMeta = getCallOptionalAndTypeParams(j, call.callPath);
+  let introducedQueryOptions = false;
 
-  return emitNativeHookCall(ctx, call, hookScope, {
+  const transformed = emitNativeHookCall(ctx, call, hookScope, {
     nativeHook: hookName,
     buildFirstArg: () => {
-      const buildSplitCall = (split: StaticQueryOptionsSplit): ExpressionKind =>
-        buildOperationMethodCall(
+      const buildSplitCall = (
+        split: StaticQueryOptionsSplit
+      ): ExpressionKind => {
+        introducedQueryOptions = true;
+        return buildOperationMethodCall(
           j,
           cloneAstNode(operationNode),
           'queryOptions',
@@ -272,12 +284,14 @@ function transformUseQueriesCall(
             callOptional: callMeta.callOptional,
           }
         );
+      };
 
       const buildShimmedCall = (
         itemExpr: ExpressionKind,
         shimFnName?: string
-      ): ExpressionKind =>
-        buildShimSplitFactoryCall(ctx, call, {
+      ): ExpressionKind => {
+        introducedQueryOptions = true;
+        return buildShimSplitFactoryCall(ctx, call, {
           operationNode: cloneAstNode(operationNode),
           factoryMethod: 'queryOptions',
           shimName: 'qraftShimSplitQueryOptions',
@@ -286,6 +300,7 @@ function transformUseQueriesCall(
           callMeta,
           includeTypeParameters: false,
         });
+      };
 
       const transformDynamicExpr = (expr: ExpressionKind): ExpressionKind => {
         const unwrappedExpr = unwrapExpression(j, expr, { nonNull: false });
@@ -365,6 +380,13 @@ function transformUseQueriesCall(
       });
     },
   });
+  if (transformed) {
+    ctx.recordMigratedCall(
+      call,
+      introducedQueryOptions ? ['queryOptions'] : []
+    );
+  }
+  return transformed;
 }
 
 function tryTransformMapCallback(

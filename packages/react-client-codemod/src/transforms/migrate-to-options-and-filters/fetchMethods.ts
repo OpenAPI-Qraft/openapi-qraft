@@ -106,6 +106,9 @@ export function transformFetchCall(
 
   replaceCallNode(j, call.callPath, replacement);
   ctx.markModified();
+  ctx.recordMigratedCall(call, [
+    isInfinite ? 'infiniteQueryOptions' : 'queryOptions',
+  ]);
   return true;
 }
 

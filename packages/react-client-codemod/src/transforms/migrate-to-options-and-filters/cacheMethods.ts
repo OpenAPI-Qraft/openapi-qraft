@@ -28,6 +28,11 @@ interface CacheMethodSpec {
   readonly shimName: 'qraftShimQueryParams' | 'qraftShimInfiniteQueryParams';
 }
 
+interface BuiltCacheKeyResult {
+  readonly expression: ExpressionKind;
+  readonly introducedCallback: 'getQueryKey' | 'getInfiniteQueryKey' | null;
+}
+
 const CACHE_METHOD_SPECS = new Map<QraftOperationMethod, CacheMethodSpec>([
   [
     'getQueryData',
@@ -124,7 +129,7 @@ export function transformCacheCall(
   }
 
   const callMeta = getCallOptionalAndTypeParams(j, call.callPath);
-  const keyArg = buildCacheKeyArgument(
+  const { expression: keyArg, introducedCallback } = buildCacheKeyArgument(
     ctx,
     call,
     spec,
@@ -144,6 +149,7 @@ export function transformCacheCall(
 
   replaceCallNode(j, call.callPath, replacement);
   ctx.markModified();
+  ctx.recordMigratedCall(call, introducedCallback ? [introducedCallback] : []);
   return true;
 }
 
@@ -177,7 +183,7 @@ function buildCacheKeyArgument(
   arg0: ExpressionKind | undefined,
   explicitKey: boolean,
   callMeta: CallOptionalAndTypeParams
-): ExpressionKind {
+): BuiltCacheKeyResult {
   const { j } = ctx;
   const callOptions = {
     calleeOptional: callMeta.calleeOptional,
@@ -186,41 +192,53 @@ function buildCacheKeyArgument(
 
   // Rule 1: 0 arguments or `undefined`
   if (!arg0 || isUndefinedExpression(j, arg0)) {
-    return buildOperationMethodCall(
-      j,
-      operationNode,
-      spec.keyMethod,
-      [],
-      callOptions
-    );
+    return {
+      expression: buildOperationMethodCall(
+        j,
+        operationNode,
+        spec.keyMethod,
+        [],
+        callOptions
+      ),
+      introducedCallback: spec.keyMethod,
+    };
   }
 
   // Rule 3: Explicit query key passthrough (`[...]`, `op.get[Infinite]QueryKey(...)`, `*.queryKey`)
   if (explicitKey) {
-    return arg0;
+    return {
+      expression: arg0,
+      introducedCallback: null,
+    };
   }
 
   // Rule 2: Static or spread object literal (parameters object)
   const inspected = unwrapExpression(j, arg0, { typeAssertions: true });
   if (j.ObjectExpression.check(inspected)) {
-    return buildOperationMethodCall(
-      j,
-      operationNode,
-      spec.keyMethod,
-      [arg0],
-      callOptions
-    );
+    return {
+      expression: buildOperationMethodCall(
+        j,
+        operationNode,
+        spec.keyMethod,
+        [arg0],
+        callOptions
+      ),
+      introducedCallback: spec.keyMethod,
+    };
   }
 
   // Rule 4: Variable or dynamic expression -> unwrap QueryKey tuples via shim
   const shimFn = ctx.ensureShimImport(spec.shimName, call.callPath);
-  return buildOperationMethodCall(
-    j,
-    operationNode,
-    spec.keyMethod,
-    [j.callExpression(j.identifier(shimFn), [arg0])],
-    callOptions
-  );
+  return {
+    expression: buildOperationMethodCall(
+      j,
+      operationNode,
+      spec.keyMethod,
+      [j.callExpression(j.identifier(shimFn), [arg0])],
+      callOptions
+    ),
+    introducedCallback: spec.keyMethod,
+  };
 }
 
 function isExplicitQueryKey(j: JSCodeshift, arg0: unknown): boolean {

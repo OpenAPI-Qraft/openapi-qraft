@@ -47,6 +47,11 @@ interface InspectedFilterObject {
   readonly restProperties: ObjectExpression['properties'];
 }
 
+interface BuiltQueryFilterResult {
+  readonly expression: ExpressionKind;
+  readonly introducedCallback: 'queryFilter' | 'infiniteQueryFilter' | null;
+}
+
 /**
  * Migrates Qraft filter methods (`invalidateQueries`, `cancelQueries`,
  * `removeQueries`, `resetQueries`, `refetchQueries`, `isFetching`, `isMutating`)
@@ -120,16 +125,18 @@ export function transformFilterCall(
     );
     replaceCallNode(j, call.callPath, replacement);
     ctx.markModified();
+    ctx.recordMigratedCall(call, ['mutationFilter']);
     return true;
   }
 
-  const filterExpr = buildQueryFilterExpression(
-    ctx,
-    call,
-    operationNode,
-    arg0 as ExpressionKind | undefined,
-    callMeta
-  );
+  const { expression: filterExpr, introducedCallback } =
+    buildQueryFilterExpression(
+      ctx,
+      call,
+      operationNode,
+      arg0 as ExpressionKind | undefined,
+      callMeta
+    );
   const replacement = buildQueryClientMethodCall(
     j,
     queryClientExpr,
@@ -138,6 +145,7 @@ export function transformFilterCall(
   );
   replaceCallNode(j, call.callPath, replacement);
   ctx.markModified();
+  ctx.recordMigratedCall(call, introducedCallback ? [introducedCallback] : []);
   return true;
 }
 
@@ -154,11 +162,28 @@ function transformUseIsFetchingCall(
   }
 
   const arg0 = call.callPath.node.arguments[0] as ExpressionKind | undefined;
-  return emitNativeHookCall(ctx, call, hookScope, {
+  let introducedCallback: 'queryFilter' | 'infiniteQueryFilter' | null = null;
+  const transformed = emitNativeHookCall(ctx, call, hookScope, {
     nativeHook: 'useIsFetching',
-    buildFirstArg: () =>
-      buildQueryFilterExpression(ctx, call, operationNode, arg0, callMeta),
+    buildFirstArg: () => {
+      const result = buildQueryFilterExpression(
+        ctx,
+        call,
+        operationNode,
+        arg0,
+        callMeta
+      );
+      introducedCallback = result.introducedCallback;
+      return result.expression;
+    },
   });
+  if (transformed) {
+    ctx.recordMigratedCall(
+      call,
+      introducedCallback ? [introducedCallback] : []
+    );
+  }
+  return transformed;
 }
 
 function buildQueryFilterExpression(
@@ -167,7 +192,7 @@ function buildQueryFilterExpression(
   operationNode: ExpressionKind,
   arg0: ExpressionKind | undefined,
   callMeta: CallOptionalAndTypeParams
-): ExpressionKind {
+): BuiltQueryFilterResult {
   const { j, config } = ctx;
   const factoryCallOptions = {
     calleeOptional: callMeta.calleeOptional,
@@ -183,11 +208,14 @@ function buildQueryFilterExpression(
         call.callPath,
         `${call.methodName}() matched both regular and infinite queries via [op.schema]; replace with queryFilter() or infiniteQueryFilter() if only one query type is needed`
       );
-      return buildSchemaQueryKeyFilter(
-        j,
-        operationNode,
-        callMeta.calleeOptional
-      );
+      return {
+        expression: buildSchemaQueryKeyFilter(
+          j,
+          operationNode,
+          callMeta.calleeOptional
+        ),
+        introducedCallback: null,
+      };
     }
     if (mode === 'queryFilter-todo') {
       addTodo(
@@ -195,24 +223,37 @@ function buildQueryFilterExpression(
         call.callPath,
         `${call.methodName}() was migrated to queryFilter() which only matches regular queries (not infinite); use infiniteQueryFilter() or { queryKey: [op.schema] } if infinite queries should also match`
       );
-      return buildOperationMethodCall(
-        j,
-        operationNode,
-        'queryFilter',
-        [],
-        factoryCallOptions
-      );
+      return {
+        expression: buildOperationMethodCall(
+          j,
+          operationNode,
+          'queryFilter',
+          [],
+          factoryCallOptions
+        ),
+        introducedCallback: 'queryFilter',
+      };
     }
     if (mode === 'queryFilter') {
-      return buildOperationMethodCall(
+      return {
+        expression: buildOperationMethodCall(
+          j,
+          operationNode,
+          'queryFilter',
+          [],
+          factoryCallOptions
+        ),
+        introducedCallback: 'queryFilter',
+      };
+    }
+    return {
+      expression: buildSchemaQueryKeyFilter(
         j,
         operationNode,
-        'queryFilter',
-        [],
-        factoryCallOptions
-      );
-    }
-    return buildSchemaQueryKeyFilter(j, operationNode, callMeta.calleeOptional);
+        callMeta.calleeOptional
+      ),
+      introducedCallback: null,
+    };
   }
 
   // Case 2: Static object literal without spreads or computed keys
@@ -230,40 +271,52 @@ function buildQueryFilterExpression(
       ) {
         const keyKind = classifyQueryKeyExpression(j, inspected.queryKeyValue);
         if (keyKind === 'regular') {
-          return buildOperationMethodCall(
-            j,
-            operationNode,
-            'queryFilter',
-            [j.objectExpression(inspected.restProperties)],
-            factoryCallOptions
-          );
+          return {
+            expression: buildOperationMethodCall(
+              j,
+              operationNode,
+              'queryFilter',
+              [j.objectExpression(inspected.restProperties)],
+              factoryCallOptions
+            ),
+            introducedCallback: 'queryFilter',
+          };
         }
         if (keyKind === 'infinite') {
-          return buildOperationMethodCall(
-            j,
-            operationNode,
-            'infiniteQueryFilter',
-            [j.objectExpression(inspected.restProperties)],
-            factoryCallOptions
-          );
+          return {
+            expression: buildOperationMethodCall(
+              j,
+              operationNode,
+              'infiniteQueryFilter',
+              [j.objectExpression(inspected.restProperties)],
+              factoryCallOptions
+            ),
+            introducedCallback: 'infiniteQueryFilter',
+          };
         }
         if (inspected.infiniteState === 'true') {
-          return buildOperationMethodCall(
-            j,
-            operationNode,
-            'infiniteQueryFilter',
-            [j.objectExpression(inspected.restProperties)],
-            factoryCallOptions
-          );
+          return {
+            expression: buildOperationMethodCall(
+              j,
+              operationNode,
+              'infiniteQueryFilter',
+              [j.objectExpression(inspected.restProperties)],
+              factoryCallOptions
+            ),
+            introducedCallback: 'infiniteQueryFilter',
+          };
         }
         if (inspected.infiniteState === 'false') {
-          return buildOperationMethodCall(
-            j,
-            operationNode,
-            'queryFilter',
-            [j.objectExpression(inspected.restProperties)],
-            factoryCallOptions
-          );
+          return {
+            expression: buildOperationMethodCall(
+              j,
+              operationNode,
+              'queryFilter',
+              [j.objectExpression(inspected.restProperties)],
+              factoryCallOptions
+            ),
+            introducedCallback: 'queryFilter',
+          };
         }
       } else {
         const factoryMethod =
@@ -274,23 +327,29 @@ function buildQueryFilterExpression(
           inspected.restProperties.length > 0
             ? [j.objectExpression(inspected.restProperties)]
             : [];
-        return buildOperationMethodCall(
-          j,
-          operationNode,
-          factoryMethod,
-          filterArgs,
-          factoryCallOptions
-        );
+        return {
+          expression: buildOperationMethodCall(
+            j,
+            operationNode,
+            factoryMethod,
+            filterArgs,
+            factoryCallOptions
+          ),
+          introducedCallback: factoryMethod,
+        };
       }
     }
   }
 
   // Case 3: Variable, spread object, dynamic `infinite`, or arbitrary `queryKey`
   const shimFn = ctx.ensureShimImport('qraftShimQueryFilter', call.callPath);
-  return j.callExpression(j.identifier(shimFn), [
-    buildOperationSchemaAccess(j, operationNode, callMeta.calleeOptional),
-    arg0,
-  ]);
+  return {
+    expression: j.callExpression(j.identifier(shimFn), [
+      buildOperationSchemaAccess(j, operationNode, callMeta.calleeOptional),
+      arg0,
+    ]),
+    introducedCallback: null,
+  };
 }
 
 function buildSchemaQueryKeyFilter(
