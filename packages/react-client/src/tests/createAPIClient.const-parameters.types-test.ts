@@ -485,7 +485,7 @@ const createFullClient = () =>
     typeof qraft.files.getFiles.types.data,
     typeof qraft.files.getFiles.types.parameters,
     typeof qraft.files.getFiles.types.parameters,
-    typeof qraft.files.getFiles.types.error
+    OperationError<typeof qraft.files.getFiles.types.error>
   > = {
     parameters: constParameters,
     initialPageParam: directPageParam,
@@ -500,7 +500,7 @@ const createFullClient = () =>
     typeof qraft.files.getFiles.types.data,
     typeof qraft.files.getFiles.types.parameters,
     typeof qraft.files.getFiles.types.parameters,
-    typeof qraft.files.getFiles.types.error
+    OperationError<typeof qraft.files.getFiles.types.error>
   > = {
     parameters: constParameters,
     initialPageParam: directPageParam,
@@ -516,7 +516,7 @@ const createFullClient = () =>
     typeof qraft.files.getFiles.types.data,
     typeof qraft.files.getFiles.types.parameters,
     typeof qraft.files.getFiles.types.parameters,
-    typeof qraft.files.getFiles.types.error
+    OperationError<typeof qraft.files.getFiles.types.error>
   > = {
     parameters: constParameters,
     initialPageParam: directPageParam,

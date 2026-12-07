@@ -19,11 +19,15 @@ export interface ServiceOperationUseQueries<
         OperationError<TError>
       >
     >,
-    TCombinedResult = Array<UseQueryResult<TOperationQueryFnData, TError>>,
+    TCombinedResult = Array<
+      UseQueryResult<TOperationQueryFnData, OperationError<TError>>
+    >,
   >(options: {
     queries: T;
     combine?: (
-      results: Array<UseQueryResult<TOperationQueryFnData, TError>>
+      results: Array<
+        UseQueryResult<TOperationQueryFnData, OperationError<TError>>
+      >
     ) => TCombinedResult;
     subscribed?: boolean;
   }): TCombinedResult;

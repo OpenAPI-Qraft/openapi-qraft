@@ -20,12 +20,14 @@ export interface ServiceOperationUseSuspenseQueries<
       >
     >,
     TCombinedResult = Array<
-      UseSuspenseQueryResult<TOperationQueryFnData, TError>
+      UseSuspenseQueryResult<TOperationQueryFnData, OperationError<TError>>
     >,
   >(options: {
     queries: T;
     combine?: (
-      results: Array<UseSuspenseQueryResult<TOperationQueryFnData, TError>>
+      results: Array<
+        UseSuspenseQueryResult<TOperationQueryFnData, OperationError<TError>>
+      >
     ) => TCombinedResult;
   }): TCombinedResult;
 }

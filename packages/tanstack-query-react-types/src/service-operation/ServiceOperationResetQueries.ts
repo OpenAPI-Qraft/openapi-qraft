@@ -1,4 +1,5 @@
 import type {
+  OperationError,
   QueryFiltersByParameters,
   QueryFiltersByQueryKey,
 } from '@openapi-qraft/tanstack-query-react-types';
@@ -17,14 +18,14 @@ export interface ServiceOperationResetQueries<
           TOperationQueryFnData,
           TInfinite,
           TQueryParams,
-          TError
+          OperationError<TError>
         >
       | QueryFiltersByQueryKey<
           TSchema,
           TOperationQueryFnData,
           TInfinite,
           TQueryParams,
-          TError
+          OperationError<TError>
         >,
     options?: ResetOptions
   ): Promise<void>;
