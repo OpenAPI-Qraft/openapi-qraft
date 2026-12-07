@@ -74,3 +74,58 @@ export function ImperativeInfiniteFetchView({
     </div>
   );
 }
+
+export function ImperativeEnsureDataView({ params }: { params: PolicyParams }) {
+  const [ensuredId, setEnsuredId] = useState<string>('idle');
+
+  const handleEnsure = async () => {
+    const data =
+      await api.approvalPolicies.getApprovalPoliciesId.ensureQueryData({
+        parameters: params,
+        revalidateIfStale: true,
+      });
+    setEnsuredId(data.path?.approval_policy_id ?? 'missing');
+  };
+
+  return (
+    <div>
+      <div data-testid="ensured-id">{ensuredId}</div>
+      <button type="button" onClick={() => void handleEnsure()}>
+        Ensure policy data
+      </button>
+    </div>
+  );
+}
+
+export function ImperativeEnsureInfiniteDataView({
+  filesParams,
+}: {
+  filesParams: FilesParams;
+}) {
+  const [ensuredPages, setEnsuredPages] = useState<string>('idle');
+
+  const handleEnsureInfinite = async () => {
+    const data = await api.files.getFiles.ensureInfiniteQueryData({
+      parameters: filesParams,
+      initialPageParam: { query: { page: '1' } },
+      getNextPageParam: (lastPage) => {
+        const currentPage = Number(lastPage.query?.page ?? '1');
+        return currentPage < 2
+          ? { query: { page: String(currentPage + 1) } }
+          : undefined;
+      },
+      pages: 2,
+      revalidateIfStale: true,
+    });
+    setEnsuredPages(data.pages.map((page) => page.query?.page ?? '').join(','));
+  };
+
+  return (
+    <div>
+      <div data-testid="ensured-infinite-pages">{ensuredPages}</div>
+      <button type="button" onClick={() => void handleEnsureInfinite()}>
+        Ensure infinite files data
+      </button>
+    </div>
+  );
+}
