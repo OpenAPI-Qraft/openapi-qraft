@@ -4,7 +4,6 @@ import type {
   UndefinedInitialDataInfiniteOptions,
 } from '@tanstack/react-query';
 import type { DeepReadonly } from './DeepReadonly.js';
-import type { OperationError } from './OperationError.js';
 import type { OperationInfiniteData } from './OperationInfiniteData.js';
 import type { PartialParameters } from './PartialParameters.js';
 import type { ServiceOperationInitialPageParamOptions } from './ServiceOperationInitialPageParamOptions.js';
@@ -26,7 +25,7 @@ export type ServiceOperationUseInfiniteQueryDefinedOptions<
       TSchema,
       TParams,
       TQueryFnData,
-      OperationError<TError>
+      TError
     >,
     PartialParameters<DeepReadonly<TPageParam>>
   >,
@@ -50,7 +49,7 @@ export type ServiceOperationUseInfiniteQueryUndefinedOptions<
       TSchema,
       TParams,
       TQueryFnData,
-      OperationError<TError>
+      TError
     >,
     PartialParameters<DeepReadonly<TPageParam>>
   >,

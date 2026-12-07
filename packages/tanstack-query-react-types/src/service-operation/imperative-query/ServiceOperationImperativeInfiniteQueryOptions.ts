@@ -1,7 +1,6 @@
 import type {
   AreAllOptional,
   DeepReadonly,
-  OperationError,
   OperationInfiniteData,
   PartialParameters,
   RequestFn,
@@ -55,7 +54,7 @@ type ImperativeInfiniteQueryOptionsBase<
       TSchema,
       TParams,
       TQueryFnData,
-      OperationError<TError>
+      TError
     >,
     PartialParameters<DeepReadonly<TPageParam>>
   >,
@@ -108,7 +107,7 @@ type ImperativeInfiniteQueryOptionsQueryFn<
           TSchema,
           TParams,
           TQueryFnData,
-          OperationError<TError>
+          TError
         >,
         PartialParameters<DeepReadonly<TPageParam>>
       >;

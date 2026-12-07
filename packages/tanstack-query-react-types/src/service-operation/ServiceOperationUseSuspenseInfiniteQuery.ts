@@ -29,7 +29,7 @@ export interface ServiceOperationUseSuspenseInfiniteQuery<
       TQueryFnData,
       TQueryParams,
       TPageParam,
-      TError,
+      OperationError<TError>,
       TData
     >
   ): UseSuspenseInfiniteQueryResult<TData, OperationError<TError>>;

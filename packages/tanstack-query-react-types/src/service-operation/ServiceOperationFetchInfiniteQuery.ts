@@ -1,5 +1,6 @@
 import type {
   AreAllOptional,
+  OperationError,
   OperationInfiniteData,
   ServiceOperationEnsureInfiniteQueryDataOptions,
   ServiceOperationFetchInfiniteQueryOptions,
@@ -20,7 +21,7 @@ export interface ServiceOperationFetchInfiniteQuery<
               TOperationQueryFnData,
               TQueryParams,
               TPageParam,
-              TError
+              OperationError<TError>
             >
           | ServiceOperationFetchInfiniteQueryVoidOption
       : ServiceOperationFetchInfiniteQueryOptions<
@@ -28,7 +29,7 @@ export interface ServiceOperationFetchInfiniteQuery<
           TOperationQueryFnData,
           TQueryParams,
           TPageParam,
-          TError
+          OperationError<TError>
         >
   ): Promise<OperationInfiniteData<TOperationQueryFnData, TQueryParams>>;
 
@@ -40,7 +41,7 @@ export interface ServiceOperationFetchInfiniteQuery<
               TOperationQueryFnData,
               TQueryParams,
               TPageParam,
-              TError
+              OperationError<TError>
             >
           | ServiceOperationFetchInfiniteQueryVoidOption
       : ServiceOperationFetchInfiniteQueryOptions<
@@ -48,7 +49,7 @@ export interface ServiceOperationFetchInfiniteQuery<
           TOperationQueryFnData,
           TQueryParams,
           TPageParam,
-          TError
+          OperationError<TError>
         >
   ): Promise<void>;
 
@@ -60,7 +61,7 @@ export interface ServiceOperationFetchInfiniteQuery<
               TOperationQueryFnData,
               TQueryParams,
               TPageParam,
-              TError
+              OperationError<TError>
             >
           | ServiceOperationFetchInfiniteQueryVoidOption
       : ServiceOperationEnsureInfiniteQueryDataOptions<
@@ -68,7 +69,7 @@ export interface ServiceOperationFetchInfiniteQuery<
           TOperationQueryFnData,
           TQueryParams,
           TPageParam,
-          TError
+          OperationError<TError>
         >
   ): Promise<OperationInfiniteData<TOperationQueryFnData, TQueryParams>>;
 }

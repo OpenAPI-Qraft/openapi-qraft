@@ -1,4 +1,7 @@
-import type { UseQueryOptionsForUseSuspenseQuery } from '@openapi-qraft/tanstack-query-react-types';
+import type {
+  OperationError,
+  UseQueryOptionsForUseSuspenseQuery,
+} from '@openapi-qraft/tanstack-query-react-types';
 import type { UseSuspenseQueryResult } from '@tanstack/react-query';
 
 export interface ServiceOperationUseSuspenseQueries<
@@ -13,7 +16,7 @@ export interface ServiceOperationUseSuspenseQueries<
         TSchema,
         TQueryParams,
         TOperationQueryFnData,
-        TError
+        OperationError<TError>
       >
     >,
     TCombinedResult = Array<

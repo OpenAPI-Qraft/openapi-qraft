@@ -23,7 +23,7 @@ export interface ServiceOperationUseSuspenseQuery<
       TSchema,
       TOperationQueryFnData,
       TQueryParams,
-      TError,
+      OperationError<TError>,
       TData
     >
   ): UseSuspenseQueryResult<TData, OperationError<TError>>;

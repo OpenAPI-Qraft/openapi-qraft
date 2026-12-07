@@ -7,7 +7,6 @@ import type {
 } from '@tanstack/react-query';
 import type { AreAllOptional } from './AreAllOptional.js';
 import type { DeepReadonly } from './DeepReadonly.js';
-import type { OperationError } from './OperationError.js';
 import type { OperationInfiniteData } from './OperationInfiniteData.js';
 import type { PartialParameters } from './PartialParameters.js';
 import type { RequestFn } from './RequestFn.js';
@@ -106,7 +105,7 @@ type FetchInfiniteQueryOptionsBase<
       TSchema,
       TParams,
       TQueryFnData,
-      OperationError<TError>
+      TError
     >,
     PartialParameters<DeepReadonly<TPageParam>>
   >,
@@ -160,7 +159,7 @@ type FetchInfiniteQueryOptionsQueryFn<
           TSchema,
           TParams,
           TQueryFnData,
-          OperationError<TError>
+          TError
         >,
         PartialParameters<DeepReadonly<TPageParam>>
       >;

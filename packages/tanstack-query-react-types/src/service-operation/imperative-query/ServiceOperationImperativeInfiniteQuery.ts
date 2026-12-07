@@ -1,4 +1,7 @@
-import type { OperationInfiniteData } from '@openapi-qraft/tanstack-query-react-types';
+import type {
+  OperationError,
+  OperationInfiniteData,
+} from '@openapi-qraft/tanstack-query-react-types';
 import type { ServiceOperationImperativeInfiniteQueryOptions } from '@openapi-qraft/tanstack-query-react-types/imperative-query';
 
 export interface ServiceOperationImperativeInfiniteQuery<
@@ -16,7 +19,7 @@ export interface ServiceOperationImperativeInfiniteQuery<
       TOperationQueryFnData,
       TQueryParams,
       NoInfer<TPageParam>,
-      TError,
+      OperationError<TError>,
       TData
     >
   ): Promise<TData>;
