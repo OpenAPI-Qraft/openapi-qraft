@@ -17,8 +17,8 @@ export interface ServiceOperationSetQueryData<
           : DeepReadonly<TQueryParams>)
       | ServiceOperationQueryKey<TSchema, TQueryParams>,
     updater: Updater<
-      NoInfer<TOperationQueryFnData> | undefined,
-      NoInfer<DeepReadonly<TOperationQueryFnData>> | undefined
+      TOperationQueryFnData | undefined,
+      DeepReadonly<TOperationQueryFnData> | undefined
     >,
     options?: SetDataOptions
   ): TOperationQueryFnData | undefined;

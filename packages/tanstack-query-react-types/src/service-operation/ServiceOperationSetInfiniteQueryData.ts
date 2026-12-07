@@ -18,13 +18,8 @@ export interface ServiceOperationSetInfiniteQueryData<
           : DeepReadonly<TQueryParams>)
       | ServiceOperationInfiniteQueryKey<TSchema, TQueryParams>,
     updater: Updater<
-      | NoInfer<OperationInfiniteData<TOperationQueryFnData, TQueryParams>>
-      | undefined,
-      | NoInfer<
-          DeepReadonly<
-            OperationInfiniteData<TOperationQueryFnData, TQueryParams>
-          >
-        >
+      OperationInfiniteData<TOperationQueryFnData, TQueryParams> | undefined,
+      | DeepReadonly<OperationInfiniteData<TOperationQueryFnData, TQueryParams>>
       | undefined
     >,
     options?: SetDataOptions
