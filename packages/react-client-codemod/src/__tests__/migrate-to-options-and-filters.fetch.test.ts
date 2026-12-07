@@ -536,13 +536,14 @@ describe('migrate-to-options-and-filters (Checkpoint 5: fetchMethods)', () => {
     `);
   });
 
-  it('hoists explicit trailing revalidateIfStale after spreads and dual-key objects on ensureQueryData', () => {
+  it('hoists explicit trailing revalidateIfStale after spreads, computed keys, and dual-key objects on ensureQueryData', () => {
     const source = dedent`
       export async function ensureRegularSpreadRevalidate(
         queryClient: QueryClient,
         petId: number,
         maybeKey: any,
-        shared: any
+        shared: any,
+        dynamicKey: string
       ) {
         const a = await api.pet.getPetById.ensureQueryData({ ...shared, revalidateIfStale: true });
         const b = await api.pet.getPetById.ensureQueryData({ ...shared, revalidateIfStale: undefined });
@@ -552,7 +553,16 @@ describe('migrate-to-options-and-filters (Checkpoint 5: fetchMethods)', () => {
           parameters: { path: { petId } },
           revalidateIfStale: true,
         });
-        return [a, b, c, d];
+        const e = await api.pet.getPetById.ensureQueryData({
+          queryKey: maybeKey,
+          parameters: { path: { petId } },
+          revalidateIfStale: undefined,
+        });
+        const f = await api.pet.getPetById.ensureQueryData({
+          [dynamicKey]: true,
+          revalidateIfStale: undefined,
+        });
+        return [a, b, c, d, e, f];
       }
     `;
 
@@ -568,7 +578,8 @@ describe('migrate-to-options-and-filters (Checkpoint 5: fetchMethods)', () => {
         queryClient: QueryClient,
         petId: number,
         maybeKey: any,
-        shared: any
+        shared: any,
+        dynamicKey: string
       ) {
         const a = await queryClient.ensureQueryData({
           ...api.pet.getPetById.queryOptions(...qraftShimSplitQueryOptions({
@@ -577,9 +588,13 @@ describe('migrate-to-options-and-filters (Checkpoint 5: fetchMethods)', () => {
 
           revalidateIfStale: true
         });
-        const b = await queryClient.ensureQueryData(api.pet.getPetById.queryOptions(...qraftShimSplitQueryOptions({
-          ...shared
-        })));
+        const b = await queryClient.ensureQueryData({
+          ...api.pet.getPetById.queryOptions(...qraftShimSplitQueryOptions({
+            ...shared
+          })),
+
+          revalidateIfStale: undefined
+        });
         const c = await queryClient.ensureQueryData(
           api.pet.getPetById.queryOptions(...qraftShimSplitQueryOptions({ revalidateIfStale: true, ...shared }))
         );
@@ -591,7 +606,18 @@ describe('migrate-to-options-and-filters (Checkpoint 5: fetchMethods)', () => {
 
           revalidateIfStale: true
         });
-        return [a, b, c, d];
+        const e = await queryClient.ensureQueryData(api.pet.getPetById.queryOptions(...qraftShimSplitQueryOptions({
+          queryKey: maybeKey,
+          parameters: { path: { petId } }
+        })));
+        const f = await queryClient.ensureQueryData({
+          ...api.pet.getPetById.queryOptions(...qraftShimSplitQueryOptions({
+            [dynamicKey]: true
+          })),
+
+          revalidateIfStale: undefined
+        });
+        return [a, b, c, d, e, f];
       }"
     `);
   });
@@ -608,6 +634,11 @@ describe('migrate-to-options-and-filters (Checkpoint 5: fetchMethods)', () => {
           ...base,
           pages: undefined,
           revalidateIfStale: true,
+        });
+        await api.posts.getPosts.ensureInfiniteQueryData({
+          ...base,
+          pages: 2,
+          revalidateIfStale: undefined,
         });
       }
     `;
@@ -636,6 +667,14 @@ describe('migrate-to-options-and-filters (Checkpoint 5: fetchMethods)', () => {
 
           revalidateIfStale: true
         });
+        await queryClient.ensureInfiniteQueryData({
+          ...api.posts.getPosts.infiniteQueryOptions(...qraftShimSplitInfiniteQueryOptions({
+            ...base
+          })),
+
+          pages: 2,
+          revalidateIfStale: undefined
+        });
       }"
     `);
   });
@@ -651,6 +690,10 @@ describe('migrate-to-options-and-filters (Checkpoint 5: fetchMethods)', () => {
         await api.posts.getPosts.ensureInfiniteQueryData({
           ...base,
           revalidateIfStale: true,
+        });
+        await api.posts.getPosts.ensureInfiniteQueryData({
+          ...base,
+          revalidateIfStale: undefined,
         });
         await api.posts.getPosts.ensureInfiniteQueryData({
           ...partA,
@@ -689,6 +732,16 @@ describe('migrate-to-options-and-filters (Checkpoint 5: fetchMethods)', () => {
           revalidateIfStale: true
         });
         await queryClient.ensureInfiniteQueryData({
+          ...qraftShimWithInfinitePages(
+            api.posts.getPosts.infiniteQueryOptions(...qraftShimSplitInfiniteQueryOptions({
+              ...base
+            })),
+            base
+          ),
+
+          revalidateIfStale: undefined
+        });
+        await queryClient.ensureInfiniteQueryData({
           ...(options => qraftShimWithInfinitePages(
             api.posts.getPosts.infiniteQueryOptions(...qraftShimSplitInfiniteQueryOptions(options)),
             options
@@ -710,6 +763,55 @@ describe('migrate-to-options-and-filters (Checkpoint 5: fetchMethods)', () => {
 
           revalidateIfStale: true
         });
+      }"
+    `);
+  });
+
+  it('hoists revalidateIfStale on dual-key ensureInfiniteQueryData without qraftShimWithInfinitePages', () => {
+    const source = dedent`
+      export async function ensureInfiniteDualKeyRevalidate(
+        queryClient: QueryClient,
+        maybeKey: any
+      ) {
+        await api.posts.getPosts.ensureInfiniteQueryData({
+          queryKey: maybeKey,
+          parameters: { query: { limit: 10 } },
+          revalidateIfStale: true,
+        });
+        await api.posts.getPosts.ensureInfiniteQueryData({
+          queryKey: maybeKey,
+          parameters: { query: { limit: 10 } },
+          revalidateIfStale: undefined,
+        });
+      }
+    `;
+
+    const output = runAndVerifyIdempotent(source);
+    expect(output).not.toContain('qraftShimWithInfinitePages');
+    expect(output).not.toContain('qraftShimSplitQueryOptions');
+    expect(
+      output.match(/from '\.\.\/\.\.\/qraft-migration-shims'/g)
+    ).toHaveLength(1);
+    expect(output).toMatchInlineSnapshot(`
+      "import { qraftShimSplitInfiniteQueryOptions } from '../../qraft-migration-shims';
+      export async function ensureInfiniteDualKeyRevalidate(
+        queryClient: QueryClient,
+        maybeKey: any
+      ) {
+        await queryClient.ensureInfiniteQueryData({
+          ...api.posts.getPosts.infiniteQueryOptions(...qraftShimSplitInfiniteQueryOptions({
+            queryKey: maybeKey,
+            parameters: { query: { limit: 10 } }
+          })),
+
+          revalidateIfStale: true
+        });
+        await queryClient.ensureInfiniteQueryData(
+          api.posts.getPosts.infiniteQueryOptions(...qraftShimSplitInfiniteQueryOptions({
+            queryKey: maybeKey,
+            parameters: { query: { limit: 10 } }
+          }))
+        );
       }"
     `);
   });
