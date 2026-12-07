@@ -1031,6 +1031,21 @@ describe('service object exports', () => {
     expect(servicesIndexSource).toContain('delete: items_delete');
     expect(servicesIndexSource).toContain('itemsService: items_itemsService');
   });
+
+  it('generates setQueryData and setInfiniteQueryData updaters without NoInfer wrappers', () => {
+    const service = createService(['listItems']);
+    const source = generateService(service);
+
+    expect(source).toContain(
+      'updater: Updater<ListItemsData | undefined, DeepReadonly<ListItemsData> | undefined>'
+    );
+    expect(source).toContain(
+      'updater: Updater<OperationInfiniteData<ListItemsData, ListItemsParameters> | undefined, DeepReadonly<OperationInfiniteData<ListItemsData, ListItemsParameters>> | undefined>'
+    );
+    expect(source).not.toContain('NoInfer<ListItemsData>');
+    expect(source).not.toContain('NoInfer<DeepReadonly<ListItemsData>>');
+    expect(source).not.toContain('NoInfer<OperationInfiniteData<');
+  });
 });
 
 function getOperationBlock(source: string, operationName: string): string {
