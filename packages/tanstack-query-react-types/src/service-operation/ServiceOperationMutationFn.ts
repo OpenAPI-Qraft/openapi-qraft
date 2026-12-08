@@ -1,4 +1,5 @@
 import type {
+  OperationError,
   RequestFnResponse,
   ServiceOperationMutationFnOptions,
 } from '@openapi-qraft/tanstack-query-react-types';
@@ -28,6 +29,6 @@ export interface ServiceOperationMutationFn<
         TMeta,
         TSignal
       >
-    ) => Promise<RequestFnResponse<TMutationData, TError>>
-  ): Promise<RequestFnResponse<TMutationData, TError>>;
+    ) => Promise<RequestFnResponse<TMutationData, OperationError<TError>>>
+  ): Promise<RequestFnResponse<TMutationData, OperationError<TError>>>;
 }

@@ -1,5 +1,6 @@
 import type {
   AreAllOptional,
+  OperationError,
   ServiceOperationEnsureQueryDataOptions,
   ServiceOperationFetchQueryOptions,
 } from '@openapi-qraft/tanstack-query-react-types';
@@ -16,13 +17,13 @@ export interface ServiceOperationFetchQuery<
           TSchema,
           TOperationQueryFnData,
           TQueryParams,
-          TError
+          OperationError<TError>
         > | void
       : ServiceOperationFetchQueryOptions<
           TSchema,
           TOperationQueryFnData,
           TQueryParams,
-          TError
+          OperationError<TError>
         >
   ): Promise<TOperationQueryFnData>;
 
@@ -32,13 +33,13 @@ export interface ServiceOperationFetchQuery<
           TSchema,
           TOperationQueryFnData,
           TQueryParams,
-          TError
+          OperationError<TError>
         > | void
       : ServiceOperationFetchQueryOptions<
           TSchema,
           TOperationQueryFnData,
           TQueryParams,
-          TError
+          OperationError<TError>
         >
   ): Promise<void>;
 
@@ -48,13 +49,13 @@ export interface ServiceOperationFetchQuery<
           TSchema,
           TOperationQueryFnData,
           TQueryParams,
-          TError
+          OperationError<TError>
         > | void
       : ServiceOperationEnsureQueryDataOptions<
           TSchema,
           TOperationQueryFnData,
           TQueryParams,
-          TError
+          OperationError<TError>
         >
   ): Promise<TOperationQueryFnData>;
 }

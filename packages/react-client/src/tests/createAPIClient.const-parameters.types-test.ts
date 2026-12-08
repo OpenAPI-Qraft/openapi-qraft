@@ -1,4 +1,5 @@
 import type {
+  OperationError,
   OperationInfiniteData,
   ServiceOperationEnsureInfiniteQueryDataOptions,
   ServiceOperationFetchInfiniteQueryOptions,
@@ -484,7 +485,7 @@ const createFullClient = () =>
     typeof qraft.files.getFiles.types.data,
     typeof qraft.files.getFiles.types.parameters,
     typeof qraft.files.getFiles.types.parameters,
-    typeof qraft.files.getFiles.types.error
+    OperationError<typeof qraft.files.getFiles.types.error>
   > = {
     parameters: constParameters,
     initialPageParam: directPageParam,
@@ -499,7 +500,7 @@ const createFullClient = () =>
     typeof qraft.files.getFiles.types.data,
     typeof qraft.files.getFiles.types.parameters,
     typeof qraft.files.getFiles.types.parameters,
-    typeof qraft.files.getFiles.types.error
+    OperationError<typeof qraft.files.getFiles.types.error>
   > = {
     parameters: constParameters,
     initialPageParam: directPageParam,
@@ -515,7 +516,7 @@ const createFullClient = () =>
     typeof qraft.files.getFiles.types.data,
     typeof qraft.files.getFiles.types.parameters,
     typeof qraft.files.getFiles.types.parameters,
-    typeof qraft.files.getFiles.types.error
+    OperationError<typeof qraft.files.getFiles.types.error>
   > = {
     parameters: constParameters,
     initialPageParam: directPageParam,
@@ -535,7 +536,7 @@ const createFullClient = () =>
     typeof qraft.files.getFiles.types.data,
     typeof qraft.files.getFiles.types.parameters,
     NarrowGetFilesParameters,
-    typeof qraft.files.getFiles.types.error
+    OperationError<typeof qraft.files.getFiles.types.error>
   > = {
     parameters: constParameters,
     initialPageParam: { query: { page: 'p1' } },

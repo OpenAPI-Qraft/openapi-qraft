@@ -39,7 +39,7 @@ export interface ServiceOperationUseQuery<
       TSchema,
       TOperationQueryFnData,
       TQueryParams,
-      TError,
+      OperationError<TError>,
       TData
     >
   ): DefinedUseQueryResult<TData, OperationError<TError>>;
@@ -54,7 +54,7 @@ export interface ServiceOperationUseQuery<
       TSchema,
       TOperationQueryFnData,
       TQueryParams,
-      TError,
+      OperationError<TError>,
       TData
     >
   ): UseQueryResult<TData, OperationError<TError>>;

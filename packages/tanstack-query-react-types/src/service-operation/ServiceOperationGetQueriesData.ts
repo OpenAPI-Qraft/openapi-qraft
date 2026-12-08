@@ -20,14 +20,14 @@ export interface ServiceOperationGetQueriesData<
           TOperationQueryFnData,
           TInfinite,
           TQueryParams,
-          TError
+          OperationError<TError>
         >
       | QueryFiltersByQueryKey<
           TSchema,
           TOperationQueryFnData,
           TInfinite,
           TQueryParams,
-          TError
+          OperationError<TError>
         >
   ): TInfinite extends true
     ? Array<

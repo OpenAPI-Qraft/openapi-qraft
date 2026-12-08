@@ -3,7 +3,6 @@ import type {
   DefinedInitialDataOptions,
   UndefinedInitialDataOptions,
 } from '@tanstack/react-query';
-import type { OperationError } from './OperationError.js';
 import type { ServiceOperationTaggedQueryKey } from './ServiceOperationKey.js';
 
 export type ServiceOperationUseQueryDefinedOptions<
@@ -17,12 +16,7 @@ export type ServiceOperationUseQueryDefinedOptions<
     TQueryFnData,
     TError,
     TData,
-    ServiceOperationTaggedQueryKey<
-      TSchema,
-      TParams,
-      TQueryFnData,
-      OperationError<TError>
-    >
+    ServiceOperationTaggedQueryKey<TSchema, TParams, TQueryFnData, TError>
   >,
   'queryKey'
 >;
@@ -38,12 +32,7 @@ export type ServiceOperationUseQueryUndefinedOptions<
     TQueryFnData,
     TError,
     TData,
-    ServiceOperationTaggedQueryKey<
-      TSchema,
-      TParams,
-      TQueryFnData,
-      OperationError<TError>
-    >
+    ServiceOperationTaggedQueryKey<TSchema, TParams, TQueryFnData, TError>
   >,
   'queryKey'
 >;

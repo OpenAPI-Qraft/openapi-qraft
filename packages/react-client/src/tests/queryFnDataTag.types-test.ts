@@ -3,12 +3,15 @@ import type {
   OperationError,
   OperationInfiniteData,
   PartialParameters,
+  ServiceOperationFetchQueryOptions,
   ServiceOperationInfiniteQueryKey,
   ServiceOperationQueryKey,
   ServiceOperationTaggedInfiniteQueryKey,
   ServiceOperationTaggedQueryKey,
+  ServiceOperationUseQueryUndefinedOptions,
 } from '@openapi-qraft/tanstack-query-react-types';
 import type { DataTag } from '@tanstack/react-query';
+import type { CustomOperationError } from './fixtures/type-overrides/operation-error.js';
 import { requestFn } from '@openapi-qraft/react';
 import {
   QueryClient,
@@ -21,6 +24,7 @@ import {
 } from '@tanstack/react-query';
 import { expectTypeOf } from 'vitest';
 import { createAPIClient } from './fixtures/api/index.js';
+import { createAPIClient as createOverrideErrorAPIClient } from './fixtures/queryable-write-operations-api/index.js';
 
 const queryClient = new QueryClient();
 const baseUrl = 'https://api.sandbox.monite.com/v1';
@@ -1462,6 +1466,487 @@ fullClient.files.getFiles.useInfiniteQuery(
 );
 
 // ============================================================================
+// 8. Custom OperationError via override-import-type
+// ============================================================================
+
+const overrideClient = createOverrideErrorAPIClient({
+  requestFn,
+  baseUrl,
+  queryClient,
+});
+
+const overridePolicyOp = overrideClient.approvalPolicies.getApprovalPoliciesId;
+const overrideFilesOp = overrideClient.files.getFiles;
+
+type OverridePolicyData = typeof overridePolicyOp.types.data;
+type OverridePolicyError = typeof overridePolicyOp.types.error;
+type OverridePolicyKey = ReturnType<typeof overridePolicyOp.getQueryKey>;
+
+type OverrideFilesData = typeof overrideFilesOp.types.data;
+type OverrideFilesError = typeof overrideFilesOp.types.error;
+type OverrideFilesInfiniteKey = ReturnType<
+  typeof overrideFilesOp.getInfiniteQueryKey
+>;
+
+const overridePolicyKey = overridePolicyOp.getQueryKey(policyParams);
+const overrideFilesInfiniteKey =
+  overrideFilesOp.getInfiniteQueryKey(filesParams);
+
+// Sanity: overridden OperationError is CustomOperationError (with required `code`), not `TError | Error`
+expectTypeOf(queryClient.getQueryState(overridePolicyKey)?.error).toEqualTypeOf<
+  CustomOperationError<OverridePolicyError> | null | undefined
+>();
+expectTypeOf(
+  queryClient.getQueryState(overrideFilesInfiniteKey)?.error
+).toEqualTypeOf<CustomOperationError<OverrideFilesError> | null | undefined>();
+
+// useQuery (undefined & defined overloads) with ReturnType<typeof op.getQueryKey> + select
+const overrideUseQueryUndefined = overridePolicyOp.useQuery(overridePolicyKey, {
+  queryFn: overridePolicyQueryFn,
+  select: (data) => data.path?.approval_policy_id ?? 'none',
+});
+expectTypeOf(overrideUseQueryUndefined.data).toEqualTypeOf<
+  string | undefined
+>();
+expectTypeOf(
+  overrideUseQueryUndefined.error
+).toEqualTypeOf<CustomOperationError<OverridePolicyError> | null>();
+
+const overrideUseQueryDefined = overridePolicyOp.useQuery(overridePolicyKey, {
+  initialData: policyDataStub,
+  queryFn: overridePolicyQueryFn,
+  select: (data) => data.path?.approval_policy_id?.length ?? 0,
+});
+expectTypeOf(overrideUseQueryDefined.data).toEqualTypeOf<number>();
+expectTypeOf(
+  overrideUseQueryDefined.error
+).toEqualTypeOf<CustomOperationError<OverridePolicyError> | null>();
+
+overridePolicyOp.useQuery(policyParams, {
+  retry: (_failureCount, error) => {
+    expectTypeOf(error).toEqualTypeOf<
+      CustomOperationError<OverridePolicyError>
+    >();
+    return error.code !== 'FATAL';
+  },
+  throwOnError: (error) => {
+    expectTypeOf(error).toEqualTypeOf<
+      CustomOperationError<OverridePolicyError>
+    >();
+    return false;
+  },
+  queryFn: async ({ queryKey, client }) => {
+    expectTypeOf(queryKey).toEqualTypeOf<OverridePolicyKey>();
+    expectTypeOf(client.getQueryState(queryKey)?.error).toEqualTypeOf<
+      CustomOperationError<OverridePolicyError> | null | undefined
+    >();
+    return policyDataStub;
+  },
+});
+
+// useInfiniteQuery (undefined & defined overloads)
+const overrideUseInfiniteUndefined = overrideFilesOp.useInfiniteQuery(
+  overrideFilesInfiniteKey,
+  {
+    initialPageParam: { query: { page: '1' } },
+    getNextPageParam: () => undefined,
+    queryFn: overrideFilesInfiniteQueryFn,
+    select: (data) => data.pages.length,
+  }
+);
+expectTypeOf(overrideUseInfiniteUndefined.data).toEqualTypeOf<
+  number | undefined
+>();
+expectTypeOf(
+  overrideUseInfiniteUndefined.error
+).toEqualTypeOf<CustomOperationError<OverrideFilesError> | null>();
+
+const overrideUseInfiniteDefined = overrideFilesOp.useInfiniteQuery(
+  overrideFilesInfiniteKey,
+  {
+    initialPageParam: { query: { page: '1' } },
+    getNextPageParam: () => undefined,
+    initialData: filesInitialDataStub,
+    retry: (_failureCount, error) => {
+      expectTypeOf(error).toEqualTypeOf<
+        CustomOperationError<OverrideFilesError>
+      >();
+      return false;
+    },
+    queryFn: overrideFilesInfiniteQueryFn,
+    select: (data) => data.pages.length,
+  }
+);
+expectTypeOf(overrideUseInfiniteDefined.data).toEqualTypeOf<number>();
+expectTypeOf(
+  overrideUseInfiniteDefined.error
+).toEqualTypeOf<CustomOperationError<OverrideFilesError> | null>();
+
+// useSuspenseQuery & useSuspenseInfiniteQuery
+const overrideUseSuspenseQuery = overridePolicyOp.useSuspenseQuery(
+  overridePolicyKey,
+  {
+    queryFn: overridePolicyQueryFn,
+    select: (data) => data.path?.approval_policy_id ?? 'none',
+  }
+);
+expectTypeOf(overrideUseSuspenseQuery.data).toEqualTypeOf<string>();
+expectTypeOf(
+  overrideUseSuspenseQuery.error
+).toEqualTypeOf<CustomOperationError<OverridePolicyError> | null>();
+
+const overrideUseSuspenseInfinite = overrideFilesOp.useSuspenseInfiniteQuery(
+  overrideFilesInfiniteKey,
+  {
+    initialPageParam: { query: { page: '1' } },
+    getNextPageParam: () => undefined,
+    retry: (_failureCount, error) => {
+      expectTypeOf(error).toEqualTypeOf<
+        CustomOperationError<OverrideFilesError>
+      >();
+      return false;
+    },
+    queryFn: overrideFilesInfiniteQueryFn,
+    select: (data) => data.pages.length,
+  }
+);
+expectTypeOf(overrideUseSuspenseInfinite.data).toEqualTypeOf<number>();
+expectTypeOf(
+  overrideUseSuspenseInfinite.error
+).toEqualTypeOf<CustomOperationError<OverrideFilesError> | null>();
+
+// useQueries & useSuspenseQueries (options, return .error, and combine)
+const overrideUseQueriesResult = overridePolicyOp.useQueries({
+  queries: [
+    {
+      queryKey: overridePolicyKey,
+      retry: (_failureCount, error) => {
+        expectTypeOf(error).toEqualTypeOf<
+          CustomOperationError<OverridePolicyError>
+        >();
+        return false;
+      },
+      queryFn: overridePolicyQueryFn,
+    },
+  ],
+});
+expectTypeOf(
+  overrideUseQueriesResult[0].error
+).toEqualTypeOf<CustomOperationError<OverridePolicyError> | null>();
+
+const overrideUseQueriesCombined = overridePolicyOp.useQueries({
+  queries: [
+    {
+      queryKey: overridePolicyKey,
+      queryFn: overridePolicyQueryFn,
+    },
+  ],
+  combine: (results) => {
+    expectTypeOf(
+      results[0].error
+    ).toEqualTypeOf<CustomOperationError<OverridePolicyError> | null>();
+    return results.map((result) => result.error?.code);
+  },
+});
+expectTypeOf(overrideUseQueriesCombined).toEqualTypeOf<
+  Array<string | undefined>
+>();
+
+const overrideUseSuspenseQueriesResult = overridePolicyOp.useSuspenseQueries({
+  queries: [
+    {
+      queryKey: overridePolicyKey,
+      retry: (_failureCount, error) => {
+        expectTypeOf(error).toEqualTypeOf<
+          CustomOperationError<OverridePolicyError>
+        >();
+        return false;
+      },
+      queryFn: overridePolicyQueryFn,
+    },
+  ],
+});
+expectTypeOf(
+  overrideUseSuspenseQueriesResult[0].error
+).toEqualTypeOf<CustomOperationError<OverridePolicyError> | null>();
+
+const overrideUseSuspenseQueriesCombined = overridePolicyOp.useSuspenseQueries({
+  queries: [
+    {
+      queryKey: overridePolicyKey,
+      queryFn: overridePolicyQueryFn,
+    },
+  ],
+  combine: (results) => {
+    expectTypeOf(
+      results[0].error
+    ).toEqualTypeOf<CustomOperationError<OverridePolicyError> | null>();
+    return results.map((result) => result.error?.code);
+  },
+});
+expectTypeOf(overrideUseSuspenseQueriesCombined).toEqualTypeOf<
+  Array<string | undefined>
+>();
+
+// Imperative query & infiniteQuery
+const overrideImperativeQueryResult = overridePolicyOp.query({
+  queryKey: overridePolicyKey,
+  queryFn: overridePolicyQueryFn,
+  select: (data) => data.path?.approval_policy_id ?? 'none',
+});
+expectTypeOf(overrideImperativeQueryResult).toEqualTypeOf<Promise<string>>();
+void overridePolicyOp.query({
+  queryKey: overridePolicyKey,
+  requestFn,
+});
+
+const overrideImperativeInfiniteResult = overrideFilesOp.infiniteQuery({
+  queryKey: overrideFilesInfiniteKey,
+  initialPageParam: { query: { page: '1' } },
+  getNextPageParam: () => undefined,
+  queryFn: overrideFilesInfiniteQueryFn,
+  select: (data) => data.pages.length,
+});
+expectTypeOf(overrideImperativeInfiniteResult).toEqualTypeOf<Promise<number>>();
+
+// fetchQuery, prefetchQuery, ensureQueryData
+void overridePolicyOp.fetchQuery({
+  queryKey: overridePolicyKey,
+  queryFn: overridePolicyQueryFn,
+});
+void overridePolicyOp.fetchQuery({
+  queryKey: overridePolicyKey,
+  requestFn,
+});
+void overridePolicyOp.fetchQuery({
+  queryKey: overridePolicyKey,
+  requestFn: async () => ({
+    data: undefined,
+    response: new Response(),
+    error: {} as CustomOperationError<OverridePolicyError>,
+  }),
+});
+void overridePolicyOp.fetchQuery({
+  queryKey: overridePolicyKey,
+  // @ts-expect-error - raw OverridePolicyError is not assignable to CustomOperationError<OverridePolicyError>
+  requestFn: async () => ({
+    data: undefined,
+    response: new Response(),
+    error: {} as OverridePolicyError,
+  }),
+});
+void overridePolicyOp.prefetchQuery({
+  queryKey: overridePolicyKey,
+  queryFn: overridePolicyQueryFn,
+});
+void overridePolicyOp.ensureQueryData({
+  queryKey: overridePolicyKey,
+  queryFn: overridePolicyQueryFn,
+});
+
+// fetchInfiniteQuery, prefetchInfiniteQuery, ensureInfiniteQueryData
+void overrideFilesOp.fetchInfiniteQuery({
+  queryKey: overrideFilesInfiniteKey,
+  initialPageParam: { query: { page: '1' } },
+  getNextPageParam: () => undefined,
+  queryFn: overrideFilesInfiniteQueryFn,
+});
+void overrideFilesOp.prefetchInfiniteQuery({
+  queryKey: overrideFilesInfiniteKey,
+  initialPageParam: { query: { page: '1' } },
+  getNextPageParam: () => undefined,
+  queryFn: overrideFilesInfiniteQueryFn,
+});
+void overrideFilesOp.ensureInfiniteQueryData({
+  queryKey: overrideFilesInfiniteKey,
+  initialPageParam: { query: { page: '1' } },
+  getNextPageParam: () => undefined,
+  queryFn: overrideFilesInfiniteQueryFn,
+});
+
+// queryOptions & infiniteQueryOptions
+const overrideQueryOpts = overridePolicyOp.queryOptions(overridePolicyKey, {
+  queryFn: overridePolicyQueryFn,
+  select: (data) => data.path?.approval_policy_id ?? 'none',
+});
+expectTypeOf(useQuery(overrideQueryOpts).data).toEqualTypeOf<
+  string | undefined
+>();
+expectTypeOf(
+  queryClient.getQueryState(overrideQueryOpts.queryKey)?.error
+).toEqualTypeOf<CustomOperationError<OverridePolicyError> | null | undefined>();
+
+const overrideInfiniteQueryOpts = overrideFilesOp.infiniteQueryOptions(
+  overrideFilesInfiniteKey,
+  {
+    initialPageParam: { query: { page: '1' } },
+    getNextPageParam: () => undefined,
+    queryFn: overrideFilesInfiniteQueryFn,
+    select: (data) => data.pages.length,
+  }
+);
+expectTypeOf(useInfiniteQuery(overrideInfiniteQueryOpts).data).toEqualTypeOf<
+  number | undefined
+>();
+expectTypeOf(
+  queryClient.getQueryState(overrideInfiniteQueryOpts.queryKey)?.error
+).toEqualTypeOf<CustomOperationError<OverrideFilesError> | null | undefined>();
+
+// getQueryState, getInfiniteQueryState, query filters, and getMutationCache
+expectTypeOf(
+  overridePolicyOp.getQueryState(overridePolicyKey)?.error
+).toEqualTypeOf<CustomOperationError<OverridePolicyError> | null | undefined>();
+expectTypeOf(
+  overrideFilesOp.getInfiniteQueryState(overrideFilesInfiniteKey)?.error
+).toEqualTypeOf<CustomOperationError<OverrideFilesError> | null | undefined>();
+
+void overridePolicyOp.invalidateQueries({
+  predicate: (query) => {
+    expectTypeOf(
+      query.state.error
+    ).toEqualTypeOf<CustomOperationError<OverridePolicyError> | null>();
+    return true;
+  },
+});
+overridePolicyOp.getQueriesData({
+  predicate: (query) => {
+    expectTypeOf(
+      query.state.error
+    ).toEqualTypeOf<CustomOperationError<OverridePolicyError> | null>();
+    return true;
+  },
+});
+overridePolicyOp.isFetching({
+  predicate: (query) => {
+    expectTypeOf(
+      query.state.error
+    ).toEqualTypeOf<CustomOperationError<OverridePolicyError> | null>();
+    return true;
+  },
+});
+overridePolicyOp.useIsFetching({
+  predicate: (query) => {
+    expectTypeOf(
+      query.state.error
+    ).toEqualTypeOf<CustomOperationError<OverridePolicyError> | null>();
+    return true;
+  },
+});
+
+const overridePatchPolicyOp =
+  overrideClient.approvalPolicies.patchApprovalPoliciesId;
+type OverridePatchPolicyError = typeof overridePatchPolicyOp.types.error;
+expectTypeOf(
+  overridePatchPolicyOp.getMutationCache().findAll()[0].state.error
+).toEqualTypeOf<CustomOperationError<OverridePatchPolicyError> | null>();
+expectTypeOf(
+  overridePatchPolicyOp.getMutationCache().find({})?.state.error
+).toEqualTypeOf<
+  CustomOperationError<OverridePatchPolicyError> | null | undefined
+>();
+
+// Direct operation invocation (ServiceOperationQueryFn / ServiceOperationMutationFn)
+void overridePolicyOp({ parameters: policyParams }).then((res) => {
+  if (res.response && res.error) {
+    expectTypeOf(res.error).toEqualTypeOf<
+      CustomOperationError<OverridePolicyError>
+    >();
+  }
+});
+void overridePolicyOp({ parameters: policyParams }, requestFn);
+void overridePolicyOp({ parameters: policyParams }, async () => ({
+  data: undefined,
+  response: new Response(),
+  error: {} as CustomOperationError<OverridePolicyError>,
+}));
+void overridePolicyOp(
+  { parameters: policyParams },
+  // @ts-expect-error - raw OverridePolicyError is not assignable to CustomOperationError<OverridePolicyError>
+  async () => ({
+    data: undefined,
+    response: new Response(),
+    error: {} as OverridePolicyError,
+  })
+);
+
+const patchPolicyBodyStub = {} as typeof overridePatchPolicyOp.types.body;
+void overridePatchPolicyOp({
+  parameters: policyParams,
+  body: patchPolicyBodyStub,
+}).then((res) => {
+  if (res.response && res.error) {
+    expectTypeOf(res.error).toEqualTypeOf<
+      CustomOperationError<OverridePatchPolicyError>
+    >();
+  }
+});
+void overridePatchPolicyOp(
+  { parameters: policyParams, body: patchPolicyBodyStub },
+  requestFn
+);
+
+// Non-Error custom OperationError (does not extend Error)
+interface NonErrorCustomOperationError<T> {
+  readonly code: string;
+  readonly payload: T;
+}
+type NonErrorUseQueryOpts = ServiceOperationUseQueryUndefinedOptions<
+  typeof overridePolicyOp.schema,
+  OverridePolicyData,
+  typeof overridePolicyOp.types.parameters,
+  NonErrorCustomOperationError<OverridePolicyError>
+>;
+type NonErrorFetchQueryOpts = ServiceOperationFetchQueryOptions<
+  typeof overridePolicyOp.schema,
+  OverridePolicyData,
+  typeof overridePolicyOp.types.parameters,
+  NonErrorCustomOperationError<OverridePolicyError>
+>;
+const nonErrorUseQueryOpts: NonErrorUseQueryOpts = {
+  retry: (_failureCount, error) => {
+    expectTypeOf(error).toEqualTypeOf<
+      NonErrorCustomOperationError<OverridePolicyError>
+    >();
+    return error.code !== 'STOP';
+  },
+  queryFn: async ({ queryKey, client }) => {
+    expectTypeOf(client.getQueryState(queryKey)?.error).toEqualTypeOf<
+      NonErrorCustomOperationError<OverridePolicyError> | null | undefined
+    >();
+    return policyDataStub;
+  },
+};
+const nonErrorFetchQueryOpts: NonErrorFetchQueryOpts = {
+  queryKey: overridePolicyKey,
+  requestFn: async () => ({
+    data: undefined,
+    response: new Response(),
+    error: {
+      code: 'CUSTOM',
+      payload: {} as OverridePolicyError,
+    },
+  }),
+};
+void [nonErrorUseQueryOpts, nonErrorFetchQueryOpts];
+
+// Negative: a queryFn requiring a narrower/unrelated error tag is still rejected
+declare function incompatibleErrorPolicyQueryFn(context: {
+  queryKey: DataTag<
+    ServiceOperationQueryKey<
+      typeof overridePolicyOp.schema,
+      typeof overridePolicyOp.types.parameters
+    >,
+    OverridePolicyData,
+    { unrelatedCode: number }
+  >;
+}): Promise<OverridePolicyData>;
+
+overridePolicyOp.useQuery(overridePolicyKey, {
+  // @ts-expect-error - CustomOperationError is not assignable to { unrelatedCode: number }
+  queryFn: incompatibleErrorPolicyQueryFn,
+});
+
+// ============================================================================
 // Supporting queryFn Helpers
 // ============================================================================
 
@@ -1521,6 +2006,32 @@ async function untaggedFilesInfiniteQueryFn({
   expectTypeOf(queryKey).toEqualTypeOf<UntaggedFilesInfiniteKey>();
   expectTypeOf(pageParam).toEqualTypeOf<
     PartialParameters<DeepReadonly<GetFilesParams>>
+  >();
+  return filesDataStub;
+}
+
+async function overridePolicyQueryFn({
+  queryKey,
+  client,
+}: {
+  queryKey: OverridePolicyKey;
+  client: QueryClient;
+}): Promise<OverridePolicyData> {
+  expectTypeOf(client.getQueryState(queryKey)?.error).toEqualTypeOf<
+    CustomOperationError<OverridePolicyError> | null | undefined
+  >();
+  return policyDataStub;
+}
+
+async function overrideFilesInfiniteQueryFn({
+  queryKey,
+  client,
+}: {
+  queryKey: OverrideFilesInfiniteKey;
+  client: QueryClient;
+}): Promise<OverrideFilesData> {
+  expectTypeOf(client.getQueryState(queryKey)?.error).toEqualTypeOf<
+    CustomOperationError<OverrideFilesError> | null | undefined
   >();
   return filesDataStub;
 }
