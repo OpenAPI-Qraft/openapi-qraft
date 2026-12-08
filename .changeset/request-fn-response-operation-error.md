@@ -1,7 +1,7 @@
 ---
 '@openapi-qraft/tanstack-query-react-types': minor
 '@openapi-qraft/tanstack-query-react-plugin': minor
-'@openapi-qraft/react': patch
+'@openapi-qraft/react': minor
 ---
 
 **Breaking change:** Remove internal `OperationError<TError>` wrapping from `RequestFnResponse`'s server-error branch and pass `OperationError<TError>` from generated `ServiceOperationQueryFn` / `ServiceOperationMutationFn` signatures instead.
