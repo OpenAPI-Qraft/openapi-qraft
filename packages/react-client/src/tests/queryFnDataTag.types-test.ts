@@ -1728,7 +1728,7 @@ void overridePolicyOp.fetchQuery({
 });
 void overridePolicyOp.fetchQuery({
   queryKey: overridePolicyKey,
-  // @ts-expect-error - raw OverridePolicyError is not assignable to CustomOperationError<OverridePolicyError> | Error
+  // @ts-expect-error - raw OverridePolicyError is not assignable to CustomOperationError<OverridePolicyError>
   requestFn: async () => ({
     data: undefined,
     response: new Response(),
@@ -1816,6 +1816,22 @@ overridePolicyOp.getQueriesData({
     return true;
   },
 });
+overridePolicyOp.isFetching({
+  predicate: (query) => {
+    expectTypeOf(
+      query.state.error
+    ).toEqualTypeOf<CustomOperationError<OverridePolicyError> | null>();
+    return true;
+  },
+});
+overridePolicyOp.useIsFetching({
+  predicate: (query) => {
+    expectTypeOf(
+      query.state.error
+    ).toEqualTypeOf<CustomOperationError<OverridePolicyError> | null>();
+    return true;
+  },
+});
 
 const overridePatchPolicyOp =
   overrideClient.approvalPolicies.patchApprovalPoliciesId;
@@ -1823,6 +1839,51 @@ type OverridePatchPolicyError = typeof overridePatchPolicyOp.types.error;
 expectTypeOf(
   overridePatchPolicyOp.getMutationCache().findAll()[0].state.error
 ).toEqualTypeOf<CustomOperationError<OverridePatchPolicyError> | null>();
+expectTypeOf(
+  overridePatchPolicyOp.getMutationCache().find({})?.state.error
+).toEqualTypeOf<
+  CustomOperationError<OverridePatchPolicyError> | null | undefined
+>();
+
+// Direct operation invocation (ServiceOperationQueryFn / ServiceOperationMutationFn)
+void overridePolicyOp({ parameters: policyParams }).then((res) => {
+  if (res.response && res.error) {
+    expectTypeOf(res.error).toEqualTypeOf<
+      CustomOperationError<OverridePolicyError>
+    >();
+  }
+});
+void overridePolicyOp({ parameters: policyParams }, requestFn);
+void overridePolicyOp({ parameters: policyParams }, async () => ({
+  data: undefined,
+  response: new Response(),
+  error: {} as CustomOperationError<OverridePolicyError>,
+}));
+void overridePolicyOp(
+  { parameters: policyParams },
+  // @ts-expect-error - raw OverridePolicyError is not assignable to CustomOperationError<OverridePolicyError>
+  async () => ({
+    data: undefined,
+    response: new Response(),
+    error: {} as OverridePolicyError,
+  })
+);
+
+const patchPolicyBodyStub = {} as typeof overridePatchPolicyOp.types.body;
+void overridePatchPolicyOp({
+  parameters: policyParams,
+  body: patchPolicyBodyStub,
+}).then((res) => {
+  if (res.response && res.error) {
+    expectTypeOf(res.error).toEqualTypeOf<
+      CustomOperationError<OverridePatchPolicyError>
+    >();
+  }
+});
+void overridePatchPolicyOp(
+  { parameters: policyParams, body: patchPolicyBodyStub },
+  requestFn
+);
 
 // Non-Error custom OperationError (does not extend Error)
 interface NonErrorCustomOperationError<T> {
