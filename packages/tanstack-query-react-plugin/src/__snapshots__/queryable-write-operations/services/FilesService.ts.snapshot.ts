@@ -15,7 +15,7 @@ export interface FilesService {
             parameters: GetFilesParameters;
             signal?: TSignal;
             meta?: TMeta;
-        }) => Promise<RequestFnResponse<GetFilesData, GetFilesError>>): Promise<RequestFnResponse<GetFilesData, GetFilesError>>;
+        }) => Promise<RequestFnResponse<GetFilesData, OperationError<GetFilesError>>>): Promise<RequestFnResponse<GetFilesData, OperationError<GetFilesError>>>;
         /**
          * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
          *
@@ -1334,7 +1334,7 @@ export interface FilesService {
         /** @summary Upload a files by ID */
         isFetching<TInfinite extends boolean = false>(filters?: IsFetchingQueryFilters<PostFilesSchema, PostFilesData, TInfinite, PostFilesQueryParameters, OperationError<PostFilesError>>): number;
         /** @summary Upload a files by ID */
-        <TMeta extends Record<string, any>, TSignal extends AbortSignal = AbortSignal>(options: ServiceOperationMutationFnOptions<PostFilesBody, PostFilesMutationParameters, TMeta, TSignal>, client?: (schema: PostFilesSchema, options: ServiceOperationMutationFnOptions<PostFilesBody, PostFilesMutationParameters, TMeta, TSignal>) => Promise<RequestFnResponse<PostFilesData, PostFilesError>>): Promise<RequestFnResponse<PostFilesData, PostFilesError>>;
+        <TMeta extends Record<string, any>, TSignal extends AbortSignal = AbortSignal>(options: ServiceOperationMutationFnOptions<PostFilesBody, PostFilesMutationParameters, TMeta, TSignal>, client?: (schema: PostFilesSchema, options: ServiceOperationMutationFnOptions<PostFilesBody, PostFilesMutationParameters, TMeta, TSignal>) => Promise<RequestFnResponse<PostFilesData, OperationError<PostFilesError>>>): Promise<RequestFnResponse<PostFilesData, OperationError<PostFilesError>>>;
         /**
          * Creates type-safe TanStack Query mutation options (`mutationKey` and `mutationFn`) for use with `useMutation`.
          *
@@ -2153,7 +2153,7 @@ export interface FilesService {
         /** @summary Delete all files */
         isFetching<TInfinite extends boolean = false>(filters?: IsFetchingQueryFilters<DeleteFilesSchema, DeleteFilesData, TInfinite, DeleteFilesParameters, OperationError<DeleteFilesError>>): number;
         /** @summary Delete all files */
-        <TMeta extends Record<string, any>, TSignal extends AbortSignal = AbortSignal>(options: ServiceOperationMutationFnOptions<DeleteFilesBody, DeleteFilesParameters, TMeta, TSignal>, client?: (schema: DeleteFilesSchema, options: ServiceOperationMutationFnOptions<DeleteFilesBody, DeleteFilesParameters, TMeta, TSignal>) => Promise<RequestFnResponse<DeleteFilesData, DeleteFilesError>>): Promise<RequestFnResponse<DeleteFilesData, DeleteFilesError>>;
+        <TMeta extends Record<string, any>, TSignal extends AbortSignal = AbortSignal>(options: ServiceOperationMutationFnOptions<DeleteFilesBody, DeleteFilesParameters, TMeta, TSignal>, client?: (schema: DeleteFilesSchema, options: ServiceOperationMutationFnOptions<DeleteFilesBody, DeleteFilesParameters, TMeta, TSignal>) => Promise<RequestFnResponse<DeleteFilesData, OperationError<DeleteFilesError>>>): Promise<RequestFnResponse<DeleteFilesData, OperationError<DeleteFilesError>>>;
         /**
          * Creates type-safe TanStack Query mutation options (`mutationKey` and `mutationFn`) for use with `useMutation`.
          *
@@ -3022,7 +3022,7 @@ export interface FilesService {
         /** @summary Trash files */
         isFetching<TInfinite extends boolean = false>(filters?: IsFetchingQueryFilters<TrashFilesSchema, TrashFilesData, TInfinite, TrashFilesParameters, OperationError<TrashFilesError>>): number;
         /** @summary Trash files */
-        <TMeta extends Record<string, any>, TSignal extends AbortSignal = AbortSignal>(options: ServiceOperationMutationFnOptions<TrashFilesBody, TrashFilesParameters, TMeta, TSignal>, client?: (schema: TrashFilesSchema, options: ServiceOperationMutationFnOptions<TrashFilesBody, TrashFilesParameters, TMeta, TSignal>) => Promise<RequestFnResponse<TrashFilesData, TrashFilesError>>): Promise<RequestFnResponse<TrashFilesData, TrashFilesError>>;
+        <TMeta extends Record<string, any>, TSignal extends AbortSignal = AbortSignal>(options: ServiceOperationMutationFnOptions<TrashFilesBody, TrashFilesParameters, TMeta, TSignal>, client?: (schema: TrashFilesSchema, options: ServiceOperationMutationFnOptions<TrashFilesBody, TrashFilesParameters, TMeta, TSignal>) => Promise<RequestFnResponse<TrashFilesData, OperationError<TrashFilesError>>>): Promise<RequestFnResponse<TrashFilesData, OperationError<TrashFilesError>>>;
         /**
          * Creates type-safe TanStack Query mutation options (`mutationKey` and `mutationFn`) for use with `useMutation`.
          *
@@ -3265,7 +3265,7 @@ export interface FilesService {
             parameters: GetFileListParameters;
             signal?: TSignal;
             meta?: TMeta;
-        }) => Promise<RequestFnResponse<GetFileListData, GetFileListError>>): Promise<RequestFnResponse<GetFileListData, GetFileListError>>;
+        }) => Promise<RequestFnResponse<GetFileListData, OperationError<GetFileListError>>>): Promise<RequestFnResponse<GetFileListData, OperationError<GetFileListError>>>;
         /**
          * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
          *

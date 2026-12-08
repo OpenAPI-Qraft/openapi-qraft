@@ -14,7 +14,7 @@ export interface AccountsService {
             parameters: GetAccountsParameters;
             signal?: TSignal;
             meta?: TMeta;
-        }) => Promise<RequestFnResponse<GetAccountsData, GetAccountsError>>): Promise<RequestFnResponse<GetAccountsData, GetAccountsError>>;
+        }) => Promise<RequestFnResponse<GetAccountsData, OperationError<GetAccountsError>>>): Promise<RequestFnResponse<GetAccountsData, OperationError<GetAccountsError>>>;
         /**
          * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
          *
@@ -441,7 +441,7 @@ export interface AccountsService {
             parameters: GetAccountProfileParameters;
             signal?: TSignal;
             meta?: TMeta;
-        }) => Promise<RequestFnResponse<GetAccountProfileData, GetAccountProfileError>>): Promise<RequestFnResponse<GetAccountProfileData, GetAccountProfileError>>;
+        }) => Promise<RequestFnResponse<GetAccountProfileData, OperationError<GetAccountProfileError>>>): Promise<RequestFnResponse<GetAccountProfileData, OperationError<GetAccountProfileError>>>;
         /**
          * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
          *
