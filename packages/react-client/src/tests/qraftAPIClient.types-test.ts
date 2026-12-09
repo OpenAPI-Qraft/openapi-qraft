@@ -1,6 +1,7 @@
 import type { CreateAPIQueryClientOptions } from '@openapi-qraft/react';
 import type {
   OperationError,
+  QraftServiceOperationsToken,
   RequestFnInfo,
   ServiceOperationMutationCacheBase,
   ServiceOperationUseInfiniteQueryDefinedOptions,
@@ -1092,3 +1093,192 @@ type _SharedOptionAliases = [
 ];
 declare const _sharedOptionAliases: _SharedOptionAliases;
 void _sharedOptionAliases;
+
+//// Filtered service operations without operationInvokeFn / callbacks ////
+type FilteredNoneOperation = {
+  readonly schema: {
+    readonly method: 'get';
+    readonly url: '/items';
+  };
+  readonly [QraftServiceOperationsToken]: {
+    schema: {
+      readonly method: 'get';
+      readonly url: '/items';
+    };
+    types: {
+      parameters: undefined;
+      data: string;
+      error: unknown;
+    };
+  };
+};
+
+type FilteredQueryOptionsOnlyOperation = {
+  readonly schema: {
+    readonly method: 'get';
+    readonly url: '/items';
+  };
+  readonly [QraftServiceOperationsToken]: {
+    queryOptions: (parameters?: { query?: { filter?: string } } | void) => {
+      queryKey: readonly unknown[];
+    };
+    schema: {
+      readonly method: 'get';
+      readonly url: '/items';
+    };
+    types: {
+      parameters: { query?: { filter?: string } } | undefined;
+      data: string;
+      error: unknown;
+    };
+  };
+};
+
+type FilteredCallableAndOptionsOperation = {
+  readonly schema: {
+    readonly method: 'post';
+    readonly url: '/items';
+  };
+  readonly [QraftServiceOperationsToken]: {
+    (options: { parameters: { body: { name: string } } }): Promise<string>;
+    mutationOptions: () => { mutationKey: readonly unknown[] };
+    schema: {
+      readonly method: 'post';
+      readonly url: '/items';
+    };
+    types: {
+      parameters: { body: { name: string } };
+      data: string;
+      error: unknown;
+      body: { name: string };
+    };
+  };
+};
+
+declare const filteredNoneServices: {
+  readonly items: {
+    readonly listItems: FilteredNoneOperation;
+  };
+};
+
+const filteredNoneFullClient = qraftAPIClient(filteredNoneServices, callbacks, {
+  queryClient: new QueryClient(),
+  requestFn,
+  baseUrl: 'https://api.example.com',
+});
+filteredNoneFullClient.items.listItems.schema.method satisfies 'get';
+const _filteredNoneData: typeof filteredNoneFullClient.items.listItems.types.data =
+  'ok';
+void _filteredNoneData;
+// @ts-expect-error - filtered "none" operation has no call signature
+filteredNoneFullClient.items.listItems();
+// @ts-expect-error - filtered "none" operation has no useQuery method
+filteredNoneFullClient.items.listItems.useQuery;
+
+const filteredNoneBasicClient = qraftAPIClient(
+  filteredNoneServices,
+  {},
+  { requestFn, baseUrl: 'https://api.example.com' }
+);
+filteredNoneBasicClient.items.listItems.schema.url satisfies '/items';
+// @ts-expect-error - filtered "none" basic client operation is not callable
+filteredNoneBasicClient.items.listItems();
+
+const filteredNoneBasicQueryClient = qraftAPIClient(
+  filteredNoneServices,
+  {},
+  { queryClient: new QueryClient() }
+);
+filteredNoneBasicQueryClient.items.listItems.schema.url satisfies '/items';
+// @ts-expect-error - filtered "none" basic query client operation has no useQuery
+filteredNoneBasicQueryClient.items.listItems.useQuery;
+
+const filteredNoneUtilityClient = qraftAPIClient(filteredNoneServices, {});
+filteredNoneUtilityClient.items.listItems.schema.method satisfies 'get';
+
+const filteredNoneReactClient = qraftReactAPIClient(
+  filteredNoneServices,
+  callbacks,
+  {
+    queryClient: new QueryClient(),
+    requestFn,
+    baseUrl: 'https://api.example.com',
+  }
+);
+filteredNoneReactClient.items.listItems.schema.method satisfies 'get';
+// @ts-expect-error - filtered "none" react client operation is not callable
+filteredNoneReactClient.items.listItems();
+// @ts-expect-error - filtered "none" react client operation has no queryOptions
+filteredNoneReactClient.items.listItems.queryOptions;
+
+const filteredNoneReactContextClient = qraftReactAPIClient(
+  filteredNoneServices,
+  {},
+  APIClientContext
+);
+filteredNoneReactContextClient.items.listItems.schema.url satisfies '/items';
+// @ts-expect-error - filtered "none" react context client operation has no useQuery
+filteredNoneReactContextClient.items.listItems.useQuery;
+
+declare const filteredQueryOptionsOnlyServices: {
+  readonly items: {
+    readonly listItems: FilteredQueryOptionsOnlyOperation;
+  };
+};
+
+const filteredQueryOptionsClient = qraftAPIClient(
+  filteredQueryOptionsOnlyServices,
+  callbacks,
+  {
+    queryClient: new QueryClient(),
+    requestFn,
+    baseUrl: 'https://api.example.com',
+  }
+);
+filteredQueryOptionsClient.items.listItems.queryOptions({
+  query: { filter: 'active' },
+});
+filteredQueryOptionsClient.items.listItems.schema.method satisfies 'get';
+// @ts-expect-error - operation without operationInvokeFn is not callable even with all callbacks
+filteredQueryOptionsClient.items.listItems();
+// @ts-expect-error - operation without useQuery does not expose useQuery even with all callbacks
+filteredQueryOptionsClient.items.listItems.useQuery;
+
+const filteredQueryOptionsReactClient = qraftReactAPIClient(
+  filteredQueryOptionsOnlyServices,
+  { queryOptions: callbacks.queryOptions },
+  {
+    queryClient: new QueryClient(),
+    requestFn,
+    baseUrl: 'https://api.example.com',
+  }
+);
+filteredQueryOptionsReactClient.items.listItems.queryOptions();
+// @ts-expect-error - react client without operationInvokeFn is not callable
+filteredQueryOptionsReactClient.items.listItems();
+
+declare const filteredMixedPerOperationServices: {
+  readonly items: {
+    readonly listItems: FilteredQueryOptionsOnlyOperation;
+    readonly createItem: FilteredCallableAndOptionsOperation;
+  };
+};
+
+const filteredMixedClient = qraftAPIClient(
+  filteredMixedPerOperationServices,
+  callbacks,
+  {
+    queryClient: new QueryClient(),
+    requestFn,
+    baseUrl: 'https://api.example.com',
+  }
+);
+filteredMixedClient.items.listItems.queryOptions();
+filteredMixedClient.items.createItem({
+  parameters: { body: { name: 'item' } },
+});
+filteredMixedClient.items.createItem.mutationOptions();
+// @ts-expect-error - listItems lacks operationInvokeFn and must remain non-callable
+filteredMixedClient.items.listItems();
+// @ts-expect-error - createItem lacks useMutation and must not expose it
+filteredMixedClient.items.createItem.useMutation;

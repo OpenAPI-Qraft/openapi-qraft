@@ -353,7 +353,6 @@ type OperationDeclaration = {
   > & {
     types: any;
     schema: OperationSchema;
-    (...args: any[]): any;
   };
 };
 
