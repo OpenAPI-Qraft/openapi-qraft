@@ -1,9 +1,7 @@
 'use client';
 
-import type {
-  OperationSchema,
-  ServiceOperationUseQueries,
-} from '@openapi-qraft/tanstack-query-react-types';
+import type { OperationSchema } from '@openapi-qraft/tanstack-query-react-types';
+import type { ServiceOperationUseQueries } from '@openapi-qraft/tanstack-query-react-types/service-operation';
 import type { DefaultError, QueriesResults } from '@tanstack/react-query';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
 import { useQueries as useQueriesTanstack } from '@tanstack/react-query';

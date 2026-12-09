@@ -1,7 +1,5 @@
-import type {
-  OperationSchema,
-  ServiceOperationSetQueryData,
-} from '@openapi-qraft/tanstack-query-react-types';
+import type { OperationSchema } from '@openapi-qraft/tanstack-query-react-types';
+import type { ServiceOperationSetQueryData } from '@openapi-qraft/tanstack-query-react-types/service-operation';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
 import { callQueryClientMethodWithQueryKey } from '../lib/callQueryClientMethodWithQueryKey.js';
 

@@ -1,9 +1,7 @@
 'use client';
 
-import type {
-  OperationSchema,
-  ServiceOperationUseSuspenseQuery,
-} from '@openapi-qraft/tanstack-query-react-types';
+import type { OperationSchema } from '@openapi-qraft/tanstack-query-react-types';
+import type { ServiceOperationUseSuspenseQuery } from '@openapi-qraft/tanstack-query-react-types/service-operation';
 import type { DefaultError, UseQueryResult } from '@tanstack/react-query';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
 import { useSuspenseQuery as useSuspenseQueryTanstack } from '@tanstack/react-query';

@@ -1,9 +1,7 @@
 'use client';
 
-import type {
-  OperationSchema,
-  ServiceOperationUseSuspenseInfiniteQuery,
-} from '@openapi-qraft/tanstack-query-react-types';
+import type { OperationSchema } from '@openapi-qraft/tanstack-query-react-types';
+import type { ServiceOperationUseSuspenseInfiniteQuery } from '@openapi-qraft/tanstack-query-react-types/service-operation';
 import type {
   DefaultError,
   InfiniteData,

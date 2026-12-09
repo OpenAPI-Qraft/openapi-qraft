@@ -1,8 +1,8 @@
 import type {
   OperationSchema,
-  ServiceOperationInfiniteQueryFilter,
   ServiceOperationQueryFilterResult,
 } from '@openapi-qraft/tanstack-query-react-types';
+import type { ServiceOperationInfiniteQueryFilter } from '@openapi-qraft/tanstack-query-react-types/service-operation';
 import type { DefaultError } from '@tanstack/react-query';
 import type { CreateAPIClientOptions } from '../qraftAPIClient.js';
 import { composeQueryFilters } from '../lib/composeQueryFilters.js';

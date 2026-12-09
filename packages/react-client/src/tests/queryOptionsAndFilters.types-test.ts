@@ -6,9 +6,9 @@ import type {
   OperationSchema,
   PartialParameters,
   ServiceOperationInfiniteQueryKey,
-  ServiceOperationQuery,
   ServiceOperationQueryKey,
 } from '@openapi-qraft/tanstack-query-react-types';
+import type { ServiceOperationQuery } from '@openapi-qraft/tanstack-query-react-types/service-operation';
 import type {
   Mutation,
   UnusedSkipTokenInfiniteOptions,

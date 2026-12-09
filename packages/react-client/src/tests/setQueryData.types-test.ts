@@ -1,7 +1,5 @@
-import type {
-  QraftServiceOperationsToken,
-  ServiceOperationQuery,
-} from '@openapi-qraft/tanstack-query-react-types';
+import type { QraftServiceOperationsToken } from '@openapi-qraft/tanstack-query-react-types';
+import type { ServiceOperationQuery } from '@openapi-qraft/tanstack-query-react-types/service-operation';
 import { qraftAPIClient, requestFn } from '@openapi-qraft/react';
 import * as callbacks from '@openapi-qraft/react/callbacks/index';
 import { QueryClient } from '@tanstack/react-query';

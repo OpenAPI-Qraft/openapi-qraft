@@ -1,8 +1,8 @@
 import type {
   OperationSchema,
-  ServiceOperationMutationFilter,
   ServiceOperationMutationFilterResult,
 } from '@openapi-qraft/tanstack-query-react-types';
+import type { ServiceOperationMutationFilter } from '@openapi-qraft/tanstack-query-react-types/service-operation';
 import type { DefaultError } from '@tanstack/react-query';
 import type { CreateAPIClientOptions } from '../qraftAPIClient.js';
 import { composeMutationFilters } from '../lib/composeMutationFilters.js';

@@ -2,9 +2,11 @@ import type {
   OperationError,
   OperationSchema,
   RequestFnResponse,
+} from '@openapi-qraft/tanstack-query-react-types';
+import type {
   ServiceOperationMutationFn,
   ServiceOperationQueryFn,
-} from '@openapi-qraft/tanstack-query-react-types';
+} from '@openapi-qraft/tanstack-query-react-types/service-operation';
 import type { CreateAPIBasicClientOptions } from '../qraftAPIClient.js';
 
 /**

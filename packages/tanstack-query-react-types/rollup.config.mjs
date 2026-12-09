@@ -9,7 +9,10 @@ const moduleDist = {
 const config = [
   rollupConfig(moduleDist, { input: 'src/index.ts' }),
   rollupConfig(moduleDist, {
-    input: 'src/service-operation/imperative-query/index.ts',
+    input: 'src/service-operation/index.ts',
+  }),
+  rollupConfig(moduleDist, {
+    input: 'src/shared/imperative-query/index.ts',
   }),
 ];
 

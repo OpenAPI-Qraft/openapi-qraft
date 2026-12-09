@@ -1,7 +1,5 @@
-import type {
-  OperationSchema,
-  ServiceOperationUseInfiniteQuery,
-} from '@openapi-qraft/tanstack-query-react-types';
+import type { OperationSchema } from '@openapi-qraft/tanstack-query-react-types';
+import type { ServiceOperationUseInfiniteQuery } from '@openapi-qraft/tanstack-query-react-types/service-operation';
 import type { DefaultError } from '@tanstack/react-query';
 import type { CreateAPIBasicClientOptions } from '../qraftAPIClient.js';
 import { composeInfiniteQueryKey } from '../lib/composeInfiniteQueryKey.js';

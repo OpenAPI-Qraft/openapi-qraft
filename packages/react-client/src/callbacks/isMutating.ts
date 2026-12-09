@@ -1,7 +1,5 @@
-import type {
-  OperationSchema,
-  ServiceOperationIsMutatingQueries,
-} from '@openapi-qraft/tanstack-query-react-types';
+import type { OperationSchema } from '@openapi-qraft/tanstack-query-react-types';
+import type { ServiceOperationIsMutatingQueries } from '@openapi-qraft/tanstack-query-react-types/service-operation';
 import type { DefaultError } from '@tanstack/react-query';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
 import { callQueryClientMethodWithMutationFilters } from '../lib/callQueryClientMethodWithMutationFilters.js';

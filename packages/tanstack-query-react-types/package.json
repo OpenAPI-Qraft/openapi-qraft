@@ -17,10 +17,15 @@
       "import": "./dist/esm/index.js",
       "require": "./dist/cjs/index.cjs"
     },
+    "./service-operation": {
+      "types": "./dist/types/service-operation/index.d.ts",
+      "import": "./dist/esm/service-operation/index.js",
+      "require": "./dist/cjs/service-operation/index.cjs"
+    },
     "./imperative-query": {
-      "types": "./dist/types/service-operation/imperative-query/index.d.ts",
-      "import": "./dist/esm/service-operation/imperative-query/index.js",
-      "require": "./dist/cjs/service-operation/imperative-query/index.cjs"
+      "types": "./dist/types/shared/imperative-query/index.d.ts",
+      "import": "./dist/esm/shared/imperative-query/index.js",
+      "require": "./dist/cjs/shared/imperative-query/index.cjs"
     },
     "./shared/*": {
       "types": "./dist/types/shared/*.d.ts",
@@ -31,8 +36,11 @@
   },
   "typesVersions": {
     "*": {
+      "service-operation": [
+        "dist/types/service-operation/index.d.ts"
+      ],
       "imperative-query": [
-        "dist/types/service-operation/imperative-query/index.d.ts"
+        "dist/types/shared/imperative-query/index.d.ts"
       ],
       "*": [
         "dist/types/*"
