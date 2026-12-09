@@ -188,6 +188,7 @@ export const plugin: QraftCommandPlugin = {
         const resolveIncludedCallbacks = resolveFilteredCallbacks({
           filterCallbacks: args.filterCallbacks,
           imperativeQuery: capabilities.imperativeQuery,
+          queryableWriteOperations: Boolean(args.queryableWriteOperations),
           clientFns: normalizedCreateApiClientFn,
           operations: resolvedServices.flatMap((service) => service.operations),
         });

@@ -2823,9 +2823,13 @@ describe('TanStack Query React Client Generation', () => {
 
       expect(filesService).toContain('schema: GetFilesSchema;');
       expect(filesService).toContain('types: {');
+      expect(filesService).toContain(
+        'import type { QraftServiceOperationsToken } from "@openapi-qraft/tanstack-query-react-types";'
+      );
       expect(filesService).not.toContain('queryOptions<');
       expect(filesService).not.toContain('useQuery<');
       expect(filesService).not.toContain('@tanstack/react-query');
+      expect(filesService).not.toContain('MutationFiltersByParameters');
     });
 
     test('supports per-operation rules (method and path globs) and Redocly YAML mappings', async () => {
@@ -2872,6 +2876,164 @@ describe('TanStack Query React Client Generation', () => {
       ).rejects.toThrow(
         /Callback 'useQuery' in --create-api-client-fn 'createClient' is excluded by --filter-callbacks/
       );
+    });
+
+    test('supports colon-containing OpenAPI paths via Redocly YAML mappings', async () => {
+      const outputDir = '/mock-fs/filter-callbacks-colon-output';
+      const colonSchema: OpenAPISchemaType = {
+        openapi: '3.1.0',
+        info: { title: 'Colon Paths API', version: '1.0.0' },
+        components: { parameters: undefined },
+        paths: {
+          '/users/{id}:archive': {
+            get: {
+              operationId: 'getArchiveStatus',
+              parameters: [
+                {
+                  name: 'id',
+                  in: 'path',
+                  required: true,
+                  schema: { type: 'string' },
+                },
+              ],
+              responses: {
+                200: {
+                  description: 'OK',
+                  content: {
+                    'application/json': { schema: { type: 'boolean' } },
+                  },
+                },
+              },
+            },
+            post: {
+              operationId: 'archiveUser',
+              parameters: [
+                {
+                  name: 'id',
+                  in: 'path',
+                  required: true,
+                  schema: { type: 'string' },
+                },
+              ],
+              responses: {
+                200: {
+                  description: 'Archived',
+                  content: {
+                    'application/json': { schema: { type: 'boolean' } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      };
+
+      const { parseConfigToArgs } =
+        await import('@qraft/plugin/lib/parseConfigToArgs');
+      const yamlArgs = parseConfigToArgs({
+        'filter-callbacks': {
+          'get /users/{id}:archive': ['queryOptions'],
+          'post /users/{id}:archive': 'mutationOptions',
+        },
+      });
+
+      const { QraftCommand } =
+        await import('@openapi-qraft/plugin/lib/QraftCommand');
+      const { getServices } =
+        await import('@openapi-qraft/plugin/lib/open-api/getServices');
+      const { normalizeOutputDirPath } = await import('@qraft/plugin');
+      const { plugin } = await import('./plugin.js');
+
+      class InlineSchemaCommand extends QraftCommand {
+        protected override async prepareActionOptions(
+          inputs: string[],
+          args: Record<string, any>
+        ) {
+          return {
+            inputs,
+            args,
+            spinner: QraftCommand.spinner,
+            services: getServices(colonSchema),
+            schema: colonSchema,
+            output: {
+              dir: normalizeOutputDirPath(String(args.outputDir)),
+              clean: Boolean(args.clean),
+            },
+          };
+        }
+      }
+
+      const command = new InlineSchemaCommand(undefined, {
+        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+      });
+      plugin.setupCommand(command);
+
+      await command.parseAsync([
+        'dummy-node',
+        'dummy-qraft-bin',
+        'inline-schema.json',
+        '--clean',
+        '-o',
+        outputDir,
+        '--openapi-types-import-path',
+        '../../openapi.d.ts',
+        ...yamlArgs,
+      ]);
+
+      const usersService = fs.readFileSync(
+        `${outputDir}/services/UsersService.ts`,
+        'utf-8'
+      );
+      expect(usersService).toContain('queryOptions<');
+      expect(usersService).toContain('mutationOptions<');
+      expect(usersService).not.toContain('useQuery<');
+      expect(usersService).not.toContain('useMutation<');
+    });
+
+    test('rejects empty Redocly YAML callback arrays with ERR_INVALID_FILTER_CALLBACKS', async () => {
+      const { parseConfigToArgs } =
+        await import('@qraft/plugin/lib/parseConfigToArgs');
+      const yamlArgs = parseConfigToArgs({
+        'filter-callbacks': {
+          '/files/**': [],
+        },
+      });
+
+      await expect(
+        runFilterCallbacksCommand(
+          '/mock-fs/filter-callbacks-empty-yaml-array',
+          yamlArgs
+        )
+      ).rejects.toMatchObject({
+        code: 'ERR_INVALID_FILTER_CALLBACKS',
+      });
+    });
+
+    test('respects --queryable-write-operations during per-operation conflict detection', async () => {
+      await expect(
+        runFilterCallbacksCommand('/mock-fs/filter-callbacks-qwo-conflict', [
+          '--filter-callbacks',
+          'get /**:queryOptions',
+          'post /**:useQuery,useMutation',
+          '--create-api-client-fn',
+          'createClient',
+          'callbacks:useQuery',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_FILTERED_OUT_CALLBACK',
+      });
+
+      await expect(
+        runFilterCallbacksCommand('/mock-fs/filter-callbacks-qwo-ok', [
+          '--queryable-write-operations',
+          '--filter-callbacks',
+          'get /**:queryOptions',
+          'post /**:useQuery,useMutation',
+          '--create-api-client-fn',
+          'createClient',
+          'callbacks:useQuery',
+        ])
+      ).resolves.toBeUndefined();
     });
   });
 });
