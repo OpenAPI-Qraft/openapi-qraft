@@ -128,6 +128,7 @@ describe('CLI binary help output', { timeout: 30_000 }, () => {
           --tanstack-query-version <version>                            Target @tanstack/react-query version (e.g., "5.80.0", "5.108.1"). Auto-detected from installed dependencies or package.json if omitted.
           --tanstack-query-deprecations [bool]                          Emit @deprecated JSDoc tags for methods deprecated in the target @tanstack/react-query version. Defaults to true when deprecations apply to the target version, false otherwise.
           --service-object-exports [bool]                               Export the deprecated aggregating service object (e.g., \`filesService\`) from each generated service file. Set to \`false\` to omit it and reduce generated code/exports without relying on bundler tree-shaking. (default: true)
+          --filter-callbacks <patterns...>                              Filter callback types generated in service interfaces. Accepts "all" (default), "none", "used" (union of callbacks from --create-api-client-fn), callback names/glob patterns (e.g. "queryOptions,infiniteQueryOptions" or "*,!use*"), or per-operation rules (e.g. "/files/**:queryOptions" or "post /**:mutationOptions"). (default: "all")
           -h, --help                                                    display help for command"
       `);
     });
@@ -230,6 +231,7 @@ describe('CLI binary help output', { timeout: 30_000 }, () => {
           --tanstack-query-version <version>                            Target @tanstack/react-query version (e.g., "5.80.0", "5.108.1"). Auto-detected from installed dependencies or package.json if omitted.
           --tanstack-query-deprecations [bool]                          Emit @deprecated JSDoc tags for methods deprecated in the target @tanstack/react-query version. Defaults to true when deprecations apply to the target version, false otherwise.
           --service-object-exports [bool]                               Export the deprecated aggregating service object (e.g., \`filesService\`) from each generated service file. Set to \`false\` to omit it and reduce generated code/exports without relying on bundler tree-shaking. (default: true)
+          --filter-callbacks <patterns...>                              Filter callback types generated in service interfaces. Accepts "all" (default), "none", "used" (union of callbacks from --create-api-client-fn), callback names/glob patterns (e.g. "queryOptions,infiniteQueryOptions" or "*,!use*"), or per-operation rules (e.g. "/files/**:queryOptions" or "post /**:mutationOptions"). (default: "all")
           --openapi-types-file-name <path>                              OpenAPI Schema types file name, e.g.: "schema.d.ts" (default: "schema.ts")
           --enum                                                        Export true TS enums instead of unions
           --enum-values                                                 Export enum values as arrays.

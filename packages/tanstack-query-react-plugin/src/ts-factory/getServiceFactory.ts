@@ -1,3 +1,4 @@
+import type { CallbackFilterResolver } from '../lib/filterCallbacks.js';
 import type { OverrideImportType } from './OverrideImportType.js';
 import type { OperationParametersTypeOption } from './resolveServiceOperationVariableNames.js';
 import { isReadOnlyOperation } from '@openapi-qraft/plugin/lib/isReadOnlyOperation';
@@ -34,6 +35,7 @@ export type ServiceFactoryOptions = {
   imperativeQuery?: boolean;
   deprecatedMethods?: ReadonlySet<DeprecatedTanStackQueryMethod>;
   exportServiceObject?: boolean;
+  resolveIncludedCallbacks?: CallbackFilterResolver;
 };
 
 type Service = { name: string; typeName: string; variableName: string };
@@ -196,24 +198,30 @@ const getServiceInterfaceOperationFactory = (
   service: Service,
   options: Pick<
     ServiceFactoryOptions,
-    'queryableWriteOperations' | 'imperativeQuery' | 'deprecatedMethods'
+    | 'queryableWriteOperations'
+    | 'imperativeQuery'
+    | 'deprecatedMethods'
+    | 'resolveIncludedCallbacks'
   >
 ) => {
-  const operationMethodNodes = getMethodSignatureNodes(
-    isReadOnlyOperation(operation)
-      ? createServicesQueryOperationNodes({
-          omitOperationQueryFnNodes: false,
-          imperativeQuery: options.imperativeQuery,
-        })
-      : options.queryableWriteOperations
-        ? [
-            ...createServicesQueryOperationNodes({
-              omitOperationQueryFnNodes: true,
-              imperativeQuery: options.imperativeQuery,
-            }),
-            ...createServicesMutationOperationNodes(),
-          ]
-        : createServicesMutationOperationNodes()
+  const operationMethodNodes = filterOperationMethodNodes(
+    getMethodSignatureNodes(
+      isReadOnlyOperation(operation)
+        ? createServicesQueryOperationNodes({
+            omitOperationQueryFnNodes: false,
+            imperativeQuery: options.imperativeQuery,
+          })
+        : options.queryableWriteOperations
+          ? [
+              ...createServicesQueryOperationNodes({
+                omitOperationQueryFnNodes: true,
+                imperativeQuery: options.imperativeQuery,
+              }),
+              ...createServicesMutationOperationNodes(),
+            ]
+          : createServicesMutationOperationNodes()
+    ),
+    options.resolveIncludedCallbacks?.(operation)
   );
 
   operationMethodNodes.forEach((node) => {
@@ -945,6 +953,23 @@ const getMethodSignatureNodes = (
         )
       : []
   );
+};
+
+const filterOperationMethodNodes = (
+  nodes: (ts.MethodSignature | ts.CallSignatureDeclaration)[],
+  includedCallbacks: ReadonlySet<string> | undefined
+): (ts.MethodSignature | ts.CallSignatureDeclaration)[] => {
+  if (!includedCallbacks) return nodes;
+
+  return nodes.filter((node) => {
+    if (ts.isCallSignatureDeclaration(node)) {
+      return includedCallbacks.has('operationInvokeFn');
+    }
+    if (ts.isMethodSignature(node) && ts.isIdentifier(node.name)) {
+      return includedCallbacks.has(node.name.text);
+    }
+    return false;
+  });
 };
 
 /**
