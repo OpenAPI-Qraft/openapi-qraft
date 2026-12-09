@@ -17,6 +17,10 @@ import {
   parseCreateApiClientOptionsFn,
   validateOptionsFnSubOptionValues,
 } from './lib/createApiClientOptionsFn.js';
+import {
+  parseFilterCallbacksOption,
+  resolveFilteredCallbacks,
+} from './lib/filterCallbacks.js';
 import { parseOptionSubValues } from './lib/parseOptionSubValues.js';
 import {
   formatResolvedTanStackQueryVersion,
@@ -106,6 +110,14 @@ export const plugin: QraftCommandPlugin = {
         parseBooleanOption,
         true
       )
+      .addOption(
+        new Option(
+          '--filter-callbacks <patterns...>',
+          'Filter callback types generated in service interfaces. Accepts "all" (default), "none", "used" (union of callbacks from --create-api-client-fn), callback names/glob patterns (e.g. "queryOptions,infiniteQueryOptions" or "*,!use*"), or per-operation rules (e.g. "/files/**:queryOptions" or "post /**:mutationOptions").'
+        )
+          .argParser(parseFilterCallbacksOption)
+          .default('all')
+      )
       .action(async ({ spinner, output, args, services, schema }, resolve) => {
         const resolvedTanStackQueryVersion = resolveTanStackQueryVersion({
           explicitVersion: args.tanstackQueryVersion,
@@ -173,6 +185,13 @@ export const plugin: QraftCommandPlugin = {
           ? applyRootSecurityToServices({ services, schema })
           : services;
 
+        const resolveIncludedCallbacks = resolveFilteredCallbacks({
+          filterCallbacks: args.filterCallbacks,
+          imperativeQuery: capabilities.imperativeQuery,
+          clientFns: normalizedCreateApiClientFn,
+          operations: resolvedServices.flatMap((service) => service.operations),
+        });
+
         return void (await generateCode({
           spinner,
           services: resolvedServices,
@@ -189,6 +208,7 @@ export const plugin: QraftCommandPlugin = {
               ? args.operationParametersTypeWrapper[0]
               : undefined,
             exportServiceObject: args.serviceObjectExports,
+            resolveIncludedCallbacks,
           },
           overrideImportType: Array.isArray(args.overrideImportType)
             ? args.overrideImportType[0]
