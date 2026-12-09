@@ -1,7 +1,10 @@
 'use client';
 
-import type { OperationSchema } from '@openapi-qraft/tanstack-query-react-types';
-import type { ServiceOperationUseIsFetchingQueries } from '@openapi-qraft/tanstack-query-react-types/service-operation';
+import type {
+  OperationSchema,
+  ServiceOperationRegularQueryFilterInput,
+} from '@openapi-qraft/tanstack-query-react-types';
+import type { DefaultError } from '@tanstack/react-query';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
 import { useIsFetching as useIsFetchingTanstack } from '@tanstack/react-query';
 import { composeQueryFilters } from '../lib/composeQueryFilters.js';
@@ -9,14 +12,14 @@ import { composeQueryFilters } from '../lib/composeQueryFilters.js';
 export const useIsFetching: <TVariables = unknown>(
   qraftOptions: CreateAPIQueryClientOptions | undefined,
   schema: OperationSchema,
-  args: Parameters<
-    ServiceOperationUseIsFetchingQueries<
+  args: [
+    filters?: ServiceOperationRegularQueryFilterInput<
       OperationSchema,
       object | undefined,
       TVariables,
-      unknown
-    >['useIsFetching']
-  >
+      DefaultError
+    >,
+  ]
 ) => number = (qraftOptions, schema, args) => {
   const [filters] = args;
 

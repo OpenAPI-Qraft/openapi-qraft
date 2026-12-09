@@ -1,25 +1,24 @@
-import type { OperationSchema } from '@openapi-qraft/tanstack-query-react-types';
-import type { ServiceOperationGetQueryData } from '@openapi-qraft/tanstack-query-react-types/service-operation';
+import type {
+  OperationSchema,
+  ServiceOperationQueryKey,
+} from '@openapi-qraft/tanstack-query-react-types';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
 import { callQueryClientMethodWithQueryKey } from '../lib/callQueryClientMethodWithQueryKey.js';
 
 export function getQueryData<TData>(
   qraftOptions: CreateAPIQueryClientOptions,
   schema: OperationSchema,
-  args: Parameters<
-    ServiceOperationGetQueryData<
-      OperationSchema,
-      unknown,
-      TData
-    >['getQueryData']
-  >
+  args: [
+    parametersOrQueryKey?:
+      | ServiceOperationQueryKey<OperationSchema, unknown>
+      | unknown,
+  ]
 ): TData | undefined {
   return callQueryClientMethodWithQueryKey(
     qraftOptions,
     'getQueryData',
     schema,
     false,
-    // @ts-expect-error - Too complex to type
-    args
+    args as never
   ) as never;
 }

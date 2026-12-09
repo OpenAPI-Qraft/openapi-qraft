@@ -53,7 +53,7 @@ export function useComposeUseQueryOptions(
   ];
 }
 
-type UseQueryOptionsArgs = [
+export type UseQueryOptionsArgs = [
   parameters?: unknown,
   options?: ComposeQueryOptionsInput | void,
   queryClient?: QueryClient,

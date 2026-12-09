@@ -29,7 +29,7 @@ interface ComposeMutationOptionsInput
   mutationKey?: ResolvedMutationKey;
 }
 
-type ComposeMutationOptionsArgs = [
+export type ComposeMutationOptionsArgs = [
   parameters?: OperationParameters | void,
   options?: ComposeMutationOptionsInput | void,
 ];

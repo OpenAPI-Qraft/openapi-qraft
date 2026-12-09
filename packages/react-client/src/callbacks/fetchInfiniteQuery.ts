@@ -1,29 +1,20 @@
-import type { ServiceOperationFetchInfiniteQuery } from '@openapi-qraft/tanstack-query-react-types/service-operation';
-import type { DefaultError } from '@tanstack/react-query';
+import type { QueryClientMethodArgs } from '../lib/callQueryClientFetchMethod.js';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
 import { callQueryClientFetchMethod } from '../lib/callQueryClientFetchMethod.js';
 
 export const fetchInfiniteQuery: <
   TSchema extends { url: string; method: 'get' | 'head' | 'options' },
   TData,
-  TParams,
 >(
   qraftOptions: CreateAPIQueryClientOptions,
   schema: TSchema,
-  args: Parameters<
-    ServiceOperationFetchInfiniteQuery<
-      TSchema,
-      TData,
-      TParams,
-      DefaultError
-    >['fetchInfiniteQuery']
-  >
+  args: QueryClientMethodArgs
 ) => Promise<TData> = (qraftOptions, schema, args) => {
   return callQueryClientFetchMethod(
     qraftOptions,
     'fetchInfiniteQuery',
     schema,
     true,
-    args as never
+    args
   ) as never;
 };

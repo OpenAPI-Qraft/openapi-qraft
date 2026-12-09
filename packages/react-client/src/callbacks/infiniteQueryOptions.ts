@@ -1,6 +1,4 @@
 import type { OperationSchema } from '@openapi-qraft/tanstack-query-react-types';
-import type { ServiceOperationInfiniteQueryOptions } from '@openapi-qraft/tanstack-query-react-types/service-operation';
-import type { DefaultError } from '@tanstack/react-query';
 import type {
   ComposedQueryOptions,
   ComposeQueryOptionsArgs,
@@ -11,19 +9,7 @@ import { composeQueryOptions } from '../lib/composeQueryOptions.js';
 export function infiniteQueryOptions(
   qraftOptions: Partial<CreateAPIBasicClientOptions> | undefined,
   schema: OperationSchema,
-  args: Parameters<
-    ServiceOperationInfiniteQueryOptions<
-      OperationSchema,
-      unknown,
-      unknown,
-      DefaultError
-    >['infiniteQueryOptions']
-  >
+  args: ComposeQueryOptionsArgs
 ): ComposedQueryOptions<true> {
-  return composeQueryOptions(
-    qraftOptions,
-    schema,
-    args as ComposeQueryOptionsArgs,
-    true
-  );
+  return composeQueryOptions(qraftOptions, schema, args, true);
 }

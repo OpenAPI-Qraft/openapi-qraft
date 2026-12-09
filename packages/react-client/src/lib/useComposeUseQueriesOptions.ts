@@ -80,7 +80,7 @@ export interface UseQueriesItemOptionsInput {
   [key: string]: unknown;
 }
 
-interface UseQueriesOptionsInput {
+export interface UseQueriesOptionsInput {
   queries: ReadonlyArray<UseQueriesItemOptionsInput>;
 }
 

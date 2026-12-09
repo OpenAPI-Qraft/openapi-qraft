@@ -1,5 +1,7 @@
-import type { OperationSchema } from '@openapi-qraft/tanstack-query-react-types';
-import type { ServiceOperationGetInfiniteQueryData } from '@openapi-qraft/tanstack-query-react-types/service-operation';
+import type {
+  OperationSchema,
+  ServiceOperationInfiniteQueryKey,
+} from '@openapi-qraft/tanstack-query-react-types';
 import type { InfiniteData } from '@tanstack/react-query';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
 import { callQueryClientMethodWithQueryKey } from '../lib/callQueryClientMethodWithQueryKey.js';
@@ -7,20 +9,17 @@ import { callQueryClientMethodWithQueryKey } from '../lib/callQueryClientMethodW
 export function getInfiniteQueryData<TData>(
   qraftOptions: CreateAPIQueryClientOptions,
   schema: OperationSchema,
-  args: Parameters<
-    ServiceOperationGetInfiniteQueryData<
-      OperationSchema,
-      unknown,
-      TData
-    >['getInfiniteQueryData']
-  >
+  args: [
+    parametersOrQueryKey?:
+      | ServiceOperationInfiniteQueryKey<OperationSchema, unknown>
+      | unknown,
+  ]
 ): InfiniteData<TData> | undefined {
   return callQueryClientMethodWithQueryKey(
     qraftOptions,
     'getQueryData',
     schema,
     true,
-    // @ts-expect-error - Too complex to type
-    args
+    args as never
   ) as never;
 }

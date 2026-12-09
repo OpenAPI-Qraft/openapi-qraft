@@ -1,5 +1,7 @@
-import type { OperationSchema } from '@openapi-qraft/tanstack-query-react-types';
-import type { ServiceOperationRemoveQueries } from '@openapi-qraft/tanstack-query-react-types/service-operation';
+import type {
+  OperationSchema,
+  ServiceOperationRegularQueryFilterInput,
+} from '@openapi-qraft/tanstack-query-react-types';
 import type { DefaultError } from '@tanstack/react-query';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
 import { callQueryClientMethodWithQueryFilters } from '../lib/callQueryClientMethodWithQueryFilters.js';
@@ -7,14 +9,14 @@ import { callQueryClientMethodWithQueryFilters } from '../lib/callQueryClientMet
 export function removeQueries<TData>(
   qraftOptions: CreateAPIQueryClientOptions,
   schema: OperationSchema,
-  args: Parameters<
-    ServiceOperationRemoveQueries<
+  args: [
+    filters?: ServiceOperationRegularQueryFilterInput<
       OperationSchema,
       unknown,
       TData,
       DefaultError
-    >['removeQueries']
-  >
+    >,
+  ]
 ): Promise<void> {
   return callQueryClientMethodWithQueryFilters(
     qraftOptions,

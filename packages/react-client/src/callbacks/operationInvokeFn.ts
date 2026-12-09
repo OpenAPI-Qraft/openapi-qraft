@@ -1,12 +1,12 @@
 import type {
   OperationError,
   OperationSchema,
+  QueryFnOptionsByParameters,
+  QueryFnOptionsByQueryKey,
+  RequestFn,
   RequestFnResponse,
+  ServiceOperationMutationFnOptions,
 } from '@openapi-qraft/tanstack-query-react-types';
-import type {
-  ServiceOperationMutationFn,
-  ServiceOperationQueryFn,
-} from '@openapi-qraft/tanstack-query-react-types/service-operation';
 import type { CreateAPIBasicClientOptions } from '../qraftAPIClient.js';
 
 /**
@@ -21,11 +21,13 @@ export const operationInvokeFn: <
 >(
   qraftOptions: CreateAPIBasicClientOptions,
   schema: TSchema,
-  args:
-    | Parameters<ServiceOperationQueryFn<TSchema, TData, TParams, TError>>
-    | Parameters<
-        ServiceOperationMutationFn<TSchema, TBody, TData, TParams, TError>
-      >
+  args: [
+    options?:
+      | QueryFnOptionsByParameters<TParams, Record<string, any>>
+      | QueryFnOptionsByQueryKey<TSchema, TParams, Record<string, any>>
+      | ServiceOperationMutationFnOptions<TBody, TParams, Record<string, any>>,
+    client?: RequestFn<TData, OperationError<TError>>,
+  ]
 ) => Promise<RequestFnResponse<TData, OperationError<TError>>> = (
   qraftOptions,
   schema,

@@ -1,7 +1,9 @@
 'use client';
 
-import type { OperationSchema } from '@openapi-qraft/tanstack-query-react-types';
-import type { ServiceOperationUseIsMutating } from '@openapi-qraft/tanstack-query-react-types/service-operation';
+import type {
+  IsMutatingMutationFilters,
+  OperationSchema,
+} from '@openapi-qraft/tanstack-query-react-types';
 import type { DefaultError, UseMutationResult } from '@tanstack/react-query';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
 import { useIsMutating as useIsMutatingStateTanstack } from '@tanstack/react-query';
@@ -15,15 +17,16 @@ export const useIsMutating: <
 >(
   qraftOptions: CreateAPIQueryClientOptions | undefined,
   schema: OperationSchema,
-  args: Parameters<
-    ServiceOperationUseIsMutating<
+  args: [
+    filters?: IsMutatingMutationFilters<
       OperationSchema,
       object | undefined,
-      TVariables,
       TData,
-      DefaultError
-    >['useIsMutating']
-  >
+      TVariables,
+      DefaultError,
+      TContext
+    >,
+  ]
 ) => UseMutationResult<TData, TError, TVariables, TContext> = (
   qraftOptions,
   schema,

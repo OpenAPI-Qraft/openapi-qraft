@@ -46,7 +46,7 @@ type QueryClientFetchMethodOptions = ComposeQueryOptionsInput & {
   parameters?: OperationParameters;
 };
 
-type QueryClientMethodArgs = [
+export type QueryClientMethodArgs = [
   options?: QueryClientFetchMethodOptions | void,
   ...rest: unknown[],
 ];

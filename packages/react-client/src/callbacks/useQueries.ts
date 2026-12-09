@@ -1,8 +1,8 @@
 'use client';
 
 import type { OperationSchema } from '@openapi-qraft/tanstack-query-react-types';
-import type { ServiceOperationUseQueries } from '@openapi-qraft/tanstack-query-react-types/service-operation';
-import type { DefaultError, QueriesResults } from '@tanstack/react-query';
+import type { QueriesResults } from '@tanstack/react-query';
+import type { UseQueriesOptionsInput } from '../lib/useComposeUseQueriesOptions.js';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
 import { useQueries as useQueriesTanstack } from '@tanstack/react-query';
 import { useComposeUseQueriesOptions } from '../lib/useComposeUseQueriesOptions.js';
@@ -10,14 +10,7 @@ import { useComposeUseQueriesOptions } from '../lib/useComposeUseQueriesOptions.
 export function useQueries(
   qraftOptions: CreateAPIQueryClientOptions,
   schema: OperationSchema,
-  args: Parameters<
-    ServiceOperationUseQueries<
-      OperationSchema,
-      unknown,
-      unknown,
-      DefaultError
-    >['useQueries']
-  >
+  args: [options: UseQueriesOptionsInput]
 ): QueriesResults<never> {
   const [queriesOptions, queryClient] = useComposeUseQueriesOptions(
     qraftOptions,

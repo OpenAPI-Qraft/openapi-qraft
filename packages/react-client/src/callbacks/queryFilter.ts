@@ -1,8 +1,8 @@
 import type {
   OperationSchema,
   ServiceOperationQueryFilterResult,
+  ServiceOperationRegularQueryFilterInput,
 } from '@openapi-qraft/tanstack-query-react-types';
-import type { ServiceOperationQueryFilter } from '@openapi-qraft/tanstack-query-react-types/service-operation';
 import type { DefaultError } from '@tanstack/react-query';
 import type { CreateAPIClientOptions } from '../qraftAPIClient.js';
 import { composeQueryFilters } from '../lib/composeQueryFilters.js';
@@ -10,14 +10,14 @@ import { composeQueryFilters } from '../lib/composeQueryFilters.js';
 export function queryFilter(
   _qraftOptions: CreateAPIClientOptions | undefined,
   schema: OperationSchema,
-  args: Parameters<
-    ServiceOperationQueryFilter<
+  args: [
+    filters?: ServiceOperationRegularQueryFilterInput<
       OperationSchema,
       unknown,
       unknown,
       DefaultError
-    >['queryFilter']
-  >
+    >,
+  ]
 ): ServiceOperationQueryFilterResult<OperationSchema, false, unknown> {
   const filters = args[0];
 
