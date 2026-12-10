@@ -44,5 +44,61 @@ describe('splitCommaSeparatedGlobs', () => {
     expect(() => splitCommaSeparatedGlobs(Symbol())).toThrowError();
     // @ts-expect-error - invalid input
     expect(() => splitCommaSeparatedGlobs(() => {})).toThrowError();
+    // @ts-expect-error - invalid element inside array
+    expect(() => splitCommaSeparatedGlobs(['/foo', null])).toThrowError(
+      'Invalid input'
+    );
+  });
+
+  it('preserves commas inside brace expansion groups', () => {
+    expect(splitCommaSeparatedGlobs('/{a,b}/**')).toEqual(['/{a,b}/**']);
+    expect(splitCommaSeparatedGlobs('/{a,b}/**, /c/**')).toEqual([
+      '/{a,b}/**',
+      '/c/**',
+    ]);
+    expect(
+      splitCommaSeparatedGlobs('use{Query,Mutation},queryOptions')
+    ).toEqual(['use{Query,Mutation}', 'queryOptions']);
+    expect(splitCommaSeparatedGlobs('/{files,users}/**,!/internal/**')).toEqual(
+      ['/{files,users}/**', '!/internal/**']
+    );
+  });
+
+  it('trims and deduplicates brace expansion globs', () => {
+    expect(splitCommaSeparatedGlobs(' /{a,b}/** , /{a,b}/** ')).toEqual([
+      '/{a,b}/**',
+    ]);
+    expect(
+      splitCommaSeparatedGlobs([' /{a,b}/** ', '/c/**', ' /{a,b}/** '])
+    ).toEqual(['/c/**', '/{a,b}/**']);
+  });
+
+  it('supports nested brace expansion groups', () => {
+    expect(splitCommaSeparatedGlobs('/{a,{b,c}}/**, /d/**')).toEqual([
+      '/{a,{b,c}}/**',
+      '/d/**',
+    ]);
+    expect(
+      splitCommaSeparatedGlobs(
+        'use{Suspense{Query,InfiniteQuery},Mutation},queryOptions'
+      )
+    ).toEqual(['use{Suspense{Query,InfiniteQuery},Mutation}', 'queryOptions']);
+  });
+
+  it('handles unclosed and unmatched braces safely without leaking across array elements', () => {
+    expect(splitCommaSeparatedGlobs('/{a,b')).toEqual(['/{a,b']);
+    expect(splitCommaSeparatedGlobs('/foo,/{a,b,/c')).toEqual([
+      '/foo',
+      '/{a,b,/c',
+    ]);
+    expect(splitCommaSeparatedGlobs(['/{a,b', '/c,/d'])).toEqual([
+      '/{a,b',
+      '/c',
+      '/d',
+    ]);
+    expect(splitCommaSeparatedGlobs('/a}/foo,/b/**')).toEqual([
+      '/a}/foo',
+      '/b/**',
+    ]);
   });
 });

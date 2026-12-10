@@ -282,6 +282,18 @@ describe('resolveFilteredCallbacks', () => {
       new Set(['useQuery', 'useMutation'])
     );
 
+    const nestedBraceExpanded = resolveFilteredCallbacks({
+      filterCallbacks: 'use{Suspense{Query,InfiniteQuery},Mutation}',
+      imperativeQuery: true,
+      queryableWriteOperations: false,
+      clientFns: defaultClientFns,
+      operations: [],
+    });
+
+    expect(nestedBraceExpanded?.(getFilesOp)).toEqual(
+      new Set(['useSuspenseQuery', 'useSuspenseInfiniteQuery', 'useMutation'])
+    );
+
     const withoutUseHooks = resolveFilteredCallbacks({
       filterCallbacks: '!use*',
       imperativeQuery: true,
@@ -425,6 +437,31 @@ describe('resolveFilteredCallbacks', () => {
     expect(negatedPathAndAll?.(postFilesOp)).toBeUndefined();
     expect(negatedPathAndAll?.(getUsersOp)).toEqual(new Set(['queryOptions']));
     expect(negatedPathAndAll?.(getInternalOp)).toEqual(new Set());
+
+    const methodNegatedAndNestedBrace = resolveFilteredCallbacks({
+      filterCallbacks: [
+        'none',
+        '/{files,{users,internal}}/** => queryOptions',
+        'post !/internal/** => mutationOptions',
+      ],
+      imperativeQuery: true,
+      queryableWriteOperations: false,
+      clientFns: defaultClientFns,
+      operations: [getFilesOp, postFilesOp, getUsersOp, getInternalOp],
+    });
+
+    expect(methodNegatedAndNestedBrace?.(getFilesOp)).toEqual(
+      new Set(['queryOptions'])
+    );
+    expect(methodNegatedAndNestedBrace?.(getUsersOp)).toEqual(
+      new Set(['queryOptions'])
+    );
+    expect(methodNegatedAndNestedBrace?.(getInternalOp)).toEqual(
+      new Set(['queryOptions'])
+    );
+    expect(methodNegatedAndNestedBrace?.(postFilesOp)).toEqual(
+      new Set(['mutationOptions'])
+    );
   });
 
   it('supports => syntax with colon paths without warnings, legacy single-colon without warnings, and legacy multi-colon with => suggestion warning', () => {
@@ -530,6 +567,8 @@ describe('resolveFilteredCallbacks', () => {
       '/files/**',
       'gett /files/**:queryOptions',
       'get/files/**:queryOptions',
+      'post!/internal/** => queryOptions',
+      '!!/internal/** => queryOptions',
       'get, /files/**:queryOptions',
       '/files/**,users:queryOptions',
       '!',

@@ -1,6 +1,12 @@
 import type { ServiceOperation } from '@openapi-qraft/plugin/lib/open-api/OpenAPIService';
+import type { OperationGlobMethods } from '@openapi-qraft/plugin/lib/parseOperationGlobs';
 import { createServicePathMatch } from '@openapi-qraft/plugin/lib/createServicePathMatch';
 import { isReadOnlyOperation } from '@openapi-qraft/plugin/lib/isReadOnlyOperation';
+import {
+  parseOperationGlobs,
+  supportedOperationMethods,
+} from '@openapi-qraft/plugin/lib/parseOperationGlobs';
+import { splitCommaSeparatedGlobs } from '@openapi-qraft/plugin/lib/splitCommaSeparatedGlobs';
 import {
   hasArrowSeparator,
   splitOperationOptionEntry,
@@ -26,22 +32,12 @@ export type ResolveFilteredCallbacksOptions = {
 };
 
 type OperationCallbackRule = {
-  methods: string[] | undefined;
+  methods: OperationGlobMethods[] | undefined;
   isPathMatch: (path: string) => boolean;
   includedCallbacks: ReadonlySet<string> | undefined;
 };
 
 const GLOB_CHAR_REGEX = /[*?[\]{}]/;
-const SUPPORTED_HTTP_METHODS = new Set([
-  'get',
-  'post',
-  'put',
-  'patch',
-  'delete',
-  'options',
-  'head',
-  'trace',
-]);
 let cachedAllKnownCallbackNames: ReadonlySet<string> | undefined;
 
 /**
@@ -280,7 +276,7 @@ function parseOperationPattern(
   operationPattern: string,
   fullEntry: string
 ): {
-  methods: string[] | undefined;
+  methods: OperationGlobMethods[] | undefined;
   isPathMatch: (path: string) => boolean;
 } {
   const pathStartIndex = operationPattern.search(/!?\//);
@@ -292,7 +288,6 @@ function parseOperationPattern(
     );
   }
 
-  let methods: string[] | undefined;
   if (pathStartIndex > 0) {
     const rawMethodPrefix = operationPattern.slice(0, pathStartIndex);
     if (!/\s$/.test(rawMethodPrefix)) {
@@ -303,28 +298,33 @@ function parseOperationPattern(
       );
     }
 
-    const methodTokens = rawMethodPrefix
-      .trim()
-      .split(',')
-      .map((method) => method.trim().toLowerCase());
-
+    const trimmedMethodPrefix = rawMethodPrefix.trim();
     if (
-      methodTokens.some(
-        (method) => !method || !SUPPORTED_HTTP_METHODS.has(method)
-      )
+      trimmedMethodPrefix &&
+      trimmedMethodPrefix.split(',').some((method) => !method.trim())
     ) {
       throw new CommanderError(
         1,
         'ERR_INVALID_FILTER_CALLBACKS',
-        `Invalid HTTP method in '${fullEntry}'. Supported methods: ${[...SUPPORTED_HTTP_METHODS].join(', ')}.`
+        `Invalid HTTP method in '${fullEntry}'. Supported methods: ${supportedOperationMethods.join(', ')}.`
       );
     }
-
-    methods = [...new Set(methodTokens)];
   }
 
-  const rawPathGlobs = operationPattern.slice(pathStartIndex);
-  const pathGlobsArray = splitCommaSeparatedPatterns([rawPathGlobs]);
+  let parsedOperationGlobs: ReturnType<typeof parseOperationGlobs>;
+  try {
+    parsedOperationGlobs = parseOperationGlobs(operationPattern);
+  } catch {
+    throw new CommanderError(
+      1,
+      'ERR_INVALID_FILTER_CALLBACKS',
+      `Invalid HTTP method in '${fullEntry}'. Supported methods: ${supportedOperationMethods.join(', ')}.`
+    );
+  }
+
+  const pathGlobsArray = splitCommaSeparatedGlobs(
+    parsedOperationGlobs.pathGlobs
+  );
   if (pathGlobsArray.length === 0) {
     throw new CommanderError(
       1,
@@ -351,40 +351,9 @@ function parseOperationPattern(
     : pathGlobsArray;
 
   return {
-    methods,
+    methods: parsedOperationGlobs.methods,
     isPathMatch: createServicePathMatch(effectivePathGlobs),
   };
-}
-
-function splitCommaSeparatedPatterns(rawPatterns: string[]): string[] {
-  const result: string[] = [];
-  const seen = new Set<string>();
-
-  for (const rawPattern of rawPatterns) {
-    let braceDepth = 0;
-    let tokenStart = 0;
-
-    for (let i = 0; i <= rawPattern.length; i++) {
-      const char = rawPattern[i];
-      if (char === '{') {
-        braceDepth++;
-      } else if (char === '}') {
-        braceDepth = Math.max(0, braceDepth - 1);
-      } else if (
-        i === rawPattern.length ||
-        (char === ',' && braceDepth === 0)
-      ) {
-        const token = rawPattern.slice(tokenStart, i).trim();
-        if (token && !seen.has(token)) {
-          seen.add(token);
-          result.push(token);
-        }
-        tokenStart = i + 1;
-      }
-    }
-  }
-
-  return result;
 }
 
 function resolveCallbackPatterns(
@@ -392,7 +361,7 @@ function resolveCallbackPatterns(
   imperativeQuery: boolean,
   clientFns: Array<[functionName: string, value: { callbacks: string[] }]>
 ): ReadonlySet<string> | undefined {
-  const patterns = splitCommaSeparatedPatterns(rawPatterns);
+  const patterns = splitCommaSeparatedGlobs(rawPatterns);
 
   if (patterns.length === 0) {
     throw new CommanderError(
