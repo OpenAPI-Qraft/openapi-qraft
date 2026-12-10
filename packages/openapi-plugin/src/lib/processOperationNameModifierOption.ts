@@ -8,7 +8,6 @@ import {
 import { splitCommaSeparatedGlobs } from './splitCommaSeparatedGlobs.js';
 import {
   splitOnArrowSeparator,
-  splitOperationOptionEntry,
   warnAmbiguousLegacyColonSeparator,
 } from './splitOperationOptionEntry.js';
 
@@ -279,16 +278,17 @@ function parseOperationNameModifierEntry(optionItem: string): {
   const patternReplace = optionItem
     .slice(legacyReplaceIndex + '==>'.length)
     .trim();
-  const colonSplit = splitOperationOptionEntry(beforeReplace);
+  const topLevelColonIndices = findTopLevelColonIndices(beforeReplace);
+  const splitColonIndex = topLevelColonIndices.at(-1);
 
-  if (colonSplit.separator !== 'legacy-colon') {
+  if (splitColonIndex === undefined) {
     throw new Error(
       `Invalid operation name modifier: ${optionItem}. Expected '<operationPattern> => <regex> => <replacement>'.`
     );
   }
 
-  const operationGlobsRaw = colonSplit.left.trim();
-  const patternRegex = colonSplit.right.trim();
+  const operationGlobsRaw = beforeReplace.slice(0, splitColonIndex).trim();
+  const patternRegex = beforeReplace.slice(splitColonIndex + 1).trim();
   if (!operationGlobsRaw || !patternRegex) {
     throw new Error(
       `Invalid operation name modifier: ${optionItem}. Expected '<operationPattern> => <regex> => <replacement>'.`
@@ -299,8 +299,50 @@ function parseOperationNameModifierEntry(optionItem: string): {
     operationGlobsRaw,
     patternRegex,
     patternReplace,
-    ambiguousLegacyColon: colonSplit.ambiguousLegacyColon,
+    ambiguousLegacyColon: topLevelColonIndices.length > 1,
   };
+}
+
+function findTopLevelColonIndices(value: string): number[] {
+  const indices: number[] = [];
+  let parenDepth = 0;
+  let inCharClass = false;
+  let escaped = false;
+
+  for (let i = 0; i < value.length; i += 1) {
+    const ch = value[i];
+
+    if (escaped) {
+      escaped = false;
+      continue;
+    }
+
+    if (ch === '\\') {
+      escaped = true;
+      continue;
+    }
+
+    if (inCharClass) {
+      if (ch === ']') {
+        inCharClass = false;
+      }
+      continue;
+    }
+
+    if (ch === '[') {
+      inCharClass = true;
+    } else if (ch === '(') {
+      parenDepth += 1;
+    } else if (ch === ')') {
+      if (parenDepth > 0) {
+        parenDepth -= 1;
+      }
+    } else if (ch === ':' && parenDepth === 0) {
+      indices.push(i);
+    }
+  }
+
+  return indices;
 }
 
 function splitModifierRegexAndReplacement(
