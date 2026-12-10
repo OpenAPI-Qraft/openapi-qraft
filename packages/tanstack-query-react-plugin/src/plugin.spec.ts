@@ -2843,6 +2843,28 @@ describe('TanStack Query React Client Generation', () => {
       expect(approvalService).not.toContain('mutationOptions<');
     });
 
+    test('throws ERR_UNSUPPORTED_CALLBACK with --filter-callbacks used when --create-api-client-fn uses imperative query on version < 5.108.1', async () => {
+      await expect(
+        runFilterCallbacksCommand(
+          '/mock-fs/filter-callbacks-used-unsupported',
+          [
+            '--filter-callbacks',
+            'used',
+            '--tanstack-query-version',
+            '5.80.0',
+            '--create-api-client-fn',
+            'createClient',
+            'callbacks:query',
+          ]
+        )
+      ).rejects.toMatchObject({
+        code: 'ERR_UNSUPPORTED_CALLBACK',
+        message: expect.stringMatching(
+          /requires @tanstack\/react-query >= 5\.108\.1/
+        ),
+      });
+    });
+
     test('supports "none" mode keeping only schema and types', async () => {
       const outputDir = '/mock-fs/filter-callbacks-none';
       await runFilterCallbacksCommand(outputDir, [

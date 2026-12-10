@@ -7,6 +7,33 @@ import {
 let cachedQueryCallbacksImperative: readonly string[] | undefined;
 let cachedQueryCallbacksNonImperative: readonly string[] | undefined;
 let cachedMutationCallbacks: readonly string[] | undefined;
+let cachedOperationCallbacksImperative: readonly string[] | undefined;
+let cachedOperationCallbacksNonImperative: readonly string[] | undefined;
+
+/**
+ * Returns a list of all operation callback names, including `'operationInvokeFn'`.
+ *
+ * @returns Cached readonly array of operation callback names with `'operationInvokeFn'` first, followed by sorted query and mutation callback names.
+ */
+export function getOperationCallbackNames({
+  imperativeQuery = true,
+}: {
+  imperativeQuery?: boolean;
+} = {}): readonly string[] {
+  if (imperativeQuery) {
+    cachedOperationCallbacksImperative ??= Object.freeze([
+      'operationInvokeFn',
+      ...getAllAvailableCallbackNames({ imperativeQuery: true }),
+    ]);
+    return cachedOperationCallbacksImperative;
+  }
+
+  cachedOperationCallbacksNonImperative ??= Object.freeze([
+    'operationInvokeFn',
+    ...getAllAvailableCallbackNames({ imperativeQuery: false }),
+  ]);
+  return cachedOperationCallbacksNonImperative;
+}
 
 /**
  * Returns a list of all available callback function names.

@@ -27,7 +27,7 @@ import {
   resolveTanStackQueryCapabilities,
   resolveTanStackQueryVersion,
 } from './lib/resolveTanStackQueryVersion.js';
-import { getAllAvailableCallbackNames } from './ts-factory/getCallbackNames.js';
+import { getOperationCallbackNames } from './ts-factory/getCallbackNames.js';
 
 export const plugin: QraftCommandPlugin = {
   setupCommand(command: QraftCommand) {
@@ -158,8 +158,7 @@ export const plugin: QraftCommandPlugin = {
         const supportedCallbacks = new Set([
           'all',
           'none',
-          'operationInvokeFn',
-          ...getAllAvailableCallbackNames({
+          ...getOperationCallbackNames({
             imperativeQuery: capabilities.imperativeQuery,
           }),
         ]);
@@ -291,8 +290,7 @@ function parseCreateApiClientFn(
     const availableCallbackNames = [
       'all',
       'none',
-      'operationInvokeFn',
-      ...getAllAvailableCallbackNames(),
+      ...getOperationCallbackNames(),
     ];
     const unknownCallback = lastOptionConfig.callbacks.find(
       (callbackName) => !availableCallbackNames.includes(callbackName)
