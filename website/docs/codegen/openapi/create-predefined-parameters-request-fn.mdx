@@ -37,8 +37,8 @@ Let's say we generate the API client with the following command:
 
 ```bash npm2yarn
 npx qraft openapi ... --operation-predefined-parameters \
-  '/**:header.x-monite-version' \
-  'get /**,!/auth/**:header.x-monite-entity-id'
+  '/** => header.x-monite-version' \
+  'get /**,!/auth/** => header.x-monite-entity-id'
 ```
 
 With the API client generated, `./api/create-predefined-parameters-request-fn.ts` file will be generated,
