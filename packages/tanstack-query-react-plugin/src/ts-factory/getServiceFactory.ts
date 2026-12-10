@@ -50,7 +50,19 @@ export const getServiceFactory = (
     | undefined
 ) => {
   const allModuleTypeImports = getModuleTypeImports(operations, options);
-  const operationsTypesResult = getOperationsTypes(operations, options);
+  const availableQueryCallbacks: ReadonlySet<string> | undefined =
+    options.queryableWriteOperations && options.resolveIncludedCallbacks
+      ? new Set(
+          getAvailableQueryCallbackNames({
+            imperativeQuery: options.imperativeQuery,
+          })
+        )
+      : undefined;
+  const operationsTypesResult = getOperationsTypes(
+    operations,
+    options,
+    availableQueryCallbacks
+  );
   const operationVariableNames = resolveServiceOperationVariableNames(
     service,
     operations,
@@ -70,7 +82,12 @@ export const getServiceFactory = (
       : getServiceVariableFactory(service, operations, operationVariableNames);
 
   const mainNodes = [
-    getServiceInterfaceFactory(service, operations, options),
+    getServiceInterfaceFactory(
+      service,
+      operations,
+      options,
+      availableQueryCallbacks
+    ),
     ...operationVariables,
     ...(serviceVariable ? [serviceVariable] : []),
     ...operationsTypesResult.nodes,
@@ -193,7 +210,8 @@ const getServiceInterfaceFactory = (
     | 'imperativeQuery'
     | 'deprecatedMethods'
     | 'resolveIncludedCallbacks'
-  >
+  >,
+  availableQueryCallbacks: ReadonlySet<string> | undefined
 ) => {
   return factory.createInterfaceDeclaration(
     [factory.createToken(ts.SyntaxKind.ExportKeyword)],
@@ -201,7 +219,12 @@ const getServiceInterfaceFactory = (
     undefined,
     undefined,
     operations.map((operation) =>
-      getServiceInterfaceOperationFactory(operation, service, options)
+      getServiceInterfaceOperationFactory(
+        operation,
+        service,
+        options,
+        availableQueryCallbacks
+      )
     )
   );
 };
@@ -215,8 +238,16 @@ const getServiceInterfaceOperationFactory = (
     | 'imperativeQuery'
     | 'deprecatedMethods'
     | 'resolveIncludedCallbacks'
-  >
+  >,
+  availableQueryCallbacks: ReadonlySet<string> | undefined
 ) => {
+  const includedCallbacks = options.resolveIncludedCallbacks?.(operation);
+  const useSeparateParameters = isSeparateParametersOperation(
+    operation,
+    includedCallbacks,
+    options,
+    availableQueryCallbacks
+  );
   const operationMethodNodes = filterOperationMethodNodes(
     getMethodSignatureNodes(
       isReadOnlyOperation(operation)
@@ -234,7 +265,7 @@ const getServiceInterfaceOperationFactory = (
             ]
           : createServicesMutationOperationNodes()
     ),
-    options.resolveIncludedCallbacks?.(operation)
+    includedCallbacks
   );
 
   operationMethodNodes.forEach((node) => {
@@ -288,7 +319,7 @@ const getServiceInterfaceOperationFactory = (
           operation
         ),
         operation,
-        options
+        useSeparateParameters
       ),
       factory.createPropertySignature(
         undefined,
@@ -312,7 +343,7 @@ const getServiceInterfaceOperationFactory = (
               factory.createTypeReferenceNode(
                 getOperationParametersTypeName(
                   operation,
-                  options,
+                  useSeparateParameters,
                   isReadOnlyOperation(operation) ? 'query' : 'mutation'
                 ),
                 undefined
@@ -682,9 +713,9 @@ const getOperationsTypes = (
     ServiceFactoryOptions,
     | 'queryableWriteOperations'
     | 'operationParametersTypeWrapper'
-    | 'imperativeQuery'
     | 'resolveIncludedCallbacks'
-  >
+  >,
+  availableQueryCallbacks: ReadonlySet<string> | undefined
 ): { nodes: ts.Node[]; imports: Record<string, string[]> } => {
   const importsMap = getOperationParametersWrapperImports(
     operations,
@@ -692,6 +723,13 @@ const getOperationsTypes = (
   );
 
   const nodes = operations.flatMap((operation) => {
+    const includedCallbacks = options.resolveIncludedCallbacks?.(operation);
+    const useSeparateParameters = isSeparateParametersOperation(
+      operation,
+      includedCallbacks,
+      options,
+      availableQueryCallbacks
+    );
     const wrapperConfig = shouldUseParametersWrapper(
       operation,
       options.operationParametersTypeWrapper
@@ -724,12 +762,16 @@ const getOperationsTypes = (
         undefined,
         getOperationSchemaFactory(operation)
       ),
-      ...(isSeparateParametersOperation(operation, options)
+      ...(useSeparateParameters
         ? [
             factory.createTypeAliasDeclaration(
               undefined,
               factory.createIdentifier(
-                getOperationParametersTypeName(operation, options, 'query')
+                getOperationParametersTypeName(
+                  operation,
+                  useSeparateParameters,
+                  'query'
+                )
               ),
               undefined,
               createQueryParametersType()
@@ -737,7 +779,11 @@ const getOperationsTypes = (
             factory.createTypeAliasDeclaration(
               undefined,
               factory.createIdentifier(
-                getOperationParametersTypeName(operation, options, 'mutation')
+                getOperationParametersTypeName(
+                  operation,
+                  useSeparateParameters,
+                  'mutation'
+                )
               ),
               undefined,
               createParametersType()
@@ -749,7 +795,7 @@ const getOperationsTypes = (
               factory.createIdentifier(
                 getOperationParametersTypeName(
                   operation,
-                  options,
+                  useSeparateParameters,
                   isReadOnlyOperation(operation) ? 'query' : 'mutation'
                 )
               ),
@@ -793,15 +839,10 @@ const getOperationSchemaTypeName = (operation: ServiceOperation) =>
 
 const getOperationParametersTypeName = (
   operation: ServiceOperation,
-  options: Pick<
-    ServiceFactoryOptions,
-    'queryableWriteOperations' | 'imperativeQuery' | 'resolveIncludedCallbacks'
-  >,
+  useSeparateParameters: boolean,
   desiredPrefix: 'query' | 'mutation'
 ) => {
-  const operationPurpose = isSeparateParametersOperation(operation, options)
-    ? `-${desiredPrefix}`
-    : '';
+  const operationPurpose = useSeparateParameters ? `-${desiredPrefix}` : '';
 
   return camelCase(`${operation.name}${operationPurpose}-Parameters`, {
     pascalCase: true,
@@ -809,34 +850,33 @@ const getOperationParametersTypeName = (
 };
 
 const hasIncludedQueryMethods = (
-  operation: ServiceOperation,
-  options: Pick<
-    ServiceFactoryOptions,
-    'imperativeQuery' | 'resolveIncludedCallbacks'
-  >
+  includedCallbacks: ReadonlySet<string> | undefined,
+  availableQueryCallbacks: ReadonlySet<string> | undefined
 ) => {
-  const includedCallbacks = options.resolveIncludedCallbacks?.(operation);
-  if (!includedCallbacks) {
+  if (!includedCallbacks || !availableQueryCallbacks) {
     return true;
   }
 
-  return getAvailableQueryCallbackNames({
-    imperativeQuery: options.imperativeQuery,
-  }).some((callbackName) => includedCallbacks.has(callbackName));
+  for (const callbackName of availableQueryCallbacks) {
+    if (includedCallbacks.has(callbackName)) {
+      return true;
+    }
+  }
+
+  return false;
 };
 
 const isSeparateParametersOperation = (
   operation: ServiceOperation,
-  options: Pick<
-    ServiceFactoryOptions,
-    'queryableWriteOperations' | 'imperativeQuery' | 'resolveIncludedCallbacks'
-  >
+  includedCallbacks: ReadonlySet<string> | undefined,
+  options: Pick<ServiceFactoryOptions, 'queryableWriteOperations'>,
+  availableQueryCallbacks: ReadonlySet<string> | undefined
 ) =>
   Boolean(
     options.queryableWriteOperations &&
     operation.requestBody &&
     !isReadOnlyOperation(operation) &&
-    hasIncludedQueryMethods(operation, options)
+    hasIncludedQueryMethods(includedCallbacks, availableQueryCallbacks)
   );
 
 const getOperationDataTypeName = (operation: ServiceOperation) =>
@@ -1021,10 +1061,7 @@ const filterOperationMethodNodes = (
 function replaceGenericTypesWithOperationTypes<T extends ts.Node>(
   node: T[],
   operation: ServiceOperation,
-  options: Pick<
-    ServiceFactoryOptions,
-    'queryableWriteOperations' | 'imperativeQuery' | 'resolveIncludedCallbacks'
-  >
+  useSeparateParameters: boolean
 ): T[] {
   const transformer =
     (context: ts.TransformationContext) => (rootNode: ts.Node) => {
@@ -1037,13 +1074,13 @@ function replaceGenericTypesWithOperationTypes<T extends ts.Node>(
           else if (node.typeName.text === 'TQueryParams')
             newTypeName = getOperationParametersTypeName(
               operation,
-              options,
+              useSeparateParameters,
               'query'
             );
           else if (node.typeName.text === 'TMutationParams')
             newTypeName = getOperationParametersTypeName(
               operation,
-              options,
+              useSeparateParameters,
               'mutation'
             );
           else if (
