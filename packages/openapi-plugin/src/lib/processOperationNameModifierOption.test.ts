@@ -183,6 +183,57 @@ describe('# processOperationNameModifierOption', () => {
       );
     });
 
+    it('ignores colons inside regex groups and character classes in legacy ==> syntax without warnings', () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      expect(
+        parseOperationNameModifier(
+          '/**:(?:get|post)Foo ==> bar',
+          '/**:[a-z:]+Foo ==> bar'
+        )
+      ).toEqual([
+        {
+          methods: undefined,
+          operationNameModifierRegex: '(?:get|post)Foo',
+          operationNameModifierReplace: 'bar',
+          pathGlobs: '/**',
+        },
+        {
+          methods: undefined,
+          operationNameModifierRegex: '[a-z:]+Foo',
+          operationNameModifierReplace: 'bar',
+          pathGlobs: '/**',
+        },
+      ]);
+
+      expect(warnSpy).not.toHaveBeenCalled();
+    });
+
+    it('splits legacy ==> syntax on the last top-level colon when both path and regex group contain colons', () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      expect(
+        parseOperationNameModifier(
+          'post /v1/items:query:(?:get|fetch)$ ==> find'
+        )
+      ).toEqual([
+        {
+          methods: ['post'],
+          operationNameModifierRegex: '(?:get|fetch)$',
+          operationNameModifierReplace: 'find',
+          pathGlobs: '/v1/items:query',
+        },
+      ]);
+
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      expect(String(warnSpy.mock.calls[0]?.[0])).toContain(
+        '--operation-name-modifier'
+      );
+      expect(String(warnSpy.mock.calls[0]?.[0])).toContain(
+        'post /v1/items:query => (?:get|fetch)$ => find'
+      );
+    });
+
     it('throws on invalid formats without emitting warnings', () => {
       const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
