@@ -225,6 +225,7 @@ The following plugins are currently supported:
   - **Per-operation rules:** `<path glob>:<callbacks>` or `<method> <path glob>:<callbacks>` (for example, `'/files/**:queryOptions,infiniteQueryOptions'` or `'patch,delete /approval_policies/**:mutationOptions'`). Supports combining a global fallback with per-operation rules; later matching rules override earlier ones, and unmatched operations fall back to the global mode (or `all` when omitted).
   - **Redocly YAML (`x-openapi-qraft.filter-callbacks`):** Accepts a global string, a YAML array, or a YAML mapping of operation patterns to callbacks. Empty YAML arrays (`[]`) are rejected — use `'none'` explicitly to exclude all callbacks.
   - **Validation:** Fails if `--create-api-client-fn` explicitly requests a callback excluded across all compatible operations, and enforces `@tanstack/react-query` version capabilities (`query` and `infiniteQuery` require `>= 5.108.1`).
+  - **CLI usage:** Because `--filter-callbacks <patterns...>` is a variadic option, place the OpenAPI document path before `--filter-callbacks` or separate it with `--`.
 
 ### `--plugin openapi-typescript` options
 
