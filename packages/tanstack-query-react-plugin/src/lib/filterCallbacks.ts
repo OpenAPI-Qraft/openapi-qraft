@@ -1,6 +1,11 @@
 import type { ServiceOperation } from '@openapi-qraft/plugin/lib/open-api/OpenAPIService';
 import { createServicePathMatch } from '@openapi-qraft/plugin/lib/createServicePathMatch';
 import { isReadOnlyOperation } from '@openapi-qraft/plugin/lib/isReadOnlyOperation';
+import {
+  hasArrowSeparator,
+  splitOperationOptionEntry,
+  warnAmbiguousLegacyColonSeparator,
+} from '@openapi-qraft/plugin/lib/splitOperationOptionEntry';
 import { CommanderError } from 'commander';
 import {
   getAvailableMutationCallbackNames,
@@ -58,11 +63,12 @@ export function parseFilterCallbacksOption(
     typeof previousValue === 'string' &&
     isIncompleteOperationPatternToken(previousValue) &&
     !isOperationPatternToken(value) &&
+    !hasArrowSeparator(value) &&
     !value.includes(':')
   ) {
     return previous
       .slice(0, -1)
-      .concat(`${previousValue.trim()}:${value.trim()}`);
+      .concat(`${previousValue.trim()} => ${value.trim()}`);
   }
 
   return previous.concat(value);
@@ -114,23 +120,27 @@ export function resolveFilteredCallbacks({
 
   const operationRules: OperationCallbackRule[] = operationEntries.map(
     (entry) => {
-      const colonIndex = entry.lastIndexOf(':');
-      if (colonIndex === -1) {
+      const splitResult = splitOperationOptionEntry(entry);
+      if (splitResult.separator === 'none') {
         throw new CommanderError(
           1,
           'ERR_INVALID_FILTER_CALLBACKS',
-          `Invalid operation callback filter '${entry}'. Expected '<operationPattern>:<callbacks>', e.g. '/files/**:queryOptions,infiniteQueryOptions'.`
+          `Invalid operation callback filter '${entry}'. Expected '<operationPattern> => <callbacks>', e.g. '/files/** => queryOptions,infiniteQueryOptions'.`
         );
       }
 
-      const operationPattern = entry.slice(0, colonIndex).trim();
-      const callbackPatternText = entry.slice(colonIndex + 1).trim();
+      const operationPattern = splitResult.left.trim();
+      const callbackPatternText = splitResult.right.trim();
 
-      if (!operationPattern || !callbackPatternText) {
+      if (
+        !operationPattern ||
+        !callbackPatternText ||
+        hasArrowSeparator(callbackPatternText)
+      ) {
         throw new CommanderError(
           1,
           'ERR_INVALID_FILTER_CALLBACKS',
-          `Invalid operation callback filter '${entry}'. Expected '<operationPattern>:<callbacks>' (use 'none' to exclude all callbacks).`
+          `Invalid operation callback filter '${entry}'. Expected '<operationPattern> => <callbacks>' (use 'none' to exclude all callbacks).`
         );
       }
 
@@ -138,15 +148,24 @@ export function resolveFilteredCallbacks({
         operationPattern,
         entry
       );
+      const includedCallbacks = resolveCallbackPatterns(
+        [callbackPatternText],
+        imperativeQuery,
+        clientFns
+      );
+
+      if (splitResult.ambiguousLegacyColon) {
+        warnAmbiguousLegacyColonSeparator({
+          optionName: '--filter-callbacks',
+          rawEntry: entry,
+          suggestedEntry: `${operationPattern} => ${callbackPatternText}`,
+        });
+      }
 
       return {
         methods,
         isPathMatch,
-        includedCallbacks: resolveCallbackPatterns(
-          [callbackPatternText],
-          imperativeQuery,
-          clientFns
-        ),
+        includedCallbacks,
       };
     }
   );
@@ -185,7 +204,7 @@ export function resolveFilteredCallbacks({
 
 function isIncompleteOperationPatternToken(token: string): boolean {
   const trimmed = token.trim();
-  if (!isOperationPatternToken(trimmed)) {
+  if (!isOperationPatternToken(trimmed) || hasArrowSeparator(trimmed)) {
     return false;
   }
 
@@ -226,7 +245,12 @@ function isOperationPatternToken(token: string): boolean {
 }
 
 function isOperationCallbackRuleEntry(entry: string): boolean {
-  return entry.includes(':') || isOperationPatternToken(entry);
+  return (
+    hasArrowSeparator(entry) ||
+    /^=>(?:\s+|$)/.test(entry) ||
+    entry.includes(':') ||
+    isOperationPatternToken(entry)
+  );
 }
 
 function normalizeRawEntries(
