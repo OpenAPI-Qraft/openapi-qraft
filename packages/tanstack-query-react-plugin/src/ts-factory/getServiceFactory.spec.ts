@@ -1558,45 +1558,46 @@ export interface paths {
     expect(source).toContain('queryOptions<');
   });
 
-  it('compiles generated service files cleanly with strict TypeScript and noUnusedLocals across filter modes', () => {
-    const service = createMixedService();
-    const cases: Array<{
-      label: string;
-      filterCallbacks: string | string[];
-      queryableWriteOperations?: boolean;
-      imperativeQuery?: boolean;
-    }> = [
-      { label: 'all', filterCallbacks: 'all' },
-      { label: 'none', filterCallbacks: 'none' },
-      { label: 'operationInvokeFn', filterCallbacks: 'operationInvokeFn' },
-      { label: 'queryOptions', filterCallbacks: 'queryOptions' },
-      { label: 'mutationOptions', filterCallbacks: 'mutationOptions' },
-      {
-        label: 'queryableWriteOperations + mutationOptions',
-        filterCallbacks: 'mutationOptions',
-        queryableWriteOperations: true,
-      },
-      {
-        label: 'queryableWriteOperations + queryOptions',
-        filterCallbacks: 'queryOptions',
-        queryableWriteOperations: true,
-      },
-      {
-        label: 'per-operation',
-        filterCallbacks: [
-          'none',
-          'get /items:queryOptions,infiniteQueryOptions',
-          'post /items:mutationOptions,operationInvokeFn',
-        ],
-      },
-      {
-        label: 'imperativeQuery=false + !use*',
-        filterCallbacks: '!use*',
-        imperativeQuery: false,
-      },
-    ];
+  const strictCompileFilterCases: Array<{
+    label: string;
+    filterCallbacks: string | string[];
+    queryableWriteOperations?: boolean;
+    imperativeQuery?: boolean;
+  }> = [
+    { label: 'all', filterCallbacks: 'all' },
+    { label: 'none', filterCallbacks: 'none' },
+    { label: 'operationInvokeFn', filterCallbacks: 'operationInvokeFn' },
+    { label: 'queryOptions', filterCallbacks: 'queryOptions' },
+    { label: 'mutationOptions', filterCallbacks: 'mutationOptions' },
+    {
+      label: 'queryableWriteOperations + mutationOptions',
+      filterCallbacks: 'mutationOptions',
+      queryableWriteOperations: true,
+    },
+    {
+      label: 'queryableWriteOperations + queryOptions',
+      filterCallbacks: 'queryOptions',
+      queryableWriteOperations: true,
+    },
+    {
+      label: 'per-operation',
+      filterCallbacks: [
+        'none',
+        'get /items:queryOptions,infiniteQueryOptions',
+        'post /items:mutationOptions,operationInvokeFn',
+      ],
+    },
+    {
+      label: 'imperativeQuery=false + !use*',
+      filterCallbacks: '!use*',
+      imperativeQuery: false,
+    },
+  ];
 
-    for (const testCase of cases) {
+  it.each(strictCompileFilterCases)(
+    'compiles generated service files cleanly with strict TypeScript and noUnusedLocals ($label)',
+    (testCase) => {
+      const service = createMixedService();
       const imperativeQuery = testCase.imperativeQuery ?? true;
       const queryableWriteOperations =
         testCase.queryableWriteOperations ?? false;
@@ -1614,9 +1615,9 @@ export interface paths {
         resolveIncludedCallbacks,
       });
 
-      expect(diagnostics, `Case "${testCase.label}" diagnostics`).toEqual([]);
+      expect(diagnostics).toEqual([]);
     }
-  });
+  );
 });
 
 function getOperationBlock(source: string, operationName: string): string {
