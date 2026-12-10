@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createFileHeader } from '@qraft/cli-utils';
-import { beforeAll, describe, expect, test } from 'vitest';
+import { beforeAll, describe, expect, test, vi } from 'vitest';
 
 describe('TanStack Query React Client Generation', () => {
   const openAPIDocumentFixturePath = createRequire(process.cwd()).resolve(
@@ -2959,6 +2959,34 @@ describe('TanStack Query React Client Generation', () => {
         info: { title: 'Colon Paths API', version: '1.0.0' },
         components: { parameters: undefined },
         paths: {
+          '/v1/items:query': {
+            get: {
+              operationId: 'queryItems',
+              responses: {
+                200: {
+                  description: 'OK',
+                  content: {
+                    'application/json': {
+                      schema: { type: 'array', items: { type: 'string' } },
+                    },
+                  },
+                },
+              },
+            },
+            post: {
+              operationId: 'postQueryItems',
+              responses: {
+                200: {
+                  description: 'OK',
+                  content: {
+                    'application/json': {
+                      schema: { type: 'array', items: { type: 'string' } },
+                    },
+                  },
+                },
+              },
+            },
+          },
           '/users/{id}:archive': {
             get: {
               operationId: 'getArchiveStatus',
@@ -3008,6 +3036,7 @@ describe('TanStack Query React Client Generation', () => {
         'filter-callbacks': {
           'get /users/{id}:archive': ['queryOptions'],
           'post /users/{id}:archive': 'mutationOptions',
+          '/v1/items:query': 'useQuery',
         },
       });
 
@@ -3042,17 +3071,23 @@ describe('TanStack Query React Client Generation', () => {
       });
       plugin.setupCommand(command);
 
-      await command.parseAsync([
-        'dummy-node',
-        'dummy-qraft-bin',
-        'inline-schema.json',
-        '--clean',
-        '-o',
-        outputDir,
-        '--openapi-types-import-path',
-        '../../openapi.d.ts',
-        ...yamlArgs,
-      ]);
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        await command.parseAsync([
+          'dummy-node',
+          'dummy-qraft-bin',
+          'inline-schema.json',
+          '--clean',
+          '-o',
+          outputDir,
+          '--openapi-types-import-path',
+          '../../openapi.d.ts',
+          ...yamlArgs,
+        ]);
+      } finally {
+        expect(warnSpy).not.toHaveBeenCalled();
+        warnSpy.mockRestore();
+      }
 
       const usersService = fs.readFileSync(
         `${outputDir}/services/UsersService.ts`,
@@ -3062,6 +3097,15 @@ describe('TanStack Query React Client Generation', () => {
       expect(usersService).toContain('mutationOptions<');
       expect(usersService).not.toContain('useQuery<');
       expect(usersService).not.toContain('useMutation<');
+
+      const v1Service = fs.readFileSync(
+        `${outputDir}/services/V1Service.ts`,
+        'utf-8'
+      );
+      expect(v1Service).toContain('useQuery<');
+      expect(v1Service).not.toContain('queryOptions<');
+      expect(v1Service).not.toContain('useMutation<');
+      expect(v1Service).not.toContain('mutationOptions<');
     });
 
     test('rejects empty Redocly YAML callback arrays with ERR_INVALID_FILTER_CALLBACKS', async () => {

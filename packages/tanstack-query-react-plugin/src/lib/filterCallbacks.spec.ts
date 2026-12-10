@@ -43,6 +43,10 @@ describe('parseFilterCallbacksOption', () => {
       'filter-callbacks': {
         '/users/{id}:archive': ['queryOptions', 'infiniteQueryOptions'],
         'post /users/{id}:cancel': 'mutationOptions',
+        '/v1/items:query': 'useQuery',
+        '/v1/items:all': 'none',
+        '/v1/items:none': 'queryOptions',
+        '/v1/items:used': 'mutationOptions',
         '/files/**': [],
       },
     }).filter((arg) => arg !== '--filter-callbacks');
@@ -50,7 +54,27 @@ describe('parseFilterCallbacksOption', () => {
     expect(parseArgsList(yamlArgs)).toEqual([
       '/users/{id}:archive => queryOptions,infiniteQueryOptions',
       'post /users/{id}:cancel => mutationOptions',
+      '/v1/items:query => useQuery',
+      '/v1/items:all => none',
+      '/v1/items:none => queryOptions',
+      '/v1/items:used => mutationOptions',
       '/files/** => ',
+    ]);
+
+    const mixedYamlArgs = parseConfigToArgs({
+      'filter-callbacks': [
+        'none',
+        {
+          '/v1/items:query': 'useQuery',
+          '/files/**': ['queryOptions', 'infiniteQueryOptions'],
+        },
+      ],
+    }).filter((arg) => arg !== '--filter-callbacks');
+
+    expect(parseArgsList(mixedYamlArgs)).toEqual([
+      'none',
+      '/v1/items:query => useQuery',
+      '/files/** => queryOptions,infiniteQueryOptions',
     ]);
   });
 
