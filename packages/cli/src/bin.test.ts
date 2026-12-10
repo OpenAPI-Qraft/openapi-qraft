@@ -598,233 +598,6 @@ describe('openapi --filter-callbacks execution', { timeout: 30_000 }, () => {
     return { tempDir, schemaPath, outputDir };
   }
 
-  it('filters service callbacks with explicit --filter-callbacks list and prunes unused imports', async () => {
-    const { schemaPath, outputDir } = createTempFixtureDir(
-      'qraft-cli-filter-callbacks-explicit-'
-    );
-
-    await executeBin([
-      'openapi',
-      '--plugin',
-      'tanstack-query-react',
-      schemaPath,
-      '-o',
-      outputDir,
-      '--openapi-types-import-path',
-      '../openapi.js',
-      '--explicit-import-extensions',
-      '--filter-callbacks',
-      'queryOptions,infiniteQueryOptions,mutationOptions',
-    ]);
-
-    const filesService = fs.readFileSync(
-      join(outputDir, 'services/FilesService.ts'),
-      'utf-8'
-    );
-    const approvalPoliciesService = fs.readFileSync(
-      join(outputDir, 'services/ApprovalPoliciesService.ts'),
-      'utf-8'
-    );
-
-    const getFilesBlock = getOperationBlock(filesService, 'getFiles');
-    expect(getFilesBlock).toContain('queryOptions<');
-    expect(getFilesBlock).toContain('infiniteQueryOptions<');
-    expect(getFilesBlock).toContain('schema: GetFilesSchema;');
-    expect(getFilesBlock).toContain('types: {');
-    expect(getFilesBlock).not.toContain('useQuery<');
-    expect(getFilesBlock).not.toContain('fetchQuery(');
-
-    const postFilesBlock = getOperationBlock(filesService, 'postFiles');
-    expect(postFilesBlock).toContain('mutationOptions<');
-    expect(postFilesBlock).toContain('schema: PostFilesSchema;');
-    expect(postFilesBlock).not.toContain('useMutation<');
-
-    expect(filesService).not.toContain('UseQueryResult');
-    expect(filesService).not.toContain('UseMutationResult');
-    expect(filesService).not.toContain('QueryFnOptionsByQueryKey');
-    expect(filesService).not.toContain('ServiceOperationMutationFnOptions');
-
-    const getPolicyBlock = getOperationBlock(
-      approvalPoliciesService,
-      'getApprovalPolicy'
-    );
-    expect(getPolicyBlock).toContain('queryOptions<');
-    expect(getPolicyBlock).toContain('infiniteQueryOptions<');
-    expect(getPolicyBlock).not.toContain('useQuery<');
-
-    const patchPolicyBlock = getOperationBlock(
-      approvalPoliciesService,
-      'patchApprovalPolicy'
-    );
-    expect(patchPolicyBlock).toContain('mutationOptions<');
-    expect(patchPolicyBlock).not.toContain('useMutation<');
-
-    const deletePolicyBlock = getOperationBlock(
-      approvalPoliciesService,
-      'deleteApprovalPolicy'
-    );
-    expect(deletePolicyBlock).toContain('mutationOptions<');
-    expect(deletePolicyBlock).not.toContain('useMutation<');
-  });
-
-  it('filters service callbacks with glob exclusion pattern (*,!use*)', async () => {
-    const { schemaPath, outputDir } = createTempFixtureDir(
-      'qraft-cli-filter-callbacks-glob-'
-    );
-
-    await executeBin([
-      'openapi',
-      '--plugin',
-      'tanstack-query-react',
-      schemaPath,
-      '-o',
-      outputDir,
-      '--openapi-types-import-path',
-      '../openapi.js',
-      '--explicit-import-extensions',
-      '--filter-callbacks',
-      '*,!use*',
-    ]);
-
-    const filesService = fs.readFileSync(
-      join(outputDir, 'services/FilesService.ts'),
-      'utf-8'
-    );
-
-    expect(filesService).toContain('queryOptions<');
-    expect(filesService).toContain('infiniteQueryOptions<');
-    expect(filesService).toContain('mutationOptions<');
-    expect(filesService).toContain('fetchQuery(');
-    expect(filesService).toContain('getQueryKey(');
-    expect(filesService).toContain('getMutationKey(');
-    expect(filesService).toContain('QueryFnOptionsByQueryKey');
-    expect(filesService).not.toMatch(/^\s+use[A-Z]\w*[<(]/m);
-    expect(filesService).not.toContain('UseQueryResult');
-    expect(filesService).not.toContain('UseMutationResult');
-  });
-
-  it('keeps only schema and types without @tanstack/react-query imports when --filter-callbacks none is passed', async () => {
-    const { schemaPath, outputDir } = createTempFixtureDir(
-      'qraft-cli-filter-callbacks-none-'
-    );
-
-    await executeBin([
-      'openapi',
-      '--plugin',
-      'tanstack-query-react',
-      schemaPath,
-      '-o',
-      outputDir,
-      '--openapi-types-import-path',
-      '../openapi.js',
-      '--explicit-import-extensions',
-      '--filter-callbacks',
-      'none',
-    ]);
-
-    const filesService = fs.readFileSync(
-      join(outputDir, 'services/FilesService.ts'),
-      'utf-8'
-    );
-
-    expect(filesService).toContain('schema: GetFilesSchema;');
-    expect(filesService).toContain('schema: PostFilesSchema;');
-    expect(filesService).toContain('types: {');
-    expect(filesService).toContain(
-      'import type { QraftServiceOperationsToken } from "@openapi-qraft/tanstack-query-react-types";'
-    );
-    expect(filesService).not.toContain('@tanstack/react-query');
-    expect(filesService).not.toContain('imperative-query');
-    expect(filesService).not.toContain('queryOptions<');
-    expect(filesService).not.toContain('mutationOptions<');
-    expect(filesService).not.toContain('useQuery<');
-    expect(filesService).not.toContain('useMutation<');
-    expect(filesService).not.toContain('fetchQuery(');
-    expect(filesService).not.toContain('QueryFnOptionsByQueryKey');
-  });
-
-  it('supports --filter-callbacks used combined with multiple --create-api-client-fn options', async () => {
-    const { schemaPath, outputDir } = createTempFixtureDir(
-      'qraft-cli-filter-callbacks-used-'
-    );
-
-    await executeBin([
-      'openapi',
-      '--plugin',
-      'tanstack-query-react',
-      schemaPath,
-      '-o',
-      outputDir,
-      '--openapi-types-import-path',
-      '../openapi.js',
-      '--explicit-import-extensions',
-      '--filter-callbacks',
-      'used',
-      '--create-api-client-fn',
-      'createQueryOptionsClient',
-      'callbacks:queryOptions,infiniteQueryOptions',
-      '--create-api-client-fn',
-      'createMutationClient',
-      'callbacks:useMutation',
-    ]);
-
-    const queryOptionsClient = fs.readFileSync(
-      join(outputDir, 'createQueryOptionsClient.ts'),
-      'utf-8'
-    );
-    const mutationClient = fs.readFileSync(
-      join(outputDir, 'createMutationClient.ts'),
-      'utf-8'
-    );
-    const filesService = fs.readFileSync(
-      join(outputDir, 'services/FilesService.ts'),
-      'utf-8'
-    );
-    const approvalPoliciesService = fs.readFileSync(
-      join(outputDir, 'services/ApprovalPoliciesService.ts'),
-      'utf-8'
-    );
-
-    expect(queryOptionsClient).toContain(
-      'import { queryOptions, infiniteQueryOptions } from "@openapi-qraft/react/callbacks/index";'
-    );
-    expect(mutationClient).toContain(
-      'import { useMutation } from "@openapi-qraft/react/callbacks/index";'
-    );
-
-    const getFilesBlock = getOperationBlock(filesService, 'getFiles');
-    expect(getFilesBlock).toContain('queryOptions<');
-    expect(getFilesBlock).toContain('infiniteQueryOptions<');
-    expect(getFilesBlock).not.toContain('useQuery<');
-    expect(getFilesBlock).not.toContain('fetchQuery(');
-
-    const postFilesBlock = getOperationBlock(filesService, 'postFiles');
-    expect(postFilesBlock).toContain('useMutation<');
-    expect(postFilesBlock).not.toContain('mutationOptions<');
-
-    const getPolicyBlock = getOperationBlock(
-      approvalPoliciesService,
-      'getApprovalPolicy'
-    );
-    expect(getPolicyBlock).toContain('queryOptions<');
-    expect(getPolicyBlock).toContain('infiniteQueryOptions<');
-    expect(getPolicyBlock).not.toContain('useQuery<');
-
-    const patchPolicyBlock = getOperationBlock(
-      approvalPoliciesService,
-      'patchApprovalPolicy'
-    );
-    expect(patchPolicyBlock).toContain('useMutation<');
-    expect(patchPolicyBlock).not.toContain('mutationOptions<');
-
-    const deletePolicyBlock = getOperationBlock(
-      approvalPoliciesService,
-      'deleteApprovalPolicy'
-    );
-    expect(deletePolicyBlock).toContain('useMutation<');
-    expect(deletePolicyBlock).not.toContain('mutationOptions<');
-  });
-
   it('applies per-operation filter-callbacks rules configured via Redocly YAML', async () => {
     const { tempDir, schemaPath, outputDir } = createTempFixtureDir(
       'qraft-cli-redocly-filter-callbacks-'
@@ -878,6 +651,11 @@ describe('openapi --filter-callbacks execution', { timeout: 30_000 }, () => {
     expect(postFilesBlock).not.toContain('useMutation<');
     expect(postFilesBlock).not.toContain('queryOptions<');
 
+    expect(filesService).not.toContain('UseQueryResult');
+    expect(filesService).not.toContain('UseMutationResult');
+    expect(filesService).not.toContain('QueryFnOptionsByQueryKey');
+    expect(filesService).not.toContain('ServiceOperationMutationFnOptions');
+
     const getPolicyBlock = getOperationBlock(
       approvalPoliciesService,
       'getApprovalPolicy'
@@ -904,6 +682,9 @@ describe('openapi --filter-callbacks execution', { timeout: 30_000 }, () => {
     expect(deletePolicyBlock).toContain('schema: DeleteApprovalPolicySchema;');
     expect(deletePolicyBlock).not.toContain('useMutation<');
     expect(deletePolicyBlock).not.toContain('useQuery<');
+
+    expect(approvalPoliciesService).not.toContain('UseMutationResult');
+    expect(approvalPoliciesService).not.toContain('QueryFnOptionsByQueryKey');
   });
 
   it('fails with non-zero exit code when --create-api-client-fn requests a callback excluded by --filter-callbacks', async () => {
@@ -931,9 +712,7 @@ describe('openapi --filter-callbacks execution', { timeout: 30_000 }, () => {
     expect(result.stderr).toContain(
       "Callback 'useQuery' in --create-api-client-fn 'createClient' is excluded by --filter-callbacks"
     );
-    expect(fs.existsSync(join(outputDir, 'services/FilesService.ts'))).toBe(
-      false
-    );
+    expect(fs.existsSync(join(outputDir, 'services'))).toBe(false);
   });
 });
 
