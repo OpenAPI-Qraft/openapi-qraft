@@ -60,6 +60,9 @@ Options:
   --tanstack-query-version <version>                  Target @tanstack/react-query version (e.g., "5.80.0", "5.108.1"). Auto-detected from installed dependencies or package.json if omitted.
   --tanstack-query-deprecations [bool]                Emit @deprecated JSDoc tags for methods deprecated in the target @tanstack/react-query version. Defaults to true when deprecations apply to the
                                                       target version, false otherwise.
+  --filter-callbacks <patterns...>                    Filter callback types generated in service interfaces. Accepts "all" (default), "none", "used" (union of callbacks from --create-api-client-fn),
+                                                      callback names/glob patterns (e.g. "queryOptions,infiniteQueryOptions" or "*,!use*"), or per-operation rules (e.g. "/files/**:queryOptions" or
+                                                      "post /**:mutationOptions"). (default: "all")
   --openapi-types-file-name <path>                    OpenAPI Schema types file name, e.g.: "schema.d.ts" (default: "schema.ts")
   --enum                                              Export true TS enums instead of unions
   --enum-values                                       Export enum values as arrays.
@@ -217,6 +220,11 @@ The following plugins are currently supported:
 - **`--tanstack-query-version <version>`**: Target `@tanstack/react-query` version (e.g., `"5.80.0"`, `"5.108.1"`). Auto-detected from installed `node_modules` or the nearest `package.json` if omitted (defaulting conservatively to `< 5.108.1` when undetectable). _(optional)_
   - Targets `>= 5.108.1` enable `query` and `infiniteQuery` imperative method generation. Regenerate the client when upgrading `@tanstack/react-query` across `5.108.1`.
 - **`--tanstack-query-deprecations [bool]`**: Emit `@deprecated` JSDoc tags on deprecated generated methods (`fetchQuery`, `prefetchQuery`, `ensureQueryData`, `fetchInfiniteQuery`, `prefetchInfiniteQuery`, `ensureInfiniteQueryData` in `>= 5.108.1`). Defaults to `true` when deprecations apply to the target version, and `false` otherwise. _(optional)_
+- **`--filter-callbacks <patterns...>`**: Filter callback method signatures generated in service interfaces (`services/*.ts`) and prune unused type imports. _(optional, default: `all`)_
+  - **Global modes:** `all` _(default)_, `none` (keep only `schema` and `types`, pruning `@tanstack/react-query` imports), `used` (union of callbacks from `--create-api-client-fn`; falls back to `all` if any client uses `all`, or excludes all callbacks if all clients use `none`), explicit callback names (including `operationInvokeFn`), and [`micromatch`](https://github.com/micromatch/micromatch) glob patterns with exclusions (for example, `queryOptions,infiniteQueryOptions,mutationOptions`, `*Options`, `*,!use*`, `!use*`, `use{Query,Mutation}`).
+  - **Per-operation rules:** `<path glob>:<callbacks>` or `<method> <path glob>:<callbacks>` (for example, `'/files/**:queryOptions,infiniteQueryOptions'` or `'patch,delete /approval_policies/**:mutationOptions'`). Supports combining a global fallback with per-operation rules; later matching rules override earlier ones, and unmatched operations fall back to the global mode (or `all` when omitted).
+  - **Redocly YAML (`x-openapi-qraft.filter-callbacks`):** Accepts a global string, a YAML array, or a YAML mapping of operation patterns to callbacks. Empty YAML arrays (`[]`) are rejected — use `'none'` explicitly to exclude all callbacks.
+  - **Validation:** Fails if `--create-api-client-fn` explicitly requests a callback excluded across all compatible operations, and enforces `@tanstack/react-query` version capabilities (`query` and `infiniteQuery` require `>= 5.108.1`).
 
 ### `--plugin openapi-typescript` options
 

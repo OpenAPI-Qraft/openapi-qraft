@@ -224,6 +224,10 @@ With [`--create-api-client-fn`](../codegen/openapi/index.mdx#--plugin-tanstack-q
   </TabItem>
 </Tabs>
 
+:::tip Prune Unused Service Interface Types
+Combining `callbacks:...` with `--filter-callbacks used` (or `filter-callbacks: used` in `redocly.yaml`) also strips unused hooks and wrapper method signatures from generated `services/*.ts` interfaces and prunes unused type imports. See [OpenAPI CLI options](../codegen/openapi/index.mdx#--plugin-tanstack-query-react-options) and [Redocly configuration](../codegen/cli/redocly-config.mdx#filtering-generated-callbacks).
+:::
+
 ## Client Availability Matrix
 
 Options factories bind `requestFn` and `baseUrl` into `queryFn` / `mutationFn`, so they require `{ requestFn, baseUrl }` when creating the client — **`queryClient` is not required**. Because options factories are plain non-hook functions, they **cannot** read options from a React Context (`QraftContext` / `APIClientContext`).
