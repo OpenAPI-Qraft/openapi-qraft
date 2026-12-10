@@ -1,3 +1,9 @@
+const ARROW_MAPPING_OPTION_KEYS = new Set([
+  'filter-callbacks',
+  'operation-predefined-parameters',
+  'operation-name-modifier',
+]);
+
 /**
  * Converts a parsed YAML configuration into command line arguments
  * @param config The parsed YAML configuration object
@@ -6,21 +12,28 @@
 export function parseConfigToArgs(config: Record<string, unknown>): string[] {
   const args: string[] = [];
 
-  const isPrimitive = (val: any): val is string | number | boolean =>
+  const isPrimitive = (val: unknown): val is string | number | boolean =>
     typeof val === 'string' ||
     typeof val === 'number' ||
     typeof val === 'boolean';
 
-  function flattenMapping(node: any, prefixKeys: string[]): string[] {
+  function flattenMapping(
+    node: unknown,
+    prefixKeys: string[],
+    separator = ':',
+    splitPrimitiveArrays = false
+  ): string[] {
     const results: string[] = [];
 
     if (isPrimitive(node)) {
       if (typeof node === 'boolean') {
         if (node) {
-          results.push(prefixKeys.join(':'));
+          results.push(prefixKeys.join(separator));
         }
       } else {
-        results.push(`${prefixKeys.join(':')}:${node.toString()}`);
+        results.push(
+          `${prefixKeys.join(separator)}${separator}${node.toString()}`
+        );
       }
       return results;
     }
@@ -30,9 +43,22 @@ export function parseConfigToArgs(config: Record<string, unknown>): string[] {
         const primitives = node.filter(
           (el) => el !== null && el !== undefined
         ) as (string | number | boolean)[];
+        if (splitPrimitiveArrays) {
+          if (primitives.length === 0 && prefixKeys.length > 0) {
+            results.push(`${prefixKeys.join(separator)}${separator}`);
+          } else {
+            for (const el of primitives) {
+              results.push(
+                `${prefixKeys.join(separator)}${separator}${el.toString()}`
+              );
+            }
+          }
+          return results;
+        }
+
         const joined = primitives.map((el) => el.toString()).join(',');
         if (joined || (node.length === 0 && prefixKeys.length > 0)) {
-          results.push(`${prefixKeys.join(':')}:${joined}`);
+          results.push(`${prefixKeys.join(separator)}${separator}${joined}`);
         }
         return results;
       }
@@ -41,14 +67,23 @@ export function parseConfigToArgs(config: Record<string, unknown>): string[] {
         if (el == null) {
           continue;
         }
-        results.push(...flattenMapping(el, prefixKeys));
+        results.push(
+          ...flattenMapping(el, prefixKeys, separator, splitPrimitiveArrays)
+        );
       }
       return results;
     }
 
     if (typeof node === 'object' && node !== null) {
       for (const [key, value] of Object.entries(node)) {
-        results.push(...flattenMapping(value, [...prefixKeys, key]));
+        results.push(
+          ...flattenMapping(
+            value,
+            [...prefixKeys, key],
+            separator,
+            splitPrimitiveArrays
+          )
+        );
       }
       return results;
     }
@@ -57,6 +92,10 @@ export function parseConfigToArgs(config: Record<string, unknown>): string[] {
   }
 
   for (const [key, value] of Object.entries(config)) {
+    const isArrowMappingOption = ARROW_MAPPING_OPTION_KEYS.has(key);
+    const splitPrimitiveArrays = key === 'operation-name-modifier';
+    const mappingSeparator = isArrowMappingOption ? ' => ' : ':';
+
     if (typeof value === 'string' || typeof value === 'number') {
       args.push(`--${key}`, value.toString());
     } else if (typeof value === 'boolean') {
@@ -79,7 +118,12 @@ export function parseConfigToArgs(config: Record<string, unknown>): string[] {
             continue;
           }
           if (typeof el === 'object') {
-            const mappingPaths = flattenMapping(el, []);
+            const mappingPaths = flattenMapping(
+              el,
+              [],
+              mappingSeparator,
+              splitPrimitiveArrays
+            );
             if (mappingPaths.length) {
               args.push(`--${key}`, ...mappingPaths);
             }
@@ -93,7 +137,11 @@ export function parseConfigToArgs(config: Record<string, unknown>): string[] {
         value as Record<string, unknown>
       )) {
         if (typeof childValue === 'string' || typeof childValue === 'number') {
-          args.push(`--${key}`, childKey, childValue.toString());
+          if (isArrowMappingOption) {
+            args.push(`--${key}`, `${childKey} => ${childValue.toString()}`);
+          } else {
+            args.push(`--${key}`, childKey, childValue.toString());
+          }
         } else if (typeof childValue === 'boolean') {
           if (childValue) {
             args.push(`--${key}`, childKey);
@@ -105,27 +153,65 @@ export function parseConfigToArgs(config: Record<string, unknown>): string[] {
             const primitives = childValue.filter(
               (el) => el !== null && el !== undefined
             ) as (string | number | boolean)[];
-            const joined = primitives.map((el) => el.toString()).join(',');
-            args.push(`--${key}`, childKey, joined);
+            if (isArrowMappingOption) {
+              if (splitPrimitiveArrays) {
+                if (primitives.length === 0) {
+                  args.push(`--${key}`, `${childKey} => `);
+                } else {
+                  for (const el of primitives) {
+                    args.push(`--${key}`, `${childKey} => ${el.toString()}`);
+                  }
+                }
+              } else {
+                const joined = primitives.map((el) => el.toString()).join(',');
+                args.push(`--${key}`, `${childKey} => ${joined}`);
+              }
+            } else {
+              const joined = primitives.map((el) => el.toString()).join(',');
+              args.push(`--${key}`, childKey, joined);
+            }
           } else {
             for (const el of childValue) {
               if (el == null) {
                 continue;
               }
               if (typeof el === 'object') {
-                const mappingPaths = flattenMapping(el, [childKey]);
+                const mappingPaths = flattenMapping(
+                  el,
+                  [childKey],
+                  mappingSeparator,
+                  splitPrimitiveArrays
+                );
                 if (mappingPaths.length) {
                   args.push(`--${key}`, ...mappingPaths);
                 }
               } else if (isPrimitive(el)) {
-                args.push(`--${key}`, childKey, el.toString());
+                if (isArrowMappingOption) {
+                  args.push(`--${key}`, `${childKey} => ${el.toString()}`);
+                } else {
+                  args.push(`--${key}`, childKey, el.toString());
+                }
               }
             }
           }
         } else if (typeof childValue === 'object') {
-          const mappingPaths = flattenMapping(childValue, []);
-          if (mappingPaths.length || Object.keys(childValue).length === 0) {
-            args.push(`--${key}`, childKey, ...mappingPaths);
+          if (isArrowMappingOption) {
+            const mappingPaths = flattenMapping(
+              childValue,
+              [childKey],
+              mappingSeparator,
+              splitPrimitiveArrays
+            );
+            if (mappingPaths.length) {
+              args.push(`--${key}`, ...mappingPaths);
+            } else if (Object.keys(childValue).length === 0) {
+              args.push(`--${key}`, `${childKey} => `);
+            }
+          } else {
+            const mappingPaths = flattenMapping(childValue, []);
+            if (mappingPaths.length || Object.keys(childValue).length === 0) {
+              args.push(`--${key}`, childKey, ...mappingPaths);
+            }
           }
         }
       }

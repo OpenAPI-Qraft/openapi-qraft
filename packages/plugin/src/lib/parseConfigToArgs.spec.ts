@@ -44,22 +44,109 @@ describe('configParser', () => {
     ]);
   });
 
-  it('should parse not nested objects with key-value mappings', () => {
+  it('should parse operation-predefined-parameters key-value mappings with => separator', () => {
     expect(
       parseConfigToArgs({
         'operation-predefined-parameters': {
           '/approval_policies/{approval_policy_id}/**':
             'header.x-monite-entity-id',
           '/entities/{entity_id}/documents': 'header.x-monite-version',
+          '/v1/items:query': 'header.x-entity-id',
+          '/files/**': ['header.x-a', 'query.x-b'],
         },
       })
     ).toEqual([
       '--operation-predefined-parameters',
-      '/approval_policies/{approval_policy_id}/**',
-      'header.x-monite-entity-id',
+      '/approval_policies/{approval_policy_id}/** => header.x-monite-entity-id',
       '--operation-predefined-parameters',
-      '/entities/{entity_id}/documents',
-      'header.x-monite-version',
+      '/entities/{entity_id}/documents => header.x-monite-version',
+      '--operation-predefined-parameters',
+      '/v1/items:query => header.x-entity-id',
+      '--operation-predefined-parameters',
+      '/files/** => header.x-a,query.x-b',
+    ]);
+  });
+
+  it('should keep generic non-arrow key-value mappings as separate tokens', () => {
+    expect(
+      parseConfigToArgs({
+        'custom-option': {
+          key: 'value',
+          listKey: ['a', 'b'],
+        },
+      })
+    ).toEqual([
+      '--custom-option',
+      'key',
+      'value',
+      '--custom-option',
+      'listKey',
+      'a,b',
+    ]);
+  });
+
+  it('should parse filter-callbacks YAML mappings with => separator including colon paths and mixed arrays', () => {
+    expect(
+      parseConfigToArgs({
+        'filter-callbacks': {
+          '/v1/items:query': 'useQuery',
+          '/files/**': ['queryOptions', 'infiniteQueryOptions'],
+          '/empty/**': [],
+        },
+      })
+    ).toEqual([
+      '--filter-callbacks',
+      '/v1/items:query => useQuery',
+      '--filter-callbacks',
+      '/files/** => queryOptions,infiniteQueryOptions',
+      '--filter-callbacks',
+      '/empty/** => ',
+    ]);
+
+    expect(
+      parseConfigToArgs({
+        'filter-callbacks': [
+          'none',
+          {
+            '/v1/items:query': 'useQuery',
+            '/files/**': ['queryOptions', 'infiniteQueryOptions'],
+          },
+        ],
+      })
+    ).toEqual([
+      '--filter-callbacks',
+      'none',
+      '--filter-callbacks',
+      '/v1/items:query => useQuery',
+      '/files/** => queryOptions,infiniteQueryOptions',
+    ]);
+  });
+
+  it('should parse operation-name-modifier flat, nested, and array YAML mappings with => separator', () => {
+    expect(
+      parseConfigToArgs({
+        'operation-name-modifier': {
+          '/v1/items:query': '^get$ => find',
+          '/v1/items:archive': '^post$ ==> archiveOne',
+          '/v1/items:search': {
+            '^get$': 'find',
+            '^delete': '',
+          },
+          '/v1/items:batch': ['^get$ => find', '^post$ => create'],
+        },
+      })
+    ).toEqual([
+      '--operation-name-modifier',
+      '/v1/items:query => ^get$ => find',
+      '--operation-name-modifier',
+      '/v1/items:archive => ^post$ ==> archiveOne',
+      '--operation-name-modifier',
+      '/v1/items:search => ^get$ => find',
+      '/v1/items:search => ^delete => ',
+      '--operation-name-modifier',
+      '/v1/items:batch => ^get$ => find',
+      '--operation-name-modifier',
+      '/v1/items:batch => ^post$ => create',
     ]);
   });
 
