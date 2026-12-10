@@ -113,7 +113,7 @@ export const plugin: QraftCommandPlugin = {
       .addOption(
         new Option(
           '--filter-callbacks <patterns...>',
-          'Filter callback types generated in service interfaces. Accepts "all" (default), "none", "used" (union of callbacks from --create-api-client-fn), callback names/glob patterns (e.g. "queryOptions,infiniteQueryOptions" or "*,!use*"), or per-operation rules (e.g. "/files/**:queryOptions" or "post /**:mutationOptions").'
+          'Filter callback types generated in service interfaces. Accepts "all" (default), "none", "used" (union of callbacks from --create-api-client-fn), callback names/glob patterns (e.g. "queryOptions,infiniteQueryOptions" or "*,!use*"), or per-operation rules (e.g. "/files/** => queryOptions" or "post /** => mutationOptions").'
         )
           .argParser(parseFilterCallbacksOption)
           .default('all')
