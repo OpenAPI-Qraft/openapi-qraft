@@ -1,6 +1,6 @@
 import type { ServiceOperation } from '@openapi-qraft/plugin/lib/open-api/OpenAPIService';
 import { parseConfigToArgs } from '@qraft/plugin/lib/parseConfigToArgs';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   parseFilterCallbacksOption,
   resolveFilteredCallbacks,
@@ -25,7 +25,7 @@ function parseArgsList(tokens: string[]): string[] {
 }
 
 describe('parseFilterCallbacksOption', () => {
-  it('merges consecutive operation pattern and callback tokens from YAML config args', () => {
+  it('merges consecutive operation pattern and callback tokens with => separator', () => {
     const acc = parseArgsList([
       '/files/**',
       'queryOptions,infiniteQueryOptions',
@@ -33,7 +33,7 @@ describe('parseFilterCallbacksOption', () => {
     ]);
 
     expect(acc).toEqual([
-      '/files/**:queryOptions,infiniteQueryOptions',
+      '/files/** => queryOptions,infiniteQueryOptions',
       'post /**:mutationOptions',
     ]);
   });
@@ -48,25 +48,34 @@ describe('parseFilterCallbacksOption', () => {
     }).filter((arg) => arg !== '--filter-callbacks');
 
     expect(parseArgsList(yamlArgs)).toEqual([
-      '/users/{id}:archive:queryOptions,infiniteQueryOptions',
-      'post /users/{id}:cancel:mutationOptions',
-      '/files/**:',
+      '/users/{id}:archive => queryOptions,infiniteQueryOptions',
+      'post /users/{id}:cancel => mutationOptions',
+      '/files/** => ',
     ]);
   });
 
-  it('does not merge non-path global tokens, complete rules, or consecutive path patterns', () => {
+  it('does not merge non-path global tokens, complete rules (=> or legacy :), or consecutive path patterns', () => {
     expect(parseArgsList(['queryOptions', 'useMutation'])).toEqual([
       'queryOptions',
       'useMutation',
     ]);
 
+    expect(parseArgsList(['/files/** => queryOptions', 'useMutation'])).toEqual(
+      ['/files/** => queryOptions', 'useMutation']
+    );
+
     expect(
       parseArgsList(['/files/**:queryOptions', 'useMutation', 'used'])
     ).toEqual(['/files/**:queryOptions', 'useMutation', 'used']);
 
+    expect(parseArgsList(['used', '/files/** => queryOptions'])).toEqual([
+      'used',
+      '/files/** => queryOptions',
+    ]);
+
     expect(parseArgsList(['/files/**', '/users/**', 'queryOptions'])).toEqual([
       '/files/**',
-      '/users/**:queryOptions',
+      '/users/** => queryOptions',
     ]);
 
     expect(parseArgsList(['/files/**', '/users/**:queryOptions'])).toEqual([
@@ -82,11 +91,14 @@ describe('parseFilterCallbacksOption', () => {
         ' queryOptions , useQuery ',
         'useMutation',
       ])
-    ).toEqual(['/files/**:queryOptions , useQuery', 'useMutation']);
+    ).toEqual(['/files/** => queryOptions , useQuery', 'useMutation']);
   });
 });
 
 describe('resolveFilteredCallbacks', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
   const defaultClientFns: Array<[string, { callbacks: string[] }]> = [
     ['createAPIClient', { callbacks: ['all'] }],
   ];
@@ -321,12 +333,13 @@ describe('resolveFilteredCallbacks', () => {
   });
 
   it('supports per-operation rules with method/path globs, colon paths, negations, braces, last-match-wins, and global fallbacks', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const resolver = resolveFilteredCallbacks({
       filterCallbacks: [
         'used',
-        '/files/**:queryOptions,infiniteQueryOptions',
-        'post /files/**:mutationOptions',
-        '/users/{id}:archive:mutationOptions',
+        '/files/** => queryOptions,infiniteQueryOptions',
+        'post /files/** => mutationOptions',
+        '/users/{id}:archive => mutationOptions',
       ],
       imperativeQuery: true,
       queryableWriteOperations: false,
@@ -341,6 +354,7 @@ describe('resolveFilteredCallbacks', () => {
         getInternalOp,
       ],
     });
+    expect(warnSpy).not.toHaveBeenCalled();
 
     expect(resolver?.(getFilesOp)).toEqual(
       new Set(['queryOptions', 'infiniteQueryOptions'])
@@ -389,6 +403,66 @@ describe('resolveFilteredCallbacks', () => {
     expect(negatedPathAndAll?.(getInternalOp)).toEqual(new Set());
   });
 
+  it('supports => syntax with colon paths without warnings, legacy single-colon without warnings, and legacy multi-colon with => suggestion warning', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const getItemsQueryOp = createMockOperation('get', '/v1/items:query');
+    const postItemsQueryOp = createMockOperation('post', '/v1/items:query');
+
+    const arrowResolver = resolveFilteredCallbacks({
+      filterCallbacks: [
+        '/v1/items:query => useQuery',
+        'post /v1/items:query => mutationOptions',
+        '/users/{id}:archive => queryOptions',
+        '/files/**:queryOptions',
+      ],
+      imperativeQuery: true,
+      queryableWriteOperations: false,
+      clientFns: defaultClientFns,
+      operations: [
+        getItemsQueryOp,
+        postItemsQueryOp,
+        postArchiveUserOp,
+        getFilesOp,
+      ],
+    });
+
+    expect(arrowResolver?.(getItemsQueryOp)).toEqual(new Set(['useQuery']));
+    expect(arrowResolver?.(postItemsQueryOp)).toEqual(
+      new Set(['mutationOptions'])
+    );
+    expect(arrowResolver?.(postArchiveUserOp)).toEqual(
+      new Set(['queryOptions'])
+    );
+    expect(arrowResolver?.(getFilesOp)).toEqual(new Set(['queryOptions']));
+    expect(warnSpy).not.toHaveBeenCalled();
+
+    const legacyMultiColonResolver = resolveFilteredCallbacks({
+      filterCallbacks: [
+        '/v1/items:query:useQuery',
+        '/users/{id}:archive:mutationOptions',
+      ],
+      imperativeQuery: true,
+      queryableWriteOperations: false,
+      clientFns: defaultClientFns,
+      operations: [getItemsQueryOp, postArchiveUserOp],
+    });
+
+    expect(legacyMultiColonResolver?.(getItemsQueryOp)).toEqual(
+      new Set(['useQuery'])
+    );
+    expect(legacyMultiColonResolver?.(postArchiveUserOp)).toEqual(
+      new Set(['mutationOptions'])
+    );
+    expect(warnSpy).toHaveBeenCalledTimes(2);
+    expect(String(warnSpy.mock.calls[0]?.[0])).toContain('--filter-callbacks');
+    expect(String(warnSpy.mock.calls[0]?.[0])).toContain(
+      '/v1/items:query => useQuery'
+    );
+    expect(String(warnSpy.mock.calls[1]?.[0])).toContain(
+      '/users/{id}:archive => mutationOptions'
+    );
+  });
+
   it('leaves unmatched operations unfiltered ("all") when no global fallback is given', () => {
     const resolver = resolveFilteredCallbacks({
       filterCallbacks: ['/files/**:queryOptions'],
@@ -403,6 +477,7 @@ describe('resolveFilteredCallbacks', () => {
   });
 
   it('throws on invalid combinations, empty/malformed inputs, unknown callbacks, and invalid negations', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const expectErrorCode = (fn: () => unknown, expectedCode: string) => {
       try {
         fn();
@@ -420,6 +495,12 @@ describe('resolveFilteredCallbacks', () => {
       ['queryOptions', ''],
       '/files/**:',
       '/files/**:,,,',
+      '/files/** => ',
+      '/files/** =>',
+      ' => queryOptions',
+      ' => ',
+      'foo => queryOptions',
+      '/files/** => queryOptions => extra',
       ':queryOptions',
       'foo:queryOptions',
       '/files/**',
@@ -469,6 +550,8 @@ describe('resolveFilteredCallbacks', () => {
         'ERR_UNKNOWN_CALLBACK'
       );
     }
+
+    expect(warnSpy).not.toHaveBeenCalled();
   });
 
   it('validates client callback conflicts accurately across global, per-operation, operationInvokeFn, queryableWriteOperations, and empty operations', () => {
