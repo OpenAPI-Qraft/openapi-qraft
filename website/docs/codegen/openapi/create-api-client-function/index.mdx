@@ -212,3 +212,7 @@ When using native TanStack Query hooks (`useQuery`, `useInfiniteQuery`, `useMuta
 :::tip Compile-time Options Isolation
 To prevent passing unbranded options objects or mixing options across multiple API clients, generate a branded options helper with `--create-api-client-options-fn`. See [Branded Client Options](./branded-client-options.mdx) for details.
 :::
+
+:::tip Filtering Generated Service Callbacks
+`--create-api-client-fn` controls which runtime callbacks are wired into the client factory, while `--filter-callbacks` (such as `--filter-callbacks used` or per-operation rules) filters the callback method signatures emitted in `services/*.ts` interfaces and prunes unused type imports. See [OpenAPI CLI options](../index.mdx#--plugin-tanstack-query-react-options) and [Redocly configuration](../../cli/redocly-config.mdx#filtering-generated-callbacks).
+:::

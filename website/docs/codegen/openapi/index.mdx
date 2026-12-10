@@ -206,6 +206,7 @@ It is possible to use multiple plugins at the same time. For example, `--plugin 
       - `all` - include all available callbacks (useQuery, useMutation, setQueryData, etc.)
       - `none` - don't include any callbacks by default (they must be specified when calling the function)
       - `useQuery,useMutation,...` - list of specific callbacks to include
+      - Note: `callbacks:` controls the runtime callbacks wired into the generated client factory, whereas `--filter-callbacks` (including `--filter-callbacks used`) filters the callback method signatures emitted in `services/*.ts` interfaces and prunes unused type imports.
     - `context:<ContextName>` - Generate a React Context that provides `queryClient`, `requestFn`, and `baseUrl` to the API client.
       When the API client is created without options, it reads these values from the Context at render time.
       This enables creating the client **outside of React components**, making hooks static and compatible with React Compiler.
@@ -259,6 +260,31 @@ It is possible to use multiple plugins at the same time. For example, `--plugin 
   - Defaults to `true` for backward compatibility, emitting the aggregating object with a `@deprecated` JSDoc tag.
   - Set `--service-object-exports false` to omit the aggregating object while preserving individual operation exports and `export interface <Name>Service`, reducing generated code/exports without relying on bundler tree-shaking heuristics.
   - In a Redocly configuration file (`x-openapi-qraft`), set `service-object-exports: false` to omit it or `service-object-exports: true` to enable it.
+- **`--filter-callbacks <patterns...>`**: Filter callback method signatures generated in service interfaces (`services/*.ts`) and prune unused type imports. _(optional, default: `all`)_
+  - **Global modes:**
+    - `all` _(default)_: generate all available callbacks for each operation.
+    - `none`: omit all callbacks; only `schema` and `types` remain on each generated service operation, and `@tanstack/react-query` imports are pruned.
+    - `used`: generate the union of callbacks used across all `--create-api-client-fn` definitions (falls back to `all` if any client function uses `all`, or excludes all callbacks if all client functions use `none`).
+    - Explicit callback names (including `operationInvokeFn`) and [`micromatch`](https://github.com/micromatch/micromatch) glob patterns with exclusions (for example, `queryOptions,infiniteQueryOptions,mutationOptions`, `*Options`, `*,!use*`, `!use*`, `use{Query,Mutation}`).
+  - **Per-operation rules (by HTTP method and OpenAPI path):**
+    - **Pattern syntax:**
+      - `<path glob>:<callbacks>`
+      - `<method> <path glob>:<callbacks>` (comma-separated HTTP methods such as `patch,delete`, separated from the path glob by whitespace)
+    - Supports combining a global fallback (such as `none` or `used`) with per-operation rules. Later matching rules override earlier ones; unmatched operations fall back to the global mode (or `all` when no global fallback is specified).
+    - OpenAPI paths containing colons (for example, `/users/{id}:archive`) are supported.
+    - In a Redocly configuration file (`x-openapi-qraft.filter-callbacks`), accepts a global string, a YAML array, or a YAML mapping of operation patterns to callbacks. Empty YAML arrays (`[]`) are rejected — use `'none'` explicitly to exclude all callbacks. See [Redocly configuration](../cli/redocly-config.mdx#filtering-generated-callbacks).
+  - **Validation and interactions:**
+    - If `--create-api-client-fn` explicitly requests a callback that is excluded for all operations (or all compatible operations, respecting `--queryable-write-operations`) via `--filter-callbacks`, code generation fails with an error.
+    - Respects `@tanstack/react-query` version capabilities resolved via `--tanstack-query-version` (for example, `query` and `infiniteQuery` require `@tanstack/react-query >= 5.108.1`).
+  - **Examples:**
+    - `--filter-callbacks queryOptions,infiniteQueryOptions,mutationOptions` — emit only options factory methods on all operations.
+    - `--filter-callbacks '*Options'` — emit all `*Options` callbacks (`queryOptions`, `infiniteQueryOptions`, `mutationOptions`).
+    - `--filter-callbacks '*,!use*'` (or shorthand `--filter-callbacks '!use*'`) — emit all callbacks except `use*` React hooks.
+    - `--filter-callbacks 'use{Query,Mutation}'` — emit only `useQuery` and `useMutation` using brace expansion.
+    - `--filter-callbacks used --create-api-client-fn createAPIClient callbacks:queryOptions,infiniteQueryOptions,mutationOptions` — keep generated service interface callbacks in sync with `--create-api-client-fn`.
+    - `--filter-callbacks none` — keep only `schema` and `types` on every generated operation and prune `@tanstack/react-query` imports.
+    - `--filter-callbacks '/files/**:queryOptions,infiniteQueryOptions' 'patch,delete /approval_policies/**:mutationOptions'` — apply per-operation rules (unmatched operations fall back to `all`).
+    - `--filter-callbacks 'none' '/files/**:queryOptions,infiniteQueryOptions' 'patch,delete /approval_policies/**:mutationOptions'` — combine a global `none` fallback with per-operation rules.
 
 ## `--plugin openapi-typescript` options
 
