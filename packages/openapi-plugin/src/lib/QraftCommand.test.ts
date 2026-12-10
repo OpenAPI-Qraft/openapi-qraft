@@ -294,6 +294,101 @@ describe('QraftCommand', () => {
       expect(pluginAction).not.toHaveBeenCalled();
       expect(writeGeneratorFiles).not.toHaveBeenCalled();
     });
+
+    it('supports => syntax in --operation-name-modifier for colon paths', async () => {
+      vi.mocked(readSchema).mockResolvedValue(
+        createSchema({
+          '/v1/items:query': {
+            post: { operationId: 'getItems', responses: { default: {} } },
+          },
+        })
+      );
+      const pluginAction = vi.fn<QraftCommandActionCallback>(
+        async (_options, resolve) => resolve([])
+      );
+      const command = new QraftCommand().action(pluginAction);
+
+      await command.actionCallback('schema.json', {
+        outputDir: '/generated',
+        operationNameModifier: '/v1/items:query => ^getItems$ => findItems',
+      });
+
+      expect(
+        pluginAction.mock.calls[0][0].services[0].operations.map(
+          ({ name }) => name
+        )
+      ).toEqual(['findItems']);
+      expect(writeGeneratorFiles).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('CLI option parsers for path-based options', () => {
+    it('parses --operation-predefined-parameters with => syntax, colon paths, and 2-token merging without merging complete rules', () => {
+      const command = new QraftCommand();
+
+      command.parse(
+        [
+          '--operation-predefined-parameters',
+          '/v1/items:query => header.x-entity-id',
+          '/users/{id}:archive',
+          'header.x-user-id',
+          '/files/** => header.x-a',
+          '/other/**',
+        ],
+        { from: 'user' }
+      );
+
+      expect(command.opts().operationPredefinedParameters).toEqual([
+        '/v1/items:query => header.x-entity-id',
+        '/users/{id}:archive => header.x-user-id',
+        '/files/** => header.x-a',
+        '/other/**',
+      ]);
+
+      const queryPathCommand = new QraftCommand();
+      queryPathCommand.parse(
+        [
+          '--operation-predefined-parameters',
+          '/v1/items:query',
+          'query.x-api-key',
+          '/files/**:header.x-a',
+          '/more/**:header.x-b',
+        ],
+        { from: 'user' }
+      );
+
+      expect(queryPathCommand.opts().operationPredefinedParameters).toEqual([
+        '/v1/items:query => query.x-api-key',
+        '/files/**:header.x-a',
+        '/more/**:header.x-b',
+      ]);
+    });
+
+    it('parses --operation-name-modifier with => syntax, colon paths, and 2-token merging without merging complete rules', () => {
+      const command = new QraftCommand();
+
+      command.parse(
+        [
+          '--operation-name-modifier',
+          'post /v1/items:query => ^get$ => find',
+          '/users/{id}:archive',
+          '^archive$ => archiveUser',
+          '/items/list',
+          '^get$ ==> listItems',
+          '/files/**',
+          '/other/** => ^list$ => findAll',
+        ],
+        { from: 'user' }
+      );
+
+      expect(command.opts().operationNameModifier).toEqual([
+        'post /v1/items:query => ^get$ => find',
+        '/users/{id}:archive => ^archive$ => archiveUser',
+        '/items/list => ^get$ ==> listItems',
+        '/files/**',
+        '/other/** => ^list$ => findAll',
+      ]);
+    });
   });
 });
 
