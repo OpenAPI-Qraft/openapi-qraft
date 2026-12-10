@@ -1,6 +1,6 @@
 import type { ParameterObject, ReferenceObject } from 'openapi-typescript';
 import openAPI from '@openapi-qraft/test-fixtures/openapi.json' with { type: 'json' };
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   assertIsOperationObject,
   createPredefinedParametersGlobs,
@@ -10,6 +10,10 @@ import {
 
 describe('predefineSchemaParameters utils', () => {
   describe('parseOperationPredefinedParametersOption', () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
     it('parses a simple config string', () => {
       const configString = '/**:header.x-monite-version,query.x-api-key';
 
@@ -127,6 +131,111 @@ describe('predefineSchemaParameters utils', () => {
       ).toThrow(
         "Invalid option type: invalid in invalid.x-monite-version. Must be one of 'header', 'query', or 'cookie'"
       );
+    });
+
+    it('parses => separator syntax including methods, multiple parameters, colon paths, and empty params without warnings', () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      expect(
+        parseOperationPredefinedParametersOption(
+          '/** => header.x-monite-version,query.x-api-key',
+          'post /v1/items:query => header.x-entity-id',
+          '/users/{id}:archive => header.x-entity-id,query.x-api-key',
+          '/v1/items:create => '
+        )
+      ).toEqual([
+        {
+          methods: undefined,
+          pathGlobs: '/**',
+          parameters: [
+            { in: 'header', name: 'x-monite-version' },
+            { in: 'query', name: 'x-api-key' },
+          ],
+        },
+        {
+          methods: ['post'],
+          pathGlobs: '/v1/items:query',
+          parameters: [{ in: 'header', name: 'x-entity-id' }],
+        },
+        {
+          methods: undefined,
+          pathGlobs: '/users/{id}:archive',
+          parameters: [
+            { in: 'header', name: 'x-entity-id' },
+            { in: 'query', name: 'x-api-key' },
+          ],
+        },
+        {
+          methods: undefined,
+          pathGlobs: '/v1/items:create',
+          parameters: [],
+        },
+      ]);
+
+      expect(warnSpy).not.toHaveBeenCalled();
+    });
+
+    it('parses single-colon legacy syntax without emitting a warning', () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      expect(
+        parseOperationPredefinedParametersOption('/foo:header.x-monite-version')
+      ).toEqual([
+        {
+          methods: undefined,
+          pathGlobs: '/foo',
+          parameters: [{ in: 'header', name: 'x-monite-version' }],
+        },
+      ]);
+
+      expect(warnSpy).not.toHaveBeenCalled();
+    });
+
+    it('parses legacy multi-colon syntax by the last colon and warns suggesting =>', () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      expect(
+        parseOperationPredefinedParametersOption(
+          '/v1/items:query:header.x-entity-id',
+          'post /users/{id}:archive:header.x-entity-id,query.x-api-key'
+        )
+      ).toEqual([
+        {
+          methods: undefined,
+          pathGlobs: '/v1/items:query',
+          parameters: [{ in: 'header', name: 'x-entity-id' }],
+        },
+        {
+          methods: ['post'],
+          pathGlobs: '/users/{id}:archive',
+          parameters: [
+            { in: 'header', name: 'x-entity-id' },
+            { in: 'query', name: 'x-api-key' },
+          ],
+        },
+      ]);
+
+      expect(warnSpy).toHaveBeenCalledTimes(2);
+      expect(String(warnSpy.mock.calls[0]?.[0])).toContain(
+        '--operation-predefined-parameters'
+      );
+      expect(String(warnSpy.mock.calls[0]?.[0])).toContain("Use ' => '");
+      expect(String(warnSpy.mock.calls[0]?.[0])).toContain(
+        '/v1/items:query => header.x-entity-id'
+      );
+      expect(String(warnSpy.mock.calls[1]?.[0])).toContain(
+        'post /users/{id}:archive => header.x-entity-id,query.x-api-key'
+      );
+    });
+
+    it('throws on empty operation pattern with => without emitting a warning', () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      expect(() =>
+        parseOperationPredefinedParametersOption(' => header.x-foo')
+      ).toThrow(/Invalid operation predefined parameters/);
+
+      expect(warnSpy).not.toHaveBeenCalled();
     });
   });
 
