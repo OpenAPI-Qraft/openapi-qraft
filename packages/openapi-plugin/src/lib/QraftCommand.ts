@@ -62,12 +62,12 @@ export class QraftCommand extends QraftCommandBase<OpenAPIQraftCommandActionOpti
       )
       .option(
         '--operation-predefined-parameters <patterns...>',
-        'Predefined parameters for services. The specified service parameters will be optional. Example: "/**:header.x-monite-version,query.x-api-key" or "get /**:header.x-monite-entity-id"',
+        'Predefined parameters for services. The specified service parameters will be optional. Example: "/** => header.x-monite-version,query.x-api-key" or "get /** => header.x-monite-entity-id"',
         parseOperationPredefinedParametersArg
       )
       .option(
         '--operation-name-modifier <patterns...>',
-        'Modifies operation names using a pattern. Use the `==>` operator to separate the regular expression (left) and the substitution string (right). For example: "post /**:[A-Za-z]+Id ==> createOne"',
+        'Modifies operation names using a pattern (`<operationPattern> => <regex> => <replacement>`). Example: "post /** => [A-Za-z]+Id => createOne"',
         parseOperationNameModifierArg
       )
       .addOption(
