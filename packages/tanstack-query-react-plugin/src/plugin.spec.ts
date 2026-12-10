@@ -2778,6 +2778,40 @@ describe('TanStack Query React Client Generation', () => {
       expect(filesService).not.toContain('ServiceOperationMutationFnOptions');
     });
 
+    test('supports glob patterns with exclusions (*,!use*)', async () => {
+      const outputDir = '/mock-fs/filter-callbacks-glob-exclude';
+      await runFilterCallbacksCommand(outputDir, [
+        '--filter-callbacks',
+        '*,!use*',
+      ]);
+
+      const filesService = fs.readFileSync(
+        `${outputDir}/services/FilesService.ts`,
+        'utf-8'
+      );
+      const approvalService = fs.readFileSync(
+        `${outputDir}/services/ApprovalPoliciesService.ts`,
+        'utf-8'
+      );
+
+      expect(filesService).toContain('queryOptions<');
+      expect(filesService).toContain('infiniteQueryOptions<');
+      expect(filesService).toContain('fetchQuery(');
+      expect(filesService).toContain('getQueryKey(');
+      expect(filesService).toContain('mutationOptions<');
+      expect(filesService).toContain('getMutationKey(');
+      expect(filesService).toContain('QueryFnOptionsByQueryKey');
+      expect(filesService).not.toMatch(/^\s+use[A-Z]\w*[<(]/m);
+      expect(filesService).not.toContain('UseQueryResult');
+      expect(filesService).not.toContain('UseMutationResult');
+
+      expect(approvalService).toContain('queryOptions<');
+      expect(approvalService).toContain('mutationOptions<');
+      expect(approvalService).not.toMatch(/^\s+use[A-Z]\w*[<(]/m);
+      expect(approvalService).not.toContain('UseQueryResult');
+      expect(approvalService).not.toContain('UseMutationResult');
+    });
+
     test('supports "used" mode across multiple --create-api-client-fn factories', async () => {
       const outputDir = '/mock-fs/filter-callbacks-used';
       await runFilterCallbacksCommand(outputDir, [
@@ -2830,6 +2864,17 @@ describe('TanStack Query React Client Generation', () => {
       expect(filesService).not.toContain('useQuery<');
       expect(filesService).not.toContain('@tanstack/react-query');
       expect(filesService).not.toContain('MutationFiltersByParameters');
+
+      const approvalService = fs.readFileSync(
+        `${outputDir}/services/ApprovalPoliciesService.ts`,
+        'utf-8'
+      );
+      expect(approvalService).toContain('schema: GetApprovalPoliciesIdSchema;');
+      expect(approvalService).not.toContain('@tanstack/react-query');
+
+      await expect(filesService).toMatchFileSnapshot(
+        './__snapshots__/filter-callbacks/none/services/FilesService.ts.snapshot.ts'
+      );
     });
 
     test('supports per-operation rules (method and path globs) and Redocly YAML mappings', async () => {
@@ -2862,6 +2907,13 @@ describe('TanStack Query React Client Generation', () => {
       expect(approvalService).toContain('useQuery<');
       expect(approvalService).not.toContain('useMutation<');
       expect(approvalService).not.toContain('queryOptions<');
+
+      await expect(filesService).toMatchFileSnapshot(
+        './__snapshots__/filter-callbacks/per-operation/services/FilesService.ts.snapshot.ts'
+      );
+      await expect(approvalService).toMatchFileSnapshot(
+        './__snapshots__/filter-callbacks/per-operation/services/ApprovalPoliciesService.ts.snapshot.ts'
+      );
     });
 
     test('throws when --create-api-client-fn explicitly requests a callback excluded by --filter-callbacks', async () => {
