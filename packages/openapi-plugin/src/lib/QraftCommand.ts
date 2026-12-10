@@ -1,3 +1,4 @@
+import type { PredefinedParametersGlob } from './predefineSchemaParameters.js';
 import process from 'node:process';
 import { URL } from 'node:url';
 import {
@@ -35,6 +36,10 @@ import {
 } from './processOperationNameModifierOption.js';
 import { splitCommaSeparatedGlobs } from './splitCommaSeparatedGlobs.js';
 import {
+  hasArrowSeparator,
+  splitOnArrowSeparator,
+} from './splitOperationOptionEntry.js';
+import {
   ServiceOperationNameValidationError,
   validateServiceOperationNames,
 } from './validateServiceOperationNames.js';
@@ -57,12 +62,13 @@ export class QraftCommand extends QraftCommandBase<OpenAPIQraftCommandActionOpti
       )
       .option(
         '--operation-predefined-parameters <patterns...>',
-        'Predefined parameters for services. The specified service parameters will be optional. Example: "/**:header.x-monite-version,query.x-api-key" or "get /**:header.x-monite-entity-id"',
-        parseColonSeparatedList
+        'Predefined parameters for services. The specified service parameters will be optional. Example: "/** => header.x-monite-version,query.x-api-key" or "get /** => header.x-monite-entity-id"',
+        parseOperationPredefinedParametersArg
       )
       .option(
         '--operation-name-modifier <patterns...>',
-        'Modifies operation names using a pattern. Use the `==>` operator to separate the regular expression (left) and the substitution string (right). For example: "post /**:[A-Za-z]+Id ==> createOne"'
+        'Modifies operation names using a pattern (`<operationPattern> => <regex> => <replacement>`). Example: "post /** => [A-Za-z]+Id => createOne"',
+        parseOperationNameModifierArg
       )
       .addOption(
         new Option(
@@ -124,15 +130,17 @@ export class QraftCommand extends QraftCommandBase<OpenAPIQraftCommandActionOpti
       splitCommaSeparatedGlobs(args.filterServices)
     );
 
+    let operationPredefinedParameters: PredefinedParametersGlob[] | undefined;
+
     if (args.operationPredefinedParameters) {
-      const predefinedParametersGlobs = createPredefinedParametersGlobs(
+      operationPredefinedParameters = createPredefinedParametersGlobs(
         schema,
         parseOperationPredefinedParametersOption(
           ...args.operationPredefinedParameters
         )
       );
 
-      const predefinedParametersErrors = predefinedParametersGlobs.flatMap(
+      const predefinedParametersErrors = operationPredefinedParameters.flatMap(
         ({ errors }) => errors
       );
 
@@ -144,7 +152,7 @@ export class QraftCommand extends QraftCommandBase<OpenAPIQraftCommandActionOpti
         process.exit(1);
       }
 
-      schema = predefineSchemaParameters(schema, predefinedParametersGlobs);
+      schema = predefineSchemaParameters(schema, operationPredefinedParameters);
     }
 
     spinner.text = 'Retrieving OpenAPI Services...';
@@ -222,6 +230,7 @@ export class QraftCommand extends QraftCommandBase<OpenAPIQraftCommandActionOpti
       spinner,
       services,
       schema: schema as OpenAPISchemaType,
+      operationPredefinedParameters,
       output: {
         dir: outputDir,
         clean: args.clean,
@@ -239,6 +248,7 @@ export class QraftCommand extends QraftCommandBase<OpenAPIQraftCommandActionOpti
 export interface OpenAPIQraftCommandActionOptions extends QraftCommandActionOptions {
   services: OpenAPIService[];
   schema: OpenAPISchemaType;
+  operationPredefinedParameters?: PredefinedParametersGlob[];
 }
 
 export type QraftCommandActionCallback = (
@@ -248,22 +258,78 @@ export type QraftCommandActionCallback = (
   ) => void
 ) => Promise<void>;
 
-function parseColonSeparatedList(value: string, previous: unknown) {
+function parseOperationPredefinedParametersArg(
+  value: string,
+  previous: unknown
+): string[] {
   if (Array.isArray(previous)) {
     const previousValue = previous.at(-1);
 
     if (
       typeof previousValue === 'string' &&
-      !previousValue.includes(':') &&
+      isIncompletePredefinedParametersToken(previousValue) &&
+      !value.includes('/') &&
+      !hasArrowSeparator(value) &&
       !value.includes(':')
     ) {
-      return previous.slice(0, -1).concat(`${previousValue}:${value}`);
+      return previous
+        .slice(0, -1)
+        .concat(`${previousValue.trim()} => ${value.trim()}`);
     }
 
     return previous.concat(value);
   }
 
   return [value];
+}
+
+function isIncompletePredefinedParametersToken(token: string): boolean {
+  const trimmed = token.trim();
+  if (!trimmed.includes('/') || hasArrowSeparator(trimmed)) {
+    return false;
+  }
+
+  const lastColonIndex = trimmed.lastIndexOf(':');
+  if (lastColonIndex === -1) {
+    return true;
+  }
+
+  const suffix = trimmed.slice(lastColonIndex + 1).trim();
+  return !/^(?:header|query|cookie)\./.test(suffix);
+}
+
+function parseOperationNameModifierArg(
+  value: string,
+  previous: unknown
+): string[] {
+  if (Array.isArray(previous)) {
+    const previousValue = previous.at(-1);
+
+    if (
+      typeof previousValue === 'string' &&
+      previousValue.includes('/') &&
+      !hasArrowSeparator(previousValue) &&
+      !previousValue.includes('==>') &&
+      isOperationNameModifierReplacementToken(value)
+    ) {
+      return previous
+        .slice(0, -1)
+        .concat(`${previousValue.trim()} => ${value.trim()}`);
+    }
+
+    return previous.concat(value);
+  }
+
+  return [value];
+}
+
+function isOperationNameModifierReplacementToken(value: string): boolean {
+  const arrowParts = splitOnArrowSeparator(value);
+  if (arrowParts) {
+    return !hasArrowSeparator(arrowParts[1]) && !arrowParts[1].includes('==>');
+  }
+
+  return value.includes('==>') && !value.includes('/');
 }
 
 function handleRedoclySchemaInput(

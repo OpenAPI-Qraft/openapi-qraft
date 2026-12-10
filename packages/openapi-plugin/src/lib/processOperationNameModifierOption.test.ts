@@ -1,5 +1,5 @@
 import openAPI from '@openapi-qraft/test-fixtures/openapi.json' with { type: 'json' };
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getServices } from './open-api/getServices.js';
 import {
   parseOperationNameModifier,
@@ -8,6 +8,10 @@ import {
 
 describe('# processOperationNameModifierOption', () => {
   describe('parseOperationNameModifier(...)', () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
     it('parses operation name modifier without method', () => {
       expect(
         parseOperationNameModifier(
@@ -64,6 +68,192 @@ describe('# processOperationNameModifierOption', () => {
           pathGlobs: '/foo,/bar/**',
         },
       ]);
+    });
+
+    it('parses => separator syntax including methods, colon paths, regex colons, empty replacements, and YAML mixed ==> values without warnings', () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      expect(
+        parseOperationNameModifier(
+          '/foo,/bar/** => post[A-Z]+ => createOne',
+          'post /v1/items:query => ^get$ => find',
+          'post /v1/items:archive => (?:get|fetch)(.+) => find$1',
+          '/** => ^get => ',
+          '/baz => ^post =>',
+          '/v1/items:search => ^get$ ==> find'
+        )
+      ).toEqual([
+        {
+          methods: undefined,
+          operationNameModifierRegex: 'post[A-Z]+',
+          operationNameModifierReplace: 'createOne',
+          pathGlobs: '/foo,/bar/**',
+        },
+        {
+          methods: ['post'],
+          operationNameModifierRegex: '^get$',
+          operationNameModifierReplace: 'find',
+          pathGlobs: '/v1/items:query',
+        },
+        {
+          methods: ['post'],
+          operationNameModifierRegex: '(?:get|fetch)(.+)',
+          operationNameModifierReplace: 'find$1',
+          pathGlobs: '/v1/items:archive',
+        },
+        {
+          methods: undefined,
+          operationNameModifierRegex: '^get',
+          operationNameModifierReplace: '',
+          pathGlobs: '/**',
+        },
+        {
+          methods: undefined,
+          operationNameModifierRegex: '^post',
+          operationNameModifierReplace: '',
+          pathGlobs: '/baz',
+        },
+        {
+          methods: undefined,
+          operationNameModifierRegex: '^get$',
+          operationNameModifierReplace: 'find',
+          pathGlobs: '/v1/items:search',
+        },
+      ]);
+
+      expect(warnSpy).not.toHaveBeenCalled();
+    });
+
+    it('parses legacy single-colon + ==> syntax including empty replacements without warnings', () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      expect(
+        parseOperationNameModifier('/**:^get ==> ', '/baz:^post ==>')
+      ).toEqual([
+        {
+          methods: undefined,
+          operationNameModifierRegex: '^get',
+          operationNameModifierReplace: '',
+          pathGlobs: '/**',
+        },
+        {
+          methods: undefined,
+          operationNameModifierRegex: '^post',
+          operationNameModifierReplace: '',
+          pathGlobs: '/baz',
+        },
+      ]);
+
+      expect(warnSpy).not.toHaveBeenCalled();
+    });
+
+    it('parses legacy multi-colon before ==> by the last colon and warns suggesting =>', () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      expect(
+        parseOperationNameModifier(
+          '/v1/items:query:^get$ ==> find',
+          'post /users/{id}:archive:^archive$ ==> archiveUser'
+        )
+      ).toEqual([
+        {
+          methods: undefined,
+          operationNameModifierRegex: '^get$',
+          operationNameModifierReplace: 'find',
+          pathGlobs: '/v1/items:query',
+        },
+        {
+          methods: ['post'],
+          operationNameModifierRegex: '^archive$',
+          operationNameModifierReplace: 'archiveUser',
+          pathGlobs: '/users/{id}:archive',
+        },
+      ]);
+
+      expect(warnSpy).toHaveBeenCalledTimes(2);
+      expect(String(warnSpy.mock.calls[0]?.[0])).toContain(
+        '--operation-name-modifier'
+      );
+      expect(String(warnSpy.mock.calls[0]?.[0])).toContain("Use ' => '");
+      expect(String(warnSpy.mock.calls[0]?.[0])).toContain(
+        '/v1/items:query => ^get$ => find'
+      );
+      expect(String(warnSpy.mock.calls[1]?.[0])).toContain(
+        'post /users/{id}:archive => ^archive$ => archiveUser'
+      );
+    });
+
+    it('ignores colons inside regex groups and character classes in legacy ==> syntax without warnings', () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      expect(
+        parseOperationNameModifier(
+          '/**:(?:get|post)Foo ==> bar',
+          '/**:[a-z:]+Foo ==> bar'
+        )
+      ).toEqual([
+        {
+          methods: undefined,
+          operationNameModifierRegex: '(?:get|post)Foo',
+          operationNameModifierReplace: 'bar',
+          pathGlobs: '/**',
+        },
+        {
+          methods: undefined,
+          operationNameModifierRegex: '[a-z:]+Foo',
+          operationNameModifierReplace: 'bar',
+          pathGlobs: '/**',
+        },
+      ]);
+
+      expect(warnSpy).not.toHaveBeenCalled();
+    });
+
+    it('splits legacy ==> syntax on the last top-level colon when both path and regex group contain colons', () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      expect(
+        parseOperationNameModifier(
+          'post /v1/items:query:(?:get|fetch)$ ==> find'
+        )
+      ).toEqual([
+        {
+          methods: ['post'],
+          operationNameModifierRegex: '(?:get|fetch)$',
+          operationNameModifierReplace: 'find',
+          pathGlobs: '/v1/items:query',
+        },
+      ]);
+
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      expect(String(warnSpy.mock.calls[0]?.[0])).toContain(
+        '--operation-name-modifier'
+      );
+      expect(String(warnSpy.mock.calls[0]?.[0])).toContain(
+        'post /v1/items:query => (?:get|fetch)$ => find'
+      );
+    });
+
+    it('throws on invalid formats without emitting warnings', () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      const invalidEntries = [
+        '/** => ^get$',
+        '/foo',
+        ' => ^get$ => find',
+        '/** =>  => find',
+        '/foo:^get$ => find',
+        '/foo:^get$',
+        '/foo ==> find',
+      ];
+
+      for (const entry of invalidEntries) {
+        expect(() => parseOperationNameModifier(entry)).toThrow(
+          /Invalid operation name modifier/
+        );
+      }
+
+      expect(warnSpy).not.toHaveBeenCalled();
     });
   });
 
@@ -342,6 +532,48 @@ describe('# processOperationNameModifierOption', () => {
           },
         ]
       `);
+    });
+
+    it('applies => syntax modifiers end-to-end with colon paths and prefix stripping', () => {
+      const { services, errors } = processOperationNameModifierOption(
+        parseOperationNameModifier(
+          'post /v1/items:query => ^post => ',
+          '/v1/items:archive => ^get(.+)$ => fetch$1'
+        ),
+        getServices({
+          ...openAPI,
+          paths: {
+            '/v1/items:query': {
+              post: {
+                operationId: 'postQueryItems',
+                responses: { default: { description: 'Successful response' } },
+              },
+            },
+            '/v1/items:archive': {
+              get: {
+                operationId: 'getArchiveStatus',
+                responses: { default: { description: 'Successful response' } },
+              },
+            },
+          },
+        })
+      );
+
+      expect(errors).toEqual([]);
+      expect(
+        services[0].operations.map(({ method, path, name }) => ({
+          method,
+          path,
+          name,
+        }))
+      ).toEqual([
+        { method: 'post', path: '/v1/items:query', name: 'queryItems' },
+        {
+          method: 'get',
+          path: '/v1/items:archive',
+          name: 'fetchArchiveStatus',
+        },
+      ]);
     });
 
     it('not processes services if no modifiers', () => {

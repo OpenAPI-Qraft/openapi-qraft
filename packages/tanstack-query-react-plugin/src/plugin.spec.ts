@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createFileHeader } from '@qraft/cli-utils';
-import { beforeAll, describe, expect, test } from 'vitest';
+import { beforeAll, describe, expect, test, vi } from 'vitest';
 
 describe('TanStack Query React Client Generation', () => {
   const openAPIDocumentFixturePath = createRequire(process.cwd()).resolve(
@@ -2722,6 +2722,436 @@ describe('TanStack Query React Client Generation', () => {
           /Context 'SharedContext' is shared by multiple clients with different optionsFn settings/
         );
       });
+    });
+  });
+
+  describe('--filter-callbacks', () => {
+    async function runFilterCallbacksCommand(
+      outputDir: string,
+      extraArgs: string[]
+    ) {
+      const { QraftCommand } =
+        await import('@openapi-qraft/plugin/lib/QraftCommand');
+      const { plugin } = await import('./plugin.js');
+      const command = new QraftCommand(undefined, {
+        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+      });
+      plugin.setupCommand(command);
+
+      await command.parseAsync([
+        'dummy-node',
+        'dummy-qraft-bin',
+        openAPIDocumentFixturePath,
+        '--clean',
+        '-o',
+        outputDir,
+        '--openapi-types-import-path',
+        '../../openapi.d.ts',
+        '--filter-services',
+        '/files/**,/approval_policies/**',
+        ...extraArgs,
+      ]);
+    }
+
+    test('filters service operation methods and prunes unused imports', async () => {
+      const outputDir = '/mock-fs/filter-callbacks-explicit';
+      await runFilterCallbacksCommand(outputDir, [
+        '--filter-callbacks',
+        'queryOptions,infiniteQueryOptions,mutationOptions',
+      ]);
+
+      const filesService = fs.readFileSync(
+        `${outputDir}/services/FilesService.ts`,
+        'utf-8'
+      );
+
+      expect(filesService).toContain('queryOptions<');
+      expect(filesService).toContain('infiniteQueryOptions<');
+      expect(filesService).toContain('schema: GetFilesSchema;');
+      expect(filesService).toContain('types: {');
+
+      expect(filesService).not.toContain('useQuery<');
+      expect(filesService).not.toContain('useSuspenseQuery<');
+      expect(filesService).not.toContain('fetchQuery<');
+      expect(filesService).not.toContain('UseQueryResult');
+      expect(filesService).not.toContain('QueryFnOptionsByQueryKey');
+      expect(filesService).not.toContain('ServiceOperationMutationFnOptions');
+    });
+
+    test('supports glob patterns with exclusions (*,!use*)', async () => {
+      const outputDir = '/mock-fs/filter-callbacks-glob-exclude';
+      await runFilterCallbacksCommand(outputDir, [
+        '--filter-callbacks',
+        '*,!use*',
+      ]);
+
+      const filesService = fs.readFileSync(
+        `${outputDir}/services/FilesService.ts`,
+        'utf-8'
+      );
+      const approvalService = fs.readFileSync(
+        `${outputDir}/services/ApprovalPoliciesService.ts`,
+        'utf-8'
+      );
+
+      expect(filesService).toContain('queryOptions<');
+      expect(filesService).toContain('infiniteQueryOptions<');
+      expect(filesService).toContain('fetchQuery(');
+      expect(filesService).toContain('getQueryKey(');
+      expect(filesService).toContain('mutationOptions<');
+      expect(filesService).toContain('getMutationKey(');
+      expect(filesService).toContain('QueryFnOptionsByQueryKey');
+      expect(filesService).not.toMatch(/^\s+use[A-Z]\w*[<(]/m);
+      expect(filesService).not.toContain('UseQueryResult');
+      expect(filesService).not.toContain('UseMutationResult');
+
+      expect(approvalService).toContain('queryOptions<');
+      expect(approvalService).toContain('mutationOptions<');
+      expect(approvalService).not.toMatch(/^\s+use[A-Z]\w*[<(]/m);
+      expect(approvalService).not.toContain('UseQueryResult');
+      expect(approvalService).not.toContain('UseMutationResult');
+    });
+
+    test('supports "used" mode across multiple --create-api-client-fn factories', async () => {
+      const outputDir = '/mock-fs/filter-callbacks-used';
+      await runFilterCallbacksCommand(outputDir, [
+        '--filter-callbacks',
+        'used',
+        '--create-api-client-fn',
+        'createQueryOptionsClient',
+        'callbacks:queryOptions,infiniteQueryOptions',
+        '--create-api-client-fn',
+        'createMutationClient',
+        'callbacks:useMutation',
+      ]);
+
+      const filesService = fs.readFileSync(
+        `${outputDir}/services/FilesService.ts`,
+        'utf-8'
+      );
+
+      expect(filesService).toContain('queryOptions<');
+      expect(filesService).toContain('infiniteQueryOptions<');
+      expect(filesService).not.toContain('useQuery<');
+      expect(filesService).not.toContain('fetchQuery<');
+
+      const approvalService = fs.readFileSync(
+        `${outputDir}/services/ApprovalPoliciesService.ts`,
+        'utf-8'
+      );
+      expect(approvalService).toContain('useMutation<');
+      expect(approvalService).not.toContain('mutationOptions<');
+    });
+
+    test('throws ERR_UNSUPPORTED_CALLBACK with --filter-callbacks used when --create-api-client-fn uses imperative query on version < 5.108.1', async () => {
+      await expect(
+        runFilterCallbacksCommand(
+          '/mock-fs/filter-callbacks-used-unsupported',
+          [
+            '--filter-callbacks',
+            'used',
+            '--tanstack-query-version',
+            '5.80.0',
+            '--create-api-client-fn',
+            'createClient',
+            'callbacks:query',
+          ]
+        )
+      ).rejects.toMatchObject({
+        code: 'ERR_UNSUPPORTED_CALLBACK',
+        message: expect.stringMatching(
+          /requires @tanstack\/react-query >= 5\.108\.1/
+        ),
+      });
+    });
+
+    test('supports "none" mode keeping only schema and types', async () => {
+      const outputDir = '/mock-fs/filter-callbacks-none';
+      await runFilterCallbacksCommand(outputDir, [
+        '--filter-callbacks',
+        'none',
+      ]);
+
+      const filesService = fs.readFileSync(
+        `${outputDir}/services/FilesService.ts`,
+        'utf-8'
+      );
+
+      expect(filesService).toContain('schema: GetFilesSchema;');
+      expect(filesService).toContain('types: {');
+      expect(filesService).toContain(
+        'import type { QraftServiceOperationsToken } from "@openapi-qraft/tanstack-query-react-types";'
+      );
+      expect(filesService).not.toContain('queryOptions<');
+      expect(filesService).not.toContain('useQuery<');
+      expect(filesService).not.toContain('@tanstack/react-query');
+      expect(filesService).not.toContain('MutationFiltersByParameters');
+
+      const approvalService = fs.readFileSync(
+        `${outputDir}/services/ApprovalPoliciesService.ts`,
+        'utf-8'
+      );
+      expect(approvalService).toContain('schema: GetApprovalPoliciesIdSchema;');
+      expect(approvalService).not.toContain('@tanstack/react-query');
+
+      await expect(filesService).toMatchFileSnapshot(
+        './__snapshots__/filter-callbacks/none/services/FilesService.ts.snapshot.ts'
+      );
+    });
+
+    test('supports per-operation rules (method and path globs) and Redocly YAML mappings', async () => {
+      const outputDir = '/mock-fs/filter-callbacks-per-operation';
+      const { parseConfigToArgs } =
+        await import('@qraft/plugin/lib/parseConfigToArgs');
+      const yamlArgs = parseConfigToArgs({
+        'filter-callbacks': {
+          '/files/**': ['queryOptions', 'infiniteQueryOptions'],
+          'patch,delete /approval_policies/**': 'mutationOptions',
+          'get /approval_policies/**': 'useQuery',
+        },
+      });
+
+      await runFilterCallbacksCommand(outputDir, yamlArgs);
+
+      const filesService = fs.readFileSync(
+        `${outputDir}/services/FilesService.ts`,
+        'utf-8'
+      );
+      expect(filesService).toContain('queryOptions<');
+      expect(filesService).toContain('infiniteQueryOptions<');
+      expect(filesService).not.toContain('useQuery<');
+
+      const approvalService = fs.readFileSync(
+        `${outputDir}/services/ApprovalPoliciesService.ts`,
+        'utf-8'
+      );
+      expect(approvalService).toContain('mutationOptions<');
+      expect(approvalService).toContain('useQuery<');
+      expect(approvalService).not.toContain('useMutation<');
+      expect(approvalService).not.toContain('queryOptions<');
+
+      await expect(filesService).toMatchFileSnapshot(
+        './__snapshots__/filter-callbacks/per-operation/services/FilesService.ts.snapshot.ts'
+      );
+      await expect(approvalService).toMatchFileSnapshot(
+        './__snapshots__/filter-callbacks/per-operation/services/ApprovalPoliciesService.ts.snapshot.ts'
+      );
+    });
+
+    test('throws when --create-api-client-fn explicitly requests a callback excluded by --filter-callbacks', async () => {
+      await expect(
+        runFilterCallbacksCommand('/mock-fs/filter-callbacks-conflict', [
+          '--filter-callbacks',
+          'queryOptions',
+          '--create-api-client-fn',
+          'createClient',
+          'callbacks:queryOptions,useQuery',
+        ])
+      ).rejects.toThrow(
+        /Callback 'useQuery' in --create-api-client-fn 'createClient' is excluded by --filter-callbacks/
+      );
+    });
+
+    test('supports colon-containing OpenAPI paths via Redocly YAML mappings', async () => {
+      const outputDir = '/mock-fs/filter-callbacks-colon-output';
+      const colonSchema: OpenAPISchemaType = {
+        openapi: '3.1.0',
+        info: { title: 'Colon Paths API', version: '1.0.0' },
+        components: { parameters: undefined },
+        paths: {
+          '/v1/items:query': {
+            get: {
+              operationId: 'queryItems',
+              responses: {
+                200: {
+                  description: 'OK',
+                  content: {
+                    'application/json': {
+                      schema: { type: 'array', items: { type: 'string' } },
+                    },
+                  },
+                },
+              },
+            },
+            post: {
+              operationId: 'postQueryItems',
+              responses: {
+                200: {
+                  description: 'OK',
+                  content: {
+                    'application/json': {
+                      schema: { type: 'array', items: { type: 'string' } },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '/users/{id}:archive': {
+            get: {
+              operationId: 'getArchiveStatus',
+              parameters: [
+                {
+                  name: 'id',
+                  in: 'path',
+                  required: true,
+                  schema: { type: 'string' },
+                },
+              ],
+              responses: {
+                200: {
+                  description: 'OK',
+                  content: {
+                    'application/json': { schema: { type: 'boolean' } },
+                  },
+                },
+              },
+            },
+            post: {
+              operationId: 'archiveUser',
+              parameters: [
+                {
+                  name: 'id',
+                  in: 'path',
+                  required: true,
+                  schema: { type: 'string' },
+                },
+              ],
+              responses: {
+                200: {
+                  description: 'Archived',
+                  content: {
+                    'application/json': { schema: { type: 'boolean' } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      };
+
+      const { parseConfigToArgs } =
+        await import('@qraft/plugin/lib/parseConfigToArgs');
+      const yamlArgs = parseConfigToArgs({
+        'filter-callbacks': {
+          'get /users/{id}:archive': ['queryOptions'],
+          'post /users/{id}:archive': 'mutationOptions',
+          '/v1/items:query': 'useQuery',
+        },
+      });
+
+      const { QraftCommand } =
+        await import('@openapi-qraft/plugin/lib/QraftCommand');
+      const { getServices } =
+        await import('@openapi-qraft/plugin/lib/open-api/getServices');
+      const { normalizeOutputDirPath } = await import('@qraft/plugin');
+      const { plugin } = await import('./plugin.js');
+
+      class InlineSchemaCommand extends QraftCommand {
+        protected override async prepareActionOptions(
+          inputs: string[],
+          args: Record<string, any>
+        ) {
+          return {
+            inputs,
+            args,
+            spinner: QraftCommand.spinner,
+            services: getServices(colonSchema),
+            schema: colonSchema,
+            output: {
+              dir: normalizeOutputDirPath(String(args.outputDir)),
+              clean: Boolean(args.clean),
+            },
+          };
+        }
+      }
+
+      const command = new InlineSchemaCommand(undefined, {
+        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+      });
+      plugin.setupCommand(command);
+
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        await command.parseAsync([
+          'dummy-node',
+          'dummy-qraft-bin',
+          'inline-schema.json',
+          '--clean',
+          '-o',
+          outputDir,
+          '--openapi-types-import-path',
+          '../../openapi.d.ts',
+          ...yamlArgs,
+        ]);
+      } finally {
+        expect(warnSpy).not.toHaveBeenCalled();
+        warnSpy.mockRestore();
+      }
+
+      const usersService = fs.readFileSync(
+        `${outputDir}/services/UsersService.ts`,
+        'utf-8'
+      );
+      expect(usersService).toContain('queryOptions<');
+      expect(usersService).toContain('mutationOptions<');
+      expect(usersService).not.toContain('useQuery<');
+      expect(usersService).not.toContain('useMutation<');
+
+      const v1Service = fs.readFileSync(
+        `${outputDir}/services/V1Service.ts`,
+        'utf-8'
+      );
+      expect(v1Service).toContain('useQuery<');
+      expect(v1Service).not.toContain('queryOptions<');
+      expect(v1Service).not.toContain('useMutation<');
+      expect(v1Service).not.toContain('mutationOptions<');
+    });
+
+    test('rejects empty Redocly YAML callback arrays with ERR_INVALID_FILTER_CALLBACKS', async () => {
+      const { parseConfigToArgs } =
+        await import('@qraft/plugin/lib/parseConfigToArgs');
+      const yamlArgs = parseConfigToArgs({
+        'filter-callbacks': {
+          '/files/**': [],
+        },
+      });
+
+      await expect(
+        runFilterCallbacksCommand(
+          '/mock-fs/filter-callbacks-empty-yaml-array',
+          yamlArgs
+        )
+      ).rejects.toMatchObject({
+        code: 'ERR_INVALID_FILTER_CALLBACKS',
+      });
+    });
+
+    test('respects --queryable-write-operations during per-operation conflict detection', async () => {
+      await expect(
+        runFilterCallbacksCommand('/mock-fs/filter-callbacks-qwo-conflict', [
+          '--filter-callbacks',
+          'get /**:queryOptions',
+          'post /**:useQuery,useMutation',
+          '--create-api-client-fn',
+          'createClient',
+          'callbacks:useQuery',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_FILTERED_OUT_CALLBACK',
+      });
+
+      await expect(
+        runFilterCallbacksCommand('/mock-fs/filter-callbacks-qwo-ok', [
+          '--queryable-write-operations',
+          '--filter-callbacks',
+          'get /**:queryOptions',
+          'post /**:useQuery,useMutation',
+          '--create-api-client-fn',
+          'createClient',
+          'callbacks:useQuery',
+        ])
+      ).resolves.toBeUndefined();
     });
   });
 });

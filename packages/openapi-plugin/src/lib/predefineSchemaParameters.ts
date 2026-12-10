@@ -11,6 +11,10 @@ import {
   parseOperationGlobs,
 } from './parseOperationGlobs.js';
 import { splitCommaSeparatedGlobs } from './splitCommaSeparatedGlobs.js';
+import {
+  splitOperationOptionEntry,
+  warnAmbiguousLegacyColonSeparator,
+} from './splitOperationOptionEntry.js';
 
 export function predefineSchemaParameters(
   schema: OpenAPI3,
@@ -86,12 +90,13 @@ export function predefineSchemaParameters(
 /**
  * Parses the given configuration string into a structured format.
  *
- * @param optionItems - The configuration string to parse. Eg. `/foo,/bar/**:header.x-monite-version,query.x-api-key`.
+ * @param optionItems - The configuration string to parse. Eg. `/foo,/bar/** => header.x-monite-version,query.x-api-key`.
  * @returns The parsed configuration.
+ * @throws {Error} When an entry has an empty operation pattern or an invalid parameter location prefix.
  *
  * @example
  * ```ts
- * const parsedConfig = parseOperationPredefinedParametersOption("/foo,/bar/**:header.x-monite-version,query.x-api-key");
+ * const parsedConfig = parseOperationPredefinedParametersOption("/foo,/bar/** => header.x-monite-version,query.x-api-key");
  * ```
  */
 export function parseOperationPredefinedParametersOption(
@@ -100,11 +105,15 @@ export function parseOperationPredefinedParametersOption(
   const globParametersMap = new Map<string, ParsedPredefinedParametersOption>();
 
   for (const optionItem of optionItems) {
-    const operationGlobsRaw = optionItem.slice(
-      0,
-      Math.max(0, optionItem.indexOf(':')) || optionItem.length // the second part after the `:` is optional for the predefined parameters option
-    );
-    const parameterGlobs = optionItem.slice(operationGlobsRaw.length + 1);
+    const splitResult = splitOperationOptionEntry(optionItem);
+    const operationGlobsRaw = splitResult.left;
+    const parameterGlobs = splitResult.right ?? '';
+
+    if (splitResult.separator !== 'none' && !operationGlobsRaw.trim()) {
+      throw new Error(
+        `Invalid operation predefined parameters: '${optionItem}'. Expected '<operationPattern> => <params>'.`
+      );
+    }
 
     const parameters: Record<'header' | 'query' | 'cookie', string[]> = {
       header: [],
@@ -136,6 +145,14 @@ export function parseOperationPredefinedParametersOption(
       throw new Error(
         `Duplicate path: ${methods ? methods + ' ' : ''}${pathGlobs} in config string.`
       );
+    }
+
+    if (splitResult.ambiguousLegacyColon) {
+      warnAmbiguousLegacyColonSeparator({
+        optionName: '--operation-predefined-parameters',
+        rawEntry: optionItem,
+        suggestedEntry: `${operationGlobsRaw.trim()} => ${parameterGlobs.trim()}`,
+      });
     }
 
     globParametersMap.set(globKey, {

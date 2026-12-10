@@ -1,6 +1,7 @@
 import type { OpenAPISchemaType } from '@openapi-qraft/plugin/lib/open-api/OpenAPISchemaType';
 import type { OpenAPIService } from '@openapi-qraft/plugin/lib/open-api/OpenAPIService';
 import type { ServiceFactoryOptions } from './getServiceFactory.js';
+import path from 'node:path';
 import { getServices } from '@openapi-qraft/plugin/lib/open-api/getServices';
 import {
   parseOperationNameModifier,
@@ -8,6 +9,7 @@ import {
 } from '@openapi-qraft/plugin/lib/processOperationNameModifierOption';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
+import { resolveFilteredCallbacks } from '../lib/filterCallbacks.js';
 import { resolveTanStackQueryCapabilities } from '../lib/resolveTanStackQueryVersion.js';
 import { astToString } from './astToString.js';
 import { getServiceFactory } from './getServiceFactory.js';
@@ -1046,6 +1048,576 @@ describe('service object exports', () => {
     expect(source).not.toContain('NoInfer<DeepReadonly<ListItemsData>>');
     expect(source).not.toContain('NoInfer<OperationInfiniteData<');
   });
+});
+
+describe('--filter-callbacks codegen and type pruning', () => {
+  function getImportedSpecifiersByModule(
+    source: string
+  ): Record<string, string[]> {
+    const sourceFile = ts.createSourceFile(
+      'service.ts',
+      source,
+      ts.ScriptTarget.Latest,
+      true
+    );
+    const imports: Record<string, string[]> = {};
+
+    for (const statement of sourceFile.statements) {
+      if (
+        ts.isImportDeclaration(statement) &&
+        ts.isStringLiteral(statement.moduleSpecifier) &&
+        statement.importClause?.namedBindings &&
+        ts.isNamedImports(statement.importClause.namedBindings)
+      ) {
+        imports[statement.moduleSpecifier.text] =
+          statement.importClause.namedBindings.elements.map(
+            (element) => element.name.text
+          );
+      }
+    }
+
+    return imports;
+  }
+
+  function createMixedService(): OpenAPIService {
+    const schema: OpenAPISchemaType = {
+      openapi: '3.1.0',
+      info: { title: 'Filtered callbacks API', version: '1.0.0' },
+      components: { parameters: undefined },
+      paths: {
+        '/items': {
+          get: {
+            operationId: 'listItems',
+            parameters: [
+              {
+                name: 'cursor',
+                in: 'query',
+                required: false,
+                schema: { type: 'string' },
+              },
+            ],
+            responses: {
+              200: {
+                description: 'Items',
+                content: { 'application/json': { schema: { type: 'string' } } },
+              },
+              400: {
+                description: 'Bad request',
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      properties: { message: { type: 'string' } },
+                      required: ['message'],
+                    },
+                  },
+                },
+              },
+            },
+          },
+          post: {
+            operationId: 'createItem',
+            parameters: [
+              {
+                name: 'workspaceId',
+                in: 'query',
+                required: false,
+                schema: { type: 'string' },
+              },
+            ],
+            requestBody: {
+              required: true,
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: { title: { type: 'string' } },
+                    required: ['title'],
+                  },
+                },
+              },
+            },
+            responses: {
+              201: {
+                description: 'Created',
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      properties: { id: { type: 'string' } },
+                      required: ['id'],
+                    },
+                  },
+                },
+              },
+              422: {
+                description: 'Validation error',
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      properties: { detail: { type: 'string' } },
+                      required: ['detail'],
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        '/items/{itemId}': {
+          delete: {
+            operationId: 'deleteItem',
+            parameters: [
+              {
+                name: 'itemId',
+                in: 'path',
+                required: true,
+                schema: { type: 'string' },
+              },
+            ],
+            responses: {
+              200: {
+                description: 'Deleted',
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      properties: { deleted: { type: 'boolean' } },
+                      required: ['deleted'],
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+
+    return getServices(schema)[0];
+  }
+
+  function createMutationOnlyService(): OpenAPIService {
+    const schema: OpenAPISchemaType = {
+      openapi: '3.1.0',
+      info: { title: 'Mutation only', version: '1.0.0' },
+      components: { parameters: undefined },
+      paths: {
+        '/items/{itemId}': {
+          delete: {
+            operationId: 'deleteItem',
+            parameters: [
+              {
+                name: 'itemId',
+                in: 'path',
+                required: true,
+                schema: { type: 'string' },
+              },
+            ],
+            responses: {
+              200: {
+                description: 'Deleted',
+                content: {
+                  'application/json': { schema: { type: 'boolean' } },
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+
+    return getServices(schema)[0];
+  }
+
+  const mixedOpenAPITypesSource = `
+export interface paths {
+  '/items': {
+    get: {
+      parameters: {
+        query?: {
+          cursor?: string;
+        };
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      responses: {
+        200: {
+          content: {
+            'application/json': string;
+          };
+        };
+        400: {
+          content: {
+            'application/json': {
+              message: string;
+            };
+          };
+        };
+      };
+    };
+    post: {
+      parameters: {
+        query?: {
+          workspaceId?: string;
+        };
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': {
+            title: string;
+          };
+        };
+      };
+      responses: {
+        201: {
+          content: {
+            'application/json': {
+              id: string;
+            };
+          };
+        };
+        422: {
+          content: {
+            'application/json': {
+              detail: string;
+            };
+          };
+        };
+      };
+    };
+  };
+  '/items/{itemId}': {
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          itemId: string;
+        };
+        cookie?: never;
+      };
+      responses: {
+        200: {
+          content: {
+            'application/json': {
+              deleted: boolean;
+            };
+          };
+        };
+      };
+    };
+  };
+}
+`;
+
+  function compileGeneratedServiceFiles(
+    service: OpenAPIService,
+    options: Partial<ServiceFactoryOptions>
+  ): string[] {
+    const virtualDir = path.join(
+      process.cwd(),
+      '__virtual_service_typecheck__'
+    );
+    const servicesDir = path.join(virtualDir, 'services');
+    const serviceOptions: ServiceFactoryOptions = {
+      openapiTypesImportPath: '../openapi.js',
+      queryableWriteOperations: false,
+      operationParametersTypeWrapper: undefined,
+      imperativeQuery: true,
+      ...options,
+    };
+
+    const serviceSource = astToString(
+      getServiceFactory(service, service.operations, serviceOptions, undefined)
+    );
+    const serviceIndexSource = astToString(
+      getServiceIndexFactory([service], {
+        explicitImportExtensions: '.js',
+        serviceOptions,
+      })
+    );
+
+    const vfs = new Map<string, string>([
+      [path.join(virtualDir, 'openapi.ts'), mixedOpenAPITypesSource],
+      [path.join(servicesDir, `${service.fileBaseName}.ts`), serviceSource],
+      [path.join(servicesDir, 'index.ts'), serviceIndexSource],
+    ]);
+    const vdirs = new Set([virtualDir, servicesDir]);
+
+    const compilerOptions: ts.CompilerOptions = {
+      target: ts.ScriptTarget.ESNext,
+      module: ts.ModuleKind.NodeNext,
+      moduleResolution: ts.ModuleResolutionKind.NodeNext,
+      strict: true,
+      noUnusedLocals: true,
+      noUnusedParameters: true,
+      skipLibCheck: true,
+      noEmit: true,
+    };
+
+    const baseHost = ts.createCompilerHost(compilerOptions);
+    const host: ts.CompilerHost = {
+      ...baseHost,
+      fileExists: (fileName) =>
+        vfs.has(fileName) || baseHost.fileExists(fileName),
+      directoryExists: (dirName) =>
+        vdirs.has(dirName) || (baseHost.directoryExists?.(dirName) ?? false),
+      readFile: (fileName) => vfs.get(fileName) ?? baseHost.readFile(fileName),
+      getSourceFile: (fileName, languageVersion, onError) => {
+        const content = vfs.get(fileName);
+        if (content !== undefined) {
+          return ts.createSourceFile(fileName, content, languageVersion);
+        }
+        return baseHost.getSourceFile(fileName, languageVersion, onError);
+      },
+    };
+
+    const program = ts.createProgram([...vfs.keys()], compilerOptions, host);
+    return ts
+      .getPreEmitDiagnostics(program)
+      .filter(
+        (diagnostic) => diagnostic.file && vfs.has(diagnostic.file.fileName)
+      )
+      .map((diagnostic) => {
+        const fileName = path.relative(virtualDir, diagnostic.file!.fileName);
+        const pos = diagnostic.file!.getLineAndCharacterOfPosition(
+          diagnostic.start ?? 0
+        );
+        return `${fileName}:${pos.line + 1}:${pos.character + 1} TS${diagnostic.code}: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, ' ')}`;
+      });
+  }
+
+  it('imports QraftServiceOperationsToken in "none" mode and omits all @tanstack/react-query imports', () => {
+    const service = createMixedService();
+    const resolveIncludedCallbacks = resolveFilteredCallbacks({
+      filterCallbacks: 'none',
+      imperativeQuery: true,
+      queryableWriteOperations: false,
+      clientFns: [['createAPIClient', { callbacks: ['all'] }]],
+      operations: service.operations,
+    });
+
+    const source = generateService(service, {
+      imperativeQuery: true,
+      resolveIncludedCallbacks,
+    });
+    const imports = getImportedSpecifiersByModule(source);
+
+    expect(source).toContain('schema: ListItemsSchema;');
+    expect(source).toContain('schema: CreateItemSchema;');
+    expect(source).toContain('types: {');
+    expect(imports['@tanstack/react-query']).toBeUndefined();
+    expect(
+      imports['@openapi-qraft/tanstack-query-react-types/imperative-query']
+    ).toBeUndefined();
+    expect(imports['@openapi-qraft/tanstack-query-react-types']).toEqual([
+      'QraftServiceOperationsToken',
+    ]);
+  });
+
+  it('keeps call signatures and required types for operationInvokeFn-only filtering', () => {
+    const service = createMixedService();
+    const resolveIncludedCallbacks = resolveFilteredCallbacks({
+      filterCallbacks: 'operationInvokeFn',
+      imperativeQuery: true,
+      queryableWriteOperations: false,
+      clientFns: [['createAPIClient', { callbacks: ['all'] }]],
+      operations: service.operations,
+    });
+
+    const source = generateService(service, {
+      imperativeQuery: true,
+      resolveIncludedCallbacks,
+    });
+    const imports = getImportedSpecifiersByModule(source);
+
+    expect(source).not.toContain('useQuery<');
+    expect(source).not.toContain('useMutation<');
+    expect(source).not.toContain('queryOptions<');
+    expect(source).not.toContain('mutationOptions<');
+    expect(imports['@tanstack/react-query']).toBeUndefined();
+    expect(imports['@openapi-qraft/tanstack-query-react-types']).toEqual(
+      expect.arrayContaining([
+        'OperationError',
+        'RequestFnResponse',
+        'QraftServiceOperationsToken',
+      ])
+    );
+  });
+
+  it('always imports QraftServiceOperationsToken when service has incompatible callbacks only', () => {
+    const queryOnlyService = createService(['listItems']);
+    const mutationOnlyResolver = resolveFilteredCallbacks({
+      filterCallbacks: 'mutationOptions',
+      imperativeQuery: true,
+      queryableWriteOperations: false,
+      clientFns: [['createAPIClient', { callbacks: ['all'] }]],
+      operations: queryOnlyService.operations,
+    });
+    const queryOnlySource = generateService(queryOnlyService, {
+      imperativeQuery: true,
+      resolveIncludedCallbacks: mutationOnlyResolver,
+    });
+    expect(
+      getImportedSpecifiersByModule(queryOnlySource)[
+        '@openapi-qraft/tanstack-query-react-types'
+      ]
+    ).toEqual(['QraftServiceOperationsToken']);
+
+    const mutationOnlyService = createMutationOnlyService();
+    const queryOnlyResolver = resolveFilteredCallbacks({
+      filterCallbacks: 'queryOptions',
+      imperativeQuery: true,
+      queryableWriteOperations: false,
+      clientFns: [['createAPIClient', { callbacks: ['all'] }]],
+      operations: mutationOnlyService.operations,
+    });
+    const mutationOnlySource = generateService(mutationOnlyService, {
+      imperativeQuery: true,
+      resolveIncludedCallbacks: queryOnlyResolver,
+    });
+    expect(
+      getImportedSpecifiersByModule(mutationOnlySource)[
+        '@openapi-qraft/tanstack-query-react-types'
+      ]
+    ).toEqual(['QraftServiceOperationsToken']);
+  });
+
+  it('prunes unused QueryParameters type aliases on queryableWriteOperations when query callbacks are filtered out', () => {
+    const service = createMixedService();
+
+    const mutationOnlySource = generateService(service, {
+      queryableWriteOperations: true,
+      imperativeQuery: true,
+      resolveIncludedCallbacks: resolveFilteredCallbacks({
+        filterCallbacks: 'mutationOptions',
+        imperativeQuery: true,
+        queryableWriteOperations: true,
+        clientFns: [['createAPIClient', { callbacks: ['all'] }]],
+        operations: service.operations,
+      }),
+    });
+    expect(mutationOnlySource).not.toContain('CreateItemQueryParameters');
+    expect(mutationOnlySource).toContain('type CreateItemParameters =');
+
+    const invokeOnlySource = generateService(service, {
+      queryableWriteOperations: true,
+      imperativeQuery: true,
+      resolveIncludedCallbacks: resolveFilteredCallbacks({
+        filterCallbacks: 'operationInvokeFn',
+        imperativeQuery: true,
+        queryableWriteOperations: true,
+        clientFns: [['createAPIClient', { callbacks: ['all'] }]],
+        operations: service.operations,
+      }),
+    });
+    expect(invokeOnlySource).not.toContain('CreateItemQueryParameters');
+
+    const withQueryOptionsSource = generateService(service, {
+      queryableWriteOperations: true,
+      imperativeQuery: true,
+      resolveIncludedCallbacks: resolveFilteredCallbacks({
+        filterCallbacks: 'queryOptions',
+        imperativeQuery: true,
+        queryableWriteOperations: true,
+        clientFns: [['createAPIClient', { callbacks: ['all'] }]],
+        operations: service.operations,
+      }),
+    });
+    expect(withQueryOptionsSource).toContain('CreateItemQueryParameters');
+    expect(withQueryOptionsSource).toContain('CreateItemMutationParameters');
+  });
+
+  it('omits imperative-query imports when imperativeQuery is false with callback filtering', () => {
+    const service = createMixedService();
+    const resolveIncludedCallbacks = resolveFilteredCallbacks({
+      filterCallbacks: '*,!use*',
+      imperativeQuery: false,
+      queryableWriteOperations: false,
+      clientFns: [['createAPIClient', { callbacks: ['all'] }]],
+      operations: service.operations,
+    });
+
+    const source = generateService(service, {
+      imperativeQuery: false,
+      resolveIncludedCallbacks,
+    });
+    const imports = getImportedSpecifiersByModule(source);
+
+    expect(
+      imports['@openapi-qraft/tanstack-query-react-types/imperative-query']
+    ).toBeUndefined();
+    expect(source).not.toContain('query<');
+    expect(source).not.toContain('useQuery<');
+    expect(source).toContain('queryOptions<');
+  });
+
+  const strictCompileFilterCases: Array<{
+    label: string;
+    filterCallbacks: string | string[];
+    queryableWriteOperations?: boolean;
+    imperativeQuery?: boolean;
+  }> = [
+    { label: 'all', filterCallbacks: 'all' },
+    { label: 'none', filterCallbacks: 'none' },
+    { label: 'operationInvokeFn', filterCallbacks: 'operationInvokeFn' },
+    { label: 'queryOptions', filterCallbacks: 'queryOptions' },
+    { label: 'mutationOptions', filterCallbacks: 'mutationOptions' },
+    {
+      label: 'queryableWriteOperations + mutationOptions',
+      filterCallbacks: 'mutationOptions',
+      queryableWriteOperations: true,
+    },
+    {
+      label: 'queryableWriteOperations + queryOptions',
+      filterCallbacks: 'queryOptions',
+      queryableWriteOperations: true,
+    },
+    {
+      label: 'per-operation',
+      filterCallbacks: [
+        'none',
+        'get /items:queryOptions,infiniteQueryOptions',
+        'post /items:mutationOptions,operationInvokeFn',
+      ],
+    },
+    {
+      label: 'imperativeQuery=false + !use*',
+      filterCallbacks: '!use*',
+      imperativeQuery: false,
+    },
+  ];
+
+  it.each(strictCompileFilterCases)(
+    'compiles generated service files cleanly with strict TypeScript and noUnusedLocals ($label)',
+    (testCase) => {
+      const service = createMixedService();
+      const imperativeQuery = testCase.imperativeQuery ?? true;
+      const queryableWriteOperations =
+        testCase.queryableWriteOperations ?? false;
+      const resolveIncludedCallbacks = resolveFilteredCallbacks({
+        filterCallbacks: testCase.filterCallbacks,
+        imperativeQuery,
+        queryableWriteOperations,
+        clientFns: [['createAPIClient', { callbacks: ['all'] }]],
+        operations: service.operations,
+      });
+
+      const diagnostics = compileGeneratedServiceFiles(service, {
+        imperativeQuery,
+        queryableWriteOperations,
+        resolveIncludedCallbacks,
+      });
+
+      expect(diagnostics).toEqual([]);
+    }
+  );
 });
 
 function getOperationBlock(source: string, operationName: string): string {

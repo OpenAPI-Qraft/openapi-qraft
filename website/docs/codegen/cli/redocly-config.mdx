@@ -155,9 +155,10 @@ apis:
       operation-predefined-parameters:
         '/approval_policies/{approval_policy_id}/**': 'header.x-monite-entity-id'
         '/entities/{entity_id}/documents': 'header.x-monite-version'
+        'post /v1/items:query': 'header.x-entity-id'
       # Transform operation names using regex
       operation-name-modifier:
-        - '/files/list:[a-zA-Z]+List ==> findAll'  # Rename all *List operations to findAll
+        - '/files/list => [a-zA-Z]+List => findAll'  # Rename all *List operations to findAll
       # Configure custom ParametersWrapper types for specific operations
       operation-parameters-type-wrapper:
         'get /files/**':
@@ -180,6 +181,8 @@ apis:
           '@openapi-qraft/react':
             QraftPredefinedParameterValue: '../type-overrides/predefined-parameter-value.js'
 ```
+
+For `operation-predefined-parameters` and `operation-name-modifier`, string list rules use the ` => ` separator (with spaces on both sides), while YAML mappings handle OpenAPI paths containing `:` cleanly as keys. Legacy `:` and `==>` string rule syntax remains supported.
 
 You can keep AsyncAPI entries in the same config with their own mode-specific options:
 
@@ -241,6 +244,8 @@ apis:
             - getQueryKey
             - getInfiniteQueryKey
 ```
+
+You can also pair `create-api-client-fn` with `filter-callbacks: used` so generated `services/*.ts` interfaces only emit callbacks referenced by your client functions. See [Filtering generated callbacks](#filtering-generated-callbacks).
 
 #### Using Context for React Compiler Compatibility
 
@@ -327,3 +332,57 @@ apis:
 ```
 
 For full documentation, usage examples, and ESLint integration, see [Branded Client Options](../openapi/create-api-client-function/branded-client-options.mdx).
+
+### Filtering generated callbacks {#filtering-generated-callbacks}
+
+Use `filter-callbacks` under `x-openapi-qraft` to filter which callback method signatures are generated in `services/*.ts` interfaces and prune unused type imports.
+
+#### Global mode example
+
+Set `filter-callbacks` to a global mode string (`all`, `none`, `used`, or a callback/glob pattern such as `'*,!use*'`) or a YAML list of callback names and globs (including `operationInvokeFn`). Using `filter-callbacks: used` keeps generated service interfaces aligned with the callbacks configured in `create-api-client-fn`:
+
+```yaml title="redocly.yaml"
+apis:
+  main:
+    root: ./openapi.json
+    x-openapi-qraft:
+      plugin:
+        tanstack-query-react: true
+        openapi-typescript: true
+      output-dir: src/api
+      filter-callbacks: used
+      create-api-client-fn:
+        createAPIClient:
+          callbacks:
+            - queryOptions
+            - infiniteQueryOptions
+            - mutationOptions
+```
+
+#### Per-operation YAML mapping
+
+Provide a YAML mapping to configure callbacks per HTTP method and OpenAPI path pattern:
+
+```yaml title="redocly.yaml"
+apis:
+  main:
+    root: ./openapi.json
+    x-openapi-qraft:
+      plugin:
+        tanstack-query-react: true
+        openapi-typescript: true
+      output-dir: src/api
+      filter-callbacks:
+        '/files/**':
+          - queryOptions
+          - infiniteQueryOptions
+        'patch,delete /approval_policies/**': mutationOptions
+        'get /approval_policies/**': useQuery
+        '/v1/items:query': useQuery
+```
+
+- Later matching rules override earlier ones; unmatched operations fall back to the global mode (or `all` when no global fallback is configured). To set a fallback for unmatched operations in YAML, either place a catch-all rule first (for example, `'/**': none`) or use a YAML list combining a global mode (`none` or `used`) with `<operationPattern> => <callbacks>` entries. YAML mappings also handle OpenAPI paths containing `:` (such as `'/v1/items:query': useQuery`) cleanly without ambiguity; legacy `:` string rule syntax remains supported.
+- Empty YAML arrays (`[]`) are rejected for both top-level `filter-callbacks: []` and per-operation entries (such as `'/files/**': []`). Pass `'none'` explicitly to exclude all callbacks (leaving only `schema` and `types` on each operation).
+- Cross-validation with `create-api-client-fn` fails code generation if a client explicitly requests a callback excluded for all compatible operations, and `@tanstack/react-query` version capabilities (`query` and `infiniteQuery` require `>= 5.108.1`) are enforced.
+
+For the full list of global modes, glob exclusions, and CLI examples, see [OpenAPI CLI options](../openapi/index.mdx#--plugin-tanstack-query-react-options).

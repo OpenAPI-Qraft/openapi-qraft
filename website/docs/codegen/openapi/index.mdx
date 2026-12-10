@@ -52,11 +52,11 @@ npx qraft openapi --plugin tanstack-query-react --plugin openapi-typescript http
     - `--filter-services '**,!/internal/**'` - include _all_ API endpoints _except_ those that start with `/internal/`
 - **`--operation-predefined-parameters <patterns...> `:** Predefined parameters for services. The specified services parameters will be optional. _(optional)_
   - **Pattern syntax:**
-    - `<path glob>:<operation parameter>,...`
-    - `<method> <path glob>:<operation parameter>,...`
-    - Each modifier consists of an _optional_ **method**, a **path glob** pattern,
-      a colon, and a comma-separated list of **operation parameters** to be set as optional.
-      More than one predefined parameter option can be specified.
+    - `<path glob> => <operation parameter>,...`
+    - `<method> <path glob> => <operation parameter>,...`
+    - Each rule consists of an _optional_ **method**, a **path glob** pattern,
+      the ` => ` separator (with spaces on both sides), and a comma-separated list of **operation parameters** to be set as optional.
+      More than one predefined parameter option can be specified. _(Legacy `:` separator syntax remains supported.)_
 
   This option 💎 is arguably one of the most awesome features, allowing you to **set default parameters** across multiple endpoints.
   However, if an endpoint doesn't contain a parameter specified in this option, an error will be displayed. For example:
@@ -68,30 +68,34 @@ npx qraft openapi --plugin tanstack-query-react --plugin openapi-typescript http
   To resolve such errors, you can exclude specific endpoints from the predefined parameters using the negation syntax in the glob pattern, like:
 
   ```
-  --operation-predefined-parameters '/**,!/files:header.x-monite-version'
+  --operation-predefined-parameters '/**,!/files => header.x-monite-version'
   ```
 
   - Examples:
-    - `--operation-predefined-parameters '/**:header.x-monite-version'` - set `header.x-monite-version`
-      as optional parameters for all services.
-    - `--operation-predefined-parameters '/**,!/auth/token:header.x-entity-id'` - set `header.x-entity-id` as optional parameters for all services except `/auth/token`.
-    - `--operation-predefined-parameters 'post,put /**:header.x-entity-id'` - set the `Header` record `x-entity-id` as an optional parameter for the `POST` and `PUT` methods.
+    - `--operation-predefined-parameters '/** => header.x-monite-version,query.x-api-key'` - set `header.x-monite-version`
+      and `query.x-api-key` as optional parameters for all services.
+    - `--operation-predefined-parameters '/**,!/auth/token => header.x-entity-id'` - set `header.x-entity-id` as optional parameters for all services except `/auth/token`.
+    - `--operation-predefined-parameters 'post,put /** => header.x-entity-id'` - set the `Header` record `x-entity-id` as an optional parameter for the `POST` and `PUT` methods.
+    - `--operation-predefined-parameters 'post /v1/items:query => header.x-entity-id'` - set `header.x-entity-id` as an optional parameter on an OpenAPI path containing a colon.
 
 - **`--operation-name-modifier <patterns...>`:** Modifies operation names using a pattern.
   - **Pattern syntax:**
-    - `<path glob>:<regular expression> ==> <new operation name>`
-    - `<method> <path glob>:<regular expression> ==> <new operation name>`
+    - `<path glob> => <regular expression> => <new operation name>`
+    - `<method> <path glob> => <regular expression> => <new operation name>`
     - Each modifier consists of an _optional_ **method**, a **path glob** pattern,
-      a colon, and a **regular expression** that matches the operation name. The part after `==>` is the new operation name.
-      More than one modifier option can be specified.
+      a **regular expression** that matches the operation name, and the replacement **new operation name** (which may be empty),
+      separated by ` => ` (with spaces on both sides).
+      More than one modifier option can be specified. _(Legacy `:` and `==>` syntax remains supported.)_
   - Examples:
-    - `--operation-name-modifier 'get /**:[A-Za-z]+Id ==> findOne'` - will change all `GET` operations with `Id` suffix to `findOne`.
-    - `--operation-name-modifier 'get /**:get(.*) ==> find-$1'` - will change all `GET` operations with `get` prefix to `findById | findAll | ...`.
+    - `--operation-name-modifier 'get /** => [A-Za-z]+Id => findOne'` - will change all `GET` operations with `Id` suffix to `findOne`.
+    - `--operation-name-modifier 'get /** => get(.*) => find-$1'` - will change all `GET` operations with `get` prefix to `findById | findAll | ...`.
       - The pattern is a regular expression that matches the operation name.
       - The operation name is converted to Camel Case. Spaces, hyphens, and underscores are removed.
-    - `--operation-name-modifier 'put,patch /**:[A-Za-z]+Id ==> updateOne'` - will change all `PUT` and `PATCH` operations with `Id` suffix to `updateOne`.
-    - `--operation-name-modifier '/posts,/files:create[a-zA-Z]+ ==> createOne'` - will change all operations under `/posts` and `/files` to `createOne` if the operation name starts with `create`.
-    - `--operation-name-modifier 'post /files ==> createOne' 'put /posts ==> updateOne'` - will change all `POST` operations under `/files` to `createOne` and all `PUT` operations under `/posts` to `updateOne`.
+    - `--operation-name-modifier 'put,patch /** => [A-Za-z]+Id => updateOne'` - will change all `PUT` and `PATCH` operations with `Id` suffix to `updateOne`.
+    - `--operation-name-modifier '/posts,/files => create[a-zA-Z]+ => createOne'` - will change all operations under `/posts` and `/files` to `createOne` if the operation name starts with `create`.
+    - `--operation-name-modifier 'post /files => .+ => createOne' 'put /posts => .+ => updateOne'` - will change all `POST` operations under `/files` to `createOne` and all `PUT` operations under `/posts` to `updateOne`.
+    - `--operation-name-modifier 'post /v1/items:query => ^get$ => find'` - rename an operation on a path containing a colon.
+    - `--operation-name-modifier '/** => ^get => '` - remove the `get` prefix from operation names using an empty replacement.
 
 - **`--explicit-component-exports`:** Enabling this option will export API components as separate type aliases, alongside `components` interface.
 
@@ -206,6 +210,7 @@ It is possible to use multiple plugins at the same time. For example, `--plugin 
       - `all` - include all available callbacks (useQuery, useMutation, setQueryData, etc.)
       - `none` - don't include any callbacks by default (they must be specified when calling the function)
       - `useQuery,useMutation,...` - list of specific callbacks to include
+      - Note: `callbacks:` controls the runtime callbacks wired into the generated client factory, whereas `--filter-callbacks` (including `--filter-callbacks used`) filters the callback method signatures emitted in `services/*.ts` interfaces and prunes unused type imports.
     - `context:<ContextName>` - Generate a React Context that provides `queryClient`, `requestFn`, and `baseUrl` to the API client.
       When the API client is created without options, it reads these values from the Context at render time.
       This enables creating the client **outside of React components**, making hooks static and compatible with React Compiler.
@@ -259,6 +264,32 @@ It is possible to use multiple plugins at the same time. For example, `--plugin 
   - Defaults to `true` for backward compatibility, emitting the aggregating object with a `@deprecated` JSDoc tag.
   - Set `--service-object-exports false` to omit the aggregating object while preserving individual operation exports and `export interface <Name>Service`, reducing generated code/exports without relying on bundler tree-shaking heuristics.
   - In a Redocly configuration file (`x-openapi-qraft`), set `service-object-exports: false` to omit it or `service-object-exports: true` to enable it.
+- **`--filter-callbacks <patterns...>`**: Filter callback method signatures generated in service interfaces (`services/*.ts`) and prune unused type imports. _(optional, default: `all`)_
+  - **Global modes:**
+    - `all` _(default)_: generate all available callbacks for each operation.
+    - `none`: omit all callbacks; only `schema` and `types` remain on each generated service operation, and `@tanstack/react-query` imports are pruned.
+    - `used`: generate the union of callbacks used across all `--create-api-client-fn` definitions (falls back to `all` if any client function uses `all`, or excludes all callbacks if all client functions use `none`).
+    - Explicit callback names (including `operationInvokeFn`) and [`micromatch`](https://github.com/micromatch/micromatch) glob patterns with exclusions (for example, `queryOptions,infiniteQueryOptions,mutationOptions`, `*Options`, `*,!use*`, `!use*`, `use{Query,Mutation}`).
+  - **Per-operation rules (by HTTP method and OpenAPI path):**
+    - **Pattern syntax:**
+      - `<path glob> => <callbacks>`
+      - `<method> <path glob> => <callbacks>` (comma-separated HTTP methods such as `patch,delete`, separated from the path glob by whitespace, with spaces around `=>`)
+    - Supports combining a global fallback (such as `none` or `used`) with per-operation rules. Later matching rules override earlier ones; unmatched operations fall back to the global mode (or `all` when no global fallback is specified). _(Legacy `:` separator syntax remains supported.)_
+    - OpenAPI paths containing colons (for example, `/v1/items:query` or `/users/{id}:archive`) are supported cleanly with ` => `.
+    - In a Redocly configuration file (`x-openapi-qraft.filter-callbacks`), accepts a global string, a YAML array, or a YAML mapping of operation patterns to callbacks. Empty YAML arrays (`[]`) are rejected — use `'none'` explicitly to exclude all callbacks. See [Redocly configuration](../cli/redocly-config.mdx#filtering-generated-callbacks).
+  - **Validation and interactions:**
+    - If `--create-api-client-fn` explicitly requests a callback that is excluded for all operations (or all compatible operations, respecting `--queryable-write-operations`) via `--filter-callbacks`, code generation fails with an error.
+    - Respects `@tanstack/react-query` version capabilities resolved via `--tanstack-query-version` (for example, `query` and `infiniteQuery` require `@tanstack/react-query >= 5.108.1`).
+  - **Examples:**
+    - `--filter-callbacks queryOptions,infiniteQueryOptions,mutationOptions` — emit only options factory methods on all operations.
+    - `--filter-callbacks '*Options'` — emit all `*Options` callbacks (`queryOptions`, `infiniteQueryOptions`, `mutationOptions`).
+    - `--filter-callbacks '*,!use*'` (or shorthand `--filter-callbacks '!use*'`) — emit all callbacks except `use*` React hooks.
+    - `--filter-callbacks 'use{Query,Mutation}'` — emit only `useQuery` and `useMutation` using brace expansion.
+    - `--filter-callbacks used --create-api-client-fn createAPIClient callbacks:queryOptions,infiniteQueryOptions,mutationOptions` — keep generated service interface callbacks in sync with `--create-api-client-fn`.
+    - `--filter-callbacks none` — keep only `schema` and `types` on every generated operation and prune `@tanstack/react-query` imports.
+    - `--filter-callbacks '/files/** => queryOptions,infiniteQueryOptions' 'patch,delete /approval_policies/** => mutationOptions'` — apply per-operation rules (unmatched operations fall back to `all`).
+    - `--filter-callbacks 'none' '/files/** => queryOptions,infiniteQueryOptions' 'patch,delete /approval_policies/** => mutationOptions'` — combine a global `none` fallback with per-operation rules.
+    - `--filter-callbacks 'post /v1/items:query => useQuery'` — match an OpenAPI path containing a colon without ambiguity.
 
 ## `--plugin openapi-typescript` options
 
