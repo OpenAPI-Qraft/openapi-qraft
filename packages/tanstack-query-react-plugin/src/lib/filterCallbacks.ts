@@ -3,9 +3,9 @@ import { createServicePathMatch } from '@openapi-qraft/plugin/lib/createServiceP
 import { isReadOnlyOperation } from '@openapi-qraft/plugin/lib/isReadOnlyOperation';
 import { CommanderError } from 'commander';
 import {
-  getAllAvailableCallbackNames,
   getAvailableMutationCallbackNames,
   getAvailableQueryCallbackNames,
+  getOperationCallbackNames,
 } from '../ts-factory/getCallbackNames.js';
 
 export type CallbackFilterResolver = (
@@ -15,9 +15,9 @@ export type CallbackFilterResolver = (
 export type ResolveFilteredCallbacksOptions = {
   filterCallbacks: string | string[] | undefined;
   imperativeQuery: boolean;
-  queryableWriteOperations?: boolean;
+  queryableWriteOperations: boolean;
   clientFns: Array<[functionName: string, value: { callbacks: string[] }]>;
-  operations?: ServiceOperation[];
+  operations: ServiceOperation[];
 };
 
 type OperationCallbackRule = {
@@ -37,10 +37,7 @@ const SUPPORTED_HTTP_METHODS = new Set([
   'head',
   'trace',
 ]);
-const ALL_KNOWN_CALLBACK_NAMES = new Set([
-  'operationInvokeFn',
-  ...getAllAvailableCallbackNames({ imperativeQuery: true }),
-]);
+let cachedAllKnownCallbackNames: ReadonlySet<string> | undefined;
 
 /**
  * Parses `--filter-callbacks` CLI arguments, merging consecutive `<operationPattern>`
@@ -82,7 +79,7 @@ export function parseFilterCallbacksOption(
 export function resolveFilteredCallbacks({
   filterCallbacks,
   imperativeQuery,
-  queryableWriteOperations = false,
+  queryableWriteOperations,
   clientFns,
   operations,
 }: ResolveFilteredCallbacksOptions): CallbackFilterResolver | undefined {
@@ -111,12 +108,8 @@ export function resolveFilteredCallbacks({
       ? resolveCallbackPatterns(globalEntries, imperativeQuery, clientFns)
       : undefined;
 
-  if (operationEntries.length === 0) {
-    validateGlobalClientCallbacksConflict(defaultIncludedCallbacks, clientFns);
-    if (defaultIncludedCallbacks === undefined) {
-      return undefined;
-    }
-    return () => defaultIncludedCallbacks;
+  if (operationEntries.length === 0 && defaultIncludedCallbacks === undefined) {
+    return undefined;
   }
 
   const operationRules: OperationCallbackRule[] = operationEntries.map(
@@ -158,19 +151,24 @@ export function resolveFilteredCallbacks({
     }
   );
 
-  const resolver: CallbackFilterResolver = (operation) => {
-    let matched: ReadonlySet<string> | undefined = defaultIncludedCallbacks;
+  const resolver: CallbackFilterResolver =
+    operationRules.length === 0
+      ? () => defaultIncludedCallbacks
+      : (operation) => {
+          let matched: ReadonlySet<string> | undefined =
+            defaultIncludedCallbacks;
 
-    for (const rule of operationRules) {
-      if (rule.methods && !rule.methods.includes(operation.method)) continue;
-      if (!rule.isPathMatch(operation.path)) continue;
-      matched = rule.includedCallbacks;
-    }
+          for (const rule of operationRules) {
+            if (rule.methods && !rule.methods.includes(operation.method))
+              continue;
+            if (!rule.isPathMatch(operation.path)) continue;
+            matched = rule.includedCallbacks;
+          }
 
-    return matched;
-  };
+          return matched;
+        };
 
-  validatePerOperationClientCallbacksConflict({
+  validateClientCallbacksConflict({
     operations,
     resolver,
     possibleSets: [
@@ -212,8 +210,15 @@ function looksLikeCallbackPatternList(value: string): boolean {
     value === 'none' ||
     value === 'used' ||
     GLOB_CHAR_REGEX.test(value) ||
-    ALL_KNOWN_CALLBACK_NAMES.has(value)
+    getAllKnownCallbackNames().has(value)
   );
+}
+
+function getAllKnownCallbackNames(): ReadonlySet<string> {
+  cachedAllKnownCallbackNames ??= new Set(
+    getOperationCallbackNames({ imperativeQuery: true })
+  );
+  return cachedAllKnownCallbackNames;
 }
 
 function isOperationPatternToken(token: string): boolean {
@@ -406,25 +411,11 @@ function resolveCallbackPatterns(
       return undefined;
     }
 
-    const availableCallbackSet = new Set([
-      'operationInvokeFn',
-      ...getAllAvailableCallbackNames({ imperativeQuery }),
-    ]);
     const usedCallbacks = new Set<string>();
     for (const [, options] of clientFns) {
       for (const callbackName of options.callbacks) {
         if (callbackName === 'none') {
           continue;
-        }
-        if (
-          ALL_KNOWN_CALLBACK_NAMES.has(callbackName) &&
-          !availableCallbackSet.has(callbackName)
-        ) {
-          throw new CommanderError(
-            1,
-            'ERR_UNSUPPORTED_CALLBACK',
-            `Callback '${callbackName}' in --create-api-client-fn requires @tanstack/react-query >= 5.108.1.`
-          );
         }
         usedCallbacks.add(callbackName);
       }
@@ -433,12 +424,12 @@ function resolveCallbackPatterns(
     return usedCallbacks;
   }
 
-  const availableCallbacks = [
-    'operationInvokeFn',
-    ...getAllAvailableCallbackNames({ imperativeQuery }),
-  ];
+  const availableCallbacks = getOperationCallbackNames({ imperativeQuery });
   const availableCallbackSet = new Set(availableCallbacks);
-  const allKnownCallbacks = [...ALL_KNOWN_CALLBACK_NAMES];
+  const allKnownCallbackSet = getAllKnownCallbackNames();
+  const allKnownCallbacks = getOperationCallbackNames({
+    imperativeQuery: true,
+  });
 
   const matchPatterns: string[] = [];
   const ignorePatterns: string[] = [];
@@ -492,7 +483,7 @@ function resolveCallbackPatterns(
     }
 
     if (!GLOB_CHAR_REGEX.test(pattern)) {
-      if (!ALL_KNOWN_CALLBACK_NAMES.has(pattern)) {
+      if (!allKnownCallbackSet.has(pattern)) {
         throw new CommanderError(
           1,
           'ERR_UNKNOWN_CALLBACK',
@@ -567,43 +558,7 @@ function resolveCallbackPatterns(
   return new Set(availableCallbacks.filter((name) => isCallbackMatch(name)));
 }
 
-function getExplicitClientCallbacks(callbacks: string[]): string[] | undefined {
-  if (callbacks.includes('all')) {
-    return undefined;
-  }
-
-  return callbacks.filter((callbackName) => callbackName !== 'none');
-}
-
-function validateGlobalClientCallbacksConflict(
-  includedCallbacks: ReadonlySet<string> | undefined,
-  clientFns: Array<[functionName: string, value: { callbacks: string[] }]>
-): void {
-  if (!includedCallbacks) return;
-
-  for (const [functionName, clientOptions] of clientFns) {
-    const explicitCallbacks = getExplicitClientCallbacks(
-      clientOptions.callbacks
-    );
-    if (!explicitCallbacks) {
-      continue;
-    }
-
-    const excludedCallback = explicitCallbacks.find(
-      (callbackName) => !includedCallbacks.has(callbackName)
-    );
-
-    if (excludedCallback) {
-      throw new CommanderError(
-        1,
-        'ERR_FILTERED_OUT_CALLBACK',
-        `Callback '${excludedCallback}' in --create-api-client-fn '${functionName}' is excluded by --filter-callbacks. Include '${excludedCallback}' in --filter-callbacks or remove it from --create-api-client-fn '${functionName}'.`
-      );
-    }
-  }
-}
-
-function validatePerOperationClientCallbacksConflict({
+function validateClientCallbacksConflict({
   operations,
   resolver,
   possibleSets,
@@ -611,71 +566,112 @@ function validatePerOperationClientCallbacksConflict({
   imperativeQuery,
   queryableWriteOperations,
 }: {
-  operations: ServiceOperation[] | undefined;
+  operations: ServiceOperation[];
   resolver: CallbackFilterResolver;
   possibleSets: Array<ReadonlySet<string> | undefined>;
   clientFns: Array<[functionName: string, value: { callbacks: string[] }]>;
   imperativeQuery: boolean;
   queryableWriteOperations: boolean;
 }): void {
-  const queryCallbackSet = new Set(
-    getAvailableQueryCallbackNames({ imperativeQuery })
-  );
-  const mutationCallbackSet = new Set(getAvailableMutationCallbackNames());
+  const clientsWithExplicitCallbacks =
+    getClientsWithExplicitCallbacks(clientFns);
+  if (clientsWithExplicitCallbacks.length === 0) {
+    return;
+  }
 
-  for (const [functionName, clientOptions] of clientFns) {
-    const explicitCallbacks = getExplicitClientCallbacks(
-      clientOptions.callbacks
-    );
-    if (!explicitCallbacks) {
-      continue;
-    }
-
-    for (const callbackName of explicitCallbacks) {
-      if (operations && operations.length > 0) {
-        const compatibleOperations = operations.filter((operation) =>
-          isCallbackSupportedByOperation(
-            operation,
-            callbackName,
-            queryCallbackSet,
-            mutationCallbackSet,
-            queryableWriteOperations
-          )
-        );
-
-        if (compatibleOperations.length > 0) {
-          const isAvailableOnAnyCompatibleOperation = compatibleOperations.some(
-            (operation) => {
-              const set = resolver(operation);
-              return set === undefined || set.has(callbackName);
-            }
-          );
-
-          if (!isAvailableOnAnyCompatibleOperation) {
-            throw new CommanderError(
-              1,
-              'ERR_FILTERED_OUT_CALLBACK',
-              `Callback '${callbackName}' in --create-api-client-fn '${functionName}' is excluded by --filter-callbacks for all operations. Include '${callbackName}' in --filter-callbacks or remove it from --create-api-client-fn '${functionName}'.`
-            );
-          }
-
-          continue;
+  const hasOperationRules = possibleSets.length > 1;
+  const callbackSets =
+    hasOperationRules && operations.length > 0
+      ? {
+          query: new Set(getAvailableQueryCallbackNames({ imperativeQuery })),
+          mutation: new Set(getAvailableMutationCallbackNames()),
         }
-      }
+      : undefined;
 
-      const isAllowedByAnyRule = possibleSets.some(
-        (set) => set === undefined || set.has(callbackName)
-      );
+  for (const [
+    functionName,
+    explicitCallbacks,
+  ] of clientsWithExplicitCallbacks) {
+    for (const callbackName of explicitCallbacks) {
+      const isAllowed = isClientCallbackAllowed({
+        callbackName,
+        operations,
+        resolver,
+        possibleSets,
+        callbackSets,
+        queryableWriteOperations,
+      });
 
-      if (!isAllowedByAnyRule) {
+      if (!isAllowed) {
+        const scopeSuffix = hasOperationRules ? ' for all operations' : '';
         throw new CommanderError(
           1,
           'ERR_FILTERED_OUT_CALLBACK',
-          `Callback '${callbackName}' in --create-api-client-fn '${functionName}' is excluded by --filter-callbacks for all operations. Include '${callbackName}' in --filter-callbacks or remove it from --create-api-client-fn '${functionName}'.`
+          `Callback '${callbackName}' in --create-api-client-fn '${functionName}' is excluded by --filter-callbacks${scopeSuffix}. Include '${callbackName}' in --filter-callbacks or remove it from --create-api-client-fn '${functionName}'.`
         );
       }
     }
   }
+}
+
+function getClientsWithExplicitCallbacks(
+  clientFns: Array<[functionName: string, value: { callbacks: string[] }]>
+): Array<[functionName: string, callbacks: string[]]> {
+  const result: Array<[functionName: string, callbacks: string[]]> = [];
+
+  for (const [functionName, clientOptions] of clientFns) {
+    if (clientOptions.callbacks.includes('all')) {
+      continue;
+    }
+
+    const explicitCallbacks = clientOptions.callbacks.filter(
+      (callbackName) => callbackName !== 'none'
+    );
+    if (explicitCallbacks.length > 0) {
+      result.push([functionName, explicitCallbacks]);
+    }
+  }
+
+  return result;
+}
+
+function isClientCallbackAllowed({
+  callbackName,
+  operations,
+  resolver,
+  possibleSets,
+  callbackSets,
+  queryableWriteOperations,
+}: {
+  callbackName: string;
+  operations: ServiceOperation[];
+  resolver: CallbackFilterResolver;
+  possibleSets: Array<ReadonlySet<string> | undefined>;
+  callbackSets:
+    | { query: ReadonlySet<string>; mutation: ReadonlySet<string> }
+    | undefined;
+  queryableWriteOperations: boolean;
+}): boolean {
+  if (callbackSets) {
+    const compatibleOperations = operations.filter((operation) =>
+      isCallbackSupportedByOperation(
+        operation,
+        callbackName,
+        callbackSets.query,
+        callbackSets.mutation,
+        queryableWriteOperations
+      )
+    );
+
+    if (compatibleOperations.length > 0) {
+      return compatibleOperations.some((operation) => {
+        const set = resolver(operation);
+        return set === undefined || set.has(callbackName);
+      });
+    }
+  }
+
+  return possibleSets.some((set) => set === undefined || set.has(callbackName));
 }
 
 function isCallbackSupportedByOperation(

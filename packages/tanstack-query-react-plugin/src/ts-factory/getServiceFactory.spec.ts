@@ -1398,6 +1398,7 @@ export interface paths {
     const resolveIncludedCallbacks = resolveFilteredCallbacks({
       filterCallbacks: 'none',
       imperativeQuery: true,
+      queryableWriteOperations: false,
       clientFns: [['createAPIClient', { callbacks: ['all'] }]],
       operations: service.operations,
     });
@@ -1425,6 +1426,7 @@ export interface paths {
     const resolveIncludedCallbacks = resolveFilteredCallbacks({
       filterCallbacks: 'operationInvokeFn',
       imperativeQuery: true,
+      queryableWriteOperations: false,
       clientFns: [['createAPIClient', { callbacks: ['all'] }]],
       operations: service.operations,
     });
@@ -1454,6 +1456,7 @@ export interface paths {
     const mutationOnlyResolver = resolveFilteredCallbacks({
       filterCallbacks: 'mutationOptions',
       imperativeQuery: true,
+      queryableWriteOperations: false,
       clientFns: [['createAPIClient', { callbacks: ['all'] }]],
       operations: queryOnlyService.operations,
     });
@@ -1471,6 +1474,7 @@ export interface paths {
     const queryOnlyResolver = resolveFilteredCallbacks({
       filterCallbacks: 'queryOptions',
       imperativeQuery: true,
+      queryableWriteOperations: false,
       clientFns: [['createAPIClient', { callbacks: ['all'] }]],
       operations: mutationOnlyService.operations,
     });
@@ -1535,6 +1539,7 @@ export interface paths {
     const resolveIncludedCallbacks = resolveFilteredCallbacks({
       filterCallbacks: '*,!use*',
       imperativeQuery: false,
+      queryableWriteOperations: false,
       clientFns: [['createAPIClient', { callbacks: ['all'] }]],
       operations: service.operations,
     });

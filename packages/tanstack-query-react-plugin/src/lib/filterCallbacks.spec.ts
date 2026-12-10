@@ -101,7 +101,9 @@ describe('resolveFilteredCallbacks', () => {
       resolveFilteredCallbacks({
         filterCallbacks: undefined,
         imperativeQuery: true,
+        queryableWriteOperations: false,
         clientFns: defaultClientFns,
+        operations: [],
       })
     ).toBeUndefined();
 
@@ -109,7 +111,9 @@ describe('resolveFilteredCallbacks', () => {
       resolveFilteredCallbacks({
         filterCallbacks: [],
         imperativeQuery: true,
+        queryableWriteOperations: false,
         clientFns: defaultClientFns,
+        operations: [],
       })
     ).toBeUndefined();
 
@@ -117,7 +121,9 @@ describe('resolveFilteredCallbacks', () => {
       resolveFilteredCallbacks({
         filterCallbacks: 'all',
         imperativeQuery: true,
+        queryableWriteOperations: false,
         clientFns: defaultClientFns,
+        operations: [],
       })
     ).toBeUndefined();
 
@@ -125,7 +131,9 @@ describe('resolveFilteredCallbacks', () => {
       resolveFilteredCallbacks({
         filterCallbacks: ['all'],
         imperativeQuery: true,
+        queryableWriteOperations: false,
         clientFns: defaultClientFns,
+        operations: [],
       })
     ).toBeUndefined();
   });
@@ -134,7 +142,9 @@ describe('resolveFilteredCallbacks', () => {
     const resolver = resolveFilteredCallbacks({
       filterCallbacks: 'none',
       imperativeQuery: true,
+      queryableWriteOperations: false,
       clientFns: defaultClientFns,
+      operations: [],
     });
 
     expect(resolver?.(getFilesOp)).toEqual(new Set());
@@ -144,6 +154,7 @@ describe('resolveFilteredCallbacks', () => {
     const resolver = resolveFilteredCallbacks({
       filterCallbacks: 'used',
       imperativeQuery: true,
+      queryableWriteOperations: false,
       clientFns: [
         ['createQueryClient', { callbacks: ['queryOptions', 'useQuery'] }],
         [
@@ -152,6 +163,7 @@ describe('resolveFilteredCallbacks', () => {
         ],
         ['createUtilityClient', { callbacks: ['none'] }],
       ],
+      operations: [],
     });
 
     expect(resolver?.(getFilesOp)).toEqual(
@@ -163,10 +175,12 @@ describe('resolveFilteredCallbacks', () => {
     const resolver = resolveFilteredCallbacks({
       filterCallbacks: 'used',
       imperativeQuery: true,
+      queryableWriteOperations: false,
       clientFns: [
         ['createQueryClient', { callbacks: ['queryOptions'] }],
         ['createFullClient', { callbacks: ['all'] }],
       ],
+      operations: [],
     });
 
     expect(resolver).toBeUndefined();
@@ -176,20 +190,12 @@ describe('resolveFilteredCallbacks', () => {
     const resolver = resolveFilteredCallbacks({
       filterCallbacks: 'used',
       imperativeQuery: true,
+      queryableWriteOperations: false,
       clientFns: [['createUtilityClient', { callbacks: ['none'] }]],
+      operations: [],
     });
 
     expect(resolver?.(getFilesOp)).toEqual(new Set());
-  });
-
-  it('throws ERR_UNSUPPORTED_CALLBACK in "used" mode when client uses imperative query with imperativeQuery=false', () => {
-    expect(() =>
-      resolveFilteredCallbacks({
-        filterCallbacks: 'used',
-        imperativeQuery: false,
-        clientFns: [['createClient', { callbacks: ['queryOptions', 'query'] }]],
-      })
-    ).toThrow(/requires @tanstack\/react-query >= 5\.108\.1/);
   });
 
   it('supports explicit comma-separated and variadic callback names including operationInvokeFn', () => {
@@ -200,7 +206,9 @@ describe('resolveFilteredCallbacks', () => {
         'operationInvokeFn',
       ],
       imperativeQuery: true,
+      queryableWriteOperations: false,
       clientFns: defaultClientFns,
+      operations: [],
     });
 
     expect(resolver?.(getFilesOp)).toEqual(
@@ -217,7 +225,9 @@ describe('resolveFilteredCallbacks', () => {
     const optionsOnly = resolveFilteredCallbacks({
       filterCallbacks: '*Options',
       imperativeQuery: true,
+      queryableWriteOperations: false,
       clientFns: defaultClientFns,
+      operations: [],
     });
 
     expect(optionsOnly?.(getFilesOp)).toEqual(
@@ -227,7 +237,9 @@ describe('resolveFilteredCallbacks', () => {
     const braceExpanded = resolveFilteredCallbacks({
       filterCallbacks: 'use{Query,Mutation}',
       imperativeQuery: true,
+      queryableWriteOperations: false,
       clientFns: defaultClientFns,
+      operations: [],
     });
 
     expect(braceExpanded?.(getFilesOp)).toEqual(
@@ -237,7 +249,9 @@ describe('resolveFilteredCallbacks', () => {
     const withoutUseHooks = resolveFilteredCallbacks({
       filterCallbacks: '!use*',
       imperativeQuery: true,
+      queryableWriteOperations: false,
       clientFns: defaultClientFns,
+      operations: [],
     });
 
     expect(withoutUseHooks?.(getFilesOp)?.has('useQuery')).toBe(false);
@@ -248,7 +262,9 @@ describe('resolveFilteredCallbacks', () => {
     const starMinusUseAndInvoke = resolveFilteredCallbacks({
       filterCallbacks: '*,!use*,!operationInvokeFn',
       imperativeQuery: true,
+      queryableWriteOperations: false,
       clientFns: defaultClientFns,
+      operations: [],
     });
 
     expect(starMinusUseAndInvoke?.(getFilesOp)?.has('useQuery')).toBe(false);
@@ -260,7 +276,9 @@ describe('resolveFilteredCallbacks', () => {
     const allExceptUseQuery = resolveFilteredCallbacks({
       filterCallbacks: ['all', '!useQuery'],
       imperativeQuery: true,
+      queryableWriteOperations: false,
       clientFns: defaultClientFns,
+      operations: [],
     });
 
     expect(allExceptUseQuery?.(getFilesOp)?.has('useQuery')).toBe(false);
@@ -273,7 +291,9 @@ describe('resolveFilteredCallbacks', () => {
       resolveFilteredCallbacks({
         filterCallbacks: 'query',
         imperativeQuery: false,
+        queryableWriteOperations: false,
         clientFns: defaultClientFns,
+        operations: [],
       })
     ).toThrow(/requires @tanstack\/react-query >= 5\.108\.1/);
 
@@ -281,14 +301,18 @@ describe('resolveFilteredCallbacks', () => {
       resolveFilteredCallbacks({
         filterCallbacks: '{query,infiniteQuery}',
         imperativeQuery: false,
+        queryableWriteOperations: false,
         clientFns: defaultClientFns,
+        operations: [],
       })
     ).toThrow(/only matches callbacks requiring @tanstack\/react-query/);
 
     const negatedImperative = resolveFilteredCallbacks({
       filterCallbacks: ['!query', '!infiniteQuer?'],
       imperativeQuery: false,
+      queryableWriteOperations: false,
       clientFns: defaultClientFns,
+      operations: [],
     });
 
     expect(negatedImperative?.(getFilesOp)?.has('query')).toBe(false);
@@ -305,6 +329,7 @@ describe('resolveFilteredCallbacks', () => {
         '/users/{id}:archive:mutationOptions',
       ],
       imperativeQuery: true,
+      queryableWriteOperations: false,
       clientFns: [
         ['createClient', { callbacks: ['useQuery', 'queryOptions'] }],
       ],
@@ -334,6 +359,7 @@ describe('resolveFilteredCallbacks', () => {
         '!/internal/**:none',
       ],
       imperativeQuery: true,
+      queryableWriteOperations: false,
       clientFns: defaultClientFns,
       operations: [getFilesOp, postFilesOp, getUsersOp, getInternalOp],
     });
@@ -350,6 +376,7 @@ describe('resolveFilteredCallbacks', () => {
         'get !/users/**,!/internal/**:queryOptions,useQuery',
       ],
       imperativeQuery: true,
+      queryableWriteOperations: false,
       clientFns: defaultClientFns,
       operations: [getFilesOp, postFilesOp, getUsersOp, getInternalOp],
     });
@@ -366,6 +393,7 @@ describe('resolveFilteredCallbacks', () => {
     const resolver = resolveFilteredCallbacks({
       filterCallbacks: ['/files/**:queryOptions'],
       imperativeQuery: true,
+      queryableWriteOperations: false,
       clientFns: defaultClientFns,
       operations: [getFilesOp, getUsersOp],
     });
@@ -414,7 +442,9 @@ describe('resolveFilteredCallbacks', () => {
           resolveFilteredCallbacks({
             filterCallbacks,
             imperativeQuery: true,
+            queryableWriteOperations: false,
             clientFns: defaultClientFns,
+            operations: [],
           }),
         'ERR_INVALID_FILTER_CALLBACKS'
       );
@@ -432,7 +462,9 @@ describe('resolveFilteredCallbacks', () => {
           resolveFilteredCallbacks({
             filterCallbacks: unknownPattern,
             imperativeQuery: true,
+            queryableWriteOperations: false,
             clientFns: defaultClientFns,
+            operations: [],
           }),
         'ERR_UNKNOWN_CALLBACK'
       );
@@ -444,9 +476,11 @@ describe('resolveFilteredCallbacks', () => {
       resolveFilteredCallbacks({
         filterCallbacks: 'queryOptions,infiniteQueryOptions',
         imperativeQuery: true,
+        queryableWriteOperations: false,
         clientFns: [
           ['createAPIClient', { callbacks: ['queryOptions', 'useQuery'] }],
         ],
+        operations: [],
       })
     ).toThrow(
       /Callback 'useQuery' in --create-api-client-fn 'createAPIClient' is excluded by --filter-callbacks/
@@ -456,7 +490,9 @@ describe('resolveFilteredCallbacks', () => {
       resolveFilteredCallbacks({
         filterCallbacks: 'none',
         imperativeQuery: true,
+        queryableWriteOperations: false,
         clientFns: [['createAPIClient', { callbacks: ['none', 'useQuery'] }]],
+        operations: [],
       })
     ).toThrow(/Callback 'useQuery'/);
 
@@ -464,7 +500,9 @@ describe('resolveFilteredCallbacks', () => {
       resolveFilteredCallbacks({
         filterCallbacks: 'queryOptions',
         imperativeQuery: true,
+        queryableWriteOperations: false,
         clientFns: [['createAPIClient', { callbacks: ['operationInvokeFn'] }]],
+        operations: [],
       })
     ).toThrow(/Callback 'operationInvokeFn'/);
 
@@ -472,6 +510,7 @@ describe('resolveFilteredCallbacks', () => {
       resolveFilteredCallbacks({
         filterCallbacks: ['/**:!useQuery', '/files/**:queryOptions'],
         imperativeQuery: true,
+        queryableWriteOperations: false,
         clientFns: [
           ['createAPIClient', { callbacks: ['queryOptions', 'useQuery'] }],
         ],
@@ -507,11 +546,12 @@ describe('resolveFilteredCallbacks', () => {
       })
     ).not.toThrow();
 
-    // Empty / undefined operations still detect impossible per-operation configurations
+    // Empty operations still detect impossible per-operation configurations
     expect(() =>
       resolveFilteredCallbacks({
         filterCallbacks: ['none', '/files/**:queryOptions'],
         imperativeQuery: true,
+        queryableWriteOperations: false,
         clientFns: [['createAPIClient', { callbacks: ['useQuery'] }]],
         operations: [],
       })
@@ -521,8 +561,9 @@ describe('resolveFilteredCallbacks', () => {
       resolveFilteredCallbacks({
         filterCallbacks: ['/files/**:queryOptions'],
         imperativeQuery: true,
+        queryableWriteOperations: false,
         clientFns: [['createAPIClient', { callbacks: ['useQuery'] }]],
-        operations: undefined,
+        operations: [],
       })
     ).not.toThrow();
 
@@ -531,6 +572,7 @@ describe('resolveFilteredCallbacks', () => {
       resolveFilteredCallbacks({
         filterCallbacks: ['get /**:queryOptions'],
         imperativeQuery: true,
+        queryableWriteOperations: false,
         clientFns: [
           ['createAPIClient', { callbacks: ['queryOptions', 'useMutation'] }],
         ],
@@ -542,6 +584,7 @@ describe('resolveFilteredCallbacks', () => {
       resolveFilteredCallbacks({
         filterCallbacks: ['none', 'get /**:queryOptions'],
         imperativeQuery: true,
+        queryableWriteOperations: false,
         clientFns: [
           ['createAPIClient', { callbacks: ['queryOptions', 'useMutation'] }],
         ],
