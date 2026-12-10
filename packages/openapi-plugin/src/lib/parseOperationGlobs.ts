@@ -1,55 +1,97 @@
 import { ServiceOperation } from './open-api/OpenAPIService.js';
 import { splitCommaSeparatedGlobs } from './splitCommaSeparatedGlobs.js';
 
+export type OperationGlobMethods = ServiceOperation['method'];
+
+export const supportedOperationMethods: readonly OperationGlobMethods[] =
+  Object.freeze(
+    Object.values({
+      get: 'get',
+      post: 'post',
+      put: 'put',
+      patch: 'patch',
+      delete: 'delete',
+      options: 'options',
+      head: 'head',
+      trace: 'trace',
+    } satisfies { [Method in OperationGlobMethods]: Method })
+  );
+
+const supportedOperationMethodSet: ReadonlySet<string> = new Set(
+  supportedOperationMethods
+);
+
 /**
+ * Parses an operation glob expression into normalized HTTP methods and comma-separated path globs.
  *
- * @param operationFullGlobs - Example: `post /**`, `/**,/foo/bar`
- * @returns `pathGlobs`, and `methods` as an array if methods are specified, or `undefined`
+ * @param operationFullGlobs - Operation pattern, e.g. `post /**`, `/**,/foo/bar`, or `!/internal/**`.
+ * @returns Object containing `pathGlobs` and sorted `methods` (or `undefined` when no methods are specified).
+ * @throws {Error} When any specified HTTP method is not a supported OpenAPI operation method.
+ *
  * @example
  * ```ts
  * parseOperationGlobs('post /**');
  * parseOperationGlobs('patch,put /foo/bar');
  * ```
  */
-export const parseOperationGlobs = (operationFullGlobs: string) => {
-  const methodsGlobsRaw = operationFullGlobs.slice(
-    0,
-    Math.max(0, operationFullGlobs.indexOf('/'))
-  );
+export function parseOperationGlobs(operationFullGlobs: string): {
+  methods: OperationGlobMethods[] | undefined;
+  pathGlobs: string;
+} {
+  const pathStartIndex = Math.max(0, operationFullGlobs.search(/!?\//));
+  const methodsGlobsRaw = operationFullGlobs.slice(0, pathStartIndex);
 
-  const methods = methodsGlobsRaw
+  const methodTokens = methodsGlobsRaw
     .split(',')
     .map((method) => method.trim().toLowerCase())
-    .filter(isSupportedOperationMethod);
+    .filter(Boolean);
+
+  const methods: OperationGlobMethods[] = [];
+  const invalidMethods: string[] = [];
+
+  for (const methodToken of methodTokens) {
+    if (isSupportedOperationMethod(methodToken)) {
+      if (!methods.includes(methodToken)) {
+        methods.push(methodToken);
+      }
+    } else if (!invalidMethods.includes(methodToken)) {
+      invalidMethods.push(methodToken);
+    }
+  }
+
+  if (invalidMethods.length > 0) {
+    throw new Error(
+      `Invalid HTTP method${invalidMethods.length > 1 ? 's' : ''}: ${invalidMethods.map((method) => `'${method}'`).join(', ')} in '${operationFullGlobs}'. Supported methods: ${supportedOperationMethods.join(', ')}.`
+    );
+  }
 
   methods.sort(sortSupportedMethods);
 
   return {
     methods: methods.length ? methods : undefined,
     pathGlobs: splitCommaSeparatedGlobs(
-      operationFullGlobs.slice(methodsGlobsRaw.length)
+      operationFullGlobs.slice(pathStartIndex)
     ).join(','),
   };
-};
+}
 
-const supportedOperationMethods = Object.values({
-  get: 'get',
-  post: 'post',
-  put: 'put',
-  patch: 'patch',
-  delete: 'delete',
-  options: 'options',
-  head: 'head',
-  trace: 'trace',
-} satisfies { [Method in OperationGlobMethods]: Method });
-
-const isSupportedOperationMethod = (
+/**
+ * Type guard checking whether a string is a supported OpenAPI HTTP operation method.
+ *
+ * @param operationRaw - Lowercase method candidate string.
+ * @returns `true` if `operationRaw` is a supported {@link OperationGlobMethods}, otherwise `false`.
+ */
+export function isSupportedOperationMethod(
   operationRaw: string
-): operationRaw is OperationGlobMethods =>
-  supportedOperationMethods.includes(operationRaw as OperationGlobMethods);
+): operationRaw is OperationGlobMethods {
+  return supportedOperationMethodSet.has(operationRaw);
+}
 
-const sortSupportedMethods = (a: string, b: string) =>
-  supportedOperationMethods.indexOf(a as OperationGlobMethods) -
-  supportedOperationMethods.indexOf(b as OperationGlobMethods);
-
-export type OperationGlobMethods = ServiceOperation['method'];
+function sortSupportedMethods(
+  a: OperationGlobMethods,
+  b: OperationGlobMethods
+): number {
+  return (
+    supportedOperationMethods.indexOf(a) - supportedOperationMethods.indexOf(b)
+  );
+}
