@@ -37,7 +37,7 @@ type OperationCallbackRule = {
   includedCallbacks: ReadonlySet<string> | undefined;
 };
 
-const GLOB_CHAR_REGEX = /[*?[\]{}]/;
+const GLOB_CHAR_REGEX = /[*?[\]{}]|[@+*?!]\(/;
 let cachedAllKnownCallbackNames: ReadonlySet<string> | undefined;
 
 /**

@@ -258,6 +258,17 @@ describe('resolveFilteredCallbacks', () => {
   });
 
   it('supports glob patterns, brace expansions, and negations', () => {
+    const extglobOnly = resolveFilteredCallbacks({
+      filterCallbacks: '@(queryOptions|mutationOptions)',
+      imperativeQuery: true,
+      queryableWriteOperations: false,
+      clientFns: defaultClientFns,
+      operations: [],
+    });
+
+    expect(extglobOnly?.(getFilesOp)).toEqual(
+      new Set(['queryOptions', 'mutationOptions'])
+    );
     const optionsOnly = resolveFilteredCallbacks({
       filterCallbacks: '*Options',
       imperativeQuery: true,
