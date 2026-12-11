@@ -27,10 +27,9 @@ InvalidTokenError.prototype.name = 'InvalidTokenError';
  * Could be used in Node.js or in the browser.
  */
 export function b64DecodeUnicode(data: string): string {
-  if (typeof atob === 'function')
-    return decodeURIComponent(Array.from(atob(data), byteToPercent).join(''));
-
-  return Buffer.from(data, 'base64').toString('utf-8');
+  return new TextDecoder('utf-8', { fatal: true }).decode(
+    Uint8Array.from(atob(data), (char) => char.charCodeAt(0))
+  );
 }
 
 function base64UrlDecode(str: string) {
@@ -98,8 +97,4 @@ export function jwtDecode<T = JwtHeader | JwtPayload>(
       `Invalid token specified: invalid json for part #${pos + 1} (${(e as Error).message})`
     );
   }
-}
-
-function byteToPercent(b: string) {
-  return `%${`00${b.charCodeAt(0).toString(16)}`.slice(-2)}`;
 }
