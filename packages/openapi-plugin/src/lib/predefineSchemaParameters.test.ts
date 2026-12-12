@@ -172,6 +172,21 @@ describe('predefineSchemaParameters utils', () => {
         },
       ]);
 
+      expect(
+        parseOperationPredefinedParametersOption(
+          'post /v1/items:query => header.x-entity-id,query.filter:status'
+        )
+      ).toEqual([
+        {
+          methods: ['post'],
+          pathGlobs: '/v1/items:query',
+          parameters: [
+            { in: 'header', name: 'x-entity-id' },
+            { in: 'query', name: 'filter:status' },
+          ],
+        },
+      ]);
+
       expect(warnSpy).not.toHaveBeenCalled();
     });
 
@@ -188,29 +203,44 @@ describe('predefineSchemaParameters utils', () => {
         },
       ]);
 
+      expect(
+        parseOperationPredefinedParametersOption(
+          'post /v1/items:query => header.x-entity-id,query.filter:status'
+        )
+      ).toEqual([
+        {
+          methods: ['post'],
+          pathGlobs: '/v1/items:query',
+          parameters: [
+            { in: 'header', name: 'x-entity-id' },
+            { in: 'query', name: 'filter:status' },
+          ],
+        },
+      ]);
+
       expect(warnSpy).not.toHaveBeenCalled();
     });
 
-    it('parses legacy multi-colon syntax by the last colon and warns suggesting =>', () => {
+    it('preserves first-colon splitting in legacy syntax for parameter names containing colons and warns suggesting =>', () => {
       const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
       expect(
         parseOperationPredefinedParametersOption(
-          '/v1/items:query:header.x-entity-id',
-          'post /users/{id}:archive:header.x-entity-id,query.x-api-key'
+          '/**:query.filter:status',
+          'get /**:query.filter:status,header.x-tenant:id'
         )
       ).toEqual([
         {
           methods: undefined,
-          pathGlobs: '/v1/items:query',
-          parameters: [{ in: 'header', name: 'x-entity-id' }],
+          pathGlobs: '/**',
+          parameters: [{ in: 'query', name: 'filter:status' }],
         },
         {
-          methods: ['post'],
-          pathGlobs: '/users/{id}:archive',
+          methods: ['get'],
+          pathGlobs: '/**',
           parameters: [
-            { in: 'header', name: 'x-entity-id' },
-            { in: 'query', name: 'x-api-key' },
+            { in: 'header', name: 'x-tenant:id' },
+            { in: 'query', name: 'filter:status' },
           ],
         },
       ]);
@@ -221,11 +251,23 @@ describe('predefineSchemaParameters utils', () => {
       );
       expect(String(warnSpy.mock.calls[0]?.[0])).toContain("Use ' => '");
       expect(String(warnSpy.mock.calls[0]?.[0])).toContain(
-        '/v1/items:query => header.x-entity-id'
+        '/** => query.filter:status'
       );
       expect(String(warnSpy.mock.calls[1]?.[0])).toContain(
-        'post /users/{id}:archive => header.x-entity-id,query.x-api-key'
+        'get /** => query.filter:status,header.x-tenant:id'
       );
+    });
+
+    it('rejects colon-containing paths when using legacy colon syntax without =>', () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      expect(() =>
+        parseOperationPredefinedParametersOption(
+          '/v1/items:query:header.x-entity-id'
+        )
+      ).toThrow(/Invalid option type/);
+
+      expect(warnSpy).not.toHaveBeenCalled();
     });
 
     it('throws on empty operation pattern or extra => separator without emitting a warning', () => {
@@ -240,6 +282,21 @@ describe('predefineSchemaParameters utils', () => {
           '/** => header.x-a => header.x-b'
         )
       ).toThrow(/Invalid operation predefined parameters/);
+
+      expect(
+        parseOperationPredefinedParametersOption(
+          'post /v1/items:query => header.x-entity-id,query.filter:status'
+        )
+      ).toEqual([
+        {
+          methods: ['post'],
+          pathGlobs: '/v1/items:query',
+          parameters: [
+            { in: 'header', name: 'x-entity-id' },
+            { in: 'query', name: 'filter:status' },
+          ],
+        },
+      ]);
 
       expect(warnSpy).not.toHaveBeenCalled();
     });

@@ -93,6 +93,52 @@ describe('splitOperationOptionEntry utils', () => {
         ambiguousLegacyColon: false,
       });
     });
+
+    it('supports first-colon legacy splitting via legacyColonStrategy: first', () => {
+      expect(
+        splitOperationOptionEntry('/**:query.filter:status', {
+          legacyColonStrategy: 'first',
+        })
+      ).toEqual({
+        separator: 'legacy-colon',
+        left: '/**',
+        right: 'query.filter:status',
+        ambiguousLegacyColon: true,
+      });
+
+      expect(
+        splitOperationOptionEntry('/files/**:queryOptions', {
+          legacyColonStrategy: 'first',
+        })
+      ).toEqual({
+        separator: 'legacy-colon',
+        left: '/files/**',
+        right: 'queryOptions',
+        ambiguousLegacyColon: false,
+      });
+
+      expect(
+        splitOperationOptionEntry('post /v1/items:query => useQuery', {
+          legacyColonStrategy: 'first',
+        })
+      ).toEqual({
+        separator: 'arrow',
+        left: 'post /v1/items:query',
+        right: 'useQuery',
+        ambiguousLegacyColon: false,
+      });
+
+      expect(
+        splitOperationOptionEntry('/files/**', {
+          legacyColonStrategy: 'first',
+        })
+      ).toEqual({
+        separator: 'none',
+        left: '/files/**',
+        right: undefined,
+        ambiguousLegacyColon: false,
+      });
+    });
   });
 
   describe('warnAmbiguousLegacyColonSeparator', () => {

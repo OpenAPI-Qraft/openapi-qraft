@@ -2,6 +2,10 @@ import c from 'ansi-colors';
 
 const ARROW_SEPARATOR_REGEX = /\s+=>(?:\s+|$)/;
 
+export type SplitOperationOptionEntryOptions = {
+  legacyColonStrategy?: 'first' | 'last';
+};
+
 export type OperationOptionSplitResult =
   | {
       separator: 'arrow';
@@ -55,10 +59,11 @@ export function splitOnArrowSeparator(
  *
  * @returns Split parts along with separator metadata and whether legacy `:` parsing encountered multiple colons.
  * @remarks
- * Legacy fallback splits on the last `:` and marks `ambiguousLegacyColon` as `true` when more than one `:` is present.
+ * Legacy fallback splits on `:` using `legacyColonStrategy` (defaulting to `'last'`, or `'first'`) and marks `ambiguousLegacyColon` as `true` when more than one `:` is present.
  */
 export function splitOperationOptionEntry(
-  entry: string
+  entry: string,
+  options?: SplitOperationOptionEntryOptions
 ): OperationOptionSplitResult {
   const arrowParts = splitOnArrowSeparator(entry);
   if (arrowParts) {
@@ -71,8 +76,8 @@ export function splitOperationOptionEntry(
     };
   }
 
-  const lastColonIndex = entry.lastIndexOf(':');
-  if (lastColonIndex === -1) {
+  const firstColonIndex = entry.indexOf(':');
+  if (firstColonIndex === -1) {
     return {
       separator: 'none',
       left: entry,
@@ -81,11 +86,16 @@ export function splitOperationOptionEntry(
     };
   }
 
-  const firstColonIndex = entry.indexOf(':');
+  const lastColonIndex = entry.lastIndexOf(':');
+  const splitColonIndex =
+    (options?.legacyColonStrategy ?? 'last') === 'first'
+      ? firstColonIndex
+      : lastColonIndex;
+
   return {
     separator: 'legacy-colon',
-    left: entry.slice(0, lastColonIndex),
-    right: entry.slice(lastColonIndex + 1),
+    left: entry.slice(0, splitColonIndex),
+    right: entry.slice(splitColonIndex + 1),
     ambiguousLegacyColon: firstColonIndex !== lastColonIndex,
   };
 }

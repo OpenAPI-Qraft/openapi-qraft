@@ -106,7 +106,9 @@ export function parseOperationPredefinedParametersOption(
   const globParametersMap = new Map<string, ParsedPredefinedParametersOption>();
 
   for (const optionItem of optionItems) {
-    const splitResult = splitOperationOptionEntry(optionItem);
+    const splitResult = splitOperationOptionEntry(optionItem, {
+      legacyColonStrategy: 'first',
+    });
     const operationGlobsRaw = splitResult.left;
     const parameterGlobs = splitResult.right ?? '';
 
