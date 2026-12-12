@@ -340,19 +340,9 @@ type PartialServiceMethods = Partial<ServiceMethods>;
 
 type OperationDeclaration = {
   schema: OperationSchema;
-  [QraftServiceOperationsToken]: Partial<
-    Record<
-      | QueryOperationCallbacks
-      | QueryOperationStateCallbacks
-      | MutationOperationHookCallbacks
-      | MutationOperationOptionsCallbacks
-      | MutationOperationStateCallbacks
-      | UtilityOperationCallbacks,
-      any
-    >
-  > & {
-    types: any;
+  [QraftServiceOperationsToken]: {
     schema: OperationSchema;
+    types: unknown;
   };
 };
 
