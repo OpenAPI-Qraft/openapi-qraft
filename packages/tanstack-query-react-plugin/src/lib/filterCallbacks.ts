@@ -14,21 +14,28 @@ import {
 } from '@openapi-qraft/plugin/lib/splitOperationOptionEntry';
 import { CommanderError } from 'commander';
 import {
-  getAvailableMutationCallbackNames,
-  getAvailableQueryCallbackNames,
+  getAvailableMutationCallbackNameSet,
+  getAvailableQueryCallbackNameSet,
   getOperationCallbackNames,
+  getOperationCallbackNameSet,
 } from '../ts-factory/getCallbackNames.js';
+import { MIN_IMPERATIVE_QUERY_TANSTACK_VERSION } from './resolveTanStackQueryVersion.js';
 
 export type CallbackFilterResolver = (
   operation: ServiceOperation
 ) => ReadonlySet<string> | undefined;
 
+type ClientFnCallbacksEntry = readonly [
+  functionName: string,
+  value: { readonly callbacks: readonly string[] },
+];
+
 export type ResolveFilteredCallbacksOptions = {
-  filterCallbacks: string | string[] | undefined;
+  filterCallbacks: string | readonly string[] | undefined;
   imperativeQuery: boolean;
   queryableWriteOperations: boolean;
-  clientFns: Array<[functionName: string, value: { callbacks: string[] }]>;
-  operations: ServiceOperation[];
+  clientFns: readonly ClientFnCallbacksEntry[];
+  operations: readonly ServiceOperation[];
 };
 
 type OperationCallbackRule = {
@@ -38,36 +45,18 @@ type OperationCallbackRule = {
 };
 
 const GLOB_CHAR_REGEX = /[*?[\]{}]|[@+*?!]\(/;
-let cachedAllKnownCallbackNames: ReadonlySet<string> | undefined;
 
 /**
- * Parses `--filter-callbacks` CLI arguments, merging consecutive `<operationPattern>`
- * and `<callbacks>` tokens produced by `parseConfigToArgs` from YAML mappings.
+ * Parses `--filter-callbacks` CLI arguments into an array of rule entries,
+ * resetting the default `'all'` string when explicit arguments are provided.
  *
- * @returns Accumulated list of normalized `--filter-callbacks` rule entries.
+ * @returns Accumulated list of `--filter-callbacks` rule entries.
  */
 export function parseFilterCallbacksOption(
   value: string,
   previous: unknown
 ): string[] {
-  if (!Array.isArray(previous)) {
-    return [value];
-  }
-
-  const previousValue = previous.at(-1);
-  if (
-    typeof previousValue === 'string' &&
-    isIncompleteOperationPatternToken(previousValue) &&
-    !isOperationPatternToken(value) &&
-    !hasArrowSeparator(value) &&
-    !value.includes(':')
-  ) {
-    return previous
-      .slice(0, -1)
-      .concat(`${previousValue.trim()} => ${value.trim()}`);
-  }
-
-  return previous.concat(value);
+  return Array.isArray(previous) ? previous.concat(value) : [value];
 }
 
 /**
@@ -198,44 +187,6 @@ export function resolveFilteredCallbacks({
   return resolver;
 }
 
-function isIncompleteOperationPatternToken(token: string): boolean {
-  const trimmed = token.trim();
-  if (!isOperationPatternToken(trimmed) || hasArrowSeparator(trimmed)) {
-    return false;
-  }
-
-  const colonIndex = trimmed.lastIndexOf(':');
-  if (colonIndex === -1) {
-    return true;
-  }
-
-  const suffix = trimmed.slice(colonIndex + 1).trim();
-  if (!suffix) {
-    return false;
-  }
-
-  return !looksLikeCallbackPatternList(suffix);
-}
-
-function looksLikeCallbackPatternList(value: string): boolean {
-  return (
-    value.includes(',') ||
-    value.includes('!') ||
-    value === 'all' ||
-    value === 'none' ||
-    value === 'used' ||
-    GLOB_CHAR_REGEX.test(value) ||
-    getAllKnownCallbackNames().has(value)
-  );
-}
-
-function getAllKnownCallbackNames(): ReadonlySet<string> {
-  cachedAllKnownCallbackNames ??= new Set(
-    getOperationCallbackNames({ imperativeQuery: true })
-  );
-  return cachedAllKnownCallbackNames;
-}
-
 function isOperationPatternToken(token: string): boolean {
   return token.includes('/');
 }
@@ -250,7 +201,7 @@ function isOperationCallbackRuleEntry(entry: string): boolean {
 }
 
 function normalizeRawEntries(
-  filterCallbacks: string | string[] | undefined
+  filterCallbacks: string | readonly string[] | undefined
 ): string[] {
   if (filterCallbacks === undefined) return [];
   if (Array.isArray(filterCallbacks) && filterCallbacks.length === 0) return [];
@@ -359,7 +310,7 @@ function parseOperationPattern(
 function resolveCallbackPatterns(
   rawPatterns: string[],
   imperativeQuery: boolean,
-  clientFns: Array<[functionName: string, value: { callbacks: string[] }]>
+  clientFns: readonly ClientFnCallbacksEntry[]
 ): ReadonlySet<string> | undefined {
   const patterns = splitCommaSeparatedGlobs(rawPatterns);
 
@@ -418,8 +369,10 @@ function resolveCallbackPatterns(
   }
 
   const availableCallbacks = getOperationCallbackNames({ imperativeQuery });
-  const availableCallbackSet = new Set(availableCallbacks);
-  const allKnownCallbackSet = getAllKnownCallbackNames();
+  const availableCallbackSet = getOperationCallbackNameSet({ imperativeQuery });
+  const allKnownCallbackSet = getOperationCallbackNameSet({
+    imperativeQuery: true,
+  });
   const allKnownCallbacks = getOperationCallbackNames({
     imperativeQuery: true,
   });
@@ -489,7 +442,7 @@ function resolveCallbackPatterns(
         throw new CommanderError(
           1,
           'ERR_UNSUPPORTED_CALLBACK',
-          `Callback '${pattern}' in --filter-callbacks requires @tanstack/react-query >= 5.108.1.`
+          `Callback '${pattern}' in --filter-callbacks requires @tanstack/react-query >= ${MIN_IMPERATIVE_QUERY_TANSTACK_VERSION}.`
         );
       }
     } else {
@@ -519,7 +472,7 @@ function resolveCallbackPatterns(
             throw new CommanderError(
               1,
               'ERR_UNSUPPORTED_CALLBACK',
-              `Pattern '${rawPattern}' in --filter-callbacks only matches callbacks requiring @tanstack/react-query >= 5.108.1.`
+              `Pattern '${rawPattern}' in --filter-callbacks only matches callbacks requiring @tanstack/react-query >= ${MIN_IMPERATIVE_QUERY_TANSTACK_VERSION}.`
             );
           }
 
@@ -559,10 +512,10 @@ function validateClientCallbacksConflict({
   imperativeQuery,
   queryableWriteOperations,
 }: {
-  operations: ServiceOperation[];
+  operations: readonly ServiceOperation[];
   resolver: CallbackFilterResolver;
   possibleSets: Array<ReadonlySet<string> | undefined>;
-  clientFns: Array<[functionName: string, value: { callbacks: string[] }]>;
+  clientFns: readonly ClientFnCallbacksEntry[];
   imperativeQuery: boolean;
   queryableWriteOperations: boolean;
 }): void {
@@ -576,8 +529,8 @@ function validateClientCallbacksConflict({
   const callbackSets =
     hasOperationRules && operations.length > 0
       ? {
-          query: new Set(getAvailableQueryCallbackNames({ imperativeQuery })),
-          mutation: new Set(getAvailableMutationCallbackNames()),
+          query: getAvailableQueryCallbackNameSet({ imperativeQuery }),
+          mutation: getAvailableMutationCallbackNameSet(),
         }
       : undefined;
 
@@ -608,7 +561,7 @@ function validateClientCallbacksConflict({
 }
 
 function getClientsWithExplicitCallbacks(
-  clientFns: Array<[functionName: string, value: { callbacks: string[] }]>
+  clientFns: readonly ClientFnCallbacksEntry[]
 ): Array<[functionName: string, callbacks: string[]]> {
   const result: Array<[functionName: string, callbacks: string[]]> = [];
 
@@ -637,7 +590,7 @@ function isClientCallbackAllowed({
   queryableWriteOperations,
 }: {
   callbackName: string;
-  operations: ServiceOperation[];
+  operations: readonly ServiceOperation[];
   resolver: CallbackFilterResolver;
   possibleSets: Array<ReadonlySet<string> | undefined>;
   callbackSets:

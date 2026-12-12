@@ -25,20 +25,15 @@ function parseArgsList(tokens: string[]): string[] {
 }
 
 describe('parseFilterCallbacksOption', () => {
-  it('merges consecutive operation pattern and callback tokens with => separator', () => {
-    const acc = parseArgsList([
-      '/files/**',
-      'queryOptions,infiniteQueryOptions',
-      'post /**:mutationOptions',
-    ]);
+  it('resets the default string and accumulates subsequent entries verbatim', () => {
+    const first = parseFilterCallbacksOption('queryOptions', 'all');
+    expect(first).toEqual(['queryOptions']);
 
-    expect(acc).toEqual([
-      '/files/** => queryOptions,infiniteQueryOptions',
-      'post /**:mutationOptions',
-    ]);
+    const second = parseFilterCallbacksOption('/files/** => useQuery', first);
+    expect(second).toEqual(['queryOptions', '/files/** => useQuery']);
   });
 
-  it('merges colon-containing operation paths with callback tokens from YAML config args', () => {
+  it('preserves colon-containing operation paths emitted by parseConfigToArgs from YAML mappings', () => {
     const yamlArgs = parseConfigToArgs({
       'filter-callbacks': {
         '/users/{id}:archive': ['queryOptions', 'infiniteQueryOptions'],
@@ -78,10 +73,10 @@ describe('parseFilterCallbacksOption', () => {
     ]);
   });
 
-  it('does not merge non-path global tokens, complete rules (=> or legacy :), or consecutive path patterns', () => {
-    expect(parseArgsList(['queryOptions', 'useMutation'])).toEqual([
+  it('does not implicitly merge separate CLI tokens', () => {
+    expect(parseArgsList(['/files/**', 'queryOptions'])).toEqual([
+      '/files/**',
       'queryOptions',
-      'useMutation',
     ]);
 
     expect(parseArgsList(['/files/** => queryOptions', 'useMutation'])).toEqual(
@@ -91,31 +86,6 @@ describe('parseFilterCallbacksOption', () => {
     expect(
       parseArgsList(['/files/**:queryOptions', 'useMutation', 'used'])
     ).toEqual(['/files/**:queryOptions', 'useMutation', 'used']);
-
-    expect(parseArgsList(['used', '/files/** => queryOptions'])).toEqual([
-      'used',
-      '/files/** => queryOptions',
-    ]);
-
-    expect(parseArgsList(['/files/**', '/users/**', 'queryOptions'])).toEqual([
-      '/files/**',
-      '/users/** => queryOptions',
-    ]);
-
-    expect(parseArgsList(['/files/**', '/users/**:queryOptions'])).toEqual([
-      '/files/**',
-      '/users/**:queryOptions',
-    ]);
-  });
-
-  it('trims whitespace around merged operation patterns and callbacks across multiple CLI invocations', () => {
-    expect(
-      parseArgsList([
-        '  /files/** ',
-        ' queryOptions , useQuery ',
-        'useMutation',
-      ])
-    ).toEqual(['/files/** => queryOptions , useQuery', 'useMutation']);
   });
 });
 

@@ -7,8 +7,16 @@ import {
 let cachedQueryCallbacksImperative: readonly string[] | undefined;
 let cachedQueryCallbacksNonImperative: readonly string[] | undefined;
 let cachedMutationCallbacks: readonly string[] | undefined;
+let cachedAllAvailableCallbacksImperative: readonly string[] | undefined;
+let cachedAllAvailableCallbacksNonImperative: readonly string[] | undefined;
 let cachedOperationCallbacksImperative: readonly string[] | undefined;
 let cachedOperationCallbacksNonImperative: readonly string[] | undefined;
+
+let cachedQueryCallbackSetImperative: ReadonlySet<string> | undefined;
+let cachedQueryCallbackSetNonImperative: ReadonlySet<string> | undefined;
+let cachedMutationCallbackSet: ReadonlySet<string> | undefined;
+let cachedOperationCallbackSetImperative: ReadonlySet<string> | undefined;
+let cachedOperationCallbackSetNonImperative: ReadonlySet<string> | undefined;
 
 /**
  * Returns a list of all operation callback names, including `'operationInvokeFn'`.
@@ -36,60 +44,139 @@ export function getOperationCallbackNames({
 }
 
 /**
+ * Returns a cached set of all operation callback names, including `'operationInvokeFn'`.
+ *
+ * @returns Cached readonly set of operation callback names.
+ */
+export function getOperationCallbackNameSet({
+  imperativeQuery = true,
+}: {
+  imperativeQuery?: boolean;
+} = {}): ReadonlySet<string> {
+  if (imperativeQuery) {
+    cachedOperationCallbackSetImperative ??= new Set(
+      getOperationCallbackNames({ imperativeQuery: true })
+    );
+    return cachedOperationCallbackSetImperative;
+  }
+
+  cachedOperationCallbackSetNonImperative ??= new Set(
+    getOperationCallbackNames({ imperativeQuery: false })
+  );
+  return cachedOperationCallbackSetNonImperative;
+}
+
+/**
  * Returns a list of all available callback function names.
  *
- * @returns Sorted array of unique query and mutation callback names.
+ * @returns Cached sorted readonly array of unique query and mutation callback names.
  */
 export function getAllAvailableCallbackNames({
   imperativeQuery = true,
 }: {
   imperativeQuery?: boolean;
-} = {}): string[] {
-  const queryMethodNames = getAvailableQueryCallbackNames({ imperativeQuery });
-  const mutationMethodNames = getAvailableMutationCallbackNames();
+} = {}): readonly string[] {
+  if (imperativeQuery) {
+    cachedAllAvailableCallbacksImperative ??= Object.freeze(
+      [
+        ...new Set([
+          ...getAvailableQueryCallbackNames({ imperativeQuery: true }),
+          ...getAvailableMutationCallbackNames(),
+        ]),
+      ].sort()
+    );
+    return cachedAllAvailableCallbacksImperative;
+  }
 
-  return [...new Set([...queryMethodNames, ...mutationMethodNames])].sort();
+  cachedAllAvailableCallbacksNonImperative ??= Object.freeze(
+    [
+      ...new Set([
+        ...getAvailableQueryCallbackNames({ imperativeQuery: false }),
+        ...getAvailableMutationCallbackNames(),
+      ]),
+    ].sort()
+  );
+  return cachedAllAvailableCallbacksNonImperative;
 }
 
 /**
  * Returns a list of available query callback method names.
  *
- * @returns Sorted array of unique query callback names.
+ * @returns Cached sorted readonly array of unique query callback names.
  */
 export function getAvailableQueryCallbackNames({
   imperativeQuery = true,
 }: {
   imperativeQuery?: boolean;
-} = {}): string[] {
+} = {}): readonly string[] {
   if (imperativeQuery) {
-    cachedQueryCallbacksImperative ??= extractMethodNamesFromInterfaces(
-      createServicesQueryOperationNodes({
-        omitOperationQueryFnNodes: true,
-        imperativeQuery: true,
-      })
-    ).sort();
-    return [...cachedQueryCallbacksImperative];
+    cachedQueryCallbacksImperative ??= Object.freeze(
+      extractMethodNamesFromInterfaces(
+        createServicesQueryOperationNodes({
+          omitOperationQueryFnNodes: true,
+          imperativeQuery: true,
+        })
+      ).sort()
+    );
+    return cachedQueryCallbacksImperative;
   }
 
-  cachedQueryCallbacksNonImperative ??= extractMethodNamesFromInterfaces(
-    createServicesQueryOperationNodes({
-      omitOperationQueryFnNodes: true,
-      imperativeQuery: false,
-    })
-  ).sort();
-  return [...cachedQueryCallbacksNonImperative];
+  cachedQueryCallbacksNonImperative ??= Object.freeze(
+    extractMethodNamesFromInterfaces(
+      createServicesQueryOperationNodes({
+        omitOperationQueryFnNodes: true,
+        imperativeQuery: false,
+      })
+    ).sort()
+  );
+  return cachedQueryCallbacksNonImperative;
+}
+
+/**
+ * Returns a cached set of available query callback method names.
+ *
+ * @returns Cached readonly set of unique query callback names.
+ */
+export function getAvailableQueryCallbackNameSet({
+  imperativeQuery = true,
+}: {
+  imperativeQuery?: boolean;
+} = {}): ReadonlySet<string> {
+  if (imperativeQuery) {
+    cachedQueryCallbackSetImperative ??= new Set(
+      getAvailableQueryCallbackNames({ imperativeQuery: true })
+    );
+    return cachedQueryCallbackSetImperative;
+  }
+
+  cachedQueryCallbackSetNonImperative ??= new Set(
+    getAvailableQueryCallbackNames({ imperativeQuery: false })
+  );
+  return cachedQueryCallbackSetNonImperative;
 }
 
 /**
  * Returns a list of available mutation callback method names.
  *
- * @returns Sorted array of unique mutation callback names.
+ * @returns Cached sorted readonly array of unique mutation callback names.
  */
-export function getAvailableMutationCallbackNames(): string[] {
-  cachedMutationCallbacks ??= extractMethodNamesFromInterfaces(
-    createServicesMutationOperationNodes()
-  ).sort();
-  return [...cachedMutationCallbacks];
+export function getAvailableMutationCallbackNames(): readonly string[] {
+  cachedMutationCallbacks ??= Object.freeze(
+    extractMethodNamesFromInterfaces(
+      createServicesMutationOperationNodes()
+    ).sort()
+  );
+  return cachedMutationCallbacks;
+}
+
+/**
+ * Returns a cached set of available mutation callback method names.
+ *
+ * @returns Cached readonly set of unique mutation callback names.
+ */
+export function getAvailableMutationCallbackNameSet(): ReadonlySet<string> {
+  cachedMutationCallbackSet ??= new Set(getAvailableMutationCallbackNames());
+  return cachedMutationCallbackSet;
 }
 
 /**

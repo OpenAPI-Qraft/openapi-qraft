@@ -24,6 +24,7 @@ import {
 import { parseOptionSubValues } from './lib/parseOptionSubValues.js';
 import {
   formatResolvedTanStackQueryVersion,
+  MIN_IMPERATIVE_QUERY_TANSTACK_VERSION,
   resolveTanStackQueryCapabilities,
   resolveTanStackQueryVersion,
 } from './lib/resolveTanStackQueryVersion.js';
@@ -186,7 +187,7 @@ export const plugin: QraftCommandPlugin = {
               throw new CommanderError(
                 1,
                 'ERR_UNSUPPORTED_CALLBACK',
-                `Callback '${unsupportedCallback}' in --create-api-client-fn '${functionName}' requires @tanstack/react-query >= 5.108.1 (target resolved as ${resolvedTanStackQueryVersion.raw ?? '< 5.108.1'}).`
+                `Callback '${unsupportedCallback}' in --create-api-client-fn '${functionName}' requires @tanstack/react-query >= ${MIN_IMPERATIVE_QUERY_TANSTACK_VERSION} (target resolved as ${resolvedTanStackQueryVersion.raw ?? `< ${MIN_IMPERATIVE_QUERY_TANSTACK_VERSION}`}).`
               );
             }
           }
