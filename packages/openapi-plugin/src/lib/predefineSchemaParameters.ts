@@ -12,6 +12,7 @@ import {
 } from './parseOperationGlobs.js';
 import { splitCommaSeparatedGlobs } from './splitCommaSeparatedGlobs.js';
 import {
+  hasArrowSeparator,
   splitOperationOptionEntry,
   warnAmbiguousLegacyColonSeparator,
 } from './splitOperationOptionEntry.js';
@@ -109,7 +110,10 @@ export function parseOperationPredefinedParametersOption(
     const operationGlobsRaw = splitResult.left;
     const parameterGlobs = splitResult.right ?? '';
 
-    if (splitResult.separator !== 'none' && !operationGlobsRaw.trim()) {
+    if (
+      (splitResult.separator !== 'none' && !operationGlobsRaw.trim()) ||
+      hasArrowSeparator(parameterGlobs)
+    ) {
       throw new Error(
         `Invalid operation predefined parameters: '${optionItem}'. Expected '<operationPattern> => <params>'.`
       );

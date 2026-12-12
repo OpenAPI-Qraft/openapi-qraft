@@ -7,6 +7,7 @@ import {
 } from './parseOperationGlobs.js';
 import { splitCommaSeparatedGlobs } from './splitCommaSeparatedGlobs.js';
 import {
+  hasArrowSeparator,
   splitOnArrowSeparator,
   warnAmbiguousLegacyColonSeparator,
 } from './splitOperationOptionEntry.js';
@@ -253,7 +254,7 @@ function parseOperationNameModifierEntry(optionItem: string): {
 
     const patternRegex = regexAndReplacement[0].trim();
     const patternReplace = regexAndReplacement[1].trim();
-    if (!patternRegex) {
+    if (!patternRegex || hasArrowSeparator(patternReplace)) {
       throw new Error(
         `Invalid operation name modifier: ${optionItem}. Expected '<operationPattern> => <regex> => <replacement>'.`
       );

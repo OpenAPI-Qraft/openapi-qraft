@@ -228,11 +228,17 @@ describe('predefineSchemaParameters utils', () => {
       );
     });
 
-    it('throws on empty operation pattern with => without emitting a warning', () => {
+    it('throws on empty operation pattern or extra => separator without emitting a warning', () => {
       const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
       expect(() =>
         parseOperationPredefinedParametersOption(' => header.x-foo')
+      ).toThrow(/Invalid operation predefined parameters/);
+
+      expect(() =>
+        parseOperationPredefinedParametersOption(
+          '/** => header.x-a => header.x-b'
+        )
       ).toThrow(/Invalid operation predefined parameters/);
 
       expect(warnSpy).not.toHaveBeenCalled();

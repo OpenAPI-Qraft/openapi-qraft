@@ -242,6 +242,7 @@ describe('# processOperationNameModifierOption', () => {
         '/foo',
         ' => ^get$ => find',
         '/** =>  => find',
+        '/** => ^get$ => find => extra',
         '/foo:^get$ => find',
         '/foo:^get$',
         '/foo ==> find',

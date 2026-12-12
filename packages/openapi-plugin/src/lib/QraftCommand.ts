@@ -36,10 +36,6 @@ import {
 } from './processOperationNameModifierOption.js';
 import { splitCommaSeparatedGlobs } from './splitCommaSeparatedGlobs.js';
 import {
-  hasArrowSeparator,
-  splitOnArrowSeparator,
-} from './splitOperationOptionEntry.js';
-import {
   ServiceOperationNameValidationError,
   validateServiceOperationNames,
 } from './validateServiceOperationNames.js';
@@ -62,13 +58,11 @@ export class QraftCommand extends QraftCommandBase<OpenAPIQraftCommandActionOpti
       )
       .option(
         '--operation-predefined-parameters <patterns...>',
-        'Predefined parameters for services. The specified service parameters will be optional. Example: "/** => header.x-monite-version,query.x-api-key" or "get /** => header.x-monite-entity-id"',
-        parseOperationPredefinedParametersArg
+        'Predefined parameters for services. The specified service parameters will be optional. Example: "/** => header.x-monite-version,query.x-api-key" or "get /** => header.x-monite-entity-id"'
       )
       .option(
         '--operation-name-modifier <patterns...>',
-        'Modifies operation names using a pattern (`<operationPattern> => <regex> => <replacement>`). Example: "post /** => [A-Za-z]+Id => createOne"',
-        parseOperationNameModifierArg
+        'Modifies operation names using a pattern (`<operationPattern> => <regex> => <replacement>`). Example: "post /** => [A-Za-z]+Id => createOne"'
       )
       .addOption(
         new Option(
@@ -257,80 +251,6 @@ export type QraftCommandActionCallback = (
     files: import('@qraft/plugin/lib/GeneratorFile').GeneratorFile[]
   ) => void
 ) => Promise<void>;
-
-function parseOperationPredefinedParametersArg(
-  value: string,
-  previous: unknown
-): string[] {
-  if (Array.isArray(previous)) {
-    const previousValue = previous.at(-1);
-
-    if (
-      typeof previousValue === 'string' &&
-      isIncompletePredefinedParametersToken(previousValue) &&
-      !value.includes('/') &&
-      !hasArrowSeparator(value) &&
-      !value.includes(':')
-    ) {
-      return previous
-        .slice(0, -1)
-        .concat(`${previousValue.trim()} => ${value.trim()}`);
-    }
-
-    return previous.concat(value);
-  }
-
-  return [value];
-}
-
-function isIncompletePredefinedParametersToken(token: string): boolean {
-  const trimmed = token.trim();
-  if (!trimmed.includes('/') || hasArrowSeparator(trimmed)) {
-    return false;
-  }
-
-  const lastColonIndex = trimmed.lastIndexOf(':');
-  if (lastColonIndex === -1) {
-    return true;
-  }
-
-  const suffix = trimmed.slice(lastColonIndex + 1).trim();
-  return !/^(?:header|query|cookie)\./.test(suffix);
-}
-
-function parseOperationNameModifierArg(
-  value: string,
-  previous: unknown
-): string[] {
-  if (Array.isArray(previous)) {
-    const previousValue = previous.at(-1);
-
-    if (
-      typeof previousValue === 'string' &&
-      previousValue.includes('/') &&
-      !hasArrowSeparator(previousValue) &&
-      !previousValue.includes('==>') &&
-      isOperationNameModifierReplacementToken(value)
-    ) {
-      return previous
-        .slice(0, -1)
-        .concat(`${previousValue.trim()} => ${value.trim()}`);
-    }
-
-    return previous.concat(value);
-  }
-
-  return [value];
-}
-
-function isOperationNameModifierReplacementToken(value: string): boolean {
-  const arrowParts = splitOnArrowSeparator(value);
-  if (arrowParts) {
-    return !hasArrowSeparator(arrowParts[1]) && !arrowParts[1].includes('==>');
-  }
-
-  return value.includes('==>') && !value.includes('/');
-}
 
 function handleRedoclySchemaInput(
   redoc: Config,

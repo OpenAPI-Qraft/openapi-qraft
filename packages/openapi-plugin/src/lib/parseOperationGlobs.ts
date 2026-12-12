@@ -81,7 +81,7 @@ export function parseOperationGlobs(operationFullGlobs: string): {
  * @param operationRaw - Lowercase method candidate string.
  * @returns `true` if `operationRaw` is a supported {@link OperationGlobMethods}, otherwise `false`.
  */
-export function isSupportedOperationMethod(
+function isSupportedOperationMethod(
   operationRaw: string
 ): operationRaw is OperationGlobMethods {
   return supportedOperationMethodSet.has(operationRaw);

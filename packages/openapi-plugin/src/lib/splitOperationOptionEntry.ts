@@ -4,7 +4,13 @@ const ARROW_SEPARATOR_REGEX = /\s+=>(?:\s+|$)/;
 
 export type OperationOptionSplitResult =
   | {
-      separator: 'arrow' | 'legacy-colon';
+      separator: 'arrow';
+      left: string;
+      right: string;
+      ambiguousLegacyColon: false;
+    }
+  | {
+      separator: 'legacy-colon';
       left: string;
       right: string;
       ambiguousLegacyColon: boolean;

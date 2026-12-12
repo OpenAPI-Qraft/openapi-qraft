@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  isSupportedOperationMethod,
   parseOperationGlobs,
   supportedOperationMethods,
 } from './parseOperationGlobs.js';
@@ -70,7 +69,7 @@ describe('parseOperationGlobs(...)', () => {
     );
   });
 
-  it('exports frozen supportedOperationMethods and isSupportedOperationMethod guard', () => {
+  it('exports frozen supportedOperationMethods', () => {
     expect(Object.isFrozen(supportedOperationMethods)).toBe(true);
     expect(supportedOperationMethods).toEqual([
       'get',
@@ -82,10 +81,5 @@ describe('parseOperationGlobs(...)', () => {
       'head',
       'trace',
     ]);
-    expect(isSupportedOperationMethod('get')).toBe(true);
-    expect(isSupportedOperationMethod('trace')).toBe(true);
-    expect(isSupportedOperationMethod('GET')).toBe(false);
-    expect(isSupportedOperationMethod('fetch')).toBe(false);
-    expect(isSupportedOperationMethod('')).toBe(false);
   });
 });

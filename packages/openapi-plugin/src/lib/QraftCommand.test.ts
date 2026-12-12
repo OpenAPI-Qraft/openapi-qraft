@@ -419,59 +419,34 @@ describe('QraftCommand', () => {
   });
 
   describe('CLI option parsers for path-based options', () => {
-    it('parses --operation-predefined-parameters with => syntax, colon paths, and 2-token merging without merging complete rules', () => {
+    it('collects --operation-predefined-parameters entries verbatim for => and legacy : syntax', () => {
       const command = new QraftCommand();
 
       command.parse(
         [
           '--operation-predefined-parameters',
           '/v1/items:query => header.x-entity-id',
-          '/users/{id}:archive',
-          'header.x-user-id',
           '/files/** => header.x-a',
-          '/other/**',
+          '/more/**:header.x-b',
         ],
         { from: 'user' }
       );
 
       expect(command.opts().operationPredefinedParameters).toEqual([
         '/v1/items:query => header.x-entity-id',
-        '/users/{id}:archive => header.x-user-id',
         '/files/** => header.x-a',
-        '/other/**',
-      ]);
-
-      const queryPathCommand = new QraftCommand();
-      queryPathCommand.parse(
-        [
-          '--operation-predefined-parameters',
-          '/v1/items:query',
-          'query.x-api-key',
-          '/files/**:header.x-a',
-          '/more/**:header.x-b',
-        ],
-        { from: 'user' }
-      );
-
-      expect(queryPathCommand.opts().operationPredefinedParameters).toEqual([
-        '/v1/items:query => query.x-api-key',
-        '/files/**:header.x-a',
         '/more/**:header.x-b',
       ]);
     });
 
-    it('parses --operation-name-modifier with => syntax, colon paths, and 2-token merging without merging complete rules', () => {
+    it('collects --operation-name-modifier entries verbatim for => and legacy ==> syntax', () => {
       const command = new QraftCommand();
 
       command.parse(
         [
           '--operation-name-modifier',
           'post /v1/items:query => ^get$ => find',
-          '/users/{id}:archive',
-          '^archive$ => archiveUser',
-          '/items/list',
-          '^get$ ==> listItems',
-          '/files/**',
+          '/items/list:^get$ ==> listItems',
           '/other/** => ^list$ => findAll',
         ],
         { from: 'user' }
@@ -479,9 +454,7 @@ describe('QraftCommand', () => {
 
       expect(command.opts().operationNameModifier).toEqual([
         'post /v1/items:query => ^get$ => find',
-        '/users/{id}:archive => ^archive$ => archiveUser',
-        '/items/list => ^get$ ==> listItems',
-        '/files/**',
+        '/items/list:^get$ ==> listItems',
         '/other/** => ^list$ => findAll',
       ]);
     });
