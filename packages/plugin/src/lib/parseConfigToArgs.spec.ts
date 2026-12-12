@@ -332,4 +332,18 @@ describe('configParser', () => {
       'optionsFn:none',
     ]);
   });
+
+  it('should filter nullish entries before joining primitive arrays in arrow mapping options', () => {
+    expect(
+      parseConfigToArgs({
+        'filter-callbacks': {
+          '/files/**': ['queryOptions', null, 'infiniteQueryOptions'],
+          '/empty/**': [null, undefined],
+        },
+      })
+    ).toEqual([
+      '--filter-callbacks',
+      '/files/** => queryOptions,infiniteQueryOptions',
+    ]);
+  });
 });
