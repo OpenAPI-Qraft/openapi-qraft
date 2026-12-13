@@ -24,8 +24,8 @@ type ExtractLegacyQueryOptionsParams<T> = [T] extends [undefined | void]
   ? undefined
   : T extends undefined | void
     ? undefined
-    : T extends { readonly queryKey: infer TKey }
-      ? [Exclude<TKey, undefined>] extends [never]
+    : T extends { readonly queryKey: infer TQueryKey }
+      ? [Exclude<TQueryKey, undefined>] extends [never]
         ? T extends { readonly parameters: infer TParams }
           ? TParams
           : T extends { readonly parameters?: infer TParams }
@@ -33,13 +33,13 @@ type ExtractLegacyQueryOptionsParams<T> = [T] extends [undefined | void]
               ? TParams
               : undefined
             : undefined
-        : Exclude<TKey, undefined>
+        : Exclude<TQueryKey, undefined>
       : T extends { readonly parameters: infer TParams }
         ? TParams
         :
-              | (T extends { readonly queryKey?: infer TKey }
+              | (T extends { readonly queryKey?: infer TQueryKey }
                   ? 'queryKey' extends keyof T
-                    ? Exclude<TKey, undefined>
+                    ? Exclude<TQueryKey, undefined>
                     : never
                   : never)
               | (T extends { readonly parameters?: infer TParams }

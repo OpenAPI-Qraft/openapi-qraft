@@ -13,16 +13,16 @@ type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K>
 type SplitOptionsRest<T, K extends PropertyKey> = [NonNullable<T>] extends [never] ? Record<never, never> : undefined extends T ? DistributiveOmit<NonNullable<T>, K> | Record<never, never> : DistributiveOmit<NonNullable<T>, K>;
 
 type ExtractLegacyQueryOptionsParams<T> = [T] extends [undefined | void] ? undefined : T extends undefined | void ? undefined : T extends {
-  readonly queryKey: infer TKey;
-} ? [Exclude<TKey, undefined>] extends [never] ? T extends {
+  readonly queryKey: infer TQueryKey;
+} ? [Exclude<TQueryKey, undefined>] extends [never] ? T extends {
   readonly parameters: infer TParams;
 } ? TParams : T extends {
   readonly parameters?: infer TParams;
-} ? 'parameters' extends keyof T ? TParams : undefined : undefined : Exclude<TKey, undefined> : T extends {
+} ? 'parameters' extends keyof T ? TParams : undefined : undefined : Exclude<TQueryKey, undefined> : T extends {
   readonly parameters: infer TParams;
 } ? TParams : (T extends {
-  readonly queryKey?: infer TKey;
-} ? 'queryKey' extends keyof T ? Exclude<TKey, undefined> : never : never) | (T extends {
+  readonly queryKey?: infer TQueryKey;
+} ? 'queryKey' extends keyof T ? Exclude<TQueryKey, undefined> : never : never) | (T extends {
   readonly parameters?: infer TParams;
 } ? 'parameters' extends keyof T ? TParams : never : never) extends infer R ? [R] extends [never] ? undefined : R : undefined;
 
