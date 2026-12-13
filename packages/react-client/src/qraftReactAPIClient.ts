@@ -24,32 +24,6 @@ type ServiceMethods = typeof callbacks;
 type PartialServiceMethods = Partial<ServiceMethods>;
 
 /**
- * Creates a QueryClient compatible API Client which contains all non-hook
- * methods with request and QueryClient options bound.
- *
- * @example Fetching data with QueryClient
- * ```ts
- * const api = qraftReactAPIClient(services, callbacks, {
- *   requestFn: requestFn,
- *   baseUrl: 'https://api.example.com',
- *   queryClient: new QueryClient(),
- * });
- *
- * api.service.operation({
- *   parameters: { path: { id: 1 } },
- * });
- * ```
- */
-export function qraftReactAPIClient<
-  Services extends UnionServiceOperationsDeclaration<Services>,
-  Callbacks extends ServiceMethods,
->(
-  services: Services,
-  callbacks: Callbacks,
-  options: CreateAPIQueryClientOptions
-): APIQueryClientMethodsServices<Services, Callbacks>;
-
-/**
  * It creates a QueryClient-compatible API client that contains all the hooks
  * (useQuery, useMutation) and utilities for non-context operations,
  * such as `getQueryKey`.
