@@ -31,7 +31,7 @@ export interface ServiceOperationUseInfiniteQuery<
   >;
 
   useInfiniteQuery<
-    TPageParam extends TQueryParams,
+    TPageParam extends TQueryParams = TQueryParams,
     TQueryFnData = TOperationQueryFnData,
     TData = OperationInfiniteData<TQueryFnData, TQueryParams>,
   >(
@@ -44,14 +44,14 @@ export interface ServiceOperationUseInfiniteQuery<
       TSchema,
       TQueryFnData,
       TQueryParams,
-      TPageParam,
+      NoInfer<TPageParam>,
       OperationError<TError>,
       TData
     >
   ): DefinedUseInfiniteQueryResult<TData, OperationError<TError>>;
 
   useInfiniteQuery<
-    TPageParam extends TQueryParams,
+    TPageParam extends TQueryParams = TQueryParams,
     TQueryFnData = TOperationQueryFnData,
     TData = OperationInfiniteData<TQueryFnData, TQueryParams>,
   >(
@@ -64,7 +64,7 @@ export interface ServiceOperationUseInfiniteQuery<
       TSchema,
       TQueryFnData,
       TQueryParams,
-      TPageParam,
+      NoInfer<TPageParam>,
       OperationError<TError>,
       TData
     >

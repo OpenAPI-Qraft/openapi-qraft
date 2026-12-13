@@ -156,7 +156,7 @@ export interface AccountsService {
          * fetchNextPage(); // Fetch the next page
          * ```
          */
-        useInfiniteQuery<TPageParam extends GetAccountsParameters, TQueryFnData = GetAccountsData, TData = OperationInfiniteData<TQueryFnData, GetAccountsParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters> | (DeepReadonly<GetAccountsParameters> | void), options: ServiceOperationUseInfiniteQueryDefinedOptions<GetAccountsSchema, TQueryFnData, GetAccountsParameters, TPageParam, OperationError<GetAccountsError>, TData>): DefinedUseInfiniteQueryResult<TData, OperationError<GetAccountsError>>;
+        useInfiniteQuery<TPageParam extends GetAccountsParameters = GetAccountsParameters, TQueryFnData = GetAccountsData, TData = OperationInfiniteData<TQueryFnData, GetAccountsParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters> | (DeepReadonly<GetAccountsParameters> | void), options: ServiceOperationUseInfiniteQueryDefinedOptions<GetAccountsSchema, TQueryFnData, GetAccountsParameters, NoInfer<TPageParam>, OperationError<GetAccountsError>, TData>): DefinedUseInfiniteQueryResult<TData, OperationError<GetAccountsError>>;
         /**
          * Performs asynchronous data fetching with support for infinite scrolling scenarios.
          * Manages paginated data and provides utilities for fetching additional pages.
@@ -174,7 +174,7 @@ export interface AccountsService {
          * fetchNextPage(); // Fetch the next page
          * ```
          */
-        useInfiniteQuery<TPageParam extends GetAccountsParameters, TQueryFnData = GetAccountsData, TData = OperationInfiniteData<TQueryFnData, GetAccountsParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters> | (DeepReadonly<GetAccountsParameters> | void), options: ServiceOperationUseInfiniteQueryUndefinedOptions<GetAccountsSchema, TQueryFnData, GetAccountsParameters, TPageParam, OperationError<GetAccountsError>, TData>): UseInfiniteQueryResult<TData, OperationError<GetAccountsError>>;
+        useInfiniteQuery<TPageParam extends GetAccountsParameters = GetAccountsParameters, TQueryFnData = GetAccountsData, TData = OperationInfiniteData<TQueryFnData, GetAccountsParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters> | (DeepReadonly<GetAccountsParameters> | void), options: ServiceOperationUseInfiniteQueryUndefinedOptions<GetAccountsSchema, TQueryFnData, GetAccountsParameters, NoInfer<TPageParam>, OperationError<GetAccountsError>, TData>): UseInfiniteQueryResult<TData, OperationError<GetAccountsError>>;
         /**
          * Monitors the number of queries currently fetching, matching the provided filters.
          * Useful for creating loading indicators or performing actions based on active requests.
@@ -247,7 +247,7 @@ export interface AccountsService {
          * fetchNextPage(); // Fetch the next page
          * ```
          */
-        useSuspenseInfiniteQuery<TPageParam extends GetAccountsParameters, TQueryFnData = GetAccountsData, TData = OperationInfiniteData<TQueryFnData, GetAccountsParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters> | (DeepReadonly<GetAccountsParameters> | void), options: ServiceOperationUseSuspenseInfiniteQueryOptions<GetAccountsSchema, TQueryFnData, GetAccountsParameters, TPageParam, OperationError<GetAccountsError>, TData>): UseSuspenseInfiniteQueryResult<TData, OperationError<GetAccountsError>>;
+        useSuspenseInfiniteQuery<TPageParam extends GetAccountsParameters = GetAccountsParameters, TQueryFnData = GetAccountsData, TData = OperationInfiniteData<TQueryFnData, GetAccountsParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetAccountsSchema, GetAccountsParameters> | (DeepReadonly<GetAccountsParameters> | void), options: ServiceOperationUseSuspenseInfiniteQueryOptions<GetAccountsSchema, TQueryFnData, GetAccountsParameters, NoInfer<TPageParam>, OperationError<GetAccountsError>, TData>): UseSuspenseInfiniteQueryResult<TData, OperationError<GetAccountsError>>;
         /**
          * Allows you to execute multiple asynchronous data fetching operations concurrently with Suspense support.
          * Similar to useQueries but integrates with React Suspense for loading states.
@@ -356,7 +356,7 @@ export interface AccountsService {
          * console.log(data.pages);
          * ```
          */
-        fetchInfiniteQuery<TPageParam extends GetAccountsParameters>(options: ServiceOperationFetchInfiniteQueryOptions<GetAccountsSchema, GetAccountsData, GetAccountsParameters, TPageParam, OperationError<GetAccountsError>> | ServiceOperationFetchInfiniteQueryVoidOption): Promise<OperationInfiniteData<GetAccountsData, GetAccountsParameters>>;
+        fetchInfiniteQuery<TPageParam extends GetAccountsParameters = GetAccountsParameters>(options: ServiceOperationFetchInfiniteQueryOptions<GetAccountsSchema, GetAccountsData, GetAccountsParameters, NoInfer<TPageParam>, OperationError<GetAccountsError>> | ServiceOperationFetchInfiniteQueryVoidOption): Promise<OperationInfiniteData<GetAccountsData, GetAccountsParameters>>;
         /**
          * Preloads and caches paginated data before it is needed.
          * Resolves when the request completes without returning the cached pages.
@@ -371,7 +371,7 @@ export interface AccountsService {
          * })
          * ```
          */
-        prefetchInfiniteQuery<TPageParam extends GetAccountsParameters>(options: ServiceOperationFetchInfiniteQueryOptions<GetAccountsSchema, GetAccountsData, GetAccountsParameters, TPageParam, OperationError<GetAccountsError>> | ServiceOperationFetchInfiniteQueryVoidOption): Promise<void>;
+        prefetchInfiniteQuery<TPageParam extends GetAccountsParameters = GetAccountsParameters>(options: ServiceOperationFetchInfiniteQueryOptions<GetAccountsSchema, GetAccountsData, GetAccountsParameters, NoInfer<TPageParam>, OperationError<GetAccountsError>> | ServiceOperationFetchInfiniteQueryVoidOption): Promise<void>;
         /**
          * Returns existing cached paginated data if available, or fetches and caches it otherwise.
          *
@@ -387,7 +387,7 @@ export interface AccountsService {
          * console.log(data.pages);
          * ```
          */
-        ensureInfiniteQueryData<TPageParam extends GetAccountsParameters>(options: ServiceOperationEnsureInfiniteQueryDataOptions<GetAccountsSchema, GetAccountsData, GetAccountsParameters, TPageParam, OperationError<GetAccountsError>> | ServiceOperationFetchInfiniteQueryVoidOption): Promise<OperationInfiniteData<GetAccountsData, GetAccountsParameters>>;
+        ensureInfiniteQueryData<TPageParam extends GetAccountsParameters = GetAccountsParameters>(options: ServiceOperationEnsureInfiniteQueryDataOptions<GetAccountsSchema, GetAccountsData, GetAccountsParameters, NoInfer<TPageParam>, OperationError<GetAccountsError>> | ServiceOperationFetchInfiniteQueryVoidOption): Promise<OperationInfiniteData<GetAccountsData, GetAccountsParameters>>;
         /**/
         getQueryData(parameters: ServiceOperationQueryKey<GetAccountsSchema, GetAccountsParameters> | (DeepReadonly<GetAccountsParameters> | void)): GetAccountsData | undefined;
         /**/
@@ -583,7 +583,7 @@ export interface AccountsService {
          * fetchNextPage(); // Fetch the next page
          * ```
          */
-        useInfiniteQuery<TPageParam extends GetAccountProfileParameters, TQueryFnData = GetAccountProfileData, TData = OperationInfiniteData<TQueryFnData, GetAccountProfileParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters> | (DeepReadonly<GetAccountProfileParameters> | void), options: ServiceOperationUseInfiniteQueryDefinedOptions<GetAccountProfileSchema, TQueryFnData, GetAccountProfileParameters, TPageParam, OperationError<GetAccountProfileError>, TData>): DefinedUseInfiniteQueryResult<TData, OperationError<GetAccountProfileError>>;
+        useInfiniteQuery<TPageParam extends GetAccountProfileParameters = GetAccountProfileParameters, TQueryFnData = GetAccountProfileData, TData = OperationInfiniteData<TQueryFnData, GetAccountProfileParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters> | (DeepReadonly<GetAccountProfileParameters> | void), options: ServiceOperationUseInfiniteQueryDefinedOptions<GetAccountProfileSchema, TQueryFnData, GetAccountProfileParameters, NoInfer<TPageParam>, OperationError<GetAccountProfileError>, TData>): DefinedUseInfiniteQueryResult<TData, OperationError<GetAccountProfileError>>;
         /**
          * Performs asynchronous data fetching with support for infinite scrolling scenarios.
          * Manages paginated data and provides utilities for fetching additional pages.
@@ -601,7 +601,7 @@ export interface AccountsService {
          * fetchNextPage(); // Fetch the next page
          * ```
          */
-        useInfiniteQuery<TPageParam extends GetAccountProfileParameters, TQueryFnData = GetAccountProfileData, TData = OperationInfiniteData<TQueryFnData, GetAccountProfileParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters> | (DeepReadonly<GetAccountProfileParameters> | void), options: ServiceOperationUseInfiniteQueryUndefinedOptions<GetAccountProfileSchema, TQueryFnData, GetAccountProfileParameters, TPageParam, OperationError<GetAccountProfileError>, TData>): UseInfiniteQueryResult<TData, OperationError<GetAccountProfileError>>;
+        useInfiniteQuery<TPageParam extends GetAccountProfileParameters = GetAccountProfileParameters, TQueryFnData = GetAccountProfileData, TData = OperationInfiniteData<TQueryFnData, GetAccountProfileParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters> | (DeepReadonly<GetAccountProfileParameters> | void), options: ServiceOperationUseInfiniteQueryUndefinedOptions<GetAccountProfileSchema, TQueryFnData, GetAccountProfileParameters, NoInfer<TPageParam>, OperationError<GetAccountProfileError>, TData>): UseInfiniteQueryResult<TData, OperationError<GetAccountProfileError>>;
         /**
          * Monitors the number of queries currently fetching, matching the provided filters.
          * Useful for creating loading indicators or performing actions based on active requests.
@@ -674,7 +674,7 @@ export interface AccountsService {
          * fetchNextPage(); // Fetch the next page
          * ```
          */
-        useSuspenseInfiniteQuery<TPageParam extends GetAccountProfileParameters, TQueryFnData = GetAccountProfileData, TData = OperationInfiniteData<TQueryFnData, GetAccountProfileParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters> | (DeepReadonly<GetAccountProfileParameters> | void), options: ServiceOperationUseSuspenseInfiniteQueryOptions<GetAccountProfileSchema, TQueryFnData, GetAccountProfileParameters, TPageParam, OperationError<GetAccountProfileError>, TData>): UseSuspenseInfiniteQueryResult<TData, OperationError<GetAccountProfileError>>;
+        useSuspenseInfiniteQuery<TPageParam extends GetAccountProfileParameters = GetAccountProfileParameters, TQueryFnData = GetAccountProfileData, TData = OperationInfiniteData<TQueryFnData, GetAccountProfileParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetAccountProfileSchema, GetAccountProfileParameters> | (DeepReadonly<GetAccountProfileParameters> | void), options: ServiceOperationUseSuspenseInfiniteQueryOptions<GetAccountProfileSchema, TQueryFnData, GetAccountProfileParameters, NoInfer<TPageParam>, OperationError<GetAccountProfileError>, TData>): UseSuspenseInfiniteQueryResult<TData, OperationError<GetAccountProfileError>>;
         /**
          * Allows you to execute multiple asynchronous data fetching operations concurrently with Suspense support.
          * Similar to useQueries but integrates with React Suspense for loading states.
@@ -783,7 +783,7 @@ export interface AccountsService {
          * console.log(data.pages);
          * ```
          */
-        fetchInfiniteQuery<TPageParam extends GetAccountProfileParameters>(options: ServiceOperationFetchInfiniteQueryOptions<GetAccountProfileSchema, GetAccountProfileData, GetAccountProfileParameters, TPageParam, OperationError<GetAccountProfileError>> | ServiceOperationFetchInfiniteQueryVoidOption): Promise<OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters>>;
+        fetchInfiniteQuery<TPageParam extends GetAccountProfileParameters = GetAccountProfileParameters>(options: ServiceOperationFetchInfiniteQueryOptions<GetAccountProfileSchema, GetAccountProfileData, GetAccountProfileParameters, NoInfer<TPageParam>, OperationError<GetAccountProfileError>> | ServiceOperationFetchInfiniteQueryVoidOption): Promise<OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters>>;
         /**
          * Preloads and caches paginated data before it is needed.
          * Resolves when the request completes without returning the cached pages.
@@ -798,7 +798,7 @@ export interface AccountsService {
          * })
          * ```
          */
-        prefetchInfiniteQuery<TPageParam extends GetAccountProfileParameters>(options: ServiceOperationFetchInfiniteQueryOptions<GetAccountProfileSchema, GetAccountProfileData, GetAccountProfileParameters, TPageParam, OperationError<GetAccountProfileError>> | ServiceOperationFetchInfiniteQueryVoidOption): Promise<void>;
+        prefetchInfiniteQuery<TPageParam extends GetAccountProfileParameters = GetAccountProfileParameters>(options: ServiceOperationFetchInfiniteQueryOptions<GetAccountProfileSchema, GetAccountProfileData, GetAccountProfileParameters, NoInfer<TPageParam>, OperationError<GetAccountProfileError>> | ServiceOperationFetchInfiniteQueryVoidOption): Promise<void>;
         /**
          * Returns existing cached paginated data if available, or fetches and caches it otherwise.
          *
@@ -814,7 +814,7 @@ export interface AccountsService {
          * console.log(data.pages);
          * ```
          */
-        ensureInfiniteQueryData<TPageParam extends GetAccountProfileParameters>(options: ServiceOperationEnsureInfiniteQueryDataOptions<GetAccountProfileSchema, GetAccountProfileData, GetAccountProfileParameters, TPageParam, OperationError<GetAccountProfileError>> | ServiceOperationFetchInfiniteQueryVoidOption): Promise<OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters>>;
+        ensureInfiniteQueryData<TPageParam extends GetAccountProfileParameters = GetAccountProfileParameters>(options: ServiceOperationEnsureInfiniteQueryDataOptions<GetAccountProfileSchema, GetAccountProfileData, GetAccountProfileParameters, NoInfer<TPageParam>, OperationError<GetAccountProfileError>> | ServiceOperationFetchInfiniteQueryVoidOption): Promise<OperationInfiniteData<GetAccountProfileData, GetAccountProfileParameters>>;
         /**/
         getQueryData(parameters: ServiceOperationQueryKey<GetAccountProfileSchema, GetAccountProfileParameters> | (DeepReadonly<GetAccountProfileParameters> | void)): GetAccountProfileData | undefined;
         /**/

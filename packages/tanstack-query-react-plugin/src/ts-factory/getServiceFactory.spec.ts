@@ -972,7 +972,7 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, infi
       expect(block).toContain(
         `ServiceOperationUseSuspenseInfiniteQueryOptions<`
       );
-      expect(block).toContain(`${paramType}, TPageParam`);
+      expect(block).toContain(`${paramType}, NoInfer<TPageParam>`);
     }
 
     expect(getItemBlock).not.toContain(
@@ -997,7 +997,7 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, infi
     expect(getItemBlock).toContain(
       'ServiceOperationUseSuspenseInfiniteQueryOptions<'
     );
-    expect(getItemBlock).toContain('GetItemParameters, TPageParam');
+    expect(getItemBlock).toContain('GetItemParameters, NoInfer<TPageParam>');
   });
 });
 

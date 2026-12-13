@@ -15,7 +15,7 @@ export interface ServiceOperationUseSuspenseInfiniteQuery<
   TError,
 > {
   useSuspenseInfiniteQuery<
-    TPageParam extends TQueryParams,
+    TPageParam extends TQueryParams = TQueryParams,
     TQueryFnData = TOperationQueryFnData,
     TData = OperationInfiniteData<TQueryFnData, TQueryParams>,
   >(
@@ -28,7 +28,7 @@ export interface ServiceOperationUseSuspenseInfiniteQuery<
       TSchema,
       TQueryFnData,
       TQueryParams,
-      TPageParam,
+      NoInfer<TPageParam>,
       OperationError<TError>,
       TData
     >

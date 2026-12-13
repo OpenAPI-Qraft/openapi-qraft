@@ -1043,6 +1043,197 @@ void [
   _undefinedInfiniteData,
 ];
 
+//// Legacy infinite methods: TPageParam = TQueryParams default & NoInfer<TPageParam> ////
+{
+  type NarrowPageParam = {
+    header: { 'x-monite-version': '2024-01-31' };
+    query: { id__in: ['1']; page?: string };
+  };
+
+  // useInfiniteQuery (undefined overload): initialPageParam as const does not narrow TPageParam
+  const widenedUseInfinite = client.files.getFiles.useInfiniteQuery(
+    parameters,
+    {
+      initialPageParam: { query: { id__in: ['1'] } } as const,
+      getNextPageParam: (_lastPage, _allPages, lastPageParam) => {
+        lastPageParam.query?.id__in satisfies readonly string[] | undefined;
+        lastPageParam.query?.page satisfies string | undefined;
+        return {
+          query: {
+            id__in: ['2'],
+            page: '2',
+          },
+        };
+      },
+      queryFn: ({ pageParam }) => {
+        pageParam.query?.page satisfies string | undefined;
+        return Promise.resolve({});
+      },
+    }
+  );
+  widenedUseInfinite.data?.pages satisfies
+    | Array<typeof client.files.getFiles.types.data>
+    | undefined;
+
+  // useInfiniteQuery (defined overload): initialPageParam: {} does not narrow TPageParam
+  const definedWidenedUseInfinite = client.files.findAll.useInfiniteQuery(
+    undefined,
+    {
+      initialPageParam: {},
+      getNextPageParam: () => ({
+        query: { id__in: ['2'] },
+      }),
+      initialData: { pages: [{ data: [] }], pageParams: [{}] },
+    }
+  );
+  definedWidenedUseInfinite.data.pages satisfies Array<
+    typeof client.files.findAll.types.data
+  >;
+
+  // useInfiniteQuery (optional params): initialPageParam: undefined with non-undefined next page param
+  client.files.findAll.useInfiniteQuery(undefined, {
+    initialPageParam: undefined,
+    getNextPageParam: () => ({
+      query: { id__in: ['2'] },
+    }),
+  });
+
+  // Explicit useInfiniteQuery<NarrowPageParam> constrains pageParam options
+  const narrowUndefinedUseInfinite =
+    client.files.getFiles.useInfiniteQuery<NarrowPageParam>(parameters, {
+      initialPageParam: { query: { page: '1' } },
+      getNextPageParam: (_lastPage, _allPages, lastPageParam) => {
+        lastPageParam.query?.page satisfies string | undefined;
+        return { query: { page: '2' } };
+      },
+    });
+  narrowUndefinedUseInfinite.data?.pages satisfies
+    | Array<typeof client.files.getFiles.types.data>
+    | undefined;
+
+  const narrowDefinedUseInfinite =
+    client.files.getFiles.useInfiniteQuery<NarrowPageParam>(parameters, {
+      initialPageParam: { query: { page: '1' } },
+      getNextPageParam: () => ({ query: { page: '2' } }),
+      initialData: { pages: [{}], pageParams: [{ query: { page: '1' } }] },
+    });
+  narrowDefinedUseInfinite.data.pages satisfies Array<
+    typeof client.files.getFiles.types.data
+  >;
+
+  client.files.getFiles.useInfiniteQuery<NarrowPageParam>(parameters, {
+    // @ts-expect-error - '2' is not assignable to NarrowPageParam['query']['id__in']
+    initialPageParam: { query: { id__in: ['2'] } },
+    getNextPageParam: () => undefined,
+  });
+
+  client.files.getFiles.useInfiniteQuery<NarrowPageParam>(parameters, {
+    initialPageParam: { query: { page: '1' } },
+    // @ts-expect-error - '2' is not assignable to NarrowPageParam['query']['id__in']
+    getNextPageParam: () => ({ query: { id__in: ['2'] } }),
+  });
+
+  // useSuspenseInfiniteQuery: NoInfer<TPageParam> + explicit NarrowPageParam
+  const widenedSuspenseInfinite =
+    client.files.getFiles.useSuspenseInfiniteQuery(parameters, {
+      initialPageParam: { query: { id__in: ['1'] } } as const,
+      getNextPageParam: (_lastPage, _allPages, lastPageParam) => {
+        lastPageParam.query?.page satisfies string | undefined;
+        return { query: { page: '2' } };
+      },
+    });
+  widenedSuspenseInfinite.data.pages satisfies Array<
+    typeof client.files.getFiles.types.data
+  >;
+
+  client.files.findAll.useSuspenseInfiniteQuery(undefined, {
+    initialPageParam: {},
+    getNextPageParam: () => ({ query: { id__in: ['2'] } }),
+  });
+
+  client.files.getFiles.useSuspenseInfiniteQuery<NarrowPageParam>(parameters, {
+    initialPageParam: { query: { page: '1' } },
+    getNextPageParam: (_lastPage, _allPages, lastPageParam) => {
+      lastPageParam.query?.page satisfies string | undefined;
+      return { query: { page: '2' } };
+    },
+  });
+
+  client.files.getFiles.useSuspenseInfiniteQuery<NarrowPageParam>(parameters, {
+    initialPageParam: { query: { page: '1' } },
+    // @ts-expect-error - '2' is not assignable to NarrowPageParam['query']['id__in']
+    getNextPageParam: () => ({ query: { id__in: ['2'] } }),
+  });
+
+  // fetchInfiniteQuery, prefetchInfiniteQuery, ensureInfiniteQueryData
+  void client.files.getFiles.fetchInfiniteQuery({
+    parameters,
+    initialPageParam: { query: { id__in: ['1'] } } as const,
+    getNextPageParam: (_lastPage, _allPages, lastPageParam) => {
+      lastPageParam.query?.page satisfies string | undefined;
+      return { query: { id__in: ['2'], page: '2' } };
+    },
+    queryFn: ({ pageParam }) => {
+      pageParam.query?.page satisfies string | undefined;
+      return Promise.resolve({});
+    },
+  });
+
+  void client.files.findAll.fetchInfiniteQuery({
+    initialPageParam: {},
+    getNextPageParam: () => ({ query: { id__in: ['2'] } }),
+  });
+
+  void client.files.getFiles.fetchInfiniteQuery<NarrowPageParam>({
+    parameters,
+    initialPageParam: { query: { page: '1' } },
+    // @ts-expect-error - '2' is not assignable to NarrowPageParam['query']['id__in']
+    getNextPageParam: () => ({ query: { id__in: ['2'] } }),
+  });
+
+  void client.files.getFiles.prefetchInfiniteQuery({
+    parameters,
+    initialPageParam: { query: { id__in: ['1'] } } as const,
+    getNextPageParam: (_lastPage, _allPages, lastPageParam) => {
+      lastPageParam.query?.page satisfies string | undefined;
+      return { query: { id__in: ['2'], page: '2' } };
+    },
+  });
+
+  void client.files.findAll.prefetchInfiniteQuery({
+    initialPageParam: {},
+    getNextPageParam: () => ({ query: { id__in: ['2'] } }),
+  });
+
+  void client.files.getFiles.prefetchInfiniteQuery<NarrowPageParam>({
+    parameters,
+    initialPageParam: { query: { page: '1' } },
+    // @ts-expect-error - '2' is not assignable to NarrowPageParam['query']['id__in']
+    getNextPageParam: () => ({ query: { id__in: ['2'] } }),
+  });
+
+  void client.files.getFiles.ensureInfiniteQueryData({
+    parameters,
+    initialPageParam: { query: { id__in: ['1'] } } as const,
+    getNextPageParam: (_lastPage, _allPages, lastPageParam) => {
+      lastPageParam.query?.page satisfies string | undefined;
+      return { query: { id__in: ['2'], page: '2' } };
+    },
+  });
+
+  void client.files.findAll.ensureInfiniteQueryData({
+    initialPageParam: {},
+    getNextPageParam: () => ({ query: { id__in: ['2'] } }),
+  });
+
+  void client.files.getFiles.ensureInfiniteQueryData<NarrowPageParam>({
+    parameters,
+    initialPageParam: { query: { page: '1' } },
+    // @ts-expect-error - '2' is not assignable to NarrowPageParam['query']['id__in']
+    getNextPageParam: () => ({ query: { id__in: ['2'] } }),
+  });
+}
+
 //// Readonly service operation properties on generated services index ////
 const deleteFilesOp: typeof deleteFiles = services.files.deleteFiles;
 // @ts-expect-error - service operation properties are readonly
