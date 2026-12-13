@@ -32,8 +32,8 @@ describe('parseOperationGlobs(...)', () => {
     expect(() => parseOperationGlobs('post,fetch??,foo?? /**')).toThrow(
       /Invalid HTTP methods: 'fetch\?\?', 'foo\?\?'/
     );
-    expect(() => parseOperationGlobs('gett /files/**')).toThrow(
-      /Invalid HTTP method: 'gett'/
+    expect(() => parseOperationGlobs('invalid /files/**')).toThrow(
+      /Invalid HTTP method: 'invalid'/
     );
     expect(() => parseOperationGlobs('!!/internal/**')).toThrow(
       /Invalid HTTP method: '!'/

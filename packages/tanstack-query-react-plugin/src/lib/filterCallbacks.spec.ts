@@ -337,7 +337,7 @@ describe('resolveFilteredCallbacks', () => {
     ).toThrow(/only matches callbacks requiring @tanstack\/react-query/);
 
     const negatedImperative = resolveFilteredCallbacks({
-      filterCallbacks: ['!query', '!infiniteQuer?'],
+      filterCallbacks: ['!query', '!infinite*Query'],
       imperativeQuery: false,
       queryableWriteOperations: false,
       clientFns: defaultClientFns,
@@ -546,7 +546,7 @@ describe('resolveFilteredCallbacks', () => {
       ':queryOptions',
       'foo:queryOptions',
       '/files/**',
-      'gett /files/**:queryOptions',
+      'invalid /files/**:queryOptions',
       'get/files/**:queryOptions',
       'post!/internal/** => queryOptions',
       '!!/internal/** => queryOptions',

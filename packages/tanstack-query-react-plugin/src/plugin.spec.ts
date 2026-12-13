@@ -3129,7 +3129,7 @@ describe('TanStack Query React Client Generation', () => {
 
     test('respects --queryable-write-operations during per-operation conflict detection', async () => {
       await expect(
-        runFilterCallbacksCommand('/mock-fs/filter-callbacks-qwo-conflict', [
+        runFilterCallbacksCommand('/mock-fs/filter-callbacks-queryable-write-conflict', [
           '--filter-callbacks',
           'get /**:queryOptions',
           'post /**:useQuery,useMutation',
@@ -3142,7 +3142,7 @@ describe('TanStack Query React Client Generation', () => {
       });
 
       await expect(
-        runFilterCallbacksCommand('/mock-fs/filter-callbacks-qwo-ok', [
+        runFilterCallbacksCommand('/mock-fs/filter-callbacks-queryable-write-ok', [
           '--queryable-write-operations',
           '--filter-callbacks',
           'get /**:queryOptions',

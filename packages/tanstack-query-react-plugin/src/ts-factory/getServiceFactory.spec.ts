@@ -1348,7 +1348,7 @@ export interface paths {
       [path.join(servicesDir, `${service.fileBaseName}.ts`), serviceSource],
       [path.join(servicesDir, 'index.ts'), serviceIndexSource],
     ]);
-    const vdirs = new Set([virtualDir, servicesDir]);
+    const virtualDirectories = new Set([virtualDir, servicesDir]);
 
     const compilerOptions: ts.CompilerOptions = {
       target: ts.ScriptTarget.ESNext,
@@ -1367,7 +1367,8 @@ export interface paths {
       fileExists: (fileName) =>
         vfs.has(fileName) || baseHost.fileExists(fileName),
       directoryExists: (dirName) =>
-        vdirs.has(dirName) || (baseHost.directoryExists?.(dirName) ?? false),
+        virtualDirectories.has(dirName) ||
+        (baseHost.directoryExists?.(dirName) ?? false),
       readFile: (fileName) => vfs.get(fileName) ?? baseHost.readFile(fileName),
       getSourceFile: (fileName, languageVersion, onError) => {
         const content = vfs.get(fileName);
