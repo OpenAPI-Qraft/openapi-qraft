@@ -346,4 +346,30 @@ describe('configParser', () => {
       '/files/** => queryOptions,infiniteQueryOptions',
     ]);
   });
+
+  it('should skip top-level arrays containing only nullish entries while preserving empty arrays', () => {
+    expect(
+      parseConfigToArgs({
+        'filter-services': [null],
+      })
+    ).toEqual([]);
+
+    expect(
+      parseConfigToArgs({
+        'filter-services': [null, undefined],
+      })
+    ).toEqual([]);
+
+    expect(
+      parseConfigToArgs({
+        'filter-services': ['/entities/**', null, undefined, '/files/**'],
+      })
+    ).toEqual(['--filter-services', '/entities/**', '/files/**']);
+
+    expect(
+      parseConfigToArgs({
+        'create-api-client-options-fn': [],
+      })
+    ).toEqual(['--create-api-client-options-fn']);
+  });
 });

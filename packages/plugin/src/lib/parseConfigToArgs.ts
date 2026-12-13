@@ -42,6 +42,9 @@ export function parseConfigToArgs(config: Record<string, unknown>): string[] {
     } else if (Array.isArray(value)) {
       const nonNullValues = value.filter((el) => el != null);
       if (nonNullValues.every(isPrimitive)) {
+        if (nonNullValues.length === 0 && value.length > 0) {
+          continue;
+        }
         args.push(`--${key}`, ...nonNullValues.map((el) => el.toString()));
       } else {
         for (const el of nonNullValues) {
