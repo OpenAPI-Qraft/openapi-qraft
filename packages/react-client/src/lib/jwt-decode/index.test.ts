@@ -1,5 +1,5 @@
 import type { JwtPayload } from './index.js';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { b64DecodeUnicode, InvalidTokenError, jwtDecode } from './index.js';
 
 const token =
@@ -45,6 +45,15 @@ describe('jwt-decode', () => {
       'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6Ikpvc8OpZSIsImlhdCI6MTUxNjIzOTAyMn0.tbjJzDAylkKSV0_YGR5xBJBlFK01C82nZPLIcA3JX1g';
     const decoded = jwtDecode<JwtPayload & { name: string }>(utf8Token);
     expect(decoded.name).toEqual('Josée');
+  });
+
+  it('should work with unpadded multi-byte utf8 payloads', () => {
+    const decode = (payload: string) =>
+      jwtDecode<JwtPayload & { name: string }>(
+        `eyJhbGciOiJIUzI1NiJ9.${payload}.sig`
+      ).name;
+    expect(decode('eyJuYW1lIjoi8J-YgOS9oGEifQ')).toEqual('😀你a');
+    expect(decode('eyJuYW1lIjoi8J-YgOS9oGFiIn0')).toEqual('😀你ab');
   });
 
   it('should throw InvalidTokenError on not a string', () => {
@@ -122,5 +131,14 @@ describe('decodeBase64', () => {
 
   it('decodes base64 non latin characters', () => {
     expect(b64DecodeUnicode('5L2g5aW9')).toEqual('你好');
+  });
+
+  it('decodes multi-byte UTF-8 without Buffer', () => {
+    vi.stubGlobal('Buffer', undefined);
+    try {
+      expect(b64DecodeUnicode('8J+YgOS9oA==')).toEqual('😀你');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
