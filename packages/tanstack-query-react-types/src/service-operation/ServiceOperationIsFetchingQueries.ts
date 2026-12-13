@@ -1,4 +1,7 @@
-import type { IsFetchingQueryFilters } from '@openapi-qraft/tanstack-query-react-types';
+import type {
+  IsFetchingQueryFilters,
+  OperationError,
+} from '@openapi-qraft/tanstack-query-react-types';
 
 export interface ServiceOperationIsFetchingQueries<
   TSchema extends { url: string; method: string },
@@ -12,7 +15,7 @@ export interface ServiceOperationIsFetchingQueries<
       TOperationQueryFnData,
       TInfinite,
       TQueryParams,
-      TError
+      OperationError<TError>
     >
   ): number;
 }

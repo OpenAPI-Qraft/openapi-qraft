@@ -1,4 +1,7 @@
-import type { UseQueryOptionsForUseQueries } from '@openapi-qraft/tanstack-query-react-types';
+import type {
+  OperationError,
+  UseQueryOptionsForUseQueries,
+} from '@openapi-qraft/tanstack-query-react-types';
 import type { UseQueryResult } from '@tanstack/react-query';
 
 export interface ServiceOperationUseQueries<
@@ -13,14 +16,18 @@ export interface ServiceOperationUseQueries<
         TSchema,
         TQueryParams,
         TOperationQueryFnData,
-        TError
+        OperationError<TError>
       >
     >,
-    TCombinedResult = Array<UseQueryResult<TOperationQueryFnData, TError>>,
+    TCombinedResult = Array<
+      UseQueryResult<TOperationQueryFnData, OperationError<TError>>
+    >,
   >(options: {
     queries: T;
     combine?: (
-      results: Array<UseQueryResult<TOperationQueryFnData, TError>>
+      results: Array<
+        UseQueryResult<TOperationQueryFnData, OperationError<TError>>
+      >
     ) => TCombinedResult;
     subscribed?: boolean;
   }): TCombinedResult;

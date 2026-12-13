@@ -64,7 +64,7 @@ See the TanStack [_queryClient.setQueriesData 🌴_](https://tanstack.com/query/
 
 ## Returns
 
-`Array<TData | undefined>` - The data that was set in the cache.
+`Array<[queryKey: TaggedQueryKey, data: TData | undefined]>` - An array of tuples containing each matched [`DataTag`](../options-and-filters/data-tag.mdx)-typed query key and the updated data stored in the cache. Passing a returned `queryKey` into native `queryClient.getQueryData(key)` or `queryClient.setQueryData(key, ...)` automatically infers the response and error types.
 
 ## Example
 

@@ -30,10 +30,9 @@ Options:
   -o, --output-dir <path>                             Output directory for generated services
   -c, --clean                                         Clean output directory before generating services
   --filter-services <glob-patterns...>                Filter services to be generated using glob patterns. Example: "/user/**,/post/**". For more details, see the NPM `micromatch` package documentation.
-  --operation-predefined-parameters <patterns...>     Predefined parameters for services. The specified service parameters will be optional. Example: "/**:header.x-monite-version,query.x-api-key" or
-                                                      "get /**:header.x-monite-entity-id"
-  --operation-name-modifier <patterns...>             Modifies operation names using a pattern. Use the `==>` operator to separate the regular expression (left) and the substitution string (right). For
-                                                      example: "post /**:[A-Za-z]+Id ==> createOne"
+  --operation-predefined-parameters <patterns...>     Predefined parameters for services. The specified service parameters will be optional. Example: "/** => header.x-monite-version,query.x-api-key"
+                                                      or "get /** => header.x-monite-entity-id"
+  --operation-name-modifier <patterns...>             Modifies operation names using a pattern (`<operationPattern> => <regex> => <replacement>`). Example: "post /** => [A-Za-z]+Id => createOne"
   --postfix-services <string>                         Postfix to be added to the generated service name (eg: Service)
   --service-name-base <endpoint[<index>] | tags>      Use OpenAPI Operation `endpoint[<index>]` path part (e.g.: "/0/1/2") or `tags` as the base name of the service. (default: "endpoint[0]")
   --root-security                                     Use root-level OpenAPI security as the default for operations without their own security. Operation-level security overrides it according to OpenAPI semantics.
@@ -60,6 +59,9 @@ Options:
   --tanstack-query-version <version>                  Target @tanstack/react-query version (e.g., "5.80.0", "5.108.1"). Auto-detected from installed dependencies or package.json if omitted.
   --tanstack-query-deprecations [bool]                Emit @deprecated JSDoc tags for methods deprecated in the target @tanstack/react-query version. Defaults to true when deprecations apply to the
                                                       target version, false otherwise.
+  --filter-callbacks <patterns...>                    Filter callback types generated in service interfaces. Accepts "all" (default), "none", "used" (union of callbacks from --create-api-client-fn),
+                                                      callback names/glob patterns (e.g. "queryOptions,infiniteQueryOptions" or "*,!use*"), or per-operation rules (e.g. "/files/** => queryOptions"
+                                                      or "post /** => mutationOptions"). (default: "all")
   --openapi-types-file-name <path>                    OpenAPI Schema types file name, e.g.: "schema.d.ts" (default: "schema.ts")
   --enum                                              Export true TS enums instead of unions
   --enum-values                                       Export enum values as arrays.
@@ -107,11 +109,11 @@ npx openapi-qraft --plugin tanstack-query-react --plugin openapi-typescript http
     - `--filter-services '**,!/internal/**'` - include _all_ API endpoints _except_ those that start with `/internal/`
 - **`--operation-predefined-parameters <patterns...> `:** Predefined parameters for services. The specified services parameters will be optional. _(optional)_
   - **Pattern syntax:**
-    - `<path glob>:<operation parameter>,...`
-    - `<method> <path glob>:<operation parameter>,...`
-    - Each modifier consists of an _optional_ **method**, a **path glob** pattern,
-      a colon, and a comma-separated list of **operation parameters** to be set as optional.
-      More than one predefined parameter option can be specified.
+    - `<path glob> => <operation parameter>,...`
+    - `<method> <path glob> => <operation parameter>,...`
+    - Each rule consists of an _optional_ **method**, a **path glob** pattern, the `=>` separator (with spaces on both sides),
+      and a comma-separated list of **operation parameters** to be set as optional.
+      More than one predefined parameter option can be specified. Legacy `:` separator syntax remains supported.
 
   This option 💎 is arguably one of the most awesome features, allowing you to **set default parameters** across multiple endpoints.
   However, if an endpoint doesn't contain a parameter specified in this option, an error will be displayed. For example:
@@ -123,30 +125,34 @@ npx openapi-qraft --plugin tanstack-query-react --plugin openapi-typescript http
   To resolve such errors, you can exclude specific endpoints from the predefined parameters using the negation syntax in the glob pattern, like:
 
   ```
-  --operation-predefined-parameters '/**,!/files:header.x-monite-version'
+  --operation-predefined-parameters '/**,!/files => header.x-monite-version'
   ```
 
   - Examples:
-    - `--operation-predefined-parameters '/**:header.x-monite-version'` - set `header.x-monite-version`
-      as optional parameters for all services.
-    - `--operation-predefined-parameters '/**,!/auth/token:header.x-entity-id'` - set `header.x-entity-id` as optional parameters for all services except `/auth/token`.
-    - `--operation-predefined-parameters 'post,put /**:header.x-entity-id'` - set the `Header` record `x-entity-id` as an optional parameter for the `POST` and `PUT` methods.
+    - `--operation-predefined-parameters '/** => header.x-monite-version,query.x-api-key'` - set `header.x-monite-version`
+      and `query.x-api-key` as optional parameters for all services.
+    - `--operation-predefined-parameters '/**,!/auth/token => header.x-entity-id'` - set `header.x-entity-id` as optional parameters for all services except `/auth/token`.
+    - `--operation-predefined-parameters 'post,put /** => header.x-entity-id'` - set the `Header` record `x-entity-id` as an optional parameter for the `POST` and `PUT` methods.
+    - `--operation-predefined-parameters 'post /v1/items:query => header.x-entity-id'` - set `header.x-entity-id` as an optional parameter on an OpenAPI path containing a colon.
 
 - **`--operation-name-modifier <patterns...>`:** Modifies operation names using a pattern.
   - **Pattern syntax:**
-    - `<path glob>:<regular expression> ==> <new operation name>`
-    - `<method> <path glob>:<regular expression> ==> <new operation name>`
+    - `<path glob> => <regular expression> => <new operation name>`
+    - `<method> <path glob> => <regular expression> => <new operation name>`
     - Each modifier consists of an _optional_ **method**, a **path glob** pattern,
-      a colon, and a **regular expression** that matches the operation name. The part after `==>` is the new operation name.
-      More than one modifier option can be specified.
+      a **regular expression** that matches the operation name, and the replacement **new operation name** (which may be empty),
+      separated by `=>` (with spaces on both sides).
+      More than one modifier option can be specified. Legacy `:` and `==>` syntax remains supported.
   - Examples:
-    - `--operation-name-modifier 'get /**:[A-Za-z]+Id ==> findOne'` - will change all `GET` operations with `Id` suffix to `findOne`.
-    - `--operation-name-modifier 'get /**:get(.*) ==> find-$1'` - will change all `GET` operations with `get` prefix to `findById | findAll | ...`.
+    - `--operation-name-modifier 'get /** => [A-Za-z]+Id => findOne'` - will change all `GET` operations with `Id` suffix to `findOne`.
+    - `--operation-name-modifier 'get /** => get(.*) => find-$1'` - will change all `GET` operations with `get` prefix to `findById | findAll | ...`.
       - The pattern is a regular expression that matches the operation name.
       - The operation name is converted to Camel Case. Spaces, hyphens, and underscores are removed.
-    - `--operation-name-modifier 'put,patch /**:[A-Za-z]+Id ==> updateOne'` - will change all `PUT` and `PATCH` operations with `Id` suffix to `updateOne`.
-    - `--operation-name-modifier '/posts,/files:create[a-zA-Z]+ ==> createOne'` - will change all operations under `/posts` and `/files` to `createOne` if the operation name starts with `create`.
-    - `--operation-name-modifier 'post /files ==> createOne' 'put /posts ==> updateOne'` - will change all `POST` operations under `/files` to `createOne` and all `PUT` operations under `/posts` to `updateOne`.
+    - `--operation-name-modifier 'put,patch /** => [A-Za-z]+Id => updateOne'` - will change all `PUT` and `PATCH` operations with `Id` suffix to `updateOne`.
+    - `--operation-name-modifier '/posts,/files => create[a-zA-Z]+ => createOne'` - will change all operations under `/posts` and `/files` to `createOne` if the operation name starts with `create`.
+    - `--operation-name-modifier 'post /files => .+ => createOne' 'put /posts => .+ => updateOne'` - will change all `POST` operations under `/files` to `createOne` and all `PUT` operations under `/posts` to `updateOne`.
+    - `--operation-name-modifier 'post /v1/items:query => ^get$ => find'` - rename an operation on a path containing a colon.
+    - `--operation-name-modifier '/** => ^get => '` - remove the `get` prefix from operation names using an empty replacement.
 
 - **`--explicit-component-exports`:** Enabling this option will export API components as separate type aliases, alongside `components` interface.
 
@@ -217,6 +223,12 @@ The following plugins are currently supported:
 - **`--tanstack-query-version <version>`**: Target `@tanstack/react-query` version (e.g., `"5.80.0"`, `"5.108.1"`). Auto-detected from installed `node_modules` or the nearest `package.json` if omitted (defaulting conservatively to `< 5.108.1` when undetectable). _(optional)_
   - Targets `>= 5.108.1` enable `query` and `infiniteQuery` imperative method generation. Regenerate the client when upgrading `@tanstack/react-query` across `5.108.1`.
 - **`--tanstack-query-deprecations [bool]`**: Emit `@deprecated` JSDoc tags on deprecated generated methods (`fetchQuery`, `prefetchQuery`, `ensureQueryData`, `fetchInfiniteQuery`, `prefetchInfiniteQuery`, `ensureInfiniteQueryData` in `>= 5.108.1`). Defaults to `true` when deprecations apply to the target version, and `false` otherwise. _(optional)_
+- **`--filter-callbacks <patterns...>`**: Filter callback method signatures generated in service interfaces (`services/*.ts`) and prune unused type imports. _(optional, default: `all`)_
+  - **Global modes:** `all` _(default)_, `none` (keep only `schema` and `types`, pruning `@tanstack/react-query` imports), `used` (union of callbacks from `--create-api-client-fn`; falls back to `all` if any client uses `all`, or excludes all callbacks if all clients use `none`), explicit callback names (including `operationInvokeFn`), and [`micromatch`](https://github.com/micromatch/micromatch) glob patterns with exclusions (for example, `queryOptions,infiniteQueryOptions,mutationOptions`, `*Options`, `*,!use*`, `!use*`, `use{Query,Mutation}`).
+  - **Per-operation rules:** `<path glob> => <callbacks>` or `<method> <path glob> => <callbacks>` with spaces around `=>` (for example, `'/files/** => queryOptions,infiniteQueryOptions'`, `'patch,delete /approval_policies/** => mutationOptions'`, or `'post /v1/items:query => useQuery'`). Supports combining a global fallback with per-operation rules; later matching rules override earlier ones, and unmatched operations fall back to the global mode (or `all` when omitted). Legacy `:` separator syntax remains supported.
+  - **Redocly YAML (`x-openapi-qraft.filter-callbacks`):** Accepts a global string, a YAML array, or a YAML mapping of operation patterns to callbacks. Empty YAML arrays (`[]`) are rejected — use `'none'` explicitly to exclude all callbacks.
+  - **Validation:** Fails if `--create-api-client-fn` explicitly requests a callback excluded across all compatible operations, and enforces `@tanstack/react-query` version capabilities (`query` and `infiniteQuery` require `>= 5.108.1`).
+  - **CLI usage:** Because `--filter-callbacks <patterns...>` is a variadic option, place the OpenAPI document path before `--filter-callbacks` or separate it with `--`.
 
 ### `--plugin openapi-typescript` options
 

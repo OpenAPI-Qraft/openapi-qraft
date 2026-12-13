@@ -55,7 +55,7 @@ export function resolveResponse<TData, TError>(
         error: new Error('Unhandled response without promise to resolve'),
         response: responseToReturn,
         data: undefined,
-      });
+      } as RequestFnResponse<TData, TError>);
     } else {
       return Promise.resolve({
         error: responseToReturn,

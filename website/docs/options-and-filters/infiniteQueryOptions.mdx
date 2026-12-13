@@ -1,0 +1,255 @@
+---
+sidebar_position: 3
+sidebar_label: infiniteQueryOptions()
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+# infiniteQueryOptions(...)
+
+Creates a strictly typed TanStack Query infinite options object (`{ queryKey, queryFn, initialPageParam, getNextPageParam, ...restOptions }`) for paginated read operations (or write operations when `--queryable-write-operations` is enabled).
+
+The returned object works directly with native [`useInfiniteQuery` 🌴](https://tanstack.com/query/latest/docs/framework/react/reference/useInfiniteQuery), [`useSuspenseInfiniteQuery` 🌴](https://tanstack.com/query/latest/docs/framework/react/reference/useSuspenseInfiniteQuery), and native `QueryClient` methods (`infiniteQuery`, `fetchInfiniteQuery`, `prefetchInfiniteQuery`, `ensureInfiniteQueryData`). Its `queryKey` is tagged with [`DataTag`](./data-tag.mdx) carrying `OperationInfiniteData<TData, TParams>` so native `queryClient.getQueryData` and `queryClient.setQueryData` infer the infinite data shape automatically.
+
+```ts
+const options = api.<service>.<operation>.infiniteQueryOptions(
+  parameters,
+  options
+);
+```
+
+:::info Pure Non-Hook Factory
+`infiniteQueryOptions(...)` has no `'use client'` directive and does not require `queryClient`. It requires `requestFn` and `baseUrl` on `createAPIClient(...)` (and supports per-call `queryFn`, `requestFn`, or `baseUrl` overrides), and is safe in React Server Components, route loaders, and Node.js.
+:::
+
+## Arguments
+
+1.  `parameters: { path, query, header, body } | InfiniteQueryKey | void`
+    - **Required only if the OpenAPI specification defines required parameters.** Pass `undefined` when all parameters are optional and you still need to pass the second `options` argument.
+    - Pass a typed `InfiniteQueryKey` from [`getInfiniteQueryKey(...)`](../query-client/getInfiniteQueryKey.mdx) instead of a parameters object.
+    - For operations generated with `--queryable-write-operations`, `parameters` may also include `body`, which participates in the infinite query key and cache identity.
+
+2.  `options: InfiniteQueryOptions`
+    - **Required** pagination options (`getNextPageParam`, `initialPageParam` when required by OpenAPI, and optional `getPreviousPageParam`) plus any standard TanStack Query infinite options (`maxPages`, `staleTime`, `select`, `initialData`, etc.), excluding `queryKey`.
+    - **`initialPageParam`**: required when the OpenAPI specification defines required parameters for the operation; optional when all operation parameters are optional (or the operation has no parameters). When omitted, `{}` is used as the default at runtime.
+    - `requestFn` and `baseUrl` can be provided to override client defaults per call (stripped from the returned options object).
+    - `queryFn` can be provided to replace Qraft's default `queryFn`, or set to `skipToken` (imported from `@tanstack/react-query`, including conditionally such as `condition ? undefined : skipToken`) to disable execution. Passing `undefined` preserves Qraft's default `queryFn`.
+    - `queryFn` (including `skipToken`) and `requestFn` / `baseUrl` are **mutually exclusive**.
+
+## Returns
+
+Follows the three TanStack Query [`infiniteQueryOptions` 🌴](https://tanstack.com/query/latest/docs/framework/react/reference/infiniteQueryOptions) overloads, always with a [`DataTag`](./data-tag.mdx)-typed infinite `queryKey`:
+
+1. **Defined `initialData` overload** (`DefinedInitialDataInfiniteOptions`): When `options.initialData` is provided, `data` is narrowed to `OperationInfiniteData<TData, TParams>` (non-`undefined`). `skipToken` is disallowed in `options.queryFn` on this overload.
+2. **Standard overload** (`UnusedSkipTokenInfiniteOptions`): When `options.queryFn` does not include `SkipToken`. Compatible with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, and `QueryClient` infinite query methods.
+3. **`skipToken` overload** (`UndefinedInitialDataInfiniteOptions`): When `options.queryFn` is or may be `SkipToken`. Compatible with `useInfiniteQuery` and intentionally rejected by `useSuspenseInfiniteQuery`.
+
+## Examples
+
+<Tabs>
+  <TabItem value="hooks" label="useInfiniteQuery & Suspense" default>
+    ```tsx title="src/PostFeed.tsx"
+    import { createAPIClient } from './api';
+    import { requestFn } from '@openapi-qraft/react';
+    import {
+      useInfiniteQuery,
+      useSuspenseInfiniteQuery,
+    } from '@tanstack/react-query';
+
+    const api = createAPIClient({
+      requestFn,
+      baseUrl: 'https://my-blog.com/api',
+    });
+
+    export function PostFeed() {
+      const feed = useInfiniteQuery(
+        api.posts.getPosts.infiniteQueryOptions(
+          { query: { limit: 10 } },
+          {
+            initialPageParam: { query: { page: 1 } },
+            getNextPageParam: (lastPage, _allPages, lastPageParam) => {
+              if (lastPage.length < 10) return undefined;
+              return {
+                query: { page: Number(lastPageParam.query?.page ?? 1) + 1 },
+              };
+            },
+          }
+        )
+      );
+
+      return (
+        <div>
+          {feed.data?.pages.map((page, index) => (
+            <ul key={index}>
+              {page.map((post) => (
+                <li key={post.id}>{post.title}</li>
+              ))}
+            </ul>
+          ))}
+          <button
+            disabled={!feed.hasNextPage || feed.isFetchingNextPage}
+            onClick={() => void feed.fetchNextPage()}
+          >
+            Load More
+          </button>
+        </div>
+      );
+    }
+
+    export function SuspensePostFeed() {
+      // `data` is guaranteed to be defined (`OperationInfiniteData`)
+      const { data, fetchNextPage, hasNextPage } = useSuspenseInfiniteQuery(
+        api.posts.getPosts.infiniteQueryOptions(
+          { query: { limit: 10 } },
+          {
+            initialPageParam: { query: { page: 1 } },
+            getNextPageParam: (lastPage, _allPages, lastPageParam) => {
+              if (lastPage.length < 10) return undefined;
+              return {
+                query: { page: Number(lastPageParam.query?.page ?? 1) + 1 },
+              };
+            },
+          }
+        )
+      );
+
+      return (
+        <div>
+          {data.pages.flat().map((post) => (
+            <div key={post.id}>{post.title}</div>
+          ))}
+          {hasNextPage && (
+            <button onClick={() => void fetchNextPage()}>Load More</button>
+          )}
+        </div>
+      );
+    }
+    ```
+  </TabItem>
+  <TabItem value="skip-token" label="skipToken">
+    Skip infinite queries in a type-safe way by passing `skipToken` in `options.queryFn` (not as the first `parameters` argument). Just like [`queryOptions`](./queryOptions.mdx#conditional-queries-with-skiptoken), passing `skipToken` in `options.queryFn` produces `UndefinedInitialDataInfiniteOptions`, which `useInfiniteQuery` accepts and `useSuspenseInfiniteQuery` rejects at compile time:
+
+    ```tsx title="src/AuthorPosts.tsx"
+    import {
+      skipToken,
+      useInfiniteQuery,
+      useSuspenseInfiniteQuery,
+    } from '@tanstack/react-query';
+
+    export function AuthorPosts({ authorId }: { authorId?: string }) {
+      const options = api.posts.getPosts.infiniteQueryOptions(
+        { query: { authorId, limit: 10 } },
+        {
+          initialPageParam: { query: { page: 1 } },
+          getNextPageParam: (lastPage, _allPages, lastPageParam) =>
+            lastPage.length < 10
+              ? undefined
+              : { query: { page: Number(lastPageParam.query?.page ?? 1) + 1 } },
+          queryFn: authorId ? undefined : skipToken,
+        }
+      );
+
+      // ✅ Allowed in `useInfiniteQuery`
+      const feed = useInfiniteQuery(options);
+
+      // ❌ Type error: `useSuspenseInfiniteQuery` rejects `skipToken` options
+      // useSuspenseInfiniteQuery(options);
+
+      return <div>Loaded pages: {feed.data?.pages.length ?? 0}</div>;
+    }
+    ```
+  </TabItem>
+  <TabItem value="initial-data" label="initialData">
+    Providing `initialData` narrows `data` to a non-undefined `OperationInfiniteData` type:
+
+    ```tsx
+    import { useInfiniteQuery } from '@tanstack/react-query';
+
+    export function SeededPostFeed({ firstPage }: { firstPage: Post[] }) {
+      // `data` is non-undefined `OperationInfiniteData<Post[], GetPostsParams>`
+      const { data } = useInfiniteQuery(
+        api.posts.getPosts.infiniteQueryOptions(
+          { query: { limit: 10 } },
+          {
+            initialPageParam: { query: { page: 1 } },
+            getNextPageParam: (lastPage, _allPages, lastPageParam) =>
+              lastPage.length < 10
+                ? undefined
+                : { query: { page: Number(lastPageParam.query?.page ?? 1) + 1 } },
+            initialData: {
+              pages: [firstPage],
+              pageParams: [{ query: { page: 1 } }],
+            },
+          }
+        )
+      );
+
+      return <div>Total loaded: {data.pages.flat().length}</div>;
+    }
+    ```
+  </TabItem>
+  <TabItem value="query-client" label="QueryClient & RSC">
+    Use `infiniteQueryOptions(...)` with native `QueryClient` methods on the server or in route loaders:
+
+    ```ts title="src/loaders/postsLoader.ts"
+    import { createAPIClient } from './api';
+    import { requestFn } from '@openapi-qraft/react';
+    import { QueryClient } from '@tanstack/react-query';
+
+    const api = createAPIClient({
+      requestFn,
+      baseUrl: 'https://my-blog.com/api',
+    });
+
+    export async function prefetchPosts(queryClient: QueryClient) {
+      const feedOptions = api.posts.getPosts.infiniteQueryOptions(
+        { query: { limit: 10 } },
+        {
+          initialPageParam: { query: { page: 1 } },
+          getNextPageParam: (lastPage, _allPages, lastPageParam) =>
+            lastPage.length < 10
+              ? undefined
+              : { query: { page: Number(lastPageParam.query?.page ?? 1) + 1 } },
+        }
+      );
+
+      // `@tanstack/react-query >= 5.108.1`: unified imperative infinite query method
+      await queryClient.infiniteQuery({ ...feedOptions, pages: 2 });
+
+      // Standard TanStack Query v5 methods:
+      await queryClient.prefetchInfiniteQuery(feedOptions);
+      await queryClient.fetchInfiniteQuery(feedOptions);
+      await queryClient.ensureInfiniteQueryData(feedOptions);
+
+      // `feedOptions.queryKey` carries `DataTag`:
+      // `cached` is inferred as `OperationInfiniteData<...> | undefined`
+      const cached = queryClient.getQueryData(feedOptions.queryKey);
+      return cached;
+    }
+    ```
+  </TabItem>
+  <TabItem value="key-and-overrides" label="QueryKey & Overrides">
+    Pass an `InfiniteQueryKey` from `getInfiniteQueryKey(...)` as the first argument, or override `requestFn` / `baseUrl` (mutually exclusive with `queryFn`):
+
+    ```ts
+    const infiniteKey = api.posts.getPosts.getInfiniteQueryKey({
+      query: { limit: 10 },
+    });
+
+    const options = api.posts.getPosts.infiniteQueryOptions(infiniteKey, {
+      initialPageParam: { query: { page: 1 } },
+      getNextPageParam: () => undefined,
+      baseUrl: 'https://staging.my-blog.com/api',
+    });
+    ```
+  </TabItem>
+</Tabs>
+
+## See Also
+
+- [TanStack Query Options & Filters Overview](./index.mdx)
+- [`queryOptions(...)`](./queryOptions.mdx)
+- [`infiniteQueryFilter(...)`](./infiniteQueryFilter.mdx)
+- [`DataTag` Query Keys](./data-tag.mdx)
+- [Legacy `useInfiniteQuery(...)`](../hooks/useInfiniteQuery.mdx)

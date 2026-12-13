@@ -1,0 +1,223 @@
+---
+sidebar_position: 4
+sidebar_label: mutationOptions()
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+# mutationOptions(...)
+
+Creates a strictly typed TanStack Query mutation options object (`{ mutationKey, mutationFn, ...restOptions }`) for write operations (_POST_, _PUT_, _PATCH_, _DELETE_).
+
+The returned object works directly with native [`useMutation` 🌴](https://tanstack.com/query/latest/docs/framework/react/reference/useMutation) and mirrors both overloads of Qraft's legacy [`useMutation`](../hooks/useMutation.mdx): you can either bind `parameters` up front so `mutate(...)` accepts only the request `body`, or omit `parameters` so `mutate(...)` accepts `{ body, path, query, header }` dynamically at invocation time.
+
+```ts
+const options = api.<service>.<operation>.mutationOptions(
+  parameters,
+  options
+);
+```
+
+:::info Pure Non-Hook Factory
+`mutationOptions(...)` has no `'use client'` directive and does not require `queryClient`. It requires `requestFn` and `baseUrl` on `createAPIClient(...)` (and supports per-call `mutationFn`, `requestFn`, or `baseUrl` overrides).
+:::
+
+## Arguments
+
+1.  `parameters?: { path, query, header } | void`
+    - **Optional.** When provided, Qraft binds these parameters into `mutationFn` and includes them in the generated `mutationKey`. Calling `mutation.mutate(...)` then takes only the request `body` (or no argument when `body` is optional).
+    - When omitted or `undefined`, `mutationKey` defaults to `[{ url, method }, {}]`, and `mutation.mutate(...)` accepts an object with `{ body, path, query, header }`.
+    - Cannot be combined with `options.mutationKey` (throws an error at runtime).
+
+2.  `options?: MutationOptions`
+    - **Optional** TanStack Query [`UseMutationOptions` 🌴](https://tanstack.com/query/latest/docs/framework/react/reference/useMutation) (`onMutate`, `onSuccess`, `onError`, `onSettled`, `retry`, `meta`, etc.).
+    - `options.mutationKey` can override the generated mutation key when predefined `parameters` are not passed.
+    - `requestFn` and `baseUrl` can override client defaults for this mutation. They are consumed when binding `mutationFn` and are **not** present on the returned options object.
+    - `mutationFn` can replace Qraft's default `mutationFn` completely.
+    - `mutationFn` and `requestFn` / `baseUrl` are **mutually exclusive** (enforced at compile time; passing both `mutationFn` and `requestFn` throws at runtime).
+
+## Returns
+
+`UseMutationOptions<TMutationData, OperationError<TError>, TVariables, TContext> & { mutationKey: ServiceOperationMutationKey<TSchema, TMutationParams> }` — ready to pass directly to `useMutation(...)`.
+
+## Examples
+
+<Tabs>
+  <TabItem value="predefined-parameters" label="With predefined parameters" default>
+    When `parameters` are known ahead of time, pass them as the first argument. `mutate(...)` then takes only the request `body`:
+
+    ```tsx title="src/RenameItemForm.tsx"
+    import { createAPIClient } from './api';
+    import { requestFn } from '@openapi-qraft/react';
+    import { useMutation } from '@tanstack/react-query';
+
+    const api = createAPIClient({
+      requestFn,
+      baseUrl: 'https://api.example.com',
+    });
+
+    export function RenameItemForm({ itemId }: { itemId: string }) {
+      const mutation = useMutation(
+        api.items.updateItem.mutationOptions(
+          { path: { id: itemId } },
+          {
+            onSuccess(updated) {
+              console.log('Saved:', updated.name);
+            },
+          }
+        )
+      );
+
+      return (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            const formData = new FormData(event.currentTarget);
+            // Only the request `body` is passed to `mutate(...)`
+            mutation.mutate({
+              name: String(formData.get('name')),
+            });
+          }}
+        >
+          <input name="name" disabled={mutation.isPending} />
+          <button type="submit" disabled={mutation.isPending}>
+            Save
+          </button>
+        </form>
+      );
+    }
+    ```
+  </TabItem>
+  <TabItem value="dynamic-variables" label="Dynamic mutate({ body, ... })">
+    When parameters are only known at submission time, call `mutationOptions()` with zero arguments when no `options` are needed (`undefined` is only needed as the first argument when passing the second `options` argument). Then pass `body` alongside `path`, `query`, and `header` directly to `mutate(...)`:
+
+    ```tsx title="src/ItemBulkEditor.tsx"
+    import { createAPIClient } from './api';
+    import { requestFn } from '@openapi-qraft/react';
+    import { useMutation } from '@tanstack/react-query';
+
+    const api = createAPIClient({
+      requestFn,
+      baseUrl: 'https://api.example.com',
+    });
+
+    export function ItemBulkEditor() {
+      // Zero arguments when no extra `options` are needed:
+      // const mutation = useMutation(api.items.updateItem.mutationOptions());
+
+      // Pass `undefined` as the first argument only when supplying `options`:
+      const mutation = useMutation(
+        api.items.updateItem.mutationOptions(undefined, {
+          onError(error) {
+            console.error('Update failed:', error.message);
+          },
+        })
+      );
+
+      return (
+        <button
+          disabled={mutation.isPending}
+          onClick={() =>
+            mutation.mutate({
+              path: { id: 'item-42' },
+              body: { name: 'Renamed dynamically' },
+            })
+          }
+        >
+          Update Item 42
+        </button>
+      );
+    }
+    ```
+  </TabItem>
+  <TabItem value="optimistic-update" label="Optimistic Updates & Cache Invalidation">
+    Combine `mutationOptions(...)` with [`DataTag`](./data-tag.mdx) keys and [`queryFilter(...)`](./queryFilter.mdx) for end-to-end type-safe optimistic updates using native `QueryClient` methods:
+
+    ```tsx title="src/OptimisticItemEditor.tsx"
+    import { useMutation, useQueryClient } from '@tanstack/react-query';
+
+    export function OptimisticItemEditor({ itemId }: { itemId: string }) {
+      const queryClient = useQueryClient();
+      const itemKey = api.items.getItem.getQueryKey({ path: { id: itemId } });
+
+      const mutation = useMutation(
+        api.items.updateItem.mutationOptions(
+          { path: { id: itemId } },
+          {
+            async onMutate(newBody) {
+              await queryClient.cancelQueries(
+                api.items.getItem.queryFilter({
+                  queryKey: itemKey,
+                  exact: true,
+                })
+              );
+
+              // `previousItem` is automatically typed via `DataTag`
+              const previousItem = queryClient.getQueryData(itemKey);
+
+              queryClient.setQueryData(itemKey, (prev) =>
+                prev ? { ...prev, ...newBody } : prev
+              );
+
+              return { previousItem };
+            },
+            onError(_error, _variables, context) {
+              if (context?.previousItem) {
+                queryClient.setQueryData(itemKey, context.previousItem);
+              }
+            },
+            async onSettled() {
+              await queryClient.invalidateQueries(
+                api.items.getItem.queryFilter({
+                  parameters: { path: { id: itemId } },
+                })
+              );
+            },
+          }
+        )
+      );
+
+      return (
+        <button
+          disabled={mutation.isPending}
+          onClick={() => mutation.mutate({ name: 'Optimistic Name' })}
+        >
+          Rename Optimistically
+        </button>
+      );
+    }
+    ```
+  </TabItem>
+  <TabItem value="overrides" label="requestFn / baseUrl / mutationFn">
+    Override `requestFn` or `baseUrl` for a single mutation, or provide a custom `mutationFn` (mutually exclusive with `requestFn` and `baseUrl`):
+
+    ```ts
+    // Override baseUrl or requestFn per call
+    const stagingMutationOptions = api.items.updateItem.mutationOptions(
+      { path: { id: 'item-1' } },
+      {
+        baseUrl: 'https://staging.api.example.com',
+        requestFn: customRequestFn,
+      }
+    );
+    // Note: `baseUrl` and `requestFn` are NOT leaked onto `stagingMutationOptions`
+
+    // Or replace `mutationFn` directly
+    const customMutationOptions = api.items.updateItem.mutationOptions(
+      { path: { id: 'item-1' } },
+      {
+        mutationFn: async (body) => saveItemLocally('item-1', body),
+      }
+    );
+    ```
+  </TabItem>
+</Tabs>
+
+## See Also
+
+- [TanStack Query Options & Filters Overview](./index.mdx)
+- [`mutationFilter(...)`](./mutationFilter.mdx)
+- [`queryFilter(...)`](./queryFilter.mdx)
+- [`DataTag` Query Keys](./data-tag.mdx)
+- [Legacy `useMutation(...)`](../hooks/useMutation.mdx)

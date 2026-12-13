@@ -3,11 +3,12 @@ import type {
   DeepReadonly,
   OperationError,
   ServiceOperationQueryKey,
+  ServiceOperationTaggedQueryKey,
+  ServiceOperationUseQueryDefinedOptions,
+  ServiceOperationUseQueryUndefinedOptions,
 } from '@openapi-qraft/tanstack-query-react-types';
 import type {
-  DefinedInitialDataOptions,
   DefinedUseQueryResult,
-  UndefinedInitialDataOptions,
   UseQueryResult,
 } from '@tanstack/react-query';
 
@@ -21,7 +22,12 @@ export interface ServiceOperationUseQuery<
     parameters: AreAllOptional<TQueryParams> extends true
       ? DeepReadonly<TQueryParams> | void
       : DeepReadonly<TQueryParams>
-  ): ServiceOperationQueryKey<TSchema, TQueryParams>;
+  ): ServiceOperationTaggedQueryKey<
+    TSchema,
+    TQueryParams,
+    TOperationQueryFnData,
+    OperationError<TError>
+  >;
 
   useQuery<TData = TOperationQueryFnData>(
     parameters:
@@ -29,14 +35,12 @@ export interface ServiceOperationUseQuery<
       | (AreAllOptional<TQueryParams> extends true
           ? DeepReadonly<TQueryParams> | void
           : DeepReadonly<TQueryParams>),
-    options: Omit<
-      DefinedInitialDataOptions<
-        TOperationQueryFnData,
-        TError,
-        TData,
-        ServiceOperationQueryKey<TSchema, TQueryParams>
-      >,
-      'queryKey'
+    options: ServiceOperationUseQueryDefinedOptions<
+      TSchema,
+      TOperationQueryFnData,
+      TQueryParams,
+      OperationError<TError>,
+      TData
     >
   ): DefinedUseQueryResult<TData, OperationError<TError>>;
 
@@ -46,14 +50,12 @@ export interface ServiceOperationUseQuery<
       | (AreAllOptional<TQueryParams> extends true
           ? DeepReadonly<TQueryParams> | void
           : DeepReadonly<TQueryParams>),
-    options?: Omit<
-      UndefinedInitialDataOptions<
-        TOperationQueryFnData,
-        TError,
-        TData,
-        ServiceOperationQueryKey<TSchema, TQueryParams>
-      >,
-      'queryKey'
+    options?: ServiceOperationUseQueryUndefinedOptions<
+      TSchema,
+      TOperationQueryFnData,
+      TQueryParams,
+      OperationError<TError>,
+      TData
     >
   ): UseQueryResult<TData, OperationError<TError>>;
 }

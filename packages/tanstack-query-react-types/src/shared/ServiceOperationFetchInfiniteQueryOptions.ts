@@ -3,7 +3,6 @@ import type {
   FetchInfiniteQueryOptions,
   FetchQueryOptions,
   GetNextPageParamFunction,
-  InitialPageParam,
   QueryFunction,
 } from '@tanstack/react-query';
 import type { AreAllOptional } from './AreAllOptional.js';
@@ -11,7 +10,11 @@ import type { DeepReadonly } from './DeepReadonly.js';
 import type { OperationInfiniteData } from './OperationInfiniteData.js';
 import type { PartialParameters } from './PartialParameters.js';
 import type { RequestFn } from './RequestFn.js';
-import type { ServiceOperationInfiniteQueryKey } from './ServiceOperationKey.js';
+import type { ServiceOperationInitialPageParamOptions } from './ServiceOperationInitialPageParamOptions.js';
+import type {
+  ServiceOperationInfiniteQueryKey,
+  ServiceOperationTaggedInfiniteQueryKey,
+} from './ServiceOperationKey.js';
 
 type IsFetchInfiniteQueryNextPageParamRequired =
   'getNextPageParam' extends keyof FetchInfiniteQueryOptions
@@ -32,126 +35,6 @@ export type ServiceOperationFetchInfiniteQueryOptions<
   TParams,
   TPageParam,
   TError = DefaultError,
-> =
-  | (FetchInfiniteQueryOptionsByQueryKey<
-      TSchema,
-      TQueryFnData,
-      TParams,
-      TPageParam,
-      TError
-    > &
-      FetchInfiniteQueryOptionsQueryFn<
-        TSchema,
-        TQueryFnData,
-        TParams,
-        TPageParam,
-        TError
-      >)
-  | (FetchInfiniteQueryOptionsByParameters<
-      TSchema,
-      TQueryFnData,
-      TParams,
-      TPageParam,
-      TError
-    > &
-      FetchInfiniteQueryOptionsQueryFn<
-        TSchema,
-        TQueryFnData,
-        TParams,
-        TPageParam,
-        TError
-      >);
-
-export type ServiceOperationEnsureInfiniteQueryDataOptions<
-  TSchema extends { url: string; method: string },
-  TQueryFnData,
-  TParams,
-  TPageParam,
-  TError = DefaultError,
-> =
-  | ((FetchInfiniteQueryOptionsByQueryKey<
-      TSchema,
-      TQueryFnData,
-      TParams,
-      TPageParam,
-      TError
-    > &
-      FetchInfiniteQueryOptionsQueryFn<
-        TSchema,
-        TQueryFnData,
-        TParams,
-        TPageParam,
-        TError
-      >) & { revalidateIfStale?: boolean })
-  | ((FetchInfiniteQueryOptionsByParameters<
-      TSchema,
-      TQueryFnData,
-      TParams,
-      TPageParam,
-      TError
-    > &
-      FetchInfiniteQueryOptionsQueryFn<
-        TSchema,
-        TQueryFnData,
-        TParams,
-        TPageParam,
-        TError
-      >) & { revalidateIfStale?: boolean });
-
-type FetchInfiniteQueryPages<
-  TQueryFnData = unknown,
-  TPageParam = unknown,
-> = IsFetchInfiniteQueryNextPageParamRequired extends true
-  ? {
-      pages?: number;
-      getNextPageParam: GetNextPageParamFunction<
-        PartialParameters<DeepReadonly<TPageParam>>,
-        TQueryFnData
-      >;
-    }
-  :
-      | {
-          pages?: never;
-          getNextPageParam?: GetNextPageParamFunction<
-            PartialParameters<DeepReadonly<TPageParam>>,
-            TQueryFnData
-          >;
-        }
-      | {
-          pages: number;
-          getNextPageParam: GetNextPageParamFunction<
-            PartialParameters<DeepReadonly<TPageParam>>,
-            TQueryFnData
-          >;
-        };
-
-type FetchInfiniteQueryOptionsBase<
-  TSchema extends { url: string; method: string },
-  TQueryFnData,
-  TParams,
-  TPageParam = unknown,
-  TError = DefaultError,
-> = Omit<
-  FetchQueryOptions<
-    TQueryFnData,
-    TError,
-    OperationInfiniteData<TQueryFnData, TParams>,
-    ServiceOperationInfiniteQueryKey<TSchema, TParams>,
-    PartialParameters<DeepReadonly<TPageParam>>
-  >,
-  'queryKey' | 'queryFn' | 'initialPageParam'
-> &
-  (AreAllOptional<TParams> extends true
-    ? Partial<InitialPageParam<PartialParameters<DeepReadonly<TPageParam>>>>
-    : InitialPageParam<PartialParameters<DeepReadonly<TPageParam>>>) &
-  FetchInfiniteQueryPages<TQueryFnData, TPageParam>;
-
-type FetchInfiniteQueryOptionsByQueryKey<
-  TSchema extends { url: string; method: string },
-  TQueryFnData,
-  TParams,
-  TPageParam,
-  TError = DefaultError,
 > = FetchInfiniteQueryOptionsBase<
   TSchema,
   TQueryFnData,
@@ -159,9 +42,89 @@ type FetchInfiniteQueryOptionsByQueryKey<
   TPageParam,
   TError
 > &
-  (AreAllOptional<TParams> extends true
-    ? Partial<FetchInfiniteQueryOptionsQueryKey<TSchema, TParams>>
-    : FetchInfiniteQueryOptionsQueryKey<TSchema, TParams>);
+  FetchInfiniteQueryOptionsTarget<TSchema, TParams> &
+  FetchInfiniteQueryOptionsQueryFn<
+    TSchema,
+    TQueryFnData,
+    TParams,
+    TPageParam,
+    TError
+  >;
+
+export type ServiceOperationEnsureInfiniteQueryDataOptions<
+  TSchema extends { url: string; method: string },
+  TQueryFnData,
+  TParams,
+  TPageParam,
+  TError = DefaultError,
+> = ServiceOperationFetchInfiniteQueryOptions<
+  TSchema,
+  TQueryFnData,
+  TParams,
+  TPageParam,
+  TError
+> & { revalidateIfStale?: boolean };
+
+type FetchInfiniteQueryPages<TQueryFnData, TPageParam> =
+  IsFetchInfiniteQueryNextPageParamRequired extends true
+    ? {
+        pages?: number;
+        getNextPageParam: GetNextPageParamFunction<
+          PartialParameters<DeepReadonly<TPageParam>>,
+          TQueryFnData
+        >;
+      }
+    :
+        | {
+            pages?: never;
+            getNextPageParam?: GetNextPageParamFunction<
+              PartialParameters<DeepReadonly<TPageParam>>,
+              TQueryFnData
+            >;
+          }
+        | {
+            pages: number;
+            getNextPageParam: GetNextPageParamFunction<
+              PartialParameters<DeepReadonly<TPageParam>>,
+              TQueryFnData
+            >;
+          };
+
+type FetchInfiniteQueryOptionsBase<
+  TSchema extends { url: string; method: string },
+  TQueryFnData,
+  TParams,
+  TPageParam,
+  TError,
+> = Omit<
+  FetchQueryOptions<
+    TQueryFnData,
+    TError,
+    OperationInfiniteData<TQueryFnData, TParams>,
+    ServiceOperationTaggedInfiniteQueryKey<
+      TSchema,
+      TParams,
+      TQueryFnData,
+      TError
+    >,
+    PartialParameters<DeepReadonly<TPageParam>>
+  >,
+  'queryKey' | 'queryFn' | 'initialPageParam'
+> &
+  ServiceOperationInitialPageParamOptions<TParams, TPageParam> &
+  FetchInfiniteQueryPages<TQueryFnData, TPageParam>;
+
+type FetchInfiniteQueryOptionsTarget<
+  TSchema extends { url: string; method: string },
+  TParams,
+> =
+  AreAllOptional<TParams> extends true
+    ?
+        | Partial<FetchInfiniteQueryOptionsQueryKey<TSchema, TParams>>
+        | Partial<FetchInfiniteQueryOptionsParameters<TParams>>
+    :
+        | FetchInfiniteQueryOptionsQueryKey<TSchema, TParams>
+        | FetchInfiniteQueryOptionsParameters<TParams>;
 
 type FetchInfiniteQueryOptionsQueryKey<
   TSchema extends { url: string; method: string },
@@ -173,23 +136,6 @@ type FetchInfiniteQueryOptionsQueryKey<
   queryKey: ServiceOperationInfiniteQueryKey<TSchema, TParams>;
   parameters?: never;
 };
-
-type FetchInfiniteQueryOptionsByParameters<
-  TSchema extends { url: string; method: string },
-  TQueryFnData,
-  TParams,
-  TPageParam,
-  TError = DefaultError,
-> = FetchInfiniteQueryOptionsBase<
-  TSchema,
-  TQueryFnData,
-  TParams,
-  TPageParam,
-  TError
-> &
-  (AreAllOptional<TParams> extends true
-    ? Partial<FetchInfiniteQueryOptionsParameters<TParams>>
-    : FetchInfiniteQueryOptionsParameters<TParams>);
 
 type FetchInfiniteQueryOptionsParameters<TParams> = {
   /**
@@ -209,9 +155,16 @@ type FetchInfiniteQueryOptionsQueryFn<
   | {
       queryFn: QueryFunction<
         TQueryFnData,
-        ServiceOperationInfiniteQueryKey<TSchema, TParams>,
+        ServiceOperationTaggedInfiniteQueryKey<
+          TSchema,
+          TParams,
+          TQueryFnData,
+          TError
+        >,
         PartialParameters<DeepReadonly<TPageParam>>
       >;
+      requestFn?: never;
+      baseUrl?: never;
     }
   | {
       /**

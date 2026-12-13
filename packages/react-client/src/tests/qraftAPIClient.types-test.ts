@@ -1,5 +1,17 @@
 import type { CreateAPIQueryClientOptions } from '@openapi-qraft/react';
-import type { RequestFnInfo } from '@openapi-qraft/tanstack-query-react-types';
+import type {
+  OperationError,
+  QraftServiceOperationsToken,
+  RequestFnInfo,
+  ServiceOperationMutationCacheBase,
+  ServiceOperationUseInfiniteQueryDefinedOptions,
+  ServiceOperationUseInfiniteQueryUndefinedOptions,
+  ServiceOperationUseQueryDefinedOptions,
+  ServiceOperationUseQueryUndefinedOptions,
+  ServiceOperationUseSuspenseInfiniteQueryOptions,
+  ServiceOperationUseSuspenseQueryOptions,
+} from '@openapi-qraft/tanstack-query-react-types';
+import type { ServiceOperationImperativeQueryOptions } from '@openapi-qraft/tanstack-query-react-types/imperative-query';
 import type { MutationFunctionContext } from '@tanstack/react-query';
 import {
   qraftAPIClient,
@@ -582,8 +594,14 @@ client.files.getFiles.setQueriesData(
 >;
 
 //// ServiceOperationMutation getMutationCache ////
-client.files.deleteFiles.getMutationCache().find({ parameters: {} });
-client.files.deleteFiles.getMutationCache().findAll({ exact: true });
+const mutationCache = client.files.deleteFiles.getMutationCache();
+const foundMutation = mutationCache.find({ parameters: {} });
+foundMutation?.state.data satisfies
+  | typeof client.files.deleteFiles.types.data
+  | undefined;
+mutationCache.findAll({ exact: true }).length satisfies number;
+mutationCache.getAll().length satisfies number;
+mutationCache.clear();
 
 //// useQueries subscribed ////
 client.files.getFiles.useQueries({
@@ -605,6 +623,22 @@ client.files.getFiles.query({ parameters }) satisfies Promise<
   typeof client.files.getFiles.types.data
 >;
 client.files.findAll.query();
+client.files.findAll.query({}) satisfies Promise<
+  typeof client.files.findAll.types.data
+>;
+void client.files.findAll.infiniteQuery({
+  getNextPageParam: () => undefined,
+});
+client.files.findAll.infiniteQuery({
+  getNextPageParam: () => undefined,
+  select: (data) => data.pages.length,
+}) satisfies Promise<number>;
+client.files.findAll.infiniteQuery({
+  initialPageParam: {},
+  getNextPageParam: () => undefined,
+  staleTime: 'static',
+  select: (data) => data.pages.length,
+}) satisfies Promise<number>;
 client.files.getFiles.query({
   parameters,
   staleTime: 'static',
@@ -683,3 +717,759 @@ client.files.getFiles.infiniteQuery({
 });
 // @ts-expect-error - deleteFiles is not a queryable operation
 client.files.deleteFiles.infiniteQuery;
+
+//// ServiceOperationFetchQueryOptions & ServiceOperationFetchInfiniteQueryOptions ////
+client.files.getFiles.fetchQuery({ parameters }) satisfies Promise<
+  typeof client.files.getFiles.types.data
+>;
+client.files.getFiles.fetchQuery({
+  queryKey: client.files.getFiles.getQueryKey(parameters),
+}) satisfies Promise<typeof client.files.getFiles.types.data>;
+client.files.getFiles.fetchQuery({
+  queryKey: client.files.getFiles.getQueryKey(parameters),
+  queryFn: ({ queryKey }) => {
+    queryKey[1].query?.id__in satisfies readonly string[] | undefined;
+    return Promise.resolve({});
+  },
+}) satisfies Promise<typeof client.files.getFiles.types.data>;
+// @ts-expect-error - parameters and queryKey are mutually exclusive on fetchQuery
+client.files.getFiles.fetchQuery({
+  parameters,
+  queryKey: client.files.getFiles.getQueryKey(parameters),
+});
+// @ts-expect-error - requestFn and queryFn are mutually exclusive on fetchQuery
+client.files.getFiles.fetchQuery({
+  parameters,
+  requestFn,
+  queryFn: () => Promise.resolve({}),
+});
+// @ts-expect-error - baseUrl and queryFn are mutually exclusive on fetchQuery
+client.files.getFiles.fetchQuery({
+  parameters,
+  baseUrl: 'https://example.com',
+  queryFn: () => Promise.resolve({}),
+});
+client.files.getFiles.fetchQuery({
+  parameters,
+  // @ts-expect-error - revalidateIfStale is only available on ensureQueryData
+  revalidateIfStale: true,
+});
+
+client.files.getFiles.prefetchQuery({ parameters }) satisfies Promise<void>;
+client.files.getFiles.prefetchQuery({
+  queryKey: client.files.getFiles.getQueryKey(parameters),
+}) satisfies Promise<void>;
+
+client.files.getFiles.ensureQueryData({
+  parameters,
+  revalidateIfStale: true,
+}) satisfies Promise<typeof client.files.getFiles.types.data>;
+client.files.getFiles.ensureQueryData({
+  queryKey: client.files.getFiles.getQueryKey(parameters),
+  revalidateIfStale: false,
+}) satisfies Promise<typeof client.files.getFiles.types.data>;
+client.files.findAll.ensureQueryData() satisfies Promise<
+  typeof client.files.findAll.types.data
+>;
+client.files.findAll.ensureQueryData({
+  revalidateIfStale: true,
+}) satisfies Promise<typeof client.files.findAll.types.data>;
+// @ts-expect-error - parameters and queryKey are mutually exclusive on ensureQueryData
+client.files.getFiles.ensureQueryData({
+  parameters,
+  queryKey: client.files.getFiles.getQueryKey(parameters),
+});
+// @ts-expect-error - requestFn and queryFn are mutually exclusive on ensureQueryData
+client.files.getFiles.ensureQueryData({
+  parameters,
+  requestFn,
+  queryFn: () => Promise.resolve({}),
+});
+// @ts-expect-error - baseUrl and queryFn are mutually exclusive on ensureQueryData
+client.files.getFiles.ensureQueryData({
+  parameters,
+  baseUrl: 'https://example.com',
+  queryFn: () => Promise.resolve({}),
+});
+
+client.files.getFiles.fetchInfiniteQuery({
+  queryKey: client.files.getFiles.getInfiniteQueryKey(parameters),
+  initialPageParam: parameters,
+  getNextPageParam: () => undefined,
+  queryFn: ({ pageParam }) => {
+    pageParam.query?.id__in satisfies readonly string[] | undefined;
+    return Promise.resolve({});
+  },
+});
+// @ts-expect-error - parameters and queryKey are mutually exclusive on fetchInfiniteQuery
+client.files.getFiles.fetchInfiniteQuery({
+  parameters,
+  queryKey: client.files.getFiles.getInfiniteQueryKey(parameters),
+  initialPageParam: parameters,
+  getNextPageParam: () => undefined,
+});
+// @ts-expect-error - requestFn and queryFn are mutually exclusive on fetchInfiniteQuery
+client.files.getFiles.fetchInfiniteQuery({
+  parameters,
+  initialPageParam: parameters,
+  getNextPageParam: () => undefined,
+  requestFn,
+  queryFn: () => Promise.resolve({}),
+});
+// @ts-expect-error - baseUrl and queryFn are mutually exclusive on fetchInfiniteQuery
+client.files.getFiles.fetchInfiniteQuery({
+  parameters,
+  initialPageParam: parameters,
+  getNextPageParam: () => undefined,
+  baseUrl: 'https://example.com',
+  queryFn: () => Promise.resolve({}),
+});
+client.files.getFiles.fetchInfiniteQuery({
+  parameters,
+  initialPageParam: parameters,
+  getNextPageParam: () => undefined,
+  // @ts-expect-error - revalidateIfStale is only available on ensureInfiniteQueryData
+  revalidateIfStale: true,
+});
+
+client.files.getFiles.prefetchInfiniteQuery({
+  queryKey: client.files.getFiles.getInfiniteQueryKey(parameters),
+  initialPageParam: parameters,
+  getNextPageParam: () => undefined,
+}) satisfies Promise<void>;
+
+client.files.getFiles.ensureInfiniteQueryData({
+  parameters,
+  initialPageParam: parameters,
+  getNextPageParam: () => undefined,
+  revalidateIfStale: true,
+});
+client.files.getFiles.ensureInfiniteQueryData({
+  queryKey: client.files.getFiles.getInfiniteQueryKey(parameters),
+  initialPageParam: parameters,
+  getNextPageParam: () => undefined,
+  revalidateIfStale: false,
+  queryFn: ({ pageParam }) => {
+    pageParam.query?.id__in satisfies readonly string[] | undefined;
+    return Promise.resolve({});
+  },
+});
+// @ts-expect-error - parameters and queryKey are mutually exclusive on ensureInfiniteQueryData
+client.files.getFiles.ensureInfiniteQueryData({
+  parameters,
+  queryKey: client.files.getFiles.getInfiniteQueryKey(parameters),
+  initialPageParam: parameters,
+  getNextPageParam: () => undefined,
+});
+// @ts-expect-error - requestFn and queryFn are mutually exclusive on ensureInfiniteQueryData
+client.files.getFiles.ensureInfiniteQueryData({
+  parameters,
+  initialPageParam: parameters,
+  getNextPageParam: () => undefined,
+  requestFn,
+  queryFn: () => Promise.resolve({}),
+});
+// @ts-expect-error - baseUrl and queryFn are mutually exclusive on ensureInfiniteQueryData
+client.files.getFiles.ensureInfiniteQueryData({
+  parameters,
+  initialPageParam: parameters,
+  getNextPageParam: () => undefined,
+  baseUrl: 'https://example.com',
+  queryFn: () => Promise.resolve({}),
+});
+
+//// ServicesFilteredByCallbacks - no Record<string, never> leakage & operation shapes ////
+// Bare property access (without invoking) on omitted callbacks or unknown keys must error
+// @ts-expect-error - queryClient-only client must not expose useQuery property
+queryClientOnlyApi.files.getFiles.useQuery;
+// @ts-expect-error - queryClient-only client must not expose fetchQuery property
+queryClientOnlyApi.files.getFiles.fetchQuery;
+// @ts-expect-error - queryClient-only client must not expose arbitrary properties via Record<string, never>
+queryClientOnlyApi.files.getFiles.nonExistentMethod;
+// @ts-expect-error - utility client must not expose useQuery property
+noQueryClientNoRequestApi.files.getFiles.useQuery;
+// @ts-expect-error - utility client must not expose arbitrary properties via Record<string, never>
+noQueryClientNoRequestApi.files.getFiles.nonExistentMethod;
+// @ts-expect-error - context client must not expose getQueryData property
+contextReactApi.files.getFiles.getQueryData;
+// @ts-expect-error - context client must not expose arbitrary properties via Record<string, never>
+contextReactApi.files.getFiles.nonExistentMethod;
+// @ts-expect-error - direct React queryClient-only client must not expose useQuery property
+directReactQueryClientOnlyApi.files.getFiles.useQuery;
+// @ts-expect-error - direct React queryClient-only client must not expose arbitrary properties via Record<string, never>
+directReactQueryClientOnlyApi.files.getFiles.nonExistentMethod;
+
+// Empty callbacks object exposes schema and types only
+const emptyCallbacksClient = qraftAPIClient(
+  services,
+  {},
+  { queryClient: new QueryClient() }
+);
+emptyCallbacksClient.files.getFiles.schema.method satisfies 'get';
+typeof emptyCallbacksClient.files.getFiles.types.data;
+// @ts-expect-error - empty callbacks client must not expose getQueryKey
+emptyCallbacksClient.files.getFiles.getQueryKey;
+// @ts-expect-error - empty callbacks client must not be callable
+emptyCallbacksClient.files.getFiles({ parameters });
+
+// OperationsDeclaration (single service) without operationInvokeFn
+const filesServiceQueryClientOnly = qraftAPIClient(
+  filesService,
+  {
+    getQueryKey: callbacks.getQueryKey,
+    getQueryData: callbacks.getQueryData,
+  },
+  { queryClient: new QueryClient() }
+);
+filesServiceQueryClientOnly.getFiles.getQueryKey(parameters);
+filesServiceQueryClientOnly.getFiles.getQueryData(parameters);
+filesServiceQueryClientOnly.getFiles.schema.method satisfies 'get';
+// @ts-expect-error - service-level queryClient-only client must not be callable
+filesServiceQueryClientOnly.getFiles({ parameters });
+// @ts-expect-error - service-level queryClient-only client must not expose useQuery
+filesServiceQueryClientOnly.getFiles.useQuery;
+// @ts-expect-error - service-level queryClient-only client must not expose arbitrary properties
+filesServiceQueryClientOnly.getFiles.nonExistentMethod;
+
+// Single OperationDeclaration without operationInvokeFn
+const deleteFilesQueryClientOnly = qraftAPIClient(
+  deleteFiles,
+  { getMutationKey: callbacks.getMutationKey },
+  { queryClient: new QueryClient() }
+);
+deleteFilesQueryClientOnly.getMutationKey();
+deleteFilesQueryClientOnly.schema.method satisfies 'delete';
+// @ts-expect-error - single-operation queryClient-only client must not be callable
+deleteFilesQueryClientOnly({ parameters: {} });
+// @ts-expect-error - single-operation queryClient-only client must not expose useMutation
+deleteFilesQueryClientOnly.useMutation;
+// @ts-expect-error - single-operation queryClient-only client must not expose arbitrary properties
+deleteFilesQueryClientOnly.nonExistentMethod;
+
+// Single OperationDeclaration with operationInvokeFn only
+const deleteFilesInvokeOnly = qraftAPIClient(
+  deleteFiles,
+  { operationInvokeFn: callbacks.operationInvokeFn },
+  { requestFn, baseUrl: 'https://api.sandbox.monite.com/v1' }
+);
+deleteFilesInvokeOnly({ parameters: { query: { all: true } } });
+deleteFilesInvokeOnly.schema.method satisfies 'delete';
+// @ts-expect-error - single-operation invoke-only client must not expose getMutationKey
+deleteFilesInvokeOnly.getMutationKey;
+
+//// Direct hook overload, select, TPageParam, and OperationError inference ////
+const approvalPolicyParameters = {
+  path: { approval_policy_id: 'policy-1' },
+  header: { 'x-monite-version': '1.0.0' },
+} as const;
+
+const definedQuery = client.approvalPolicies.getApprovalPoliciesId.useQuery(
+  approvalPolicyParameters,
+  { initialData: { path: { approval_policy_id: 'policy-1' } } }
+);
+const _definedData: typeof client.approvalPolicies.getApprovalPoliciesId.types.data =
+  definedQuery.data;
+definedQuery.error satisfies OperationError<
+  typeof client.approvalPolicies.getApprovalPoliciesId.types.error
+> | null;
+
+const undefinedQuery = client.approvalPolicies.getApprovalPoliciesId.useQuery(
+  approvalPolicyParameters
+);
+undefinedQuery.data satisfies
+  | typeof client.approvalPolicies.getApprovalPoliciesId.types.data
+  | undefined;
+// @ts-expect-error - undefined overload includes undefined in data
+const _undefinedData: typeof client.approvalPolicies.getApprovalPoliciesId.types.data =
+  undefinedQuery.data;
+
+const selectedQuery = client.files.findAll.useQuery(undefined, {
+  select: (data) => data.data.length,
+  queryFn: skipToken,
+});
+selectedQuery.data satisfies number | undefined;
+client.files.findAll.useQuery(undefined, {
+  // @ts-expect-error - queryKey is omitted from options
+  queryKey: client.files.findAll.getQueryKey(),
+});
+
+const suspenseQuery =
+  client.approvalPolicies.getApprovalPoliciesId.useSuspenseQuery(
+    approvalPolicyParameters,
+    { select: (data) => data.path?.approval_policy_id?.length ?? 0 }
+  );
+suspenseQuery.data satisfies number;
+suspenseQuery.error satisfies OperationError<
+  typeof client.approvalPolicies.getApprovalPoliciesId.types.error
+> | null;
+client.files.findAll.useSuspenseQuery(undefined, {
+  // @ts-expect-error - queryKey is omitted from options
+  queryKey: client.files.findAll.getQueryKey(),
+});
+client.files.findAll.useSuspenseQuery(undefined, {
+  // @ts-expect-error - skipToken is not allowed in useSuspenseQuery
+  queryFn: skipToken,
+});
+
+const definedInfinite = client.files.getFiles.useInfiniteQuery(parameters, {
+  initialPageParam: { query: { page: '1' } } as const,
+  getNextPageParam: (_lastPage, _allPages, lastPageParam) => {
+    lastPageParam.query?.page satisfies string | undefined;
+    return undefined;
+  },
+  initialData: { pages: [{}], pageParams: [{}] },
+});
+const _definedInfinitePages: Array<typeof client.files.getFiles.types.data> =
+  definedInfinite.data.pages;
+
+const undefinedInfinite = client.files.getFiles.useInfiniteQuery(parameters, {
+  initialPageParam: { query: { page: '1' } } as const,
+  getNextPageParam: () => undefined,
+  getPreviousPageParam: (_firstPage, _allPages, firstPageParam) => {
+    firstPageParam.query?.page satisfies string | undefined;
+    return undefined;
+  },
+  select: (data) => data.pages.length,
+  queryFn: skipToken,
+});
+undefinedInfinite.data satisfies number | undefined;
+// @ts-expect-error - undefined infinite overload includes undefined in data
+const _undefinedInfiniteData: number = undefinedInfinite.data;
+
+void [
+  _definedData,
+  _undefinedData,
+  _definedInfinitePages,
+  _undefinedInfiniteData,
+];
+
+//// Legacy infinite methods: TPageParam = TQueryParams default & NoInfer<TPageParam> ////
+{
+  type NarrowPageParam = {
+    header: { 'x-monite-version': '2024-01-31' };
+    query: { id__in: ['1']; page?: string };
+  };
+
+  // useInfiniteQuery (undefined overload): initialPageParam as const does not narrow TPageParam
+  const widenedUseInfinite = client.files.getFiles.useInfiniteQuery(
+    parameters,
+    {
+      initialPageParam: { query: { id__in: ['1'] } } as const,
+      getNextPageParam: (_lastPage, _allPages, lastPageParam) => {
+        lastPageParam.query?.id__in satisfies readonly string[] | undefined;
+        lastPageParam.query?.page satisfies string | undefined;
+        return {
+          query: {
+            id__in: ['2'],
+            page: '2',
+          },
+        };
+      },
+      queryFn: ({ pageParam }) => {
+        pageParam.query?.page satisfies string | undefined;
+        return Promise.resolve({});
+      },
+    }
+  );
+  widenedUseInfinite.data?.pages satisfies
+    | Array<typeof client.files.getFiles.types.data>
+    | undefined;
+
+  // useInfiniteQuery (defined overload): initialPageParam: {} does not narrow TPageParam
+  const definedWidenedUseInfinite = client.files.findAll.useInfiniteQuery(
+    undefined,
+    {
+      initialPageParam: {},
+      getNextPageParam: () => ({
+        query: { id__in: ['2'] },
+      }),
+      initialData: { pages: [{ data: [] }], pageParams: [{}] },
+    }
+  );
+  definedWidenedUseInfinite.data.pages satisfies Array<
+    typeof client.files.findAll.types.data
+  >;
+
+  // useInfiniteQuery (optional params): initialPageParam: undefined with non-undefined next page param
+  client.files.findAll.useInfiniteQuery(undefined, {
+    initialPageParam: undefined,
+    getNextPageParam: () => ({
+      query: { id__in: ['2'] },
+    }),
+  });
+
+  // Explicit useInfiniteQuery<NarrowPageParam> constrains pageParam options
+  const narrowUndefinedUseInfinite =
+    client.files.getFiles.useInfiniteQuery<NarrowPageParam>(parameters, {
+      initialPageParam: { query: { page: '1' } },
+      getNextPageParam: (_lastPage, _allPages, lastPageParam) => {
+        lastPageParam.query?.page satisfies string | undefined;
+        return { query: { page: '2' } };
+      },
+    });
+  narrowUndefinedUseInfinite.data?.pages satisfies
+    | Array<typeof client.files.getFiles.types.data>
+    | undefined;
+
+  const narrowDefinedUseInfinite =
+    client.files.getFiles.useInfiniteQuery<NarrowPageParam>(parameters, {
+      initialPageParam: { query: { page: '1' } },
+      getNextPageParam: () => ({ query: { page: '2' } }),
+      initialData: { pages: [{}], pageParams: [{ query: { page: '1' } }] },
+    });
+  narrowDefinedUseInfinite.data.pages satisfies Array<
+    typeof client.files.getFiles.types.data
+  >;
+
+  client.files.getFiles.useInfiniteQuery<NarrowPageParam>(parameters, {
+    // @ts-expect-error - '2' is not assignable to NarrowPageParam['query']['id__in']
+    initialPageParam: { query: { id__in: ['2'] } },
+    getNextPageParam: () => undefined,
+  });
+
+  client.files.getFiles.useInfiniteQuery<NarrowPageParam>(parameters, {
+    initialPageParam: { query: { page: '1' } },
+    // @ts-expect-error - '2' is not assignable to NarrowPageParam['query']['id__in']
+    getNextPageParam: () => ({ query: { id__in: ['2'] } }),
+  });
+
+  // useSuspenseInfiniteQuery: NoInfer<TPageParam> + explicit NarrowPageParam
+  const widenedSuspenseInfinite =
+    client.files.getFiles.useSuspenseInfiniteQuery(parameters, {
+      initialPageParam: { query: { id__in: ['1'] } } as const,
+      getNextPageParam: (_lastPage, _allPages, lastPageParam) => {
+        lastPageParam.query?.page satisfies string | undefined;
+        return { query: { page: '2' } };
+      },
+    });
+  widenedSuspenseInfinite.data.pages satisfies Array<
+    typeof client.files.getFiles.types.data
+  >;
+
+  client.files.findAll.useSuspenseInfiniteQuery(undefined, {
+    initialPageParam: {},
+    getNextPageParam: () => ({ query: { id__in: ['2'] } }),
+  });
+
+  client.files.getFiles.useSuspenseInfiniteQuery<NarrowPageParam>(parameters, {
+    initialPageParam: { query: { page: '1' } },
+    getNextPageParam: (_lastPage, _allPages, lastPageParam) => {
+      lastPageParam.query?.page satisfies string | undefined;
+      return { query: { page: '2' } };
+    },
+  });
+
+  client.files.getFiles.useSuspenseInfiniteQuery<NarrowPageParam>(parameters, {
+    initialPageParam: { query: { page: '1' } },
+    // @ts-expect-error - '2' is not assignable to NarrowPageParam['query']['id__in']
+    getNextPageParam: () => ({ query: { id__in: ['2'] } }),
+  });
+
+  // fetchInfiniteQuery, prefetchInfiniteQuery, ensureInfiniteQueryData
+  void client.files.getFiles.fetchInfiniteQuery({
+    parameters,
+    initialPageParam: { query: { id__in: ['1'] } } as const,
+    getNextPageParam: (_lastPage, _allPages, lastPageParam) => {
+      lastPageParam.query?.page satisfies string | undefined;
+      return { query: { id__in: ['2'], page: '2' } };
+    },
+    queryFn: ({ pageParam }) => {
+      pageParam.query?.page satisfies string | undefined;
+      return Promise.resolve({});
+    },
+  });
+
+  void client.files.findAll.fetchInfiniteQuery({
+    initialPageParam: {},
+    getNextPageParam: () => ({ query: { id__in: ['2'] } }),
+  });
+
+  void client.files.getFiles.fetchInfiniteQuery<NarrowPageParam>({
+    parameters,
+    initialPageParam: { query: { page: '1' } },
+    // @ts-expect-error - '2' is not assignable to NarrowPageParam['query']['id__in']
+    getNextPageParam: () => ({ query: { id__in: ['2'] } }),
+  });
+
+  void client.files.getFiles.prefetchInfiniteQuery({
+    parameters,
+    initialPageParam: { query: { id__in: ['1'] } } as const,
+    getNextPageParam: (_lastPage, _allPages, lastPageParam) => {
+      lastPageParam.query?.page satisfies string | undefined;
+      return { query: { id__in: ['2'], page: '2' } };
+    },
+  });
+
+  void client.files.findAll.prefetchInfiniteQuery({
+    initialPageParam: {},
+    getNextPageParam: () => ({ query: { id__in: ['2'] } }),
+  });
+
+  void client.files.getFiles.prefetchInfiniteQuery<NarrowPageParam>({
+    parameters,
+    initialPageParam: { query: { page: '1' } },
+    // @ts-expect-error - '2' is not assignable to NarrowPageParam['query']['id__in']
+    getNextPageParam: () => ({ query: { id__in: ['2'] } }),
+  });
+
+  void client.files.getFiles.ensureInfiniteQueryData({
+    parameters,
+    initialPageParam: { query: { id__in: ['1'] } } as const,
+    getNextPageParam: (_lastPage, _allPages, lastPageParam) => {
+      lastPageParam.query?.page satisfies string | undefined;
+      return { query: { id__in: ['2'], page: '2' } };
+    },
+  });
+
+  void client.files.findAll.ensureInfiniteQueryData({
+    initialPageParam: {},
+    getNextPageParam: () => ({ query: { id__in: ['2'] } }),
+  });
+
+  void client.files.getFiles.ensureInfiniteQueryData<NarrowPageParam>({
+    parameters,
+    initialPageParam: { query: { page: '1' } },
+    // @ts-expect-error - '2' is not assignable to NarrowPageParam['query']['id__in']
+    getNextPageParam: () => ({ query: { id__in: ['2'] } }),
+  });
+}
+
+//// Readonly service operation properties on generated services index ////
+const deleteFilesOp: typeof deleteFiles = services.files.deleteFiles;
+// @ts-expect-error - service operation properties are readonly
+services.files.deleteFiles = deleteFilesOp;
+void deleteFilesOp;
+
+//// Shared service operation option aliases ////
+type _SharedOptionAliases = [
+  ServiceOperationMutationCacheBase,
+  ServiceOperationUseQueryDefinedOptions<
+    { url: '/items'; method: 'get' },
+    string,
+    { query?: { cursor?: string } }
+  >,
+  ServiceOperationUseQueryUndefinedOptions<
+    { url: '/items'; method: 'get' },
+    string,
+    { query?: { cursor?: string } }
+  >,
+  ServiceOperationUseSuspenseQueryOptions<
+    { url: '/items'; method: 'get' },
+    string,
+    { query?: { cursor?: string } }
+  >,
+  ServiceOperationUseInfiniteQueryDefinedOptions<
+    { url: '/items'; method: 'get' },
+    string,
+    { query?: { cursor?: string } },
+    { query?: { cursor?: string } }
+  >,
+  ServiceOperationUseInfiniteQueryUndefinedOptions<
+    { url: '/items'; method: 'get' },
+    string,
+    { query?: { cursor?: string } },
+    { query?: { cursor?: string } }
+  >,
+  ServiceOperationUseSuspenseInfiniteQueryOptions<
+    { url: '/items'; method: 'get' },
+    string,
+    { query?: { cursor?: string } },
+    { query?: { cursor?: string } }
+  >,
+  ServiceOperationImperativeQueryOptions<
+    { url: '/items'; method: 'get' },
+    string,
+    { query?: { cursor?: string } }
+  >,
+];
+declare const _sharedOptionAliases: _SharedOptionAliases;
+void _sharedOptionAliases;
+
+//// Filtered service operations without operationInvokeFn / callbacks ////
+type FilteredNoneOperation = {
+  readonly schema: {
+    readonly method: 'get';
+    readonly url: '/items';
+  };
+  readonly [QraftServiceOperationsToken]: {
+    schema: {
+      readonly method: 'get';
+      readonly url: '/items';
+    };
+    types: {
+      parameters: undefined;
+      data: string;
+      error: unknown;
+    };
+  };
+};
+
+type FilteredQueryOptionsOnlyOperation = {
+  readonly schema: {
+    readonly method: 'get';
+    readonly url: '/items';
+  };
+  readonly [QraftServiceOperationsToken]: {
+    queryOptions: (parameters?: { query?: { filter?: string } } | void) => {
+      queryKey: readonly unknown[];
+    };
+    schema: {
+      readonly method: 'get';
+      readonly url: '/items';
+    };
+    types: {
+      parameters: { query?: { filter?: string } } | undefined;
+      data: string;
+      error: unknown;
+    };
+  };
+};
+
+type FilteredCallableAndOptionsOperation = {
+  readonly schema: {
+    readonly method: 'post';
+    readonly url: '/items';
+  };
+  readonly [QraftServiceOperationsToken]: {
+    (options: { parameters: { body: { name: string } } }): Promise<string>;
+    mutationOptions: () => { mutationKey: readonly unknown[] };
+    schema: {
+      readonly method: 'post';
+      readonly url: '/items';
+    };
+    types: {
+      parameters: { body: { name: string } };
+      data: string;
+      error: unknown;
+      body: { name: string };
+    };
+  };
+};
+
+declare const filteredNoneServices: {
+  readonly items: {
+    readonly listItems: FilteredNoneOperation;
+  };
+};
+
+const filteredNoneFullClient = qraftAPIClient(filteredNoneServices, callbacks, {
+  queryClient: new QueryClient(),
+  requestFn,
+  baseUrl: 'https://api.example.com',
+});
+filteredNoneFullClient.items.listItems.schema.method satisfies 'get';
+const _filteredNoneData: typeof filteredNoneFullClient.items.listItems.types.data =
+  'ok';
+void _filteredNoneData;
+// @ts-expect-error - filtered "none" operation has no call signature
+filteredNoneFullClient.items.listItems();
+// @ts-expect-error - filtered "none" operation has no useQuery method
+filteredNoneFullClient.items.listItems.useQuery;
+
+const filteredNoneBasicClient = qraftAPIClient(
+  filteredNoneServices,
+  {},
+  { requestFn, baseUrl: 'https://api.example.com' }
+);
+filteredNoneBasicClient.items.listItems.schema.url satisfies '/items';
+// @ts-expect-error - filtered "none" basic client operation is not callable
+filteredNoneBasicClient.items.listItems();
+
+const filteredNoneBasicQueryClient = qraftAPIClient(
+  filteredNoneServices,
+  {},
+  { queryClient: new QueryClient() }
+);
+filteredNoneBasicQueryClient.items.listItems.schema.url satisfies '/items';
+// @ts-expect-error - filtered "none" basic query client operation has no useQuery
+filteredNoneBasicQueryClient.items.listItems.useQuery;
+
+const filteredNoneUtilityClient = qraftAPIClient(filteredNoneServices, {});
+filteredNoneUtilityClient.items.listItems.schema.method satisfies 'get';
+
+const filteredNoneReactClient = qraftReactAPIClient(
+  filteredNoneServices,
+  callbacks,
+  {
+    queryClient: new QueryClient(),
+    requestFn,
+    baseUrl: 'https://api.example.com',
+  }
+);
+filteredNoneReactClient.items.listItems.schema.method satisfies 'get';
+// @ts-expect-error - filtered "none" react client operation is not callable
+filteredNoneReactClient.items.listItems();
+// @ts-expect-error - filtered "none" react client operation has no queryOptions
+filteredNoneReactClient.items.listItems.queryOptions;
+
+const filteredNoneReactContextClient = qraftReactAPIClient(
+  filteredNoneServices,
+  {},
+  APIClientContext
+);
+filteredNoneReactContextClient.items.listItems.schema.url satisfies '/items';
+// @ts-expect-error - filtered "none" react context client operation has no useQuery
+filteredNoneReactContextClient.items.listItems.useQuery;
+
+declare const filteredQueryOptionsOnlyServices: {
+  readonly items: {
+    readonly listItems: FilteredQueryOptionsOnlyOperation;
+  };
+};
+
+const filteredQueryOptionsClient = qraftAPIClient(
+  filteredQueryOptionsOnlyServices,
+  callbacks,
+  {
+    queryClient: new QueryClient(),
+    requestFn,
+    baseUrl: 'https://api.example.com',
+  }
+);
+filteredQueryOptionsClient.items.listItems.queryOptions({
+  query: { filter: 'active' },
+});
+filteredQueryOptionsClient.items.listItems.schema.method satisfies 'get';
+// @ts-expect-error - operation without operationInvokeFn is not callable even with all callbacks
+filteredQueryOptionsClient.items.listItems();
+// @ts-expect-error - operation without useQuery does not expose useQuery even with all callbacks
+filteredQueryOptionsClient.items.listItems.useQuery;
+
+const filteredQueryOptionsReactClient = qraftReactAPIClient(
+  filteredQueryOptionsOnlyServices,
+  { queryOptions: callbacks.queryOptions },
+  {
+    queryClient: new QueryClient(),
+    requestFn,
+    baseUrl: 'https://api.example.com',
+  }
+);
+filteredQueryOptionsReactClient.items.listItems.queryOptions();
+// @ts-expect-error - react client without operationInvokeFn is not callable
+filteredQueryOptionsReactClient.items.listItems();
+
+declare const filteredMixedPerOperationServices: {
+  readonly items: {
+    readonly listItems: FilteredQueryOptionsOnlyOperation;
+    readonly createItem: FilteredCallableAndOptionsOperation;
+  };
+};
+
+const filteredMixedClient = qraftAPIClient(
+  filteredMixedPerOperationServices,
+  callbacks,
+  {
+    queryClient: new QueryClient(),
+    requestFn,
+    baseUrl: 'https://api.example.com',
+  }
+);
+filteredMixedClient.items.listItems.queryOptions();
+filteredMixedClient.items.createItem({
+  parameters: { body: { name: 'item' } },
+});
+filteredMixedClient.items.createItem.mutationOptions();
+// @ts-expect-error - listItems lacks operationInvokeFn and must remain non-callable
+filteredMixedClient.items.listItems();
+// @ts-expect-error - createItem lacks useMutation and must not expose it
+filteredMixedClient.items.createItem.useMutation;

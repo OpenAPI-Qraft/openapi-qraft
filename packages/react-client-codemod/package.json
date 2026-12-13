@@ -1,0 +1,71 @@
+{
+  "name": "@openapi-qraft/react-client-codemod",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Internal jscodeshift codemod transforms for @openapi-qraft/react",
+  "type": "module",
+  "sideEffects": false,
+  "module": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "yarn clean && tsc --project tsconfig.build.json",
+    "codegen": "node ./scripts/generate-shim-ast.mjs",
+    "dev": "tsc --project tsconfig.build.json --watch --noEmitOnError false",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint --max-warnings 0",
+    "clean": "rimraf dist/"
+  },
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./banners": {
+      "types": "./dist/banners.d.ts",
+      "import": "./dist/banners.js",
+      "default": "./dist/banners.js"
+    },
+    "./transforms/migrate-to-options-and-filters": {
+      "types": "./dist/transforms/migrate-to-options-and-filters/index.d.ts",
+      "import": "./dist/transforms/migrate-to-options-and-filters/index.js",
+      "default": "./dist/transforms/migrate-to-options-and-filters/index.js"
+    },
+    "./transforms/migrate-to-v2-codemod": {
+      "types": "./dist/transforms/migrate-to-v2-codemod.d.ts",
+      "import": "./dist/transforms/migrate-to-v2-codemod.js",
+      "default": "./dist/transforms/migrate-to-v2-codemod.js"
+    },
+    "./transforms/migrate-to-v2.6.0-codemod": {
+      "types": "./dist/transforms/migrate-to-v2.6.0-codemod.d.ts",
+      "import": "./dist/transforms/migrate-to-v2.6.0-codemod.js",
+      "default": "./dist/transforms/migrate-to-v2.6.0-codemod.js"
+    },
+    "./schemas/migrate-to-options-and-filters.schema.json": "./schemas/migrate-to-options-and-filters.schema.json"
+  },
+  "typesVersions": {
+    "*": {
+      "*": [
+        "dist/*"
+      ]
+    }
+  },
+  "devDependencies": {
+    "@openapi-qraft/eslint-config": "workspace:*",
+    "@types/jscodeshift": "^0.11.11",
+    "@types/node": "^22.19.17",
+    "eslint": "^10.2.0",
+    "jscodeshift": "^17.3.0",
+    "rimraf": "^6.1.3",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.4"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/OpenAPI-Qraft/openapi-qraft.git",
+    "directory": "packages/react-client-codemod"
+  }
+}

@@ -4,7 +4,12 @@ import { DeprecatedTanStackQueryMethod } from '../../lib/resolveTanStackQueryVer
 import { ServiceFactoryOptions } from '../getServiceFactory.js';
 import { createGetMutationCacheOperationTSDocExample } from './createGetMutationCacheOperationTSDocExample.js';
 import { createInfiniteQueryOperationTSDocExample } from './createInfiniteQueryOperationTSDocExample.js';
+import { createInfiniteQueryOptionsOperationTSDocExample } from './createInfiniteQueryOptionsOperationTSDocExample.js';
+import { createMutationFilterOperationTSDocExample } from './createMutationFilterOperationTSDocExample.js';
+import { createMutationOptionsOperationTSDocExample } from './createMutationOptionsOperationTSDocExample.js';
+import { createQueryFilterOperationTSDocExample } from './createQueryFilterOperationTSDocExample.js';
 import { createQueryOperationTSDocExample } from './createQueryOperationTSDocExample.js';
+import { createQueryOptionsOperationTSDocExample } from './createQueryOptionsOperationTSDocExample.js';
 import { createUseInfiniteQueryOperationTSDocExample } from './createUseInfiniteQueryOperationTSDocExample.js';
 import { createUseIsFetchingOperationTSDocExample } from './createUseIsFetchingOperationTSDocExample.js';
 import { createUseIsMutatingOperationTSDocExample } from './createUseIsMutatingOperationTSDocExample.js';
@@ -75,6 +80,38 @@ export const createOperationMethodTSDocExample = (
           operationMethodName,
           deprecationReason,
         }
+      );
+    case 'queryOptions':
+      return createQueryOptionsOperationTSDocExample(
+        operation,
+        serviceVariableName,
+        options
+      );
+    case 'infiniteQueryOptions':
+      return createInfiniteQueryOptionsOperationTSDocExample(
+        operation,
+        serviceVariableName,
+        options
+      );
+    case 'mutationOptions':
+      return createMutationOptionsOperationTSDocExample(
+        operation,
+        serviceVariableName
+      );
+    case 'queryFilter':
+    case 'infiniteQueryFilter':
+      return createQueryFilterOperationTSDocExample(
+        operation,
+        serviceVariableName,
+        {
+          ...options,
+          operationMethodName,
+        }
+      );
+    case 'mutationFilter':
+      return createMutationFilterOperationTSDocExample(
+        operation,
+        serviceVariableName
       );
     case 'useQuery':
       return createUseQueryOperationTSDocExample(

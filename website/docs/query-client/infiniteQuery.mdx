@@ -29,6 +29,10 @@ const data = await api.<service>.<operation>.infiniteQuery({
 });
 ```
 
+:::tip Native `QueryClient` Alternative
+You can also call native `queryClient.infiniteQuery({ ...api.<service>.<operation>.infiniteQueryOptions(parameters, options), pages })` without binding `queryClient` to `createAPIClient(...)`. See [`infiniteQueryOptions(...)`](../options-and-filters/infiniteQueryOptions.mdx).
+:::
+
 ## Arguments
 
 - `options: { parameters, queryKey, initialPageParam, getNextPageParam, pages, requestFn, baseUrl, queryFn, select, staleTime, ... }`

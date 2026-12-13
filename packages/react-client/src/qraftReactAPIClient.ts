@@ -9,7 +9,9 @@ import type {
   CreateAPIClientOptions,
   CreateAPIQueryClientOptions,
   MutationOperationHookCallbacks,
+  MutationOperationOptionsCallbacks,
   QueryOperationHookCallbacks,
+  QueryOperationOptionsCallbacks,
   ServicesFilteredByCallbacks,
   UnionServiceOperationsDeclaration,
   UtilityOperationCallbacks,
@@ -20,32 +22,6 @@ import { qraftAPIClient } from './qraftAPIClient.js';
 type ServiceMethods = typeof callbacks;
 
 type PartialServiceMethods = Partial<ServiceMethods>;
-
-/**
- * Creates a QueryClient compatible API Client which contains all non-hook
- * methods with request and QueryClient options bound.
- *
- * @example Fetching data with QueryClient
- * ```ts
- * const api = qraftReactAPIClient(services, callbacks, {
- *   requestFn: requestFn,
- *   baseUrl: 'https://api.example.com',
- *   queryClient: new QueryClient(),
- * });
- *
- * api.service.operation({
- *   parameters: { path: { id: 1 } },
- * });
- * ```
- */
-export function qraftReactAPIClient<
-  Services extends UnionServiceOperationsDeclaration<Services>,
-  Callbacks extends ServiceMethods,
->(
-  services: Services,
-  callbacks: Callbacks,
-  options: CreateAPIQueryClientOptions
-): APIQueryClientMethodsServices<Services, Callbacks>;
 
 /**
  * It creates a QueryClient-compatible API client that contains all the hooks
@@ -64,10 +40,11 @@ export function qraftReactAPIClient<
 export function qraftReactAPIClient<
   Services extends UnionServiceOperationsDeclaration<Services>,
   Callbacks extends PartialServiceMethods,
+  Options extends CreateAPIQueryClientOptions = CreateAPIQueryClientOptions,
 >(
   services: Services,
   callbacks: Callbacks,
-  options: Context<CreateAPIQueryClientOptions | undefined>
+  options: Context<Options | undefined>
 ): APIQueryClientHooksServices<Services, Callbacks>;
 
 /**
@@ -169,12 +146,11 @@ export function qraftReactAPIClient<
 export function qraftReactAPIClient<
   Services extends UnionServiceOperationsDeclaration<Services>,
   Callbacks extends PartialServiceMethods,
+  Options extends CreateAPIQueryClientOptions = CreateAPIQueryClientOptions,
 >(
   services: Services,
   callbacks: Callbacks,
-  options?:
-    | CreateAPIClientOptions
-    | Context<CreateAPIQueryClientOptions | undefined>
+  options?: CreateAPIClientOptions | Context<Options | undefined>
 ):
   | APIQueryClientMethodsServices<Services, Callbacks>
   | APIBasicQueryClientMethodsServices<Services, Callbacks>
@@ -189,10 +165,10 @@ export function qraftReactAPIClient<
   return qraftAPIClient(services, callbacks, options as never) as never;
 }
 
-function wrapHookCallbacks<Callbacks extends PartialServiceMethods>(
-  callbacks: Callbacks,
-  context: Context<CreateAPIQueryClientOptions | undefined>
-): Callbacks {
+function wrapHookCallbacks<
+  Callbacks extends PartialServiceMethods,
+  Options extends CreateAPIQueryClientOptions,
+>(callbacks: Callbacks, context: Context<Options | undefined>): Callbacks {
   return Object.fromEntries(
     Object.entries(callbacks).map(([callbackName, callback]) => {
       if (!callbackName.startsWith('use')) return [callbackName, callback];
@@ -205,8 +181,10 @@ function wrapHookCallbacks<Callbacks extends PartialServiceMethods>(
   ) as Callbacks;
 }
 
-function wrapHookCallbackWithUseContext(
-  context: Context<CreateAPIQueryClientOptions | undefined>,
+function wrapHookCallbackWithUseContext<
+  Options extends CreateAPIQueryClientOptions,
+>(
+  context: Context<Options | undefined>,
   callback: (
     options: CreateAPIClientOptions,
     schema: OperationSchema,
@@ -253,7 +231,13 @@ export type APIBasicClientMethodsServices<
   Callbacks extends PartialServiceMethods,
 > = ServicesFilteredByCallbacks<
   Services,
-  Extract<keyof Callbacks, InvokeOperationCallback | KeyOperationCallbacks>
+  Extract<
+    keyof Callbacks,
+    | InvokeOperationCallback
+    | QueryOperationOptionsCallbacks
+    | MutationOperationOptionsCallbacks
+    | KeyOperationCallbacks
+  >
 >;
 
 export type APIBasicQueryClientMethodsServices<
@@ -277,7 +261,9 @@ export type APIQueryClientMethodsServices<
   Extract<
     keyof Callbacks,
     | QueryOperationMethodCallbacks
+    | QueryOperationOptionsCallbacks
     | QueryOperationStateMethodCallbacks
+    | MutationOperationOptionsCallbacks
     | MutationOperationStateMethodCallbacks
     | InvokeOperationCallback
     | KeyOperationCallbacks
@@ -326,5 +312,10 @@ type InvokeOperationCallback = Extract<
 
 type KeyOperationCallbacks = Extract<
   keyof ServiceMethods,
-  'getQueryKey' | 'getInfiniteQueryKey' | 'getMutationKey'
+  | 'getQueryKey'
+  | 'getInfiniteQueryKey'
+  | 'getMutationKey'
+  | 'queryFilter'
+  | 'infiniteQueryFilter'
+  | 'mutationFilter'
 >;

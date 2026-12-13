@@ -4,8 +4,8 @@
  */
 
 import type { paths } from "../../openapi.d.ts";
-import type { DeepReadonly, InvalidateQueryFilters, IsFetchingQueryFilters, IsMutatingMutationFilters, MutationFiltersByMutationKey, MutationFiltersByParameters, MutationVariables, OperationError, OperationInfiniteData, PartialParameters, QueryFiltersByParameters, QueryFiltersByQueryKey, QueryFnOptionsByParameters, QueryFnOptionsByQueryKey, RequestFnResponse, ServiceOperationEnsureInfiniteQueryDataOptions, ServiceOperationEnsureQueryDataOptions, ServiceOperationFetchInfiniteQueryOptions, ServiceOperationFetchQueryOptions, ServiceOperationInfiniteQueryKey, ServiceOperationMutationFnOptions, ServiceOperationMutationKey, ServiceOperationQueryKey, ServiceOperationUseMutationOptions, UseQueryOptionsForUseQueries, UseQueryOptionsForUseSuspenseQuery, QraftServiceOperationsToken } from "@openapi-qraft/tanstack-query-react-types";
-import type { CancelOptions, DefinedInitialDataInfiniteOptions, DefinedInitialDataOptions, DefinedUseInfiniteQueryResult, DefinedUseQueryResult, InfiniteQueryPageParamsOptions, InvalidateOptions, Mutation, MutationCache, MutationState, QueryState, RefetchOptions, ResetOptions, SetDataOptions, UndefinedInitialDataInfiniteOptions, UndefinedInitialDataOptions, Updater, UseInfiniteQueryResult, UseMutationResult, UseQueryResult, UseSuspenseInfiniteQueryOptions, UseSuspenseInfiniteQueryResult, UseSuspenseQueryOptions, UseSuspenseQueryResult } from "@tanstack/react-query";
+import type { DeepReadonly, InvalidateQueryFilters, IsFetchingQueryFilters, IsMutatingMutationFilters, MutationFiltersByMutationKey, MutationFiltersByParameters, MutationVariables, OperationError, OperationInfiniteData, PartialParameters, QueryFiltersByParameters, QueryFiltersByQueryKey, QueryFnOptionsByParameters, QueryFnOptionsByQueryKey, RequestFnResponse, ServiceOperationEnsureInfiniteQueryDataOptions, ServiceOperationEnsureQueryDataOptions, ServiceOperationFetchInfiniteQueryOptions, ServiceOperationFetchQueryOptions, ServiceOperationInfiniteQueryFilterInput, ServiceOperationInfiniteQueryKey, ServiceOperationInfiniteQueryOptionsDefinedInput, ServiceOperationInfiniteQueryOptionsUndefinedInput, ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput, ServiceOperationMutationCacheBase, ServiceOperationMutationFilterResult, ServiceOperationMutationFnOptions, ServiceOperationMutationKey, ServiceOperationMutationOptionsInput, ServiceOperationQueryFilterResult, ServiceOperationQueryKey, ServiceOperationQueryOptionsDefinedInput, ServiceOperationQueryOptionsUndefinedInput, ServiceOperationQueryOptionsUnusedSkipTokenInput, ServiceOperationRegularQueryFilterInput, ServiceOperationTaggedInfiniteQueryKey, ServiceOperationTaggedQueryKey, ServiceOperationUseInfiniteQueryDefinedOptions, ServiceOperationUseInfiniteQueryUndefinedOptions, ServiceOperationUseMutationOptions, ServiceOperationUseQueryDefinedOptions, ServiceOperationUseQueryUndefinedOptions, ServiceOperationUseSuspenseInfiniteQueryOptions, ServiceOperationUseSuspenseQueryOptions, UseQueryOptionsForUseQueries, UseQueryOptionsForUseSuspenseQuery, QraftServiceOperationsToken } from "@openapi-qraft/tanstack-query-react-types";
+import type { CancelOptions, DefinedInitialDataInfiniteOptions, DefinedInitialDataOptions, DefinedUseInfiniteQueryResult, DefinedUseQueryResult, InvalidateOptions, Mutation, MutationState, QueryFunction, QueryState, RefetchOptions, ResetOptions, SetDataOptions, UndefinedInitialDataInfiniteOptions, UndefinedInitialDataOptions, UnusedSkipTokenInfiniteOptions, UnusedSkipTokenOptions, Updater, UseInfiniteQueryResult, UseMutationOptions, UseMutationResult, UseQueryResult, UseSuspenseInfiniteQueryResult, UseSuspenseQueryResult } from "@tanstack/react-query";
 import type { ServiceOperationImperativeInfiniteQueryOptions, ServiceOperationImperativeQueryOptions } from "@openapi-qraft/tanstack-query-react-types/imperative-query";
 export interface ApprovalPoliciesService {
     /**
@@ -21,12 +21,231 @@ export interface ApprovalPoliciesService {
             parameters: GetApprovalPoliciesIdParameters;
             signal?: TSignal;
             meta?: TMeta;
-        }) => Promise<RequestFnResponse<GetApprovalPoliciesIdData, GetApprovalPoliciesIdError>>): Promise<RequestFnResponse<GetApprovalPoliciesIdData, GetApprovalPoliciesIdError>>;
+        }) => Promise<RequestFnResponse<GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>>>): Promise<RequestFnResponse<GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>>>;
+        /**
+         * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
+         *
+         * @summary Get an approval policy by ID
+         * @description Retrieve a specific approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryOptions|`queryOptions(...)` documentation}
+         * @example Query options with parameters
+         * ```ts
+         * const options = qraft.approvalPolicies.getApprovalPoliciesId.queryOptions({
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     },
+         *     query: {
+         *         items_order: itemsOrder
+         *     }
+         * });
+         * const { data } = useQuery(options);
+         * ```
+         */
+        queryOptions<TData = GetApprovalPoliciesIdData>(parameters: ServiceOperationQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters> | (DeepReadonly<GetApprovalPoliciesIdParameters>), options: ServiceOperationQueryOptionsDefinedInput<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>, TData>): DefinedInitialDataOptions<GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>, TData, ServiceOperationTaggedQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>>>;
+        /**
+         * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
+         *
+         * @summary Get an approval policy by ID
+         * @description Retrieve a specific approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryOptions|`queryOptions(...)` documentation}
+         * @example Query options with parameters
+         * ```ts
+         * const options = qraft.approvalPolicies.getApprovalPoliciesId.queryOptions({
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     },
+         *     query: {
+         *         items_order: itemsOrder
+         *     }
+         * });
+         * const { data } = useQuery(options);
+         * ```
+         */
+        queryOptions<TData = GetApprovalPoliciesIdData>(parameters: ServiceOperationQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters> | (DeepReadonly<GetApprovalPoliciesIdParameters>), options?: ServiceOperationQueryOptionsUnusedSkipTokenInput<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>, TData>): UnusedSkipTokenOptions<GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>, TData, ServiceOperationTaggedQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>>>;
+        /**
+         * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
+         *
+         * @summary Get an approval policy by ID
+         * @description Retrieve a specific approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryOptions|`queryOptions(...)` documentation}
+         * @example Query options with parameters
+         * ```ts
+         * const options = qraft.approvalPolicies.getApprovalPoliciesId.queryOptions({
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     },
+         *     query: {
+         *         items_order: itemsOrder
+         *     }
+         * });
+         * const { data } = useQuery(options);
+         * ```
+         */
+        queryOptions<TData = GetApprovalPoliciesIdData>(parameters: ServiceOperationQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters> | (DeepReadonly<GetApprovalPoliciesIdParameters>), options?: ServiceOperationQueryOptionsUndefinedInput<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>, TData>): UndefinedInitialDataOptions<GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>, TData, ServiceOperationTaggedQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>>>;
+        /**
+         * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
+         *
+         * @summary Get an approval policy by ID
+         * @description Retrieve a specific approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         *
+         * @example Infinite query options
+         * ```ts
+         * const options = qraft.approvalPolicies.getApprovalPoliciesId.infiniteQueryOptions({
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     }
+         * }, {
+         *     initialPageParam: {
+         *         query: {
+         *             items_order: initialItemsOrder
+         *         }
+         *     },
+         *     getNextPageParam: (lastPage, allPages, lastPageParam, allPageParams) => getNextPageParams(lastPage)
+         * });
+         * const { data, fetchNextPage } = useInfiniteQuery(options);
+         * ```
+         */
+        infiniteQueryOptions<TPageParam extends GetApprovalPoliciesIdParameters = GetApprovalPoliciesIdParameters, TData = OperationInfiniteData<GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters> | (DeepReadonly<GetApprovalPoliciesIdParameters>), options: ServiceOperationInfiniteQueryOptionsDefinedInput<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters, NoInfer<TPageParam>, OperationError<GetApprovalPoliciesIdError>, TData>): DefinedInitialDataInfiniteOptions<GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>, TData, ServiceOperationTaggedInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>>, PartialParameters<DeepReadonly<TPageParam>>> & {
+            queryFn?: QueryFunction<GetApprovalPoliciesIdData, ServiceOperationTaggedInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>>, PartialParameters<DeepReadonly<TPageParam>>>;
+        };
+        /**
+         * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
+         *
+         * @summary Get an approval policy by ID
+         * @description Retrieve a specific approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         *
+         * @example Infinite query options
+         * ```ts
+         * const options = qraft.approvalPolicies.getApprovalPoliciesId.infiniteQueryOptions({
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     }
+         * }, {
+         *     initialPageParam: {
+         *         query: {
+         *             items_order: initialItemsOrder
+         *         }
+         *     },
+         *     getNextPageParam: (lastPage, allPages, lastPageParam, allPageParams) => getNextPageParams(lastPage)
+         * });
+         * const { data, fetchNextPage } = useInfiniteQuery(options);
+         * ```
+         */
+        infiniteQueryOptions<TPageParam extends GetApprovalPoliciesIdParameters = GetApprovalPoliciesIdParameters, TData = OperationInfiniteData<GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters> | (DeepReadonly<GetApprovalPoliciesIdParameters>), options: ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters, NoInfer<TPageParam>, OperationError<GetApprovalPoliciesIdError>, TData>): UnusedSkipTokenInfiniteOptions<GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>, TData, ServiceOperationTaggedInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>>, PartialParameters<DeepReadonly<TPageParam>>>;
+        /**
+         * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
+         *
+         * @summary Get an approval policy by ID
+         * @description Retrieve a specific approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         *
+         * @example Infinite query options
+         * ```ts
+         * const options = qraft.approvalPolicies.getApprovalPoliciesId.infiniteQueryOptions({
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     }
+         * }, {
+         *     initialPageParam: {
+         *         query: {
+         *             items_order: initialItemsOrder
+         *         }
+         *     },
+         *     getNextPageParam: (lastPage, allPages, lastPageParam, allPageParams) => getNextPageParams(lastPage)
+         * });
+         * const { data, fetchNextPage } = useInfiniteQuery(options);
+         * ```
+         */
+        infiniteQueryOptions<TPageParam extends GetApprovalPoliciesIdParameters = GetApprovalPoliciesIdParameters, TData = OperationInfiniteData<GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters> | (DeepReadonly<GetApprovalPoliciesIdParameters>), options: ServiceOperationInfiniteQueryOptionsUndefinedInput<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters, NoInfer<TPageParam>, OperationError<GetApprovalPoliciesIdError>, TData>): UndefinedInitialDataInfiniteOptions<GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>, TData, ServiceOperationTaggedInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>>, PartialParameters<DeepReadonly<TPageParam>>>;
+        /**
+         * Creates type-safe TanStack Query filters (`queryKey` and filter options) for matching regular queries of this operation in `queryClient` methods or hooks.
+         *
+         * @summary Get an approval policy by ID
+         * @description Retrieve a specific approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryFilter|`queryFilter(...)` documentation}
+         * @example Match all regular queries for this operation
+         * ```ts
+         * await queryClient.invalidateQueries(qraft.approvalPolicies.getApprovalPoliciesId.queryFilter());
+         * ```
+         * @example Match regular queries with specific parameters
+         * ```ts
+         * await queryClient.invalidateQueries(qraft.approvalPolicies.getApprovalPoliciesId.queryFilter({
+         *     parameters: {
+         *         header: {
+         *             "x-monite-version": "2023-06-04",
+         *             "x-monite-entity-id": xMoniteEntityId
+         *         },
+         *         path: {
+         *             approval_policy_id: approvalPolicyId
+         *         },
+         *         query: {
+         *             items_order: itemsOrder
+         *         }
+         *     }
+         * }));
+         * ```
+         */
+        queryFilter(filters?: ServiceOperationRegularQueryFilterInput<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>>): ServiceOperationQueryFilterResult<GetApprovalPoliciesIdSchema, false, GetApprovalPoliciesIdParameters>;
+        /**
+         * Creates type-safe TanStack Query filters (`queryKey` and filter options) for matching infinite queries of this operation in `queryClient` methods or hooks.
+         *
+         * @summary Get an approval policy by ID
+         * @description Retrieve a specific approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryFilter|`infiniteQueryFilter(...)` documentation}
+         * @example Match all infinite queries for this operation
+         * ```ts
+         * await queryClient.invalidateQueries(qraft.approvalPolicies.getApprovalPoliciesId.infiniteQueryFilter());
+         * ```
+         * @example Match infinite queries with specific parameters
+         * ```ts
+         * await queryClient.invalidateQueries(qraft.approvalPolicies.getApprovalPoliciesId.infiniteQueryFilter({
+         *     parameters: {
+         *         header: {
+         *             "x-monite-version": "2023-06-04",
+         *             "x-monite-entity-id": xMoniteEntityId
+         *         },
+         *         path: {
+         *             approval_policy_id: approvalPolicyId
+         *         },
+         *         query: {
+         *             items_order: itemsOrder
+         *         }
+         *     }
+         * }));
+         * ```
+         */
+        infiniteQueryFilter(filters?: ServiceOperationInfiniteQueryFilterInput<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>>): ServiceOperationQueryFilterResult<GetApprovalPoliciesIdSchema, true, GetApprovalPoliciesIdParameters>;
         /**
          * @summary Get an approval policy by ID
          * @description Retrieve a specific approval policy.
          */
-        getQueryKey(parameters: DeepReadonly<GetApprovalPoliciesIdParameters>): ServiceOperationQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters>;
+        getQueryKey(parameters: DeepReadonly<GetApprovalPoliciesIdParameters>): ServiceOperationTaggedQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>>;
         /**
          * Performs asynchronous data fetching, manages loading states and error handling.
          *
@@ -49,7 +268,7 @@ export interface ApprovalPoliciesService {
          * })
          * ```
          */
-        useQuery<TData = GetApprovalPoliciesIdData>(parameters: ServiceOperationQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters> | (DeepReadonly<GetApprovalPoliciesIdParameters>), options: Omit<DefinedInitialDataOptions<GetApprovalPoliciesIdData, GetApprovalPoliciesIdError, TData, ServiceOperationQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters>>, "queryKey">): DefinedUseQueryResult<TData, OperationError<GetApprovalPoliciesIdError>>;
+        useQuery<TData = GetApprovalPoliciesIdData>(parameters: ServiceOperationQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters> | (DeepReadonly<GetApprovalPoliciesIdParameters>), options: ServiceOperationUseQueryDefinedOptions<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>, TData>): DefinedUseQueryResult<TData, OperationError<GetApprovalPoliciesIdError>>;
         /**
          * Performs asynchronous data fetching, manages loading states and error handling.
          *
@@ -72,12 +291,12 @@ export interface ApprovalPoliciesService {
          * })
          * ```
          */
-        useQuery<TData = GetApprovalPoliciesIdData>(parameters: ServiceOperationQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters> | (DeepReadonly<GetApprovalPoliciesIdParameters>), options?: Omit<UndefinedInitialDataOptions<GetApprovalPoliciesIdData, GetApprovalPoliciesIdError, TData, ServiceOperationQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters>>, "queryKey">): UseQueryResult<TData, OperationError<GetApprovalPoliciesIdError>>;
+        useQuery<TData = GetApprovalPoliciesIdData>(parameters: ServiceOperationQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters> | (DeepReadonly<GetApprovalPoliciesIdParameters>), options?: ServiceOperationUseQueryUndefinedOptions<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>, TData>): UseQueryResult<TData, OperationError<GetApprovalPoliciesIdError>>;
         /**
          * @summary Get an approval policy by ID
          * @description Retrieve a specific approval policy.
          */
-        getInfiniteQueryKey(parameters: DeepReadonly<GetApprovalPoliciesIdParameters>): ServiceOperationInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters>;
+        getInfiniteQueryKey(parameters: DeepReadonly<GetApprovalPoliciesIdParameters>): ServiceOperationTaggedInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>>;
         /**
          * Performs asynchronous data fetching with support for infinite scrolling scenarios.
          * Manages paginated data and provides utilities for fetching additional pages.
@@ -109,7 +328,7 @@ export interface ApprovalPoliciesService {
          * fetchNextPage(); // Fetch the next page
          * ```
          */
-        useInfiniteQuery<TPageParam extends GetApprovalPoliciesIdParameters, TQueryFnData = GetApprovalPoliciesIdData, TData = OperationInfiniteData<TQueryFnData, GetApprovalPoliciesIdParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters> | (DeepReadonly<GetApprovalPoliciesIdParameters>), options: Omit<DefinedInitialDataInfiniteOptions<TQueryFnData, GetApprovalPoliciesIdError, TData, ServiceOperationInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters>, PartialParameters<DeepReadonly<TPageParam>>>, "queryKey" | "getPreviousPageParam" | "getNextPageParam" | "initialPageParam"> & InfiniteQueryPageParamsOptions<TQueryFnData, PartialParameters<DeepReadonly<TPageParam>>>): DefinedUseInfiniteQueryResult<TData, OperationError<GetApprovalPoliciesIdError>>;
+        useInfiniteQuery<TPageParam extends GetApprovalPoliciesIdParameters = GetApprovalPoliciesIdParameters, TQueryFnData = GetApprovalPoliciesIdData, TData = OperationInfiniteData<TQueryFnData, GetApprovalPoliciesIdParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters> | (DeepReadonly<GetApprovalPoliciesIdParameters>), options: ServiceOperationUseInfiniteQueryDefinedOptions<GetApprovalPoliciesIdSchema, TQueryFnData, GetApprovalPoliciesIdParameters, NoInfer<TPageParam>, OperationError<GetApprovalPoliciesIdError>, TData>): DefinedUseInfiniteQueryResult<TData, OperationError<GetApprovalPoliciesIdError>>;
         /**
          * Performs asynchronous data fetching with support for infinite scrolling scenarios.
          * Manages paginated data and provides utilities for fetching additional pages.
@@ -141,7 +360,7 @@ export interface ApprovalPoliciesService {
          * fetchNextPage(); // Fetch the next page
          * ```
          */
-        useInfiniteQuery<TPageParam extends GetApprovalPoliciesIdParameters, TQueryFnData = GetApprovalPoliciesIdData, TData = OperationInfiniteData<TQueryFnData, GetApprovalPoliciesIdParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters> | (DeepReadonly<GetApprovalPoliciesIdParameters>), options: Omit<UndefinedInitialDataInfiniteOptions<TQueryFnData, GetApprovalPoliciesIdError, TData, ServiceOperationInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters>, PartialParameters<DeepReadonly<TPageParam>>>, "queryKey" | "getPreviousPageParam" | "getNextPageParam" | "initialPageParam"> & InfiniteQueryPageParamsOptions<TQueryFnData, PartialParameters<DeepReadonly<TPageParam>>>): UseInfiniteQueryResult<TData, OperationError<GetApprovalPoliciesIdError>>;
+        useInfiniteQuery<TPageParam extends GetApprovalPoliciesIdParameters = GetApprovalPoliciesIdParameters, TQueryFnData = GetApprovalPoliciesIdData, TData = OperationInfiniteData<TQueryFnData, GetApprovalPoliciesIdParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters> | (DeepReadonly<GetApprovalPoliciesIdParameters>), options: ServiceOperationUseInfiniteQueryUndefinedOptions<GetApprovalPoliciesIdSchema, TQueryFnData, GetApprovalPoliciesIdParameters, NoInfer<TPageParam>, OperationError<GetApprovalPoliciesIdError>, TData>): UseInfiniteQueryResult<TData, OperationError<GetApprovalPoliciesIdError>>;
         /**
          * Monitors the number of queries currently fetching, matching the provided filters.
          * Useful for creating loading indicators or performing actions based on active requests.
@@ -173,7 +392,7 @@ export interface ApprovalPoliciesService {
          * })
          * ```
          */
-        useIsFetching<TInfinite extends boolean = false>(filters?: IsFetchingQueryFilters<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdError>): number;
+        useIsFetching<TInfinite extends boolean = false>(filters?: IsFetchingQueryFilters<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>>): number;
         /**
          * Allows you to execute multiple asynchronous data fetching operations concurrently. This is especially useful for managing complex data dependencies in parallel.
          *
@@ -246,9 +465,9 @@ export interface ApprovalPoliciesService {
          * getApprovalPoliciesIdCombinedResults.forEach(data => console.log({ data }));
          * ```
          */
-        useQueries<T extends Array<UseQueryOptionsForUseQueries<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdData, GetApprovalPoliciesIdError>>, TCombinedResult = Array<UseQueryResult<GetApprovalPoliciesIdData, GetApprovalPoliciesIdError>>>(options: {
+        useQueries<T extends Array<UseQueryOptionsForUseQueries<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>>>, TCombinedResult = Array<UseQueryResult<GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>>>>(options: {
             queries: T;
-            combine?: (results: Array<UseQueryResult<GetApprovalPoliciesIdData, GetApprovalPoliciesIdError>>) => TCombinedResult;
+            combine?: (results: Array<UseQueryResult<GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>>>) => TCombinedResult;
             subscribed?: boolean;
         }): TCombinedResult;
         /**
@@ -274,7 +493,7 @@ export interface ApprovalPoliciesService {
          * })
          * ```
          */
-        useSuspenseQuery<TData = GetApprovalPoliciesIdData>(parameters: ServiceOperationQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters> | (DeepReadonly<GetApprovalPoliciesIdParameters>), options?: Omit<UseSuspenseQueryOptions<GetApprovalPoliciesIdData, GetApprovalPoliciesIdError, TData, ServiceOperationQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters>>, "queryKey">): UseSuspenseQueryResult<TData, OperationError<GetApprovalPoliciesIdError>>;
+        useSuspenseQuery<TData = GetApprovalPoliciesIdData>(parameters: ServiceOperationQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters> | (DeepReadonly<GetApprovalPoliciesIdParameters>), options?: ServiceOperationUseSuspenseQueryOptions<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>, TData>): UseSuspenseQueryResult<TData, OperationError<GetApprovalPoliciesIdError>>;
         /**
          * Performs asynchronous data fetching with support for infinite scrolling scenarios.
          * Manages paginated data and provides utilities for fetching additional pages.
@@ -307,7 +526,7 @@ export interface ApprovalPoliciesService {
          * fetchNextPage(); // Fetch the next page
          * ```
          */
-        useSuspenseInfiniteQuery<TPageParam extends GetApprovalPoliciesIdParameters, TQueryFnData = GetApprovalPoliciesIdData, TData = OperationInfiniteData<TQueryFnData, GetApprovalPoliciesIdParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters> | (DeepReadonly<GetApprovalPoliciesIdParameters>), options: Omit<UseSuspenseInfiniteQueryOptions<TQueryFnData, GetApprovalPoliciesIdError, TData, ServiceOperationInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters>, PartialParameters<DeepReadonly<TPageParam>>>, "queryKey" | "getPreviousPageParam" | "getNextPageParam" | "initialPageParam"> & InfiniteQueryPageParamsOptions<TQueryFnData, PartialParameters<DeepReadonly<TPageParam>>>): UseSuspenseInfiniteQueryResult<TData, OperationError<GetApprovalPoliciesIdError>>;
+        useSuspenseInfiniteQuery<TPageParam extends GetApprovalPoliciesIdParameters = GetApprovalPoliciesIdParameters, TQueryFnData = GetApprovalPoliciesIdData, TData = OperationInfiniteData<TQueryFnData, GetApprovalPoliciesIdParameters>>(parameters: ServiceOperationInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters> | (DeepReadonly<GetApprovalPoliciesIdParameters>), options: ServiceOperationUseSuspenseInfiniteQueryOptions<GetApprovalPoliciesIdSchema, TQueryFnData, GetApprovalPoliciesIdParameters, NoInfer<TPageParam>, OperationError<GetApprovalPoliciesIdError>, TData>): UseSuspenseInfiniteQueryResult<TData, OperationError<GetApprovalPoliciesIdError>>;
         /**
          * Allows you to execute multiple asynchronous data fetching operations concurrently with Suspense support.
          * Similar to useQueries but integrates with React Suspense for loading states.
@@ -381,9 +600,9 @@ export interface ApprovalPoliciesService {
          * getApprovalPoliciesIdCombinedData.forEach(data => console.log({ data }));
          * ```
          */
-        useSuspenseQueries<T extends Array<UseQueryOptionsForUseSuspenseQuery<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdData, GetApprovalPoliciesIdError>>, TCombinedResult = Array<UseSuspenseQueryResult<GetApprovalPoliciesIdData, GetApprovalPoliciesIdError>>>(options: {
+        useSuspenseQueries<T extends Array<UseQueryOptionsForUseSuspenseQuery<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>>>, TCombinedResult = Array<UseSuspenseQueryResult<GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>>>>(options: {
             queries: T;
-            combine?: (results: Array<UseSuspenseQueryResult<GetApprovalPoliciesIdData, GetApprovalPoliciesIdError>>) => TCombinedResult;
+            combine?: (results: Array<UseSuspenseQueryResult<GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>>>) => TCombinedResult;
         }): TCombinedResult;
         /**
          * Performs an asynchronous data fetching operation and caches the result.
@@ -410,7 +629,7 @@ export interface ApprovalPoliciesService {
          * })
          * ```
          */
-        query<TData = GetApprovalPoliciesIdData>(options: ServiceOperationImperativeQueryOptions<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdError, TData>): Promise<TData>;
+        query<TData = GetApprovalPoliciesIdData>(options: ServiceOperationImperativeQueryOptions<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>, TData>): Promise<TData>;
         /**
          * Performs an asynchronous paginated data fetching operation and caches the pages.
          * Returns cached pages when fresh, or fetches and resolves with the latest paginated result.
@@ -442,7 +661,7 @@ export interface ApprovalPoliciesService {
          * console.log(data.pages);
          * ```
          */
-        infiniteQuery<TPageParam extends GetApprovalPoliciesIdParameters = GetApprovalPoliciesIdParameters, TData = OperationInfiniteData<GetApprovalPoliciesIdData, TPageParam>>(options: ServiceOperationImperativeInfiniteQueryOptions<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters, NoInfer<DeepReadonly<TPageParam>>, GetApprovalPoliciesIdError, TData>): Promise<TData>;
+        infiniteQuery<TPageParam extends GetApprovalPoliciesIdParameters = GetApprovalPoliciesIdParameters, TData = OperationInfiniteData<GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters>>(options: ServiceOperationImperativeInfiniteQueryOptions<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters, NoInfer<TPageParam>, OperationError<GetApprovalPoliciesIdError>, TData>): Promise<TData>;
         /**
          * Performs an asynchronous data fetching operation, caches the result, and returns the fetched data.
          * Useful for imperative fetching outside of React components or when fresh data is needed on demand.
@@ -469,7 +688,7 @@ export interface ApprovalPoliciesService {
          * })
          * ```
          */
-        fetchQuery(options: ServiceOperationFetchQueryOptions<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdError>): Promise<GetApprovalPoliciesIdData>;
+        fetchQuery(options: ServiceOperationFetchQueryOptions<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>>): Promise<GetApprovalPoliciesIdData>;
         /**
          * Preloads and caches data before it is needed.
          * Resolves when the request completes without returning the cached data.
@@ -496,7 +715,7 @@ export interface ApprovalPoliciesService {
          * })
          * ```
          */
-        prefetchQuery(options: ServiceOperationFetchQueryOptions<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdError>): Promise<void>;
+        prefetchQuery(options: ServiceOperationFetchQueryOptions<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>>): Promise<void>;
         /**
          * Returns existing cached data if available, or fetches and caches it otherwise.
          *
@@ -522,7 +741,7 @@ export interface ApprovalPoliciesService {
          * })
          * ```
          */
-        ensureQueryData(options: ServiceOperationEnsureQueryDataOptions<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdError>): Promise<GetApprovalPoliciesIdData>;
+        ensureQueryData(options: ServiceOperationEnsureQueryDataOptions<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>>): Promise<GetApprovalPoliciesIdData>;
         /**
          * Performs an asynchronous paginated data fetching operation, caches the pages, and returns the result.
          *
@@ -554,7 +773,7 @@ export interface ApprovalPoliciesService {
          * console.log(data.pages);
          * ```
          */
-        fetchInfiniteQuery<TPageParam extends GetApprovalPoliciesIdParameters>(options: ServiceOperationFetchInfiniteQueryOptions<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters, DeepReadonly<TPageParam>, GetApprovalPoliciesIdError>): Promise<OperationInfiniteData<GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters>>;
+        fetchInfiniteQuery<TPageParam extends GetApprovalPoliciesIdParameters = GetApprovalPoliciesIdParameters>(options: ServiceOperationFetchInfiniteQueryOptions<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters, NoInfer<TPageParam>, OperationError<GetApprovalPoliciesIdError>>): Promise<OperationInfiniteData<GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters>>;
         /**
          * Preloads and caches paginated data before it is needed.
          * Resolves when the request completes without returning the cached pages.
@@ -585,7 +804,7 @@ export interface ApprovalPoliciesService {
          * })
          * ```
          */
-        prefetchInfiniteQuery<TPageParam extends GetApprovalPoliciesIdParameters>(options: ServiceOperationFetchInfiniteQueryOptions<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters, DeepReadonly<TPageParam>, GetApprovalPoliciesIdError>): Promise<void>;
+        prefetchInfiniteQuery<TPageParam extends GetApprovalPoliciesIdParameters = GetApprovalPoliciesIdParameters>(options: ServiceOperationFetchInfiniteQueryOptions<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters, NoInfer<TPageParam>, OperationError<GetApprovalPoliciesIdError>>): Promise<void>;
         /**
          * Returns existing cached paginated data if available, or fetches and caches it otherwise.
          *
@@ -617,7 +836,7 @@ export interface ApprovalPoliciesService {
          * console.log(data.pages);
          * ```
          */
-        ensureInfiniteQueryData<TPageParam extends GetApprovalPoliciesIdParameters>(options: ServiceOperationEnsureInfiniteQueryDataOptions<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters, DeepReadonly<TPageParam>, GetApprovalPoliciesIdError>): Promise<OperationInfiniteData<GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters>>;
+        ensureInfiniteQueryData<TPageParam extends GetApprovalPoliciesIdParameters = GetApprovalPoliciesIdParameters>(options: ServiceOperationEnsureInfiniteQueryDataOptions<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters, NoInfer<TPageParam>, OperationError<GetApprovalPoliciesIdError>>): Promise<OperationInfiniteData<GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters>>;
         /**
          * @summary Get an approval policy by ID
          * @description Retrieve a specific approval policy.
@@ -632,74 +851,74 @@ export interface ApprovalPoliciesService {
          * @summary Get an approval policy by ID
          * @description Retrieve a specific approval policy.
          */
-        getQueriesData<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdError> | QueryFiltersByQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdError>): TInfinite extends true ? Array<[
-            queryKey: ServiceOperationInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters>,
-            data: NoInfer<OperationInfiniteData<GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters>> | undefined
+        getQueriesData<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>> | QueryFiltersByQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>>): TInfinite extends true ? Array<[
+            queryKey: ServiceOperationTaggedInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>>,
+            data: OperationInfiniteData<GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters> | undefined
         ]> : Array<[
-            queryKey: ServiceOperationQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters>,
+            queryKey: ServiceOperationTaggedQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>>,
             data: GetApprovalPoliciesIdData | undefined
         ]>;
         /**
          * @summary Get an approval policy by ID
          * @description Retrieve a specific approval policy.
          */
-        getQueryState(parameters: ServiceOperationQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters> | (DeepReadonly<GetApprovalPoliciesIdParameters>)): QueryState<GetApprovalPoliciesIdData, GetApprovalPoliciesIdError> | undefined;
+        getQueryState(parameters: ServiceOperationQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters> | (DeepReadonly<GetApprovalPoliciesIdParameters>)): QueryState<GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>> | undefined;
         /**
          * @summary Get an approval policy by ID
          * @description Retrieve a specific approval policy.
          */
-        getInfiniteQueryState(parameters: DeepReadonly<GetApprovalPoliciesIdParameters> | ServiceOperationInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters>): QueryState<OperationInfiniteData<GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters>, GetApprovalPoliciesIdError> | undefined;
+        getInfiniteQueryState(parameters: DeepReadonly<GetApprovalPoliciesIdParameters> | ServiceOperationInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters>): QueryState<OperationInfiniteData<GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters>, OperationError<GetApprovalPoliciesIdError>> | undefined;
         /**
          * @summary Get an approval policy by ID
          * @description Retrieve a specific approval policy.
          */
-        setQueryData(parameters: (DeepReadonly<GetApprovalPoliciesIdParameters>) | ServiceOperationQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters>, updater: Updater<NoInfer<GetApprovalPoliciesIdData> | undefined, NoInfer<DeepReadonly<GetApprovalPoliciesIdData>> | undefined>, options?: SetDataOptions): GetApprovalPoliciesIdData | undefined;
+        setQueryData(parameters: (DeepReadonly<GetApprovalPoliciesIdParameters>) | ServiceOperationQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters>, updater: Updater<GetApprovalPoliciesIdData | undefined, DeepReadonly<GetApprovalPoliciesIdData> | undefined>, options?: SetDataOptions): GetApprovalPoliciesIdData | undefined;
         /**
          * @summary Get an approval policy by ID
          * @description Retrieve a specific approval policy.
          */
-        setInfiniteQueryData(parameters: (DeepReadonly<GetApprovalPoliciesIdParameters>) | ServiceOperationInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters>, updater: Updater<NoInfer<OperationInfiniteData<GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters>> | undefined, NoInfer<DeepReadonly<OperationInfiniteData<GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters>>> | undefined>, options?: SetDataOptions): OperationInfiniteData<GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters> | undefined;
+        setInfiniteQueryData(parameters: (DeepReadonly<GetApprovalPoliciesIdParameters>) | ServiceOperationInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters>, updater: Updater<OperationInfiniteData<GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters> | undefined, DeepReadonly<OperationInfiniteData<GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters>> | undefined>, options?: SetDataOptions): OperationInfiniteData<GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters> | undefined;
         /**
          * @summary Get an approval policy by ID
          * @description Retrieve a specific approval policy.
          */
-        setQueriesData<TInfinite extends boolean = false>(filters: QueryFiltersByParameters<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdError> | QueryFiltersByQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdError>, updater: TInfinite extends true ? Updater<NoInfer<OperationInfiniteData<GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters>> | undefined, NoInfer<DeepReadonly<OperationInfiniteData<GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters>>> | undefined> : Updater<NoInfer<GetApprovalPoliciesIdData> | undefined, NoInfer<DeepReadonly<GetApprovalPoliciesIdData>> | undefined>, options?: SetDataOptions): TInfinite extends true ? Array<[
-            queryKey: ServiceOperationInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters>,
-            data: NoInfer<OperationInfiniteData<GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters>> | undefined
+        setQueriesData<TInfinite extends boolean = false>(filters: QueryFiltersByParameters<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>> | QueryFiltersByQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>>, updater: TInfinite extends true ? Updater<OperationInfiniteData<GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters> | undefined, DeepReadonly<OperationInfiniteData<GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters>> | undefined> : Updater<GetApprovalPoliciesIdData | undefined, DeepReadonly<GetApprovalPoliciesIdData> | undefined>, options?: SetDataOptions): TInfinite extends true ? Array<[
+            queryKey: ServiceOperationTaggedInfiniteQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>>,
+            data: OperationInfiniteData<GetApprovalPoliciesIdData, GetApprovalPoliciesIdParameters> | undefined
         ]> : Array<[
-            queryKey: ServiceOperationQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters>,
+            queryKey: ServiceOperationTaggedQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdData, OperationError<GetApprovalPoliciesIdError>>,
             data: GetApprovalPoliciesIdData | undefined
         ]>;
         /**
          * @summary Get an approval policy by ID
          * @description Retrieve a specific approval policy.
          */
-        invalidateQueries<TInfinite extends boolean = false>(filters?: InvalidateQueryFilters<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdError>, options?: InvalidateOptions): Promise<void>;
+        invalidateQueries<TInfinite extends boolean = false>(filters?: InvalidateQueryFilters<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>>, options?: InvalidateOptions): Promise<void>;
         /**
          * @summary Get an approval policy by ID
          * @description Retrieve a specific approval policy.
          */
-        refetchQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdError> | QueryFiltersByQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdError>, options?: RefetchOptions): Promise<void>;
+        refetchQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>> | QueryFiltersByQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>>, options?: RefetchOptions): Promise<void>;
         /**
          * @summary Get an approval policy by ID
          * @description Retrieve a specific approval policy.
          */
-        cancelQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdError> | QueryFiltersByQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdError>, options?: CancelOptions): Promise<void>;
+        cancelQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>> | QueryFiltersByQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>>, options?: CancelOptions): Promise<void>;
         /**
          * @summary Get an approval policy by ID
          * @description Retrieve a specific approval policy.
          */
-        removeQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdError> | QueryFiltersByQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdError>): void;
+        removeQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>> | QueryFiltersByQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>>): void;
         /**
          * @summary Get an approval policy by ID
          * @description Retrieve a specific approval policy.
          */
-        resetQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdError> | QueryFiltersByQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdError>, options?: ResetOptions): Promise<void>;
+        resetQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>> | QueryFiltersByQueryKey<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>>, options?: ResetOptions): Promise<void>;
         /**
          * @summary Get an approval policy by ID
          * @description Retrieve a specific approval policy.
          */
-        isFetching<TInfinite extends boolean = false>(filters?: IsFetchingQueryFilters<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, GetApprovalPoliciesIdError>): number;
+        isFetching<TInfinite extends boolean = false>(filters?: IsFetchingQueryFilters<GetApprovalPoliciesIdSchema, GetApprovalPoliciesIdData, TInfinite, GetApprovalPoliciesIdParameters, OperationError<GetApprovalPoliciesIdError>>): number;
         schema: GetApprovalPoliciesIdSchema;
         types: {
             parameters: GetApprovalPoliciesIdParameters;
@@ -713,10 +932,229 @@ export interface ApprovalPoliciesService {
      */
     deleteApprovalPoliciesId: {
         /**
+         * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
+         *
+         * @summary Delete an approval policy
+         * @description Delete an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryOptions|`queryOptions(...)` documentation}
+         * @example Query options with parameters
+         * ```ts
+         * const options = qraft.approvalPolicies.deleteApprovalPoliciesId.queryOptions({
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     },
+         *     query: {
+         *         limit: limit
+         *     }
+         * });
+         * const { data } = useQuery(options);
+         * ```
+         */
+        queryOptions<TData = DeleteApprovalPoliciesIdData>(parameters: ServiceOperationQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters> | (DeepReadonly<DeleteApprovalPoliciesIdParameters>), options: ServiceOperationQueryOptionsDefinedInput<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>, TData>): DefinedInitialDataOptions<DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>, TData, ServiceOperationTaggedQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>>>;
+        /**
+         * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
+         *
+         * @summary Delete an approval policy
+         * @description Delete an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryOptions|`queryOptions(...)` documentation}
+         * @example Query options with parameters
+         * ```ts
+         * const options = qraft.approvalPolicies.deleteApprovalPoliciesId.queryOptions({
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     },
+         *     query: {
+         *         limit: limit
+         *     }
+         * });
+         * const { data } = useQuery(options);
+         * ```
+         */
+        queryOptions<TData = DeleteApprovalPoliciesIdData>(parameters: ServiceOperationQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters> | (DeepReadonly<DeleteApprovalPoliciesIdParameters>), options?: ServiceOperationQueryOptionsUnusedSkipTokenInput<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>, TData>): UnusedSkipTokenOptions<DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>, TData, ServiceOperationTaggedQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>>>;
+        /**
+         * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
+         *
+         * @summary Delete an approval policy
+         * @description Delete an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryOptions|`queryOptions(...)` documentation}
+         * @example Query options with parameters
+         * ```ts
+         * const options = qraft.approvalPolicies.deleteApprovalPoliciesId.queryOptions({
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     },
+         *     query: {
+         *         limit: limit
+         *     }
+         * });
+         * const { data } = useQuery(options);
+         * ```
+         */
+        queryOptions<TData = DeleteApprovalPoliciesIdData>(parameters: ServiceOperationQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters> | (DeepReadonly<DeleteApprovalPoliciesIdParameters>), options?: ServiceOperationQueryOptionsUndefinedInput<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>, TData>): UndefinedInitialDataOptions<DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>, TData, ServiceOperationTaggedQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>>>;
+        /**
+         * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
+         *
+         * @summary Delete an approval policy
+         * @description Delete an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         *
+         * @example Infinite query options
+         * ```ts
+         * const options = qraft.approvalPolicies.deleteApprovalPoliciesId.infiniteQueryOptions({
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     }
+         * }, {
+         *     initialPageParam: {
+         *         query: {
+         *             limit: initialLimit
+         *         }
+         *     },
+         *     getNextPageParam: (lastPage, allPages, lastPageParam, allPageParams) => getNextPageParams(lastPage)
+         * });
+         * const { data, fetchNextPage } = useInfiniteQuery(options);
+         * ```
+         */
+        infiniteQueryOptions<TPageParam extends DeleteApprovalPoliciesIdParameters = DeleteApprovalPoliciesIdParameters, TData = OperationInfiniteData<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters>>(parameters: ServiceOperationInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters> | (DeepReadonly<DeleteApprovalPoliciesIdParameters>), options: ServiceOperationInfiniteQueryOptionsDefinedInput<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, NoInfer<TPageParam>, OperationError<DeleteApprovalPoliciesIdError>, TData>): DefinedInitialDataInfiniteOptions<DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>, TData, ServiceOperationTaggedInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>>, PartialParameters<DeepReadonly<TPageParam>>> & {
+            queryFn?: QueryFunction<DeleteApprovalPoliciesIdData, ServiceOperationTaggedInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>>, PartialParameters<DeepReadonly<TPageParam>>>;
+        };
+        /**
+         * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
+         *
+         * @summary Delete an approval policy
+         * @description Delete an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         *
+         * @example Infinite query options
+         * ```ts
+         * const options = qraft.approvalPolicies.deleteApprovalPoliciesId.infiniteQueryOptions({
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     }
+         * }, {
+         *     initialPageParam: {
+         *         query: {
+         *             limit: initialLimit
+         *         }
+         *     },
+         *     getNextPageParam: (lastPage, allPages, lastPageParam, allPageParams) => getNextPageParams(lastPage)
+         * });
+         * const { data, fetchNextPage } = useInfiniteQuery(options);
+         * ```
+         */
+        infiniteQueryOptions<TPageParam extends DeleteApprovalPoliciesIdParameters = DeleteApprovalPoliciesIdParameters, TData = OperationInfiniteData<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters>>(parameters: ServiceOperationInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters> | (DeepReadonly<DeleteApprovalPoliciesIdParameters>), options: ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, NoInfer<TPageParam>, OperationError<DeleteApprovalPoliciesIdError>, TData>): UnusedSkipTokenInfiniteOptions<DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>, TData, ServiceOperationTaggedInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>>, PartialParameters<DeepReadonly<TPageParam>>>;
+        /**
+         * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
+         *
+         * @summary Delete an approval policy
+         * @description Delete an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         *
+         * @example Infinite query options
+         * ```ts
+         * const options = qraft.approvalPolicies.deleteApprovalPoliciesId.infiniteQueryOptions({
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     }
+         * }, {
+         *     initialPageParam: {
+         *         query: {
+         *             limit: initialLimit
+         *         }
+         *     },
+         *     getNextPageParam: (lastPage, allPages, lastPageParam, allPageParams) => getNextPageParams(lastPage)
+         * });
+         * const { data, fetchNextPage } = useInfiniteQuery(options);
+         * ```
+         */
+        infiniteQueryOptions<TPageParam extends DeleteApprovalPoliciesIdParameters = DeleteApprovalPoliciesIdParameters, TData = OperationInfiniteData<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters>>(parameters: ServiceOperationInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters> | (DeepReadonly<DeleteApprovalPoliciesIdParameters>), options: ServiceOperationInfiniteQueryOptionsUndefinedInput<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, NoInfer<TPageParam>, OperationError<DeleteApprovalPoliciesIdError>, TData>): UndefinedInitialDataInfiniteOptions<DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>, TData, ServiceOperationTaggedInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>>, PartialParameters<DeepReadonly<TPageParam>>>;
+        /**
+         * Creates type-safe TanStack Query filters (`queryKey` and filter options) for matching regular queries of this operation in `queryClient` methods or hooks.
+         *
+         * @summary Delete an approval policy
+         * @description Delete an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryFilter|`queryFilter(...)` documentation}
+         * @example Match all regular queries for this operation
+         * ```ts
+         * await queryClient.invalidateQueries(qraft.approvalPolicies.deleteApprovalPoliciesId.queryFilter());
+         * ```
+         * @example Match regular queries with specific parameters
+         * ```ts
+         * await queryClient.invalidateQueries(qraft.approvalPolicies.deleteApprovalPoliciesId.queryFilter({
+         *     parameters: {
+         *         header: {
+         *             "x-monite-version": "2023-06-04",
+         *             "x-monite-entity-id": xMoniteEntityId
+         *         },
+         *         path: {
+         *             approval_policy_id: approvalPolicyId
+         *         },
+         *         query: {
+         *             limit: limit
+         *         }
+         *     }
+         * }));
+         * ```
+         */
+        queryFilter(filters?: ServiceOperationRegularQueryFilterInput<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>>): ServiceOperationQueryFilterResult<DeleteApprovalPoliciesIdSchema, false, DeleteApprovalPoliciesIdParameters>;
+        /**
+         * Creates type-safe TanStack Query filters (`queryKey` and filter options) for matching infinite queries of this operation in `queryClient` methods or hooks.
+         *
+         * @summary Delete an approval policy
+         * @description Delete an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryFilter|`infiniteQueryFilter(...)` documentation}
+         * @example Match all infinite queries for this operation
+         * ```ts
+         * await queryClient.invalidateQueries(qraft.approvalPolicies.deleteApprovalPoliciesId.infiniteQueryFilter());
+         * ```
+         * @example Match infinite queries with specific parameters
+         * ```ts
+         * await queryClient.invalidateQueries(qraft.approvalPolicies.deleteApprovalPoliciesId.infiniteQueryFilter({
+         *     parameters: {
+         *         header: {
+         *             "x-monite-version": "2023-06-04",
+         *             "x-monite-entity-id": xMoniteEntityId
+         *         },
+         *         path: {
+         *             approval_policy_id: approvalPolicyId
+         *         },
+         *         query: {
+         *             limit: limit
+         *         }
+         *     }
+         * }));
+         * ```
+         */
+        infiniteQueryFilter(filters?: ServiceOperationInfiniteQueryFilterInput<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>>): ServiceOperationQueryFilterResult<DeleteApprovalPoliciesIdSchema, true, DeleteApprovalPoliciesIdParameters>;
+        /**
          * @summary Delete an approval policy
          * @description Delete an existing approval policy.
          */
-        getQueryKey(parameters: DeepReadonly<DeleteApprovalPoliciesIdParameters>): ServiceOperationQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>;
+        getQueryKey(parameters: DeepReadonly<DeleteApprovalPoliciesIdParameters>): ServiceOperationTaggedQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>>;
         /**
          * Performs asynchronous data fetching, manages loading states and error handling.
          *
@@ -739,7 +1177,7 @@ export interface ApprovalPoliciesService {
          * })
          * ```
          */
-        useQuery<TData = DeleteApprovalPoliciesIdData>(parameters: ServiceOperationQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters> | (DeepReadonly<DeleteApprovalPoliciesIdParameters>), options: Omit<DefinedInitialDataOptions<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdError, TData, ServiceOperationQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>>, "queryKey">): DefinedUseQueryResult<TData, OperationError<DeleteApprovalPoliciesIdError>>;
+        useQuery<TData = DeleteApprovalPoliciesIdData>(parameters: ServiceOperationQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters> | (DeepReadonly<DeleteApprovalPoliciesIdParameters>), options: ServiceOperationUseQueryDefinedOptions<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>, TData>): DefinedUseQueryResult<TData, OperationError<DeleteApprovalPoliciesIdError>>;
         /**
          * Performs asynchronous data fetching, manages loading states and error handling.
          *
@@ -762,12 +1200,12 @@ export interface ApprovalPoliciesService {
          * })
          * ```
          */
-        useQuery<TData = DeleteApprovalPoliciesIdData>(parameters: ServiceOperationQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters> | (DeepReadonly<DeleteApprovalPoliciesIdParameters>), options?: Omit<UndefinedInitialDataOptions<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdError, TData, ServiceOperationQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>>, "queryKey">): UseQueryResult<TData, OperationError<DeleteApprovalPoliciesIdError>>;
+        useQuery<TData = DeleteApprovalPoliciesIdData>(parameters: ServiceOperationQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters> | (DeepReadonly<DeleteApprovalPoliciesIdParameters>), options?: ServiceOperationUseQueryUndefinedOptions<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>, TData>): UseQueryResult<TData, OperationError<DeleteApprovalPoliciesIdError>>;
         /**
          * @summary Delete an approval policy
          * @description Delete an existing approval policy.
          */
-        getInfiniteQueryKey(parameters: DeepReadonly<DeleteApprovalPoliciesIdParameters>): ServiceOperationInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>;
+        getInfiniteQueryKey(parameters: DeepReadonly<DeleteApprovalPoliciesIdParameters>): ServiceOperationTaggedInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>>;
         /**
          * Performs asynchronous data fetching with support for infinite scrolling scenarios.
          * Manages paginated data and provides utilities for fetching additional pages.
@@ -799,7 +1237,7 @@ export interface ApprovalPoliciesService {
          * fetchNextPage(); // Fetch the next page
          * ```
          */
-        useInfiniteQuery<TPageParam extends DeleteApprovalPoliciesIdParameters, TQueryFnData = DeleteApprovalPoliciesIdData, TData = OperationInfiniteData<TQueryFnData, DeleteApprovalPoliciesIdParameters>>(parameters: ServiceOperationInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters> | (DeepReadonly<DeleteApprovalPoliciesIdParameters>), options: Omit<DefinedInitialDataInfiniteOptions<TQueryFnData, DeleteApprovalPoliciesIdError, TData, ServiceOperationInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>, PartialParameters<DeepReadonly<TPageParam>>>, "queryKey" | "getPreviousPageParam" | "getNextPageParam" | "initialPageParam"> & InfiniteQueryPageParamsOptions<TQueryFnData, PartialParameters<DeepReadonly<TPageParam>>>): DefinedUseInfiniteQueryResult<TData, OperationError<DeleteApprovalPoliciesIdError>>;
+        useInfiniteQuery<TPageParam extends DeleteApprovalPoliciesIdParameters = DeleteApprovalPoliciesIdParameters, TQueryFnData = DeleteApprovalPoliciesIdData, TData = OperationInfiniteData<TQueryFnData, DeleteApprovalPoliciesIdParameters>>(parameters: ServiceOperationInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters> | (DeepReadonly<DeleteApprovalPoliciesIdParameters>), options: ServiceOperationUseInfiniteQueryDefinedOptions<DeleteApprovalPoliciesIdSchema, TQueryFnData, DeleteApprovalPoliciesIdParameters, NoInfer<TPageParam>, OperationError<DeleteApprovalPoliciesIdError>, TData>): DefinedUseInfiniteQueryResult<TData, OperationError<DeleteApprovalPoliciesIdError>>;
         /**
          * Performs asynchronous data fetching with support for infinite scrolling scenarios.
          * Manages paginated data and provides utilities for fetching additional pages.
@@ -831,7 +1269,7 @@ export interface ApprovalPoliciesService {
          * fetchNextPage(); // Fetch the next page
          * ```
          */
-        useInfiniteQuery<TPageParam extends DeleteApprovalPoliciesIdParameters, TQueryFnData = DeleteApprovalPoliciesIdData, TData = OperationInfiniteData<TQueryFnData, DeleteApprovalPoliciesIdParameters>>(parameters: ServiceOperationInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters> | (DeepReadonly<DeleteApprovalPoliciesIdParameters>), options: Omit<UndefinedInitialDataInfiniteOptions<TQueryFnData, DeleteApprovalPoliciesIdError, TData, ServiceOperationInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>, PartialParameters<DeepReadonly<TPageParam>>>, "queryKey" | "getPreviousPageParam" | "getNextPageParam" | "initialPageParam"> & InfiniteQueryPageParamsOptions<TQueryFnData, PartialParameters<DeepReadonly<TPageParam>>>): UseInfiniteQueryResult<TData, OperationError<DeleteApprovalPoliciesIdError>>;
+        useInfiniteQuery<TPageParam extends DeleteApprovalPoliciesIdParameters = DeleteApprovalPoliciesIdParameters, TQueryFnData = DeleteApprovalPoliciesIdData, TData = OperationInfiniteData<TQueryFnData, DeleteApprovalPoliciesIdParameters>>(parameters: ServiceOperationInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters> | (DeepReadonly<DeleteApprovalPoliciesIdParameters>), options: ServiceOperationUseInfiniteQueryUndefinedOptions<DeleteApprovalPoliciesIdSchema, TQueryFnData, DeleteApprovalPoliciesIdParameters, NoInfer<TPageParam>, OperationError<DeleteApprovalPoliciesIdError>, TData>): UseInfiniteQueryResult<TData, OperationError<DeleteApprovalPoliciesIdError>>;
         /**
          * Monitors the number of queries currently fetching, matching the provided filters.
          * Useful for creating loading indicators or performing actions based on active requests.
@@ -863,7 +1301,7 @@ export interface ApprovalPoliciesService {
          * })
          * ```
          */
-        useIsFetching<TInfinite extends boolean = false>(filters?: IsFetchingQueryFilters<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, TInfinite, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdError>): number;
+        useIsFetching<TInfinite extends boolean = false>(filters?: IsFetchingQueryFilters<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, TInfinite, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>>): number;
         /**
          * Allows you to execute multiple asynchronous data fetching operations concurrently. This is especially useful for managing complex data dependencies in parallel.
          *
@@ -936,9 +1374,9 @@ export interface ApprovalPoliciesService {
          * deleteApprovalPoliciesIdCombinedResults.forEach(data => console.log({ data }));
          * ```
          */
-        useQueries<T extends Array<UseQueryOptionsForUseQueries<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdError>>, TCombinedResult = Array<UseQueryResult<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdError>>>(options: {
+        useQueries<T extends Array<UseQueryOptionsForUseQueries<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>>>, TCombinedResult = Array<UseQueryResult<DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>>>>(options: {
             queries: T;
-            combine?: (results: Array<UseQueryResult<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdError>>) => TCombinedResult;
+            combine?: (results: Array<UseQueryResult<DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>>>) => TCombinedResult;
             subscribed?: boolean;
         }): TCombinedResult;
         /**
@@ -964,7 +1402,7 @@ export interface ApprovalPoliciesService {
          * })
          * ```
          */
-        useSuspenseQuery<TData = DeleteApprovalPoliciesIdData>(parameters: ServiceOperationQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters> | (DeepReadonly<DeleteApprovalPoliciesIdParameters>), options?: Omit<UseSuspenseQueryOptions<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdError, TData, ServiceOperationQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>>, "queryKey">): UseSuspenseQueryResult<TData, OperationError<DeleteApprovalPoliciesIdError>>;
+        useSuspenseQuery<TData = DeleteApprovalPoliciesIdData>(parameters: ServiceOperationQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters> | (DeepReadonly<DeleteApprovalPoliciesIdParameters>), options?: ServiceOperationUseSuspenseQueryOptions<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>, TData>): UseSuspenseQueryResult<TData, OperationError<DeleteApprovalPoliciesIdError>>;
         /**
          * Performs asynchronous data fetching with support for infinite scrolling scenarios.
          * Manages paginated data and provides utilities for fetching additional pages.
@@ -997,7 +1435,7 @@ export interface ApprovalPoliciesService {
          * fetchNextPage(); // Fetch the next page
          * ```
          */
-        useSuspenseInfiniteQuery<TPageParam extends DeleteApprovalPoliciesIdParameters, TQueryFnData = DeleteApprovalPoliciesIdData, TData = OperationInfiniteData<TQueryFnData, DeleteApprovalPoliciesIdParameters>>(parameters: ServiceOperationInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters> | (DeepReadonly<DeleteApprovalPoliciesIdParameters>), options: Omit<UseSuspenseInfiniteQueryOptions<TQueryFnData, DeleteApprovalPoliciesIdError, TData, ServiceOperationInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>, PartialParameters<DeepReadonly<TPageParam>>>, "queryKey" | "getPreviousPageParam" | "getNextPageParam" | "initialPageParam"> & InfiniteQueryPageParamsOptions<TQueryFnData, PartialParameters<DeepReadonly<TPageParam>>>): UseSuspenseInfiniteQueryResult<TData, OperationError<DeleteApprovalPoliciesIdError>>;
+        useSuspenseInfiniteQuery<TPageParam extends DeleteApprovalPoliciesIdParameters = DeleteApprovalPoliciesIdParameters, TQueryFnData = DeleteApprovalPoliciesIdData, TData = OperationInfiniteData<TQueryFnData, DeleteApprovalPoliciesIdParameters>>(parameters: ServiceOperationInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters> | (DeepReadonly<DeleteApprovalPoliciesIdParameters>), options: ServiceOperationUseSuspenseInfiniteQueryOptions<DeleteApprovalPoliciesIdSchema, TQueryFnData, DeleteApprovalPoliciesIdParameters, NoInfer<TPageParam>, OperationError<DeleteApprovalPoliciesIdError>, TData>): UseSuspenseInfiniteQueryResult<TData, OperationError<DeleteApprovalPoliciesIdError>>;
         /**
          * Allows you to execute multiple asynchronous data fetching operations concurrently with Suspense support.
          * Similar to useQueries but integrates with React Suspense for loading states.
@@ -1071,9 +1509,9 @@ export interface ApprovalPoliciesService {
          * deleteApprovalPoliciesIdCombinedData.forEach(data => console.log({ data }));
          * ```
          */
-        useSuspenseQueries<T extends Array<UseQueryOptionsForUseSuspenseQuery<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdError>>, TCombinedResult = Array<UseSuspenseQueryResult<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdError>>>(options: {
+        useSuspenseQueries<T extends Array<UseQueryOptionsForUseSuspenseQuery<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>>>, TCombinedResult = Array<UseSuspenseQueryResult<DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>>>>(options: {
             queries: T;
-            combine?: (results: Array<UseSuspenseQueryResult<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdError>>) => TCombinedResult;
+            combine?: (results: Array<UseSuspenseQueryResult<DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>>>) => TCombinedResult;
         }): TCombinedResult;
         /**
          * Performs an asynchronous data fetching operation and caches the result.
@@ -1100,7 +1538,7 @@ export interface ApprovalPoliciesService {
          * })
          * ```
          */
-        query<TData = DeleteApprovalPoliciesIdData>(options: ServiceOperationImperativeQueryOptions<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdError, TData>): Promise<TData>;
+        query<TData = DeleteApprovalPoliciesIdData>(options: ServiceOperationImperativeQueryOptions<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>, TData>): Promise<TData>;
         /**
          * Performs an asynchronous paginated data fetching operation and caches the pages.
          * Returns cached pages when fresh, or fetches and resolves with the latest paginated result.
@@ -1132,7 +1570,7 @@ export interface ApprovalPoliciesService {
          * console.log(data.pages);
          * ```
          */
-        infiniteQuery<TPageParam extends DeleteApprovalPoliciesIdParameters = DeleteApprovalPoliciesIdParameters, TData = OperationInfiniteData<DeleteApprovalPoliciesIdData, TPageParam>>(options: ServiceOperationImperativeInfiniteQueryOptions<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, NoInfer<DeepReadonly<TPageParam>>, DeleteApprovalPoliciesIdError, TData>): Promise<TData>;
+        infiniteQuery<TPageParam extends DeleteApprovalPoliciesIdParameters = DeleteApprovalPoliciesIdParameters, TData = OperationInfiniteData<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters>>(options: ServiceOperationImperativeInfiniteQueryOptions<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, NoInfer<TPageParam>, OperationError<DeleteApprovalPoliciesIdError>, TData>): Promise<TData>;
         /**
          * Performs an asynchronous data fetching operation, caches the result, and returns the fetched data.
          * Useful for imperative fetching outside of React components or when fresh data is needed on demand.
@@ -1159,7 +1597,7 @@ export interface ApprovalPoliciesService {
          * })
          * ```
          */
-        fetchQuery(options: ServiceOperationFetchQueryOptions<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdError>): Promise<DeleteApprovalPoliciesIdData>;
+        fetchQuery(options: ServiceOperationFetchQueryOptions<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>>): Promise<DeleteApprovalPoliciesIdData>;
         /**
          * Preloads and caches data before it is needed.
          * Resolves when the request completes without returning the cached data.
@@ -1186,7 +1624,7 @@ export interface ApprovalPoliciesService {
          * })
          * ```
          */
-        prefetchQuery(options: ServiceOperationFetchQueryOptions<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdError>): Promise<void>;
+        prefetchQuery(options: ServiceOperationFetchQueryOptions<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>>): Promise<void>;
         /**
          * Returns existing cached data if available, or fetches and caches it otherwise.
          *
@@ -1212,7 +1650,7 @@ export interface ApprovalPoliciesService {
          * })
          * ```
          */
-        ensureQueryData(options: ServiceOperationEnsureQueryDataOptions<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdError>): Promise<DeleteApprovalPoliciesIdData>;
+        ensureQueryData(options: ServiceOperationEnsureQueryDataOptions<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>>): Promise<DeleteApprovalPoliciesIdData>;
         /**
          * Performs an asynchronous paginated data fetching operation, caches the pages, and returns the result.
          *
@@ -1244,7 +1682,7 @@ export interface ApprovalPoliciesService {
          * console.log(data.pages);
          * ```
          */
-        fetchInfiniteQuery<TPageParam extends DeleteApprovalPoliciesIdParameters>(options: ServiceOperationFetchInfiniteQueryOptions<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, DeepReadonly<TPageParam>, DeleteApprovalPoliciesIdError>): Promise<OperationInfiniteData<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters>>;
+        fetchInfiniteQuery<TPageParam extends DeleteApprovalPoliciesIdParameters = DeleteApprovalPoliciesIdParameters>(options: ServiceOperationFetchInfiniteQueryOptions<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, NoInfer<TPageParam>, OperationError<DeleteApprovalPoliciesIdError>>): Promise<OperationInfiniteData<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters>>;
         /**
          * Preloads and caches paginated data before it is needed.
          * Resolves when the request completes without returning the cached pages.
@@ -1275,7 +1713,7 @@ export interface ApprovalPoliciesService {
          * })
          * ```
          */
-        prefetchInfiniteQuery<TPageParam extends DeleteApprovalPoliciesIdParameters>(options: ServiceOperationFetchInfiniteQueryOptions<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, DeepReadonly<TPageParam>, DeleteApprovalPoliciesIdError>): Promise<void>;
+        prefetchInfiniteQuery<TPageParam extends DeleteApprovalPoliciesIdParameters = DeleteApprovalPoliciesIdParameters>(options: ServiceOperationFetchInfiniteQueryOptions<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, NoInfer<TPageParam>, OperationError<DeleteApprovalPoliciesIdError>>): Promise<void>;
         /**
          * Returns existing cached paginated data if available, or fetches and caches it otherwise.
          *
@@ -1307,7 +1745,7 @@ export interface ApprovalPoliciesService {
          * console.log(data.pages);
          * ```
          */
-        ensureInfiniteQueryData<TPageParam extends DeleteApprovalPoliciesIdParameters>(options: ServiceOperationEnsureInfiniteQueryDataOptions<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, DeepReadonly<TPageParam>, DeleteApprovalPoliciesIdError>): Promise<OperationInfiniteData<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters>>;
+        ensureInfiniteQueryData<TPageParam extends DeleteApprovalPoliciesIdParameters = DeleteApprovalPoliciesIdParameters>(options: ServiceOperationEnsureInfiniteQueryDataOptions<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, NoInfer<TPageParam>, OperationError<DeleteApprovalPoliciesIdError>>): Promise<OperationInfiniteData<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters>>;
         /**
          * @summary Delete an approval policy
          * @description Delete an existing approval policy.
@@ -1322,79 +1760,198 @@ export interface ApprovalPoliciesService {
          * @summary Delete an approval policy
          * @description Delete an existing approval policy.
          */
-        getQueriesData<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, TInfinite, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdError> | QueryFiltersByQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, TInfinite, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdError>): TInfinite extends true ? Array<[
-            queryKey: ServiceOperationInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>,
-            data: NoInfer<OperationInfiniteData<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters>> | undefined
+        getQueriesData<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, TInfinite, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>> | QueryFiltersByQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, TInfinite, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>>): TInfinite extends true ? Array<[
+            queryKey: ServiceOperationTaggedInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>>,
+            data: OperationInfiniteData<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters> | undefined
         ]> : Array<[
-            queryKey: ServiceOperationQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>,
+            queryKey: ServiceOperationTaggedQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>>,
             data: DeleteApprovalPoliciesIdData | undefined
         ]>;
         /**
          * @summary Delete an approval policy
          * @description Delete an existing approval policy.
          */
-        getQueryState(parameters: ServiceOperationQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters> | (DeepReadonly<DeleteApprovalPoliciesIdParameters>)): QueryState<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdError> | undefined;
+        getQueryState(parameters: ServiceOperationQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters> | (DeepReadonly<DeleteApprovalPoliciesIdParameters>)): QueryState<DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>> | undefined;
         /**
          * @summary Delete an approval policy
          * @description Delete an existing approval policy.
          */
-        getInfiniteQueryState(parameters: DeepReadonly<DeleteApprovalPoliciesIdParameters> | ServiceOperationInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>): QueryState<OperationInfiniteData<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters>, DeleteApprovalPoliciesIdError> | undefined;
+        getInfiniteQueryState(parameters: DeepReadonly<DeleteApprovalPoliciesIdParameters> | ServiceOperationInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>): QueryState<OperationInfiniteData<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters>, OperationError<DeleteApprovalPoliciesIdError>> | undefined;
         /**
          * @summary Delete an approval policy
          * @description Delete an existing approval policy.
          */
-        setQueryData(parameters: (DeepReadonly<DeleteApprovalPoliciesIdParameters>) | ServiceOperationQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>, updater: Updater<NoInfer<DeleteApprovalPoliciesIdData> | undefined, NoInfer<DeepReadonly<DeleteApprovalPoliciesIdData>> | undefined>, options?: SetDataOptions): DeleteApprovalPoliciesIdData | undefined;
+        setQueryData(parameters: (DeepReadonly<DeleteApprovalPoliciesIdParameters>) | ServiceOperationQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>, updater: Updater<DeleteApprovalPoliciesIdData | undefined, DeepReadonly<DeleteApprovalPoliciesIdData> | undefined>, options?: SetDataOptions): DeleteApprovalPoliciesIdData | undefined;
         /**
          * @summary Delete an approval policy
          * @description Delete an existing approval policy.
          */
-        setInfiniteQueryData(parameters: (DeepReadonly<DeleteApprovalPoliciesIdParameters>) | ServiceOperationInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>, updater: Updater<NoInfer<OperationInfiniteData<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters>> | undefined, NoInfer<DeepReadonly<OperationInfiniteData<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters>>> | undefined>, options?: SetDataOptions): OperationInfiniteData<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters> | undefined;
+        setInfiniteQueryData(parameters: (DeepReadonly<DeleteApprovalPoliciesIdParameters>) | ServiceOperationInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>, updater: Updater<OperationInfiniteData<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters> | undefined, DeepReadonly<OperationInfiniteData<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters>> | undefined>, options?: SetDataOptions): OperationInfiniteData<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters> | undefined;
         /**
          * @summary Delete an approval policy
          * @description Delete an existing approval policy.
          */
-        setQueriesData<TInfinite extends boolean = false>(filters: QueryFiltersByParameters<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, TInfinite, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdError> | QueryFiltersByQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, TInfinite, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdError>, updater: TInfinite extends true ? Updater<NoInfer<OperationInfiniteData<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters>> | undefined, NoInfer<DeepReadonly<OperationInfiniteData<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters>>> | undefined> : Updater<NoInfer<DeleteApprovalPoliciesIdData> | undefined, NoInfer<DeepReadonly<DeleteApprovalPoliciesIdData>> | undefined>, options?: SetDataOptions): TInfinite extends true ? Array<[
-            queryKey: ServiceOperationInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>,
-            data: NoInfer<OperationInfiniteData<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters>> | undefined
+        setQueriesData<TInfinite extends boolean = false>(filters: QueryFiltersByParameters<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, TInfinite, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>> | QueryFiltersByQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, TInfinite, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>>, updater: TInfinite extends true ? Updater<OperationInfiniteData<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters> | undefined, DeepReadonly<OperationInfiniteData<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters>> | undefined> : Updater<DeleteApprovalPoliciesIdData | undefined, DeepReadonly<DeleteApprovalPoliciesIdData> | undefined>, options?: SetDataOptions): TInfinite extends true ? Array<[
+            queryKey: ServiceOperationTaggedInfiniteQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>>,
+            data: OperationInfiniteData<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters> | undefined
         ]> : Array<[
-            queryKey: ServiceOperationQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>,
+            queryKey: ServiceOperationTaggedQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>>,
             data: DeleteApprovalPoliciesIdData | undefined
         ]>;
         /**
          * @summary Delete an approval policy
          * @description Delete an existing approval policy.
          */
-        invalidateQueries<TInfinite extends boolean = false>(filters?: InvalidateQueryFilters<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, TInfinite, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdError>, options?: InvalidateOptions): Promise<void>;
+        invalidateQueries<TInfinite extends boolean = false>(filters?: InvalidateQueryFilters<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, TInfinite, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>>, options?: InvalidateOptions): Promise<void>;
         /**
          * @summary Delete an approval policy
          * @description Delete an existing approval policy.
          */
-        refetchQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, TInfinite, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdError> | QueryFiltersByQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, TInfinite, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdError>, options?: RefetchOptions): Promise<void>;
+        refetchQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, TInfinite, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>> | QueryFiltersByQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, TInfinite, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>>, options?: RefetchOptions): Promise<void>;
         /**
          * @summary Delete an approval policy
          * @description Delete an existing approval policy.
          */
-        cancelQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, TInfinite, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdError> | QueryFiltersByQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, TInfinite, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdError>, options?: CancelOptions): Promise<void>;
+        cancelQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, TInfinite, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>> | QueryFiltersByQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, TInfinite, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>>, options?: CancelOptions): Promise<void>;
         /**
          * @summary Delete an approval policy
          * @description Delete an existing approval policy.
          */
-        removeQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, TInfinite, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdError> | QueryFiltersByQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, TInfinite, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdError>): void;
+        removeQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, TInfinite, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>> | QueryFiltersByQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, TInfinite, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>>): void;
         /**
          * @summary Delete an approval policy
          * @description Delete an existing approval policy.
          */
-        resetQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, TInfinite, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdError> | QueryFiltersByQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, TInfinite, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdError>, options?: ResetOptions): Promise<void>;
+        resetQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, TInfinite, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>> | QueryFiltersByQueryKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, TInfinite, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>>, options?: ResetOptions): Promise<void>;
         /**
          * @summary Delete an approval policy
          * @description Delete an existing approval policy.
          */
-        isFetching<TInfinite extends boolean = false>(filters?: IsFetchingQueryFilters<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, TInfinite, DeleteApprovalPoliciesIdParameters, DeleteApprovalPoliciesIdError>): number;
+        isFetching<TInfinite extends boolean = false>(filters?: IsFetchingQueryFilters<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, TInfinite, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>>): number;
         /**
          * @summary Delete an approval policy
          * @description Delete an existing approval policy.
          */
-        <TMeta extends Record<string, any>, TSignal extends AbortSignal = AbortSignal>(options: ServiceOperationMutationFnOptions<DeleteApprovalPoliciesIdBody, DeleteApprovalPoliciesIdParameters, TMeta, TSignal>, client?: (schema: DeleteApprovalPoliciesIdSchema, options: ServiceOperationMutationFnOptions<DeleteApprovalPoliciesIdBody, DeleteApprovalPoliciesIdParameters, TMeta, TSignal>) => Promise<RequestFnResponse<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdError>>): Promise<RequestFnResponse<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdError>>;
+        <TMeta extends Record<string, any>, TSignal extends AbortSignal = AbortSignal>(options: ServiceOperationMutationFnOptions<DeleteApprovalPoliciesIdBody, DeleteApprovalPoliciesIdParameters, TMeta, TSignal>, client?: (schema: DeleteApprovalPoliciesIdSchema, options: ServiceOperationMutationFnOptions<DeleteApprovalPoliciesIdBody, DeleteApprovalPoliciesIdParameters, TMeta, TSignal>) => Promise<RequestFnResponse<DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>>>): Promise<RequestFnResponse<DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>>>;
+        /**
+         * Creates type-safe TanStack Query mutation options (`mutationKey` and `mutationFn`) for use with `useMutation`.
+         *
+         * @summary Delete an approval policy
+         * @description Delete an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/mutationOptions|`mutationOptions(...)` documentation}
+         * @example Mutation options with predefined parameters, e.g., for updating
+         * ```ts
+         * const options = qraft.approvalPolicies.deleteApprovalPoliciesId.mutationOptions({
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     },
+         *     query: {
+         *         limit: limit
+         *     }
+         * });
+         * const { mutate } = useMutation(options);
+         * mutate(body);
+         * ```
+         * @example Mutation options without predefined parameters, e.g., for creating
+         * ```ts
+         * const options = qraft.approvalPolicies.deleteApprovalPoliciesId.mutationOptions();
+         * const { mutate } = useMutation(options);
+         * mutate({
+         *     body: bodyPayload,
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     },
+         *     query: {
+         *         limit: limit
+         *     }
+         * });
+         * ```
+         */
+        mutationOptions<TVariables extends DeleteApprovalPoliciesIdBody, TContext = unknown>(parameters: DeepReadonly<DeleteApprovalPoliciesIdParameters>, options?: ServiceOperationMutationOptionsInput<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, TVariables | void, OperationError<DeleteApprovalPoliciesIdError>, TContext>): UseMutationOptions<DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>, TVariables | void, TContext> & {
+            mutationKey: ServiceOperationMutationKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>;
+        };
+        /**
+         * Creates type-safe TanStack Query mutation options (`mutationKey` and `mutationFn`) for use with `useMutation`.
+         *
+         * @summary Delete an approval policy
+         * @description Delete an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/mutationOptions|`mutationOptions(...)` documentation}
+         * @example Mutation options with predefined parameters, e.g., for updating
+         * ```ts
+         * const options = qraft.approvalPolicies.deleteApprovalPoliciesId.mutationOptions({
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     },
+         *     query: {
+         *         limit: limit
+         *     }
+         * });
+         * const { mutate } = useMutation(options);
+         * mutate(body);
+         * ```
+         * @example Mutation options without predefined parameters, e.g., for creating
+         * ```ts
+         * const options = qraft.approvalPolicies.deleteApprovalPoliciesId.mutationOptions();
+         * const { mutate } = useMutation(options);
+         * mutate({
+         *     body: bodyPayload,
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     },
+         *     query: {
+         *         limit: limit
+         *     }
+         * });
+         * ```
+         */
+        mutationOptions<TVariables extends MutationVariables<DeleteApprovalPoliciesIdBody, DeleteApprovalPoliciesIdParameters>, TContext = unknown>(parameters?: void, options?: ServiceOperationMutationOptionsInput<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, TVariables, OperationError<DeleteApprovalPoliciesIdError>, TContext>): UseMutationOptions<DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>, TVariables, TContext> & {
+            mutationKey: ServiceOperationMutationKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>;
+        };
+        /**
+         * Creates type-safe TanStack Query mutation filters (`mutationKey` and filter options) for matching mutations of this operation in `queryClient` methods or hooks.
+         *
+         * @summary Delete an approval policy
+         * @description Delete an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/mutationFilter|`mutationFilter(...)` documentation}
+         * @example Match all mutations for this operation
+         * ```ts
+         * const count = queryClient.isMutating(qraft.approvalPolicies.deleteApprovalPoliciesId.mutationFilter());
+         * ```
+         * @example Match mutations with specific parameters
+         * ```ts
+         * const count = queryClient.isMutating(qraft.approvalPolicies.deleteApprovalPoliciesId.mutationFilter({
+         *     parameters: {
+         *         header: {
+         *             "x-monite-version": "2023-06-04",
+         *             "x-monite-entity-id": xMoniteEntityId
+         *         },
+         *         path: {
+         *             approval_policy_id: approvalPolicyId
+         *         },
+         *         query: {
+         *             limit: limit
+         *         }
+         *     }
+         * }));
+         * ```
+         */
+        mutationFilter<TContext = unknown>(filters?: MutationFiltersByParameters<DeleteApprovalPoliciesIdBody, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>, TContext> | MutationFiltersByMutationKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdBody, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>, TContext>): ServiceOperationMutationFilterResult<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdParameters>;
         /**
          * @summary Delete an approval policy
          * @description Delete an existing approval policy.
@@ -1591,9 +2148,9 @@ export interface ApprovalPoliciesService {
          * const mutations = mutationCache.findAll();
          * ```
          */
-        getMutationCache(): Omit<MutationCache, "find" | "findAll"> & {
-            find<TContext = unknown>(filters: MutationFiltersByParameters<DeleteApprovalPoliciesIdBody, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>, TContext> | MutationFiltersByMutationKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdBody, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>, TContext>): Mutation<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdError, MutationVariables<DeleteApprovalPoliciesIdBody, DeleteApprovalPoliciesIdParameters>, TContext> | undefined;
-            findAll<TContext = unknown>(filters?: MutationFiltersByParameters<DeleteApprovalPoliciesIdBody, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>, TContext> | MutationFiltersByMutationKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdBody, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>, TContext>): Array<Mutation<DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdError, MutationVariables<DeleteApprovalPoliciesIdBody, DeleteApprovalPoliciesIdParameters>, TContext>>;
+        getMutationCache(): ServiceOperationMutationCacheBase & {
+            find<TContext = unknown>(filters: MutationFiltersByParameters<DeleteApprovalPoliciesIdBody, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>, TContext> | MutationFiltersByMutationKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdBody, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>, TContext>): Mutation<DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>, MutationVariables<DeleteApprovalPoliciesIdBody, DeleteApprovalPoliciesIdParameters>, TContext> | undefined;
+            findAll<TContext = unknown>(filters?: MutationFiltersByParameters<DeleteApprovalPoliciesIdBody, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>, TContext> | MutationFiltersByMutationKey<DeleteApprovalPoliciesIdSchema, DeleteApprovalPoliciesIdBody, DeleteApprovalPoliciesIdData, DeleteApprovalPoliciesIdParameters, OperationError<DeleteApprovalPoliciesIdError>, TContext>): Array<Mutation<DeleteApprovalPoliciesIdData, OperationError<DeleteApprovalPoliciesIdError>, MutationVariables<DeleteApprovalPoliciesIdBody, DeleteApprovalPoliciesIdParameters>, TContext>>;
         };
         schema: DeleteApprovalPoliciesIdSchema;
         types: {
@@ -1609,10 +2166,237 @@ export interface ApprovalPoliciesService {
      */
     patchApprovalPoliciesId: {
         /**
+         * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
+         *
+         * @summary Update an approval policy
+         * @description Update an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryOptions|`queryOptions(...)` documentation}
+         * @example Query options with parameters
+         * ```ts
+         * const options = qraft.approvalPolicies.patchApprovalPoliciesId.queryOptions({
+         *     body: queryBody,
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     },
+         *     query: {
+         *         limit: limit
+         *     }
+         * });
+         * const { data } = useQuery(options);
+         * ```
+         */
+        queryOptions<TData = PatchApprovalPoliciesIdData>(parameters: ServiceOperationQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters> | (DeepReadonly<PatchApprovalPoliciesIdQueryParameters>), options: ServiceOperationQueryOptionsDefinedInput<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters, OperationError<PatchApprovalPoliciesIdError>, TData>): DefinedInitialDataOptions<PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>, TData, ServiceOperationTaggedQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>>>;
+        /**
+         * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
+         *
+         * @summary Update an approval policy
+         * @description Update an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryOptions|`queryOptions(...)` documentation}
+         * @example Query options with parameters
+         * ```ts
+         * const options = qraft.approvalPolicies.patchApprovalPoliciesId.queryOptions({
+         *     body: queryBody,
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     },
+         *     query: {
+         *         limit: limit
+         *     }
+         * });
+         * const { data } = useQuery(options);
+         * ```
+         */
+        queryOptions<TData = PatchApprovalPoliciesIdData>(parameters: ServiceOperationQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters> | (DeepReadonly<PatchApprovalPoliciesIdQueryParameters>), options?: ServiceOperationQueryOptionsUnusedSkipTokenInput<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters, OperationError<PatchApprovalPoliciesIdError>, TData>): UnusedSkipTokenOptions<PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>, TData, ServiceOperationTaggedQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>>>;
+        /**
+         * Creates type-safe TanStack Query options (`queryKey` and `queryFn`) for use with `useQuery`, `useSuspenseQuery`, `useQueries`, or `queryClient` methods.
+         *
+         * @summary Update an approval policy
+         * @description Update an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryOptions|`queryOptions(...)` documentation}
+         * @example Query options with parameters
+         * ```ts
+         * const options = qraft.approvalPolicies.patchApprovalPoliciesId.queryOptions({
+         *     body: queryBody,
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     },
+         *     query: {
+         *         limit: limit
+         *     }
+         * });
+         * const { data } = useQuery(options);
+         * ```
+         */
+        queryOptions<TData = PatchApprovalPoliciesIdData>(parameters: ServiceOperationQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters> | (DeepReadonly<PatchApprovalPoliciesIdQueryParameters>), options?: ServiceOperationQueryOptionsUndefinedInput<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters, OperationError<PatchApprovalPoliciesIdError>, TData>): UndefinedInitialDataOptions<PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>, TData, ServiceOperationTaggedQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>>>;
+        /**
+         * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
+         *
+         * @summary Update an approval policy
+         * @description Update an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         *
+         * @example Infinite query options
+         * ```ts
+         * const options = qraft.approvalPolicies.patchApprovalPoliciesId.infiniteQueryOptions({
+         *     body: queryBody,
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     }
+         * }, {
+         *     initialPageParam: {
+         *         query: {
+         *             limit: initialLimit
+         *         }
+         *     },
+         *     getNextPageParam: (lastPage, allPages, lastPageParam, allPageParams) => getNextPageParams(lastPage)
+         * });
+         * const { data, fetchNextPage } = useInfiniteQuery(options);
+         * ```
+         */
+        infiniteQueryOptions<TPageParam extends PatchApprovalPoliciesIdQueryParameters = PatchApprovalPoliciesIdQueryParameters, TData = OperationInfiniteData<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters>>(parameters: ServiceOperationInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters> | (DeepReadonly<PatchApprovalPoliciesIdQueryParameters>), options: ServiceOperationInfiniteQueryOptionsDefinedInput<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters, NoInfer<TPageParam>, OperationError<PatchApprovalPoliciesIdError>, TData>): DefinedInitialDataInfiniteOptions<PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>, TData, ServiceOperationTaggedInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>>, PartialParameters<DeepReadonly<TPageParam>>> & {
+            queryFn?: QueryFunction<PatchApprovalPoliciesIdData, ServiceOperationTaggedInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>>, PartialParameters<DeepReadonly<TPageParam>>>;
+        };
+        /**
+         * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
+         *
+         * @summary Update an approval policy
+         * @description Update an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         *
+         * @example Infinite query options
+         * ```ts
+         * const options = qraft.approvalPolicies.patchApprovalPoliciesId.infiniteQueryOptions({
+         *     body: queryBody,
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     }
+         * }, {
+         *     initialPageParam: {
+         *         query: {
+         *             limit: initialLimit
+         *         }
+         *     },
+         *     getNextPageParam: (lastPage, allPages, lastPageParam, allPageParams) => getNextPageParams(lastPage)
+         * });
+         * const { data, fetchNextPage } = useInfiniteQuery(options);
+         * ```
+         */
+        infiniteQueryOptions<TPageParam extends PatchApprovalPoliciesIdQueryParameters = PatchApprovalPoliciesIdQueryParameters, TData = OperationInfiniteData<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters>>(parameters: ServiceOperationInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters> | (DeepReadonly<PatchApprovalPoliciesIdQueryParameters>), options: ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters, NoInfer<TPageParam>, OperationError<PatchApprovalPoliciesIdError>, TData>): UnusedSkipTokenInfiniteOptions<PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>, TData, ServiceOperationTaggedInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>>, PartialParameters<DeepReadonly<TPageParam>>>;
+        /**
+         * Creates type-safe TanStack Query infinite query options (`queryKey` and `queryFn`) for use with `useInfiniteQuery`, `useSuspenseInfiniteQuery`, or `queryClient` methods.
+         *
+         * @summary Update an approval policy
+         * @description Update an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryOptions|`infiniteQueryOptions(...)` documentation}
+         *
+         * @example Infinite query options
+         * ```ts
+         * const options = qraft.approvalPolicies.patchApprovalPoliciesId.infiniteQueryOptions({
+         *     body: queryBody,
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     }
+         * }, {
+         *     initialPageParam: {
+         *         query: {
+         *             limit: initialLimit
+         *         }
+         *     },
+         *     getNextPageParam: (lastPage, allPages, lastPageParam, allPageParams) => getNextPageParams(lastPage)
+         * });
+         * const { data, fetchNextPage } = useInfiniteQuery(options);
+         * ```
+         */
+        infiniteQueryOptions<TPageParam extends PatchApprovalPoliciesIdQueryParameters = PatchApprovalPoliciesIdQueryParameters, TData = OperationInfiniteData<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters>>(parameters: ServiceOperationInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters> | (DeepReadonly<PatchApprovalPoliciesIdQueryParameters>), options: ServiceOperationInfiniteQueryOptionsUndefinedInput<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters, NoInfer<TPageParam>, OperationError<PatchApprovalPoliciesIdError>, TData>): UndefinedInitialDataInfiniteOptions<PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>, TData, ServiceOperationTaggedInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>>, PartialParameters<DeepReadonly<TPageParam>>>;
+        /**
+         * Creates type-safe TanStack Query filters (`queryKey` and filter options) for matching regular queries of this operation in `queryClient` methods or hooks.
+         *
+         * @summary Update an approval policy
+         * @description Update an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/queryFilter|`queryFilter(...)` documentation}
+         * @example Match all regular queries for this operation
+         * ```ts
+         * await queryClient.invalidateQueries(qraft.approvalPolicies.patchApprovalPoliciesId.queryFilter());
+         * ```
+         * @example Match regular queries with specific parameters
+         * ```ts
+         * await queryClient.invalidateQueries(qraft.approvalPolicies.patchApprovalPoliciesId.queryFilter({
+         *     parameters: {
+         *         body: queryBody,
+         *         header: {
+         *             "x-monite-version": "2023-06-04",
+         *             "x-monite-entity-id": xMoniteEntityId
+         *         },
+         *         path: {
+         *             approval_policy_id: approvalPolicyId
+         *         },
+         *         query: {
+         *             limit: limit
+         *         }
+         *     }
+         * }));
+         * ```
+         */
+        queryFilter(filters?: ServiceOperationRegularQueryFilterInput<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters, OperationError<PatchApprovalPoliciesIdError>>): ServiceOperationQueryFilterResult<PatchApprovalPoliciesIdSchema, false, PatchApprovalPoliciesIdQueryParameters>;
+        /**
+         * Creates type-safe TanStack Query filters (`queryKey` and filter options) for matching infinite queries of this operation in `queryClient` methods or hooks.
+         *
+         * @summary Update an approval policy
+         * @description Update an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/infiniteQueryFilter|`infiniteQueryFilter(...)` documentation}
+         * @example Match all infinite queries for this operation
+         * ```ts
+         * await queryClient.invalidateQueries(qraft.approvalPolicies.patchApprovalPoliciesId.infiniteQueryFilter());
+         * ```
+         * @example Match infinite queries with specific parameters
+         * ```ts
+         * await queryClient.invalidateQueries(qraft.approvalPolicies.patchApprovalPoliciesId.infiniteQueryFilter({
+         *     parameters: {
+         *         body: queryBody,
+         *         header: {
+         *             "x-monite-version": "2023-06-04",
+         *             "x-monite-entity-id": xMoniteEntityId
+         *         },
+         *         path: {
+         *             approval_policy_id: approvalPolicyId
+         *         },
+         *         query: {
+         *             limit: limit
+         *         }
+         *     }
+         * }));
+         * ```
+         */
+        infiniteQueryFilter(filters?: ServiceOperationInfiniteQueryFilterInput<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters, OperationError<PatchApprovalPoliciesIdError>>): ServiceOperationQueryFilterResult<PatchApprovalPoliciesIdSchema, true, PatchApprovalPoliciesIdQueryParameters>;
+        /**
          * @summary Update an approval policy
          * @description Update an existing approval policy.
          */
-        getQueryKey(parameters: DeepReadonly<PatchApprovalPoliciesIdQueryParameters>): ServiceOperationQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters>;
+        getQueryKey(parameters: DeepReadonly<PatchApprovalPoliciesIdQueryParameters>): ServiceOperationTaggedQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>>;
         /**
          * Performs asynchronous data fetching, manages loading states and error handling.
          *
@@ -1636,7 +2420,7 @@ export interface ApprovalPoliciesService {
          * })
          * ```
          */
-        useQuery<TData = PatchApprovalPoliciesIdData>(parameters: ServiceOperationQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters> | (DeepReadonly<PatchApprovalPoliciesIdQueryParameters>), options: Omit<DefinedInitialDataOptions<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdError, TData, ServiceOperationQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters>>, "queryKey">): DefinedUseQueryResult<TData, OperationError<PatchApprovalPoliciesIdError>>;
+        useQuery<TData = PatchApprovalPoliciesIdData>(parameters: ServiceOperationQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters> | (DeepReadonly<PatchApprovalPoliciesIdQueryParameters>), options: ServiceOperationUseQueryDefinedOptions<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters, OperationError<PatchApprovalPoliciesIdError>, TData>): DefinedUseQueryResult<TData, OperationError<PatchApprovalPoliciesIdError>>;
         /**
          * Performs asynchronous data fetching, manages loading states and error handling.
          *
@@ -1660,12 +2444,12 @@ export interface ApprovalPoliciesService {
          * })
          * ```
          */
-        useQuery<TData = PatchApprovalPoliciesIdData>(parameters: ServiceOperationQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters> | (DeepReadonly<PatchApprovalPoliciesIdQueryParameters>), options?: Omit<UndefinedInitialDataOptions<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdError, TData, ServiceOperationQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters>>, "queryKey">): UseQueryResult<TData, OperationError<PatchApprovalPoliciesIdError>>;
+        useQuery<TData = PatchApprovalPoliciesIdData>(parameters: ServiceOperationQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters> | (DeepReadonly<PatchApprovalPoliciesIdQueryParameters>), options?: ServiceOperationUseQueryUndefinedOptions<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters, OperationError<PatchApprovalPoliciesIdError>, TData>): UseQueryResult<TData, OperationError<PatchApprovalPoliciesIdError>>;
         /**
          * @summary Update an approval policy
          * @description Update an existing approval policy.
          */
-        getInfiniteQueryKey(parameters: DeepReadonly<PatchApprovalPoliciesIdQueryParameters>): ServiceOperationInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters>;
+        getInfiniteQueryKey(parameters: DeepReadonly<PatchApprovalPoliciesIdQueryParameters>): ServiceOperationTaggedInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>>;
         /**
          * Performs asynchronous data fetching with support for infinite scrolling scenarios.
          * Manages paginated data and provides utilities for fetching additional pages.
@@ -1698,7 +2482,7 @@ export interface ApprovalPoliciesService {
          * fetchNextPage(); // Fetch the next page
          * ```
          */
-        useInfiniteQuery<TPageParam extends PatchApprovalPoliciesIdQueryParameters, TQueryFnData = PatchApprovalPoliciesIdData, TData = OperationInfiniteData<TQueryFnData, PatchApprovalPoliciesIdQueryParameters>>(parameters: ServiceOperationInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters> | (DeepReadonly<PatchApprovalPoliciesIdQueryParameters>), options: Omit<DefinedInitialDataInfiniteOptions<TQueryFnData, PatchApprovalPoliciesIdError, TData, ServiceOperationInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters>, PartialParameters<DeepReadonly<TPageParam>>>, "queryKey" | "getPreviousPageParam" | "getNextPageParam" | "initialPageParam"> & InfiniteQueryPageParamsOptions<TQueryFnData, PartialParameters<DeepReadonly<TPageParam>>>): DefinedUseInfiniteQueryResult<TData, OperationError<PatchApprovalPoliciesIdError>>;
+        useInfiniteQuery<TPageParam extends PatchApprovalPoliciesIdQueryParameters = PatchApprovalPoliciesIdQueryParameters, TQueryFnData = PatchApprovalPoliciesIdData, TData = OperationInfiniteData<TQueryFnData, PatchApprovalPoliciesIdQueryParameters>>(parameters: ServiceOperationInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters> | (DeepReadonly<PatchApprovalPoliciesIdQueryParameters>), options: ServiceOperationUseInfiniteQueryDefinedOptions<PatchApprovalPoliciesIdSchema, TQueryFnData, PatchApprovalPoliciesIdQueryParameters, NoInfer<TPageParam>, OperationError<PatchApprovalPoliciesIdError>, TData>): DefinedUseInfiniteQueryResult<TData, OperationError<PatchApprovalPoliciesIdError>>;
         /**
          * Performs asynchronous data fetching with support for infinite scrolling scenarios.
          * Manages paginated data and provides utilities for fetching additional pages.
@@ -1731,7 +2515,7 @@ export interface ApprovalPoliciesService {
          * fetchNextPage(); // Fetch the next page
          * ```
          */
-        useInfiniteQuery<TPageParam extends PatchApprovalPoliciesIdQueryParameters, TQueryFnData = PatchApprovalPoliciesIdData, TData = OperationInfiniteData<TQueryFnData, PatchApprovalPoliciesIdQueryParameters>>(parameters: ServiceOperationInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters> | (DeepReadonly<PatchApprovalPoliciesIdQueryParameters>), options: Omit<UndefinedInitialDataInfiniteOptions<TQueryFnData, PatchApprovalPoliciesIdError, TData, ServiceOperationInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters>, PartialParameters<DeepReadonly<TPageParam>>>, "queryKey" | "getPreviousPageParam" | "getNextPageParam" | "initialPageParam"> & InfiniteQueryPageParamsOptions<TQueryFnData, PartialParameters<DeepReadonly<TPageParam>>>): UseInfiniteQueryResult<TData, OperationError<PatchApprovalPoliciesIdError>>;
+        useInfiniteQuery<TPageParam extends PatchApprovalPoliciesIdQueryParameters = PatchApprovalPoliciesIdQueryParameters, TQueryFnData = PatchApprovalPoliciesIdData, TData = OperationInfiniteData<TQueryFnData, PatchApprovalPoliciesIdQueryParameters>>(parameters: ServiceOperationInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters> | (DeepReadonly<PatchApprovalPoliciesIdQueryParameters>), options: ServiceOperationUseInfiniteQueryUndefinedOptions<PatchApprovalPoliciesIdSchema, TQueryFnData, PatchApprovalPoliciesIdQueryParameters, NoInfer<TPageParam>, OperationError<PatchApprovalPoliciesIdError>, TData>): UseInfiniteQueryResult<TData, OperationError<PatchApprovalPoliciesIdError>>;
         /**
          * Monitors the number of queries currently fetching, matching the provided filters.
          * Useful for creating loading indicators or performing actions based on active requests.
@@ -1764,7 +2548,7 @@ export interface ApprovalPoliciesService {
          * })
          * ```
          */
-        useIsFetching<TInfinite extends boolean = false>(filters?: IsFetchingQueryFilters<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, TInfinite, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdError>): number;
+        useIsFetching<TInfinite extends boolean = false>(filters?: IsFetchingQueryFilters<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, TInfinite, PatchApprovalPoliciesIdQueryParameters, OperationError<PatchApprovalPoliciesIdError>>): number;
         /**
          * Allows you to execute multiple asynchronous data fetching operations concurrently. This is especially useful for managing complex data dependencies in parallel.
          *
@@ -1841,9 +2625,9 @@ export interface ApprovalPoliciesService {
          * patchApprovalPoliciesIdCombinedResults.forEach(data => console.log({ data }));
          * ```
          */
-        useQueries<T extends Array<UseQueryOptionsForUseQueries<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdError>>, TCombinedResult = Array<UseQueryResult<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdError>>>(options: {
+        useQueries<T extends Array<UseQueryOptionsForUseQueries<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>>>, TCombinedResult = Array<UseQueryResult<PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>>>>(options: {
             queries: T;
-            combine?: (results: Array<UseQueryResult<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdError>>) => TCombinedResult;
+            combine?: (results: Array<UseQueryResult<PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>>>) => TCombinedResult;
             subscribed?: boolean;
         }): TCombinedResult;
         /**
@@ -1870,7 +2654,7 @@ export interface ApprovalPoliciesService {
          * })
          * ```
          */
-        useSuspenseQuery<TData = PatchApprovalPoliciesIdData>(parameters: ServiceOperationQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters> | (DeepReadonly<PatchApprovalPoliciesIdQueryParameters>), options?: Omit<UseSuspenseQueryOptions<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdError, TData, ServiceOperationQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters>>, "queryKey">): UseSuspenseQueryResult<TData, OperationError<PatchApprovalPoliciesIdError>>;
+        useSuspenseQuery<TData = PatchApprovalPoliciesIdData>(parameters: ServiceOperationQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters> | (DeepReadonly<PatchApprovalPoliciesIdQueryParameters>), options?: ServiceOperationUseSuspenseQueryOptions<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters, OperationError<PatchApprovalPoliciesIdError>, TData>): UseSuspenseQueryResult<TData, OperationError<PatchApprovalPoliciesIdError>>;
         /**
          * Performs asynchronous data fetching with support for infinite scrolling scenarios.
          * Manages paginated data and provides utilities for fetching additional pages.
@@ -1904,7 +2688,7 @@ export interface ApprovalPoliciesService {
          * fetchNextPage(); // Fetch the next page
          * ```
          */
-        useSuspenseInfiniteQuery<TPageParam extends PatchApprovalPoliciesIdQueryParameters, TQueryFnData = PatchApprovalPoliciesIdData, TData = OperationInfiniteData<TQueryFnData, PatchApprovalPoliciesIdQueryParameters>>(parameters: ServiceOperationInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters> | (DeepReadonly<PatchApprovalPoliciesIdQueryParameters>), options: Omit<UseSuspenseInfiniteQueryOptions<TQueryFnData, PatchApprovalPoliciesIdError, TData, ServiceOperationInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters>, PartialParameters<DeepReadonly<TPageParam>>>, "queryKey" | "getPreviousPageParam" | "getNextPageParam" | "initialPageParam"> & InfiniteQueryPageParamsOptions<TQueryFnData, PartialParameters<DeepReadonly<TPageParam>>>): UseSuspenseInfiniteQueryResult<TData, OperationError<PatchApprovalPoliciesIdError>>;
+        useSuspenseInfiniteQuery<TPageParam extends PatchApprovalPoliciesIdQueryParameters = PatchApprovalPoliciesIdQueryParameters, TQueryFnData = PatchApprovalPoliciesIdData, TData = OperationInfiniteData<TQueryFnData, PatchApprovalPoliciesIdQueryParameters>>(parameters: ServiceOperationInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters> | (DeepReadonly<PatchApprovalPoliciesIdQueryParameters>), options: ServiceOperationUseSuspenseInfiniteQueryOptions<PatchApprovalPoliciesIdSchema, TQueryFnData, PatchApprovalPoliciesIdQueryParameters, NoInfer<TPageParam>, OperationError<PatchApprovalPoliciesIdError>, TData>): UseSuspenseInfiniteQueryResult<TData, OperationError<PatchApprovalPoliciesIdError>>;
         /**
          * Allows you to execute multiple asynchronous data fetching operations concurrently with Suspense support.
          * Similar to useQueries but integrates with React Suspense for loading states.
@@ -1982,9 +2766,9 @@ export interface ApprovalPoliciesService {
          * patchApprovalPoliciesIdCombinedData.forEach(data => console.log({ data }));
          * ```
          */
-        useSuspenseQueries<T extends Array<UseQueryOptionsForUseSuspenseQuery<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdError>>, TCombinedResult = Array<UseSuspenseQueryResult<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdError>>>(options: {
+        useSuspenseQueries<T extends Array<UseQueryOptionsForUseSuspenseQuery<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>>>, TCombinedResult = Array<UseSuspenseQueryResult<PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>>>>(options: {
             queries: T;
-            combine?: (results: Array<UseSuspenseQueryResult<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdError>>) => TCombinedResult;
+            combine?: (results: Array<UseSuspenseQueryResult<PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>>>) => TCombinedResult;
         }): TCombinedResult;
         /**
          * Performs an asynchronous data fetching operation and caches the result.
@@ -2012,7 +2796,7 @@ export interface ApprovalPoliciesService {
          * })
          * ```
          */
-        query<TData = PatchApprovalPoliciesIdData>(options: ServiceOperationImperativeQueryOptions<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdError, TData>): Promise<TData>;
+        query<TData = PatchApprovalPoliciesIdData>(options: ServiceOperationImperativeQueryOptions<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters, OperationError<PatchApprovalPoliciesIdError>, TData>): Promise<TData>;
         /**
          * Performs an asynchronous paginated data fetching operation and caches the pages.
          * Returns cached pages when fresh, or fetches and resolves with the latest paginated result.
@@ -2045,7 +2829,7 @@ export interface ApprovalPoliciesService {
          * console.log(data.pages);
          * ```
          */
-        infiniteQuery<TPageParam extends PatchApprovalPoliciesIdQueryParameters = PatchApprovalPoliciesIdQueryParameters, TData = OperationInfiniteData<PatchApprovalPoliciesIdData, TPageParam>>(options: ServiceOperationImperativeInfiniteQueryOptions<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters, NoInfer<DeepReadonly<TPageParam>>, PatchApprovalPoliciesIdError, TData>): Promise<TData>;
+        infiniteQuery<TPageParam extends PatchApprovalPoliciesIdQueryParameters = PatchApprovalPoliciesIdQueryParameters, TData = OperationInfiniteData<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters>>(options: ServiceOperationImperativeInfiniteQueryOptions<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters, NoInfer<TPageParam>, OperationError<PatchApprovalPoliciesIdError>, TData>): Promise<TData>;
         /**
          * Performs an asynchronous data fetching operation, caches the result, and returns the fetched data.
          * Useful for imperative fetching outside of React components or when fresh data is needed on demand.
@@ -2073,7 +2857,7 @@ export interface ApprovalPoliciesService {
          * })
          * ```
          */
-        fetchQuery(options: ServiceOperationFetchQueryOptions<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdError>): Promise<PatchApprovalPoliciesIdData>;
+        fetchQuery(options: ServiceOperationFetchQueryOptions<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters, OperationError<PatchApprovalPoliciesIdError>>): Promise<PatchApprovalPoliciesIdData>;
         /**
          * Preloads and caches data before it is needed.
          * Resolves when the request completes without returning the cached data.
@@ -2101,7 +2885,7 @@ export interface ApprovalPoliciesService {
          * })
          * ```
          */
-        prefetchQuery(options: ServiceOperationFetchQueryOptions<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdError>): Promise<void>;
+        prefetchQuery(options: ServiceOperationFetchQueryOptions<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters, OperationError<PatchApprovalPoliciesIdError>>): Promise<void>;
         /**
          * Returns existing cached data if available, or fetches and caches it otherwise.
          *
@@ -2128,7 +2912,7 @@ export interface ApprovalPoliciesService {
          * })
          * ```
          */
-        ensureQueryData(options: ServiceOperationEnsureQueryDataOptions<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdError>): Promise<PatchApprovalPoliciesIdData>;
+        ensureQueryData(options: ServiceOperationEnsureQueryDataOptions<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters, OperationError<PatchApprovalPoliciesIdError>>): Promise<PatchApprovalPoliciesIdData>;
         /**
          * Performs an asynchronous paginated data fetching operation, caches the pages, and returns the result.
          *
@@ -2161,7 +2945,7 @@ export interface ApprovalPoliciesService {
          * console.log(data.pages);
          * ```
          */
-        fetchInfiniteQuery<TPageParam extends PatchApprovalPoliciesIdQueryParameters>(options: ServiceOperationFetchInfiniteQueryOptions<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters, DeepReadonly<TPageParam>, PatchApprovalPoliciesIdError>): Promise<OperationInfiniteData<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters>>;
+        fetchInfiniteQuery<TPageParam extends PatchApprovalPoliciesIdQueryParameters = PatchApprovalPoliciesIdQueryParameters>(options: ServiceOperationFetchInfiniteQueryOptions<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters, NoInfer<TPageParam>, OperationError<PatchApprovalPoliciesIdError>>): Promise<OperationInfiniteData<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters>>;
         /**
          * Preloads and caches paginated data before it is needed.
          * Resolves when the request completes without returning the cached pages.
@@ -2193,7 +2977,7 @@ export interface ApprovalPoliciesService {
          * })
          * ```
          */
-        prefetchInfiniteQuery<TPageParam extends PatchApprovalPoliciesIdQueryParameters>(options: ServiceOperationFetchInfiniteQueryOptions<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters, DeepReadonly<TPageParam>, PatchApprovalPoliciesIdError>): Promise<void>;
+        prefetchInfiniteQuery<TPageParam extends PatchApprovalPoliciesIdQueryParameters = PatchApprovalPoliciesIdQueryParameters>(options: ServiceOperationFetchInfiniteQueryOptions<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters, NoInfer<TPageParam>, OperationError<PatchApprovalPoliciesIdError>>): Promise<void>;
         /**
          * Returns existing cached paginated data if available, or fetches and caches it otherwise.
          *
@@ -2226,7 +3010,7 @@ export interface ApprovalPoliciesService {
          * console.log(data.pages);
          * ```
          */
-        ensureInfiniteQueryData<TPageParam extends PatchApprovalPoliciesIdQueryParameters>(options: ServiceOperationEnsureInfiniteQueryDataOptions<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters, DeepReadonly<TPageParam>, PatchApprovalPoliciesIdError>): Promise<OperationInfiniteData<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters>>;
+        ensureInfiniteQueryData<TPageParam extends PatchApprovalPoliciesIdQueryParameters = PatchApprovalPoliciesIdQueryParameters>(options: ServiceOperationEnsureInfiniteQueryDataOptions<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters, NoInfer<TPageParam>, OperationError<PatchApprovalPoliciesIdError>>): Promise<OperationInfiniteData<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters>>;
         /**
          * @summary Update an approval policy
          * @description Update an existing approval policy.
@@ -2241,79 +3025,198 @@ export interface ApprovalPoliciesService {
          * @summary Update an approval policy
          * @description Update an existing approval policy.
          */
-        getQueriesData<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, TInfinite, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdError> | QueryFiltersByQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, TInfinite, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdError>): TInfinite extends true ? Array<[
-            queryKey: ServiceOperationInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters>,
-            data: NoInfer<OperationInfiniteData<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters>> | undefined
+        getQueriesData<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, TInfinite, PatchApprovalPoliciesIdQueryParameters, OperationError<PatchApprovalPoliciesIdError>> | QueryFiltersByQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, TInfinite, PatchApprovalPoliciesIdQueryParameters, OperationError<PatchApprovalPoliciesIdError>>): TInfinite extends true ? Array<[
+            queryKey: ServiceOperationTaggedInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>>,
+            data: OperationInfiniteData<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters> | undefined
         ]> : Array<[
-            queryKey: ServiceOperationQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters>,
+            queryKey: ServiceOperationTaggedQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>>,
             data: PatchApprovalPoliciesIdData | undefined
         ]>;
         /**
          * @summary Update an approval policy
          * @description Update an existing approval policy.
          */
-        getQueryState(parameters: ServiceOperationQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters> | (DeepReadonly<PatchApprovalPoliciesIdQueryParameters>)): QueryState<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdError> | undefined;
+        getQueryState(parameters: ServiceOperationQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters> | (DeepReadonly<PatchApprovalPoliciesIdQueryParameters>)): QueryState<PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>> | undefined;
         /**
          * @summary Update an approval policy
          * @description Update an existing approval policy.
          */
-        getInfiniteQueryState(parameters: DeepReadonly<PatchApprovalPoliciesIdQueryParameters> | ServiceOperationInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters>): QueryState<OperationInfiniteData<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters>, PatchApprovalPoliciesIdError> | undefined;
+        getInfiniteQueryState(parameters: DeepReadonly<PatchApprovalPoliciesIdQueryParameters> | ServiceOperationInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters>): QueryState<OperationInfiniteData<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters>, OperationError<PatchApprovalPoliciesIdError>> | undefined;
         /**
          * @summary Update an approval policy
          * @description Update an existing approval policy.
          */
-        setQueryData(parameters: (DeepReadonly<PatchApprovalPoliciesIdQueryParameters>) | ServiceOperationQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters>, updater: Updater<NoInfer<PatchApprovalPoliciesIdData> | undefined, NoInfer<DeepReadonly<PatchApprovalPoliciesIdData>> | undefined>, options?: SetDataOptions): PatchApprovalPoliciesIdData | undefined;
+        setQueryData(parameters: (DeepReadonly<PatchApprovalPoliciesIdQueryParameters>) | ServiceOperationQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters>, updater: Updater<PatchApprovalPoliciesIdData | undefined, DeepReadonly<PatchApprovalPoliciesIdData> | undefined>, options?: SetDataOptions): PatchApprovalPoliciesIdData | undefined;
         /**
          * @summary Update an approval policy
          * @description Update an existing approval policy.
          */
-        setInfiniteQueryData(parameters: (DeepReadonly<PatchApprovalPoliciesIdQueryParameters>) | ServiceOperationInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters>, updater: Updater<NoInfer<OperationInfiniteData<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters>> | undefined, NoInfer<DeepReadonly<OperationInfiniteData<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters>>> | undefined>, options?: SetDataOptions): OperationInfiniteData<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters> | undefined;
+        setInfiniteQueryData(parameters: (DeepReadonly<PatchApprovalPoliciesIdQueryParameters>) | ServiceOperationInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters>, updater: Updater<OperationInfiniteData<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters> | undefined, DeepReadonly<OperationInfiniteData<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters>> | undefined>, options?: SetDataOptions): OperationInfiniteData<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters> | undefined;
         /**
          * @summary Update an approval policy
          * @description Update an existing approval policy.
          */
-        setQueriesData<TInfinite extends boolean = false>(filters: QueryFiltersByParameters<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, TInfinite, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdError> | QueryFiltersByQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, TInfinite, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdError>, updater: TInfinite extends true ? Updater<NoInfer<OperationInfiniteData<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters>> | undefined, NoInfer<DeepReadonly<OperationInfiniteData<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters>>> | undefined> : Updater<NoInfer<PatchApprovalPoliciesIdData> | undefined, NoInfer<DeepReadonly<PatchApprovalPoliciesIdData>> | undefined>, options?: SetDataOptions): TInfinite extends true ? Array<[
-            queryKey: ServiceOperationInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters>,
-            data: NoInfer<OperationInfiniteData<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters>> | undefined
+        setQueriesData<TInfinite extends boolean = false>(filters: QueryFiltersByParameters<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, TInfinite, PatchApprovalPoliciesIdQueryParameters, OperationError<PatchApprovalPoliciesIdError>> | QueryFiltersByQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, TInfinite, PatchApprovalPoliciesIdQueryParameters, OperationError<PatchApprovalPoliciesIdError>>, updater: TInfinite extends true ? Updater<OperationInfiniteData<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters> | undefined, DeepReadonly<OperationInfiniteData<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters>> | undefined> : Updater<PatchApprovalPoliciesIdData | undefined, DeepReadonly<PatchApprovalPoliciesIdData> | undefined>, options?: SetDataOptions): TInfinite extends true ? Array<[
+            queryKey: ServiceOperationTaggedInfiniteQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>>,
+            data: OperationInfiniteData<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdQueryParameters> | undefined
         ]> : Array<[
-            queryKey: ServiceOperationQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters>,
+            queryKey: ServiceOperationTaggedQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>>,
             data: PatchApprovalPoliciesIdData | undefined
         ]>;
         /**
          * @summary Update an approval policy
          * @description Update an existing approval policy.
          */
-        invalidateQueries<TInfinite extends boolean = false>(filters?: InvalidateQueryFilters<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, TInfinite, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdError>, options?: InvalidateOptions): Promise<void>;
+        invalidateQueries<TInfinite extends boolean = false>(filters?: InvalidateQueryFilters<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, TInfinite, PatchApprovalPoliciesIdQueryParameters, OperationError<PatchApprovalPoliciesIdError>>, options?: InvalidateOptions): Promise<void>;
         /**
          * @summary Update an approval policy
          * @description Update an existing approval policy.
          */
-        refetchQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, TInfinite, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdError> | QueryFiltersByQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, TInfinite, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdError>, options?: RefetchOptions): Promise<void>;
+        refetchQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, TInfinite, PatchApprovalPoliciesIdQueryParameters, OperationError<PatchApprovalPoliciesIdError>> | QueryFiltersByQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, TInfinite, PatchApprovalPoliciesIdQueryParameters, OperationError<PatchApprovalPoliciesIdError>>, options?: RefetchOptions): Promise<void>;
         /**
          * @summary Update an approval policy
          * @description Update an existing approval policy.
          */
-        cancelQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, TInfinite, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdError> | QueryFiltersByQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, TInfinite, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdError>, options?: CancelOptions): Promise<void>;
+        cancelQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, TInfinite, PatchApprovalPoliciesIdQueryParameters, OperationError<PatchApprovalPoliciesIdError>> | QueryFiltersByQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, TInfinite, PatchApprovalPoliciesIdQueryParameters, OperationError<PatchApprovalPoliciesIdError>>, options?: CancelOptions): Promise<void>;
         /**
          * @summary Update an approval policy
          * @description Update an existing approval policy.
          */
-        removeQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, TInfinite, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdError> | QueryFiltersByQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, TInfinite, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdError>): void;
+        removeQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, TInfinite, PatchApprovalPoliciesIdQueryParameters, OperationError<PatchApprovalPoliciesIdError>> | QueryFiltersByQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, TInfinite, PatchApprovalPoliciesIdQueryParameters, OperationError<PatchApprovalPoliciesIdError>>): void;
         /**
          * @summary Update an approval policy
          * @description Update an existing approval policy.
          */
-        resetQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, TInfinite, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdError> | QueryFiltersByQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, TInfinite, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdError>, options?: ResetOptions): Promise<void>;
+        resetQueries<TInfinite extends boolean = false>(filters?: QueryFiltersByParameters<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, TInfinite, PatchApprovalPoliciesIdQueryParameters, OperationError<PatchApprovalPoliciesIdError>> | QueryFiltersByQueryKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, TInfinite, PatchApprovalPoliciesIdQueryParameters, OperationError<PatchApprovalPoliciesIdError>>, options?: ResetOptions): Promise<void>;
         /**
          * @summary Update an approval policy
          * @description Update an existing approval policy.
          */
-        isFetching<TInfinite extends boolean = false>(filters?: IsFetchingQueryFilters<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, TInfinite, PatchApprovalPoliciesIdQueryParameters, PatchApprovalPoliciesIdError>): number;
+        isFetching<TInfinite extends boolean = false>(filters?: IsFetchingQueryFilters<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, TInfinite, PatchApprovalPoliciesIdQueryParameters, OperationError<PatchApprovalPoliciesIdError>>): number;
         /**
          * @summary Update an approval policy
          * @description Update an existing approval policy.
          */
-        <TMeta extends Record<string, any>, TSignal extends AbortSignal = AbortSignal>(options: ServiceOperationMutationFnOptions<PatchApprovalPoliciesIdBody, PatchApprovalPoliciesIdMutationParameters, TMeta, TSignal>, client?: (schema: PatchApprovalPoliciesIdSchema, options: ServiceOperationMutationFnOptions<PatchApprovalPoliciesIdBody, PatchApprovalPoliciesIdMutationParameters, TMeta, TSignal>) => Promise<RequestFnResponse<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdError>>): Promise<RequestFnResponse<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdError>>;
+        <TMeta extends Record<string, any>, TSignal extends AbortSignal = AbortSignal>(options: ServiceOperationMutationFnOptions<PatchApprovalPoliciesIdBody, PatchApprovalPoliciesIdMutationParameters, TMeta, TSignal>, client?: (schema: PatchApprovalPoliciesIdSchema, options: ServiceOperationMutationFnOptions<PatchApprovalPoliciesIdBody, PatchApprovalPoliciesIdMutationParameters, TMeta, TSignal>) => Promise<RequestFnResponse<PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>>>): Promise<RequestFnResponse<PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>>>;
+        /**
+         * Creates type-safe TanStack Query mutation options (`mutationKey` and `mutationFn`) for use with `useMutation`.
+         *
+         * @summary Update an approval policy
+         * @description Update an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/mutationOptions|`mutationOptions(...)` documentation}
+         * @example Mutation options with predefined parameters, e.g., for updating
+         * ```ts
+         * const options = qraft.approvalPolicies.patchApprovalPoliciesId.mutationOptions({
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     },
+         *     query: {
+         *         limit: limit
+         *     }
+         * });
+         * const { mutate } = useMutation(options);
+         * mutate(body);
+         * ```
+         * @example Mutation options without predefined parameters, e.g., for creating
+         * ```ts
+         * const options = qraft.approvalPolicies.patchApprovalPoliciesId.mutationOptions();
+         * const { mutate } = useMutation(options);
+         * mutate({
+         *     body: bodyPayload,
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     },
+         *     query: {
+         *         limit: limit
+         *     }
+         * });
+         * ```
+         */
+        mutationOptions<TVariables extends PatchApprovalPoliciesIdBody, TContext = unknown>(parameters: DeepReadonly<PatchApprovalPoliciesIdMutationParameters>, options?: ServiceOperationMutationOptionsInput<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdMutationParameters, TVariables, OperationError<PatchApprovalPoliciesIdError>, TContext>): UseMutationOptions<PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>, TVariables, TContext> & {
+            mutationKey: ServiceOperationMutationKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdMutationParameters>;
+        };
+        /**
+         * Creates type-safe TanStack Query mutation options (`mutationKey` and `mutationFn`) for use with `useMutation`.
+         *
+         * @summary Update an approval policy
+         * @description Update an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/mutationOptions|`mutationOptions(...)` documentation}
+         * @example Mutation options with predefined parameters, e.g., for updating
+         * ```ts
+         * const options = qraft.approvalPolicies.patchApprovalPoliciesId.mutationOptions({
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     },
+         *     query: {
+         *         limit: limit
+         *     }
+         * });
+         * const { mutate } = useMutation(options);
+         * mutate(body);
+         * ```
+         * @example Mutation options without predefined parameters, e.g., for creating
+         * ```ts
+         * const options = qraft.approvalPolicies.patchApprovalPoliciesId.mutationOptions();
+         * const { mutate } = useMutation(options);
+         * mutate({
+         *     body: bodyPayload,
+         *     header: {
+         *         "x-monite-version": "2023-06-04",
+         *         "x-monite-entity-id": xMoniteEntityId
+         *     },
+         *     path: {
+         *         approval_policy_id: approvalPolicyId
+         *     },
+         *     query: {
+         *         limit: limit
+         *     }
+         * });
+         * ```
+         */
+        mutationOptions<TVariables extends MutationVariables<PatchApprovalPoliciesIdBody, PatchApprovalPoliciesIdMutationParameters>, TContext = unknown>(parameters?: void, options?: ServiceOperationMutationOptionsInput<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdMutationParameters, TVariables, OperationError<PatchApprovalPoliciesIdError>, TContext>): UseMutationOptions<PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>, TVariables, TContext> & {
+            mutationKey: ServiceOperationMutationKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdMutationParameters>;
+        };
+        /**
+         * Creates type-safe TanStack Query mutation filters (`mutationKey` and filter options) for matching mutations of this operation in `queryClient` methods or hooks.
+         *
+         * @summary Update an approval policy
+         * @description Update an existing approval policy.
+         * @see {@link https://openapi-qraft.github.io/openapi-qraft/docs/options-and-filters/mutationFilter|`mutationFilter(...)` documentation}
+         * @example Match all mutations for this operation
+         * ```ts
+         * const count = queryClient.isMutating(qraft.approvalPolicies.patchApprovalPoliciesId.mutationFilter());
+         * ```
+         * @example Match mutations with specific parameters
+         * ```ts
+         * const count = queryClient.isMutating(qraft.approvalPolicies.patchApprovalPoliciesId.mutationFilter({
+         *     parameters: {
+         *         header: {
+         *             "x-monite-version": "2023-06-04",
+         *             "x-monite-entity-id": xMoniteEntityId
+         *         },
+         *         path: {
+         *             approval_policy_id: approvalPolicyId
+         *         },
+         *         query: {
+         *             limit: limit
+         *         }
+         *     }
+         * }));
+         * ```
+         */
+        mutationFilter<TContext = unknown>(filters?: MutationFiltersByParameters<PatchApprovalPoliciesIdBody, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdMutationParameters, OperationError<PatchApprovalPoliciesIdError>, TContext> | MutationFiltersByMutationKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdBody, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdMutationParameters, OperationError<PatchApprovalPoliciesIdError>, TContext>): ServiceOperationMutationFilterResult<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdMutationParameters>;
         /**
          * @summary Update an approval policy
          * @description Update an existing approval policy.
@@ -2510,9 +3413,9 @@ export interface ApprovalPoliciesService {
          * const mutations = mutationCache.findAll();
          * ```
          */
-        getMutationCache(): Omit<MutationCache, "find" | "findAll"> & {
-            find<TContext = unknown>(filters: MutationFiltersByParameters<PatchApprovalPoliciesIdBody, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdMutationParameters, OperationError<PatchApprovalPoliciesIdError>, TContext> | MutationFiltersByMutationKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdBody, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdMutationParameters, OperationError<PatchApprovalPoliciesIdError>, TContext>): Mutation<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdError, MutationVariables<PatchApprovalPoliciesIdBody, PatchApprovalPoliciesIdMutationParameters>, TContext> | undefined;
-            findAll<TContext = unknown>(filters?: MutationFiltersByParameters<PatchApprovalPoliciesIdBody, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdMutationParameters, OperationError<PatchApprovalPoliciesIdError>, TContext> | MutationFiltersByMutationKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdBody, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdMutationParameters, OperationError<PatchApprovalPoliciesIdError>, TContext>): Array<Mutation<PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdError, MutationVariables<PatchApprovalPoliciesIdBody, PatchApprovalPoliciesIdMutationParameters>, TContext>>;
+        getMutationCache(): ServiceOperationMutationCacheBase & {
+            find<TContext = unknown>(filters: MutationFiltersByParameters<PatchApprovalPoliciesIdBody, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdMutationParameters, OperationError<PatchApprovalPoliciesIdError>, TContext> | MutationFiltersByMutationKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdBody, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdMutationParameters, OperationError<PatchApprovalPoliciesIdError>, TContext>): Mutation<PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>, MutationVariables<PatchApprovalPoliciesIdBody, PatchApprovalPoliciesIdMutationParameters>, TContext> | undefined;
+            findAll<TContext = unknown>(filters?: MutationFiltersByParameters<PatchApprovalPoliciesIdBody, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdMutationParameters, OperationError<PatchApprovalPoliciesIdError>, TContext> | MutationFiltersByMutationKey<PatchApprovalPoliciesIdSchema, PatchApprovalPoliciesIdBody, PatchApprovalPoliciesIdData, PatchApprovalPoliciesIdMutationParameters, OperationError<PatchApprovalPoliciesIdError>, TContext>): Array<Mutation<PatchApprovalPoliciesIdData, OperationError<PatchApprovalPoliciesIdError>, MutationVariables<PatchApprovalPoliciesIdBody, PatchApprovalPoliciesIdMutationParameters>, TContext>>;
         };
         schema: PatchApprovalPoliciesIdSchema;
         types: {
@@ -2566,6 +3469,7 @@ export const patchApprovalPoliciesId = {
     schema: PatchApprovalPoliciesIdSchema;
     [QraftServiceOperationsToken]: ApprovalPoliciesService["patchApprovalPoliciesId"];
 };
+/** @deprecated Import individual operations directly from this module instead. Pass `--service-object-exports false` to omit this export. */
 export const approvalPoliciesService = {
     getApprovalPoliciesId,
     deleteApprovalPoliciesId,

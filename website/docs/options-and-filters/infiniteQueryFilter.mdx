@@ -1,0 +1,149 @@
+---
+sidebar_position: 6
+sidebar_label: infiniteQueryFilter()
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+# infiniteQueryFilter(...)
+
+Creates a strictly typed TanStack Query [`QueryFilters` 🌴](https://tanstack.com/query/latest/docs/framework/react/guides/filters#query-filters) object scoped **strictly to infinite queries** (`infinite: true`) for an operation.
+
+Pass the returned filter object directly to native `QueryClient` methods (`invalidateQueries`, `cancelQueries`, `removeQueries`, `resetQueries`, `refetchQueries`, `isFetching`) and native React hooks (`useIsFetching`).
+
+```ts
+const filter = api.<service>.<operation>.infiniteQueryFilter(filters);
+```
+
+:::caution Behavioral Difference vs Legacy `invalidateQueries()`
+Legacy [`api.<service>.<operation>.invalidateQueries()`](../query-client/invalidateQueries.mdx) called **without** an `infinite` flag matched both regular and infinite queries for an endpoint.
+
+`infiniteQueryFilter()` is intentionally explicit:
+
+- `infiniteQueryFilter()` **strictly targets infinite queries (`infinite: true`)**. Even when called with no arguments, it returns `{ queryKey: [{ ...schema, infinite: true }, {}] }`.
+- `infiniteQueryFilter()` does **not** accept an `infinite` option.
+- To target regular queries, use [`queryFilter()`](./queryFilter.mdx).
+
+To invalidate **both** regular and infinite queries for the same endpoint, call `invalidateQueries` with both filters:
+
+```ts
+await Promise.all([
+  queryClient.invalidateQueries(api.posts.getPosts.queryFilter()),
+  queryClient.invalidateQueries(api.posts.getPosts.infiniteQueryFilter()),
+]);
+```
+:::
+
+:::info Available on All Client Tiers & Safe for RSC
+`infiniteQueryFilter(...)` has no `'use client'` directive and requires neither `requestFn`/`baseUrl` nor `queryClient`. It works on every client tier — including utility clients (`createAPIClient()`), `QueryClient`-only clients, basic clients, full clients, and Context-based clients.
+:::
+
+## Arguments
+
+1.  `filters?: ServiceOperationInfiniteQueryFilterInput`
+    - **Optional.** When omitted, matches all infinite (`infinite: true`) queries for this operation.
+    - `parameters?: PartialParameters<TParams>` — Filter by partial operation parameters (`path`, `query`, `header`, and `body` when generated with `--queryable-write-operations`). When `exact: true` is set, full parameters are required.
+    - `queryKey?: ServiceOperationInfiniteQueryKey` — Filter by a typed infinite `QueryKey` (for example from [`getInfiniteQueryKey(...)`](../query-client/getInfiniteQueryKey.mdx) or `infiniteQueryOptions(...).queryKey`). Mutually exclusive with `parameters`.
+    - `exact?: boolean` — Match the infinite `queryKey` exactly.
+    - `predicate?: (query: Query<OperationInfiniteData<TData, TParams>, OperationError<TError>, OperationInfiniteData<TData, TParams>, ServiceOperationInfiniteQueryKey>) => boolean` — Strictly typed predicate where `query.state.data` is typed as `OperationInfiniteData<TData, TParams> | undefined` (with `.pages` and `.pageParams`).
+    - Standard TanStack Query filter options: `type`, `stale`, `fetchStatus`, and `refetchType`.
+
+## Returns
+
+A TanStack Query filter object `{ queryKey: [{ ...schema, infinite: true }, PartialParameters<TParams>], ...restFilters }` directly assignable to `QueryFilters` and `InvalidateQueryFilters`.
+
+## Examples
+
+<Tabs>
+  <TabItem value="invalidate-and-cache" label="QueryClient Operations" default>
+    ```ts title="src/cache/feedCache.ts"
+    import { QueryClient } from '@tanstack/react-query';
+
+    export async function managePostFeeds(queryClient: QueryClient) {
+      // Invalidate all infinite queries for `getPosts` (regular queries are untouched)
+      await queryClient.invalidateQueries(
+        api.posts.getPosts.infiniteQueryFilter()
+      );
+
+      // Invalidate infinite feeds matching partial parameters
+      await queryClient.invalidateQueries(
+        api.posts.getPosts.infiniteQueryFilter({
+          parameters: { query: { limit: 10 } },
+          refetchType: 'active',
+        })
+      );
+
+      // Cancel, remove, or reset infinite queries
+      await queryClient.cancelQueries(
+        api.posts.getPosts.infiniteQueryFilter()
+      );
+
+      queryClient.removeQueries(
+        api.posts.getPosts.infiniteQueryFilter({
+          parameters: { query: { limit: 10 } },
+        })
+      );
+
+      await queryClient.resetQueries(
+        api.posts.getPosts.infiniteQueryFilter()
+      );
+    }
+    ```
+  </TabItem>
+  <TabItem value="predicate" label="Typed predicate">
+    `predicate` knows that `query.state.data` is `OperationInfiniteData<TData, TParams> | undefined`, so accessing `.pages` and `.pageParams` is fully type-safe:
+
+    ```ts
+    await queryClient.invalidateQueries(
+      api.posts.getPosts.infiniteQueryFilter({
+        predicate: (query) => {
+          // `query.state.data` is `OperationInfiniteData<Post[], GetPostsParams> | undefined`
+          const loadedPages = query.state.data?.pages.length ?? 0;
+          return loadedPages > 0;
+        },
+      })
+    );
+    ```
+  </TabItem>
+  <TabItem value="query-key" label="By Infinite QueryKey">
+    ```ts
+    const feedKey = api.posts.getPosts.getInfiniteQueryKey({
+      query: { limit: 10 },
+    });
+
+    await queryClient.invalidateQueries(
+      api.posts.getPosts.infiniteQueryFilter({
+        queryKey: feedKey,
+        exact: true,
+      })
+    );
+    ```
+  </TabItem>
+  <TabItem value="is-fetching" label="useIsFetching & isFetching">
+    ```tsx title="src/FeedSyncBadge.tsx"
+    import { useIsFetching } from '@tanstack/react-query';
+
+    export function FeedSyncBadge() {
+      const fetchingFeeds = useIsFetching(
+        api.posts.getPosts.infiniteQueryFilter()
+      );
+
+      return fetchingFeeds > 0 ? <span>Updating feed...</span> : null;
+    }
+
+    // Imperative check outside React:
+    const activeFeeds = queryClient.isFetching(
+      api.posts.getPosts.infiniteQueryFilter()
+    );
+    ```
+  </TabItem>
+</Tabs>
+
+## See Also
+
+- [TanStack Query Options & Filters Overview](./index.mdx)
+- [`queryFilter(...)`](./queryFilter.mdx)
+- [`infiniteQueryOptions(...)`](./infiniteQueryOptions.mdx)
+- [`DataTag` Query Keys](./data-tag.mdx)
+- [Legacy `invalidateQueries(...)`](../query-client/invalidateQueries.mdx)

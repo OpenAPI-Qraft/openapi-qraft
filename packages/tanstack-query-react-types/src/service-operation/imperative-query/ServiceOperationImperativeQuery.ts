@@ -1,4 +1,7 @@
-import type { AreAllOptional } from '@openapi-qraft/tanstack-query-react-types';
+import type {
+  AreAllOptional,
+  OperationError,
+} from '@openapi-qraft/tanstack-query-react-types';
 import type { ServiceOperationImperativeQueryOptions } from '@openapi-qraft/tanstack-query-react-types/imperative-query';
 
 export interface ServiceOperationImperativeQuery<
@@ -13,14 +16,14 @@ export interface ServiceOperationImperativeQuery<
           TSchema,
           TOperationQueryFnData,
           TQueryParams,
-          TError,
+          OperationError<TError>,
           TData
         > | void
       : ServiceOperationImperativeQueryOptions<
           TSchema,
           TOperationQueryFnData,
           TQueryParams,
-          TError,
+          OperationError<TError>,
           TData
         >
   ): Promise<TData>;

@@ -1,5 +1,5 @@
 import type {
-  DeepReadonly,
+  OperationError,
   OperationInfiniteData,
 } from '@openapi-qraft/tanstack-query-react-types';
 import type { ServiceOperationImperativeInfiniteQueryOptions } from '@openapi-qraft/tanstack-query-react-types/imperative-query';
@@ -12,14 +12,14 @@ export interface ServiceOperationImperativeInfiniteQuery<
 > {
   infiniteQuery<
     TPageParam extends TQueryParams = TQueryParams,
-    TData = OperationInfiniteData<TOperationQueryFnData, TPageParam>,
+    TData = OperationInfiniteData<TOperationQueryFnData, TQueryParams>,
   >(
     options: ServiceOperationImperativeInfiniteQueryOptions<
       TSchema,
       TOperationQueryFnData,
       TQueryParams,
-      NoInfer<DeepReadonly<TPageParam>>,
-      TError,
+      NoInfer<TPageParam>,
+      OperationError<TError>,
       TData
     >
   ): Promise<TData>;

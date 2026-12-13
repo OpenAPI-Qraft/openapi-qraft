@@ -6,11 +6,17 @@ import type { ServiceOperationGetMutationCache } from './ServiceOperationGetMuta
 import type { ServiceOperationGetQueriesData } from './ServiceOperationGetQueriesData.js';
 import type { ServiceOperationGetQueryData } from './ServiceOperationGetQueryData.js';
 import type { ServiceOperationGetQueryState } from './ServiceOperationGetQueryState.js';
+import type { ServiceOperationInfiniteQueryFilter } from './ServiceOperationInfiniteQueryFilter.js';
+import type { ServiceOperationInfiniteQueryOptions } from './ServiceOperationInfiniteQueryOptions.js';
 import type { ServiceOperationInvalidateQueries } from './ServiceOperationInvalidateQueries.js';
 import type { ServiceOperationIsFetchingQueries } from './ServiceOperationIsFetchingQueries.js';
 import type { ServiceOperationIsMutatingQueries } from './ServiceOperationIsMutatingQueries.js';
+import type { ServiceOperationMutationFilter } from './ServiceOperationMutationFilter.js';
 import type { ServiceOperationMutationFn } from './ServiceOperationMutationFn.js';
+import type { ServiceOperationMutationOptions } from './ServiceOperationMutationOptions.js';
+import type { ServiceOperationQueryFilter } from './ServiceOperationQueryFilter.js';
 import type { ServiceOperationQueryFn } from './ServiceOperationQueryFn.js';
+import type { ServiceOperationQueryOptions } from './ServiceOperationQueryOptions.js';
 import type { ServiceOperationRefetchQueries } from './ServiceOperationRefetchQueries.js';
 import type { ServiceOperationRemoveQueries } from './ServiceOperationRemoveQueries.js';
 import type { ServiceOperationResetQueries } from './ServiceOperationResetQueries.js';
@@ -57,7 +63,11 @@ export interface ServiceOperationQuery<
     ServiceOperationRemoveQueries<TSchema, TData, TParams, TError>,
     ServiceOperationResetQueries<TSchema, TData, TParams, TError>,
     ServiceOperationRefetchQueries<TSchema, TData, TParams, TError>,
-    ServiceOperationIsFetchingQueries<TSchema, TData, TParams, TError> {
+    ServiceOperationIsFetchingQueries<TSchema, TData, TParams, TError>,
+    ServiceOperationQueryOptions<TSchema, TData, TParams, TError>,
+    ServiceOperationInfiniteQueryOptions<TSchema, TData, TParams, TError>,
+    ServiceOperationQueryFilter<TSchema, TData, TParams, TError>,
+    ServiceOperationInfiniteQueryFilter<TSchema, TData, TParams, TError> {
   schema: TSchema;
   types: {
     parameters: TParams;
@@ -79,7 +89,9 @@ export interface ServiceOperationMutation<
     ServiceOperationUseMutationState<TSchema, TBody, TData, TParams, TError>,
     ServiceOperationIsMutatingQueries<TSchema, TBody, TData, TParams, TError>,
     ServiceOperationGetMutationCache<TSchema, TBody, TData, TParams, TError>,
-    ServiceOperationMutationFn<TSchema, TBody, TData, TParams, TError> {
+    ServiceOperationMutationFn<TSchema, TBody, TData, TParams, TError>,
+    ServiceOperationMutationOptions<TSchema, TBody, TData, TParams, TError>,
+    ServiceOperationMutationFilter<TSchema, TBody, TData, TParams, TError> {
   schema: TSchema;
   types: {
     parameters: TParams;

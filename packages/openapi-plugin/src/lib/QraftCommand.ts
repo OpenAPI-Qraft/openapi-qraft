@@ -1,3 +1,4 @@
+import type { PredefinedParametersGlob } from './predefineSchemaParameters.js';
 import process from 'node:process';
 import { URL } from 'node:url';
 import {
@@ -57,12 +58,11 @@ export class QraftCommand extends QraftCommandBase<OpenAPIQraftCommandActionOpti
       )
       .option(
         '--operation-predefined-parameters <patterns...>',
-        'Predefined parameters for services. The specified service parameters will be optional. Example: "/**:header.x-monite-version,query.x-api-key" or "get /**:header.x-monite-entity-id"',
-        parseColonSeparatedList
+        'Predefined parameters for services. The specified service parameters will be optional. Example: "/** => header.x-monite-version,query.x-api-key" or "get /** => header.x-monite-entity-id"'
       )
       .option(
         '--operation-name-modifier <patterns...>',
-        'Modifies operation names using a pattern. Use the `==>` operator to separate the regular expression (left) and the substitution string (right). For example: "post /**:[A-Za-z]+Id ==> createOne"'
+        'Modifies operation names using a pattern (`<operationPattern> => <regex> => <replacement>`). Example: "post /** => [A-Za-z]+Id => createOne"'
       )
       .addOption(
         new Option(
@@ -124,15 +124,17 @@ export class QraftCommand extends QraftCommandBase<OpenAPIQraftCommandActionOpti
       splitCommaSeparatedGlobs(args.filterServices)
     );
 
+    let operationPredefinedParameters: PredefinedParametersGlob[] | undefined;
+
     if (args.operationPredefinedParameters) {
-      const predefinedParametersGlobs = createPredefinedParametersGlobs(
+      operationPredefinedParameters = createPredefinedParametersGlobs(
         schema,
         parseOperationPredefinedParametersOption(
           ...args.operationPredefinedParameters
         )
       );
 
-      const predefinedParametersErrors = predefinedParametersGlobs.flatMap(
+      const predefinedParametersErrors = operationPredefinedParameters.flatMap(
         ({ errors }) => errors
       );
 
@@ -144,7 +146,7 @@ export class QraftCommand extends QraftCommandBase<OpenAPIQraftCommandActionOpti
         process.exit(1);
       }
 
-      schema = predefineSchemaParameters(schema, predefinedParametersGlobs);
+      schema = predefineSchemaParameters(schema, operationPredefinedParameters);
     }
 
     spinner.text = 'Retrieving OpenAPI Services...';
@@ -222,6 +224,7 @@ export class QraftCommand extends QraftCommandBase<OpenAPIQraftCommandActionOpti
       spinner,
       services,
       schema: schema as OpenAPISchemaType,
+      operationPredefinedParameters,
       output: {
         dir: outputDir,
         clean: args.clean,
@@ -239,6 +242,7 @@ export class QraftCommand extends QraftCommandBase<OpenAPIQraftCommandActionOpti
 export interface OpenAPIQraftCommandActionOptions extends QraftCommandActionOptions {
   services: OpenAPIService[];
   schema: OpenAPISchemaType;
+  operationPredefinedParameters?: PredefinedParametersGlob[];
 }
 
 export type QraftCommandActionCallback = (
@@ -247,24 +251,6 @@ export type QraftCommandActionCallback = (
     files: import('@qraft/plugin/lib/GeneratorFile').GeneratorFile[]
   ) => void
 ) => Promise<void>;
-
-function parseColonSeparatedList(value: string, previous: unknown) {
-  if (Array.isArray(previous)) {
-    const previousValue = previous.at(-1);
-
-    if (
-      typeof previousValue === 'string' &&
-      !previousValue.includes(':') &&
-      !value.includes(':')
-    ) {
-      return previous.slice(0, -1).concat(`${previousValue}:${value}`);
-    }
-
-    return previous.concat(value);
-  }
-
-  return [value];
-}
 
 function handleRedoclySchemaInput(
   redoc: Config,

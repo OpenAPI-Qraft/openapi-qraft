@@ -25,13 +25,11 @@ export const useSuspenseQuery: <
     >['useSuspenseQuery']
   >
 ) => UseQueryResult<TData, TError> = (qraftOptions, schema, args) => {
-  // @ts-expect-error - Too complex to type
   const [queryOptions, queryClient] = useComposeUseQueryOptions(
     qraftOptions,
     schema,
-    // @ts-expect-error - Too complex to type
     args,
     false
   );
-  return useSuspenseQueryTanstack(queryOptions, queryClient) as never;
+  return useSuspenseQueryTanstack(queryOptions as never, queryClient) as never;
 };

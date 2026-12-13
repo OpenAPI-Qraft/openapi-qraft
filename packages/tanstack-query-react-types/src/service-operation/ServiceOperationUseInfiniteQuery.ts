@@ -3,14 +3,13 @@ import type {
   DeepReadonly,
   OperationError,
   OperationInfiniteData,
-  PartialParameters,
   ServiceOperationInfiniteQueryKey,
+  ServiceOperationTaggedInfiniteQueryKey,
+  ServiceOperationUseInfiniteQueryDefinedOptions,
+  ServiceOperationUseInfiniteQueryUndefinedOptions,
 } from '@openapi-qraft/tanstack-query-react-types';
 import type {
-  DefinedInitialDataInfiniteOptions,
   DefinedUseInfiniteQueryResult,
-  InfiniteQueryPageParamsOptions,
-  UndefinedInitialDataInfiniteOptions,
   UseInfiniteQueryResult,
 } from '@tanstack/react-query';
 
@@ -24,10 +23,15 @@ export interface ServiceOperationUseInfiniteQuery<
     parameters: AreAllOptional<TQueryParams> extends true
       ? DeepReadonly<TQueryParams> | void
       : DeepReadonly<TQueryParams>
-  ): ServiceOperationInfiniteQueryKey<TSchema, TQueryParams>;
+  ): ServiceOperationTaggedInfiniteQueryKey<
+    TSchema,
+    TQueryParams,
+    TOperationQueryFnData,
+    OperationError<TError>
+  >;
 
   useInfiniteQuery<
-    TPageParam extends TQueryParams,
+    TPageParam extends TQueryParams = TQueryParams,
     TQueryFnData = TOperationQueryFnData,
     TData = OperationInfiniteData<TQueryFnData, TQueryParams>,
   >(
@@ -36,27 +40,18 @@ export interface ServiceOperationUseInfiniteQuery<
       | (AreAllOptional<TQueryParams> extends true
           ? DeepReadonly<TQueryParams> | void
           : DeepReadonly<TQueryParams>),
-    options: Omit<
-      DefinedInitialDataInfiniteOptions<
-        TQueryFnData,
-        TError,
-        TData,
-        ServiceOperationInfiniteQueryKey<TSchema, TQueryParams>,
-        PartialParameters<DeepReadonly<TPageParam>>
-      >,
-      | 'queryKey'
-      | 'getPreviousPageParam'
-      | 'getNextPageParam'
-      | 'initialPageParam'
-    > &
-      InfiniteQueryPageParamsOptions<
-        TQueryFnData,
-        PartialParameters<DeepReadonly<TPageParam>>
-      >
+    options: ServiceOperationUseInfiniteQueryDefinedOptions<
+      TSchema,
+      TQueryFnData,
+      TQueryParams,
+      NoInfer<TPageParam>,
+      OperationError<TError>,
+      TData
+    >
   ): DefinedUseInfiniteQueryResult<TData, OperationError<TError>>;
 
   useInfiniteQuery<
-    TPageParam extends TQueryParams,
+    TPageParam extends TQueryParams = TQueryParams,
     TQueryFnData = TOperationQueryFnData,
     TData = OperationInfiniteData<TQueryFnData, TQueryParams>,
   >(
@@ -65,22 +60,13 @@ export interface ServiceOperationUseInfiniteQuery<
       | (AreAllOptional<TQueryParams> extends true
           ? DeepReadonly<TQueryParams> | void
           : DeepReadonly<TQueryParams>),
-    options: Omit<
-      UndefinedInitialDataInfiniteOptions<
-        TQueryFnData,
-        TError,
-        TData,
-        ServiceOperationInfiniteQueryKey<TSchema, TQueryParams>,
-        PartialParameters<DeepReadonly<TPageParam>>
-      >,
-      | 'queryKey'
-      | 'getPreviousPageParam'
-      | 'getNextPageParam'
-      | 'initialPageParam'
-    > &
-      InfiniteQueryPageParamsOptions<
-        TQueryFnData,
-        PartialParameters<DeepReadonly<TPageParam>>
-      >
+    options: ServiceOperationUseInfiniteQueryUndefinedOptions<
+      TSchema,
+      TQueryFnData,
+      TQueryParams,
+      NoInfer<TPageParam>,
+      OperationError<TError>,
+      TData
+    >
   ): UseInfiniteQueryResult<TData, OperationError<TError>>;
 }

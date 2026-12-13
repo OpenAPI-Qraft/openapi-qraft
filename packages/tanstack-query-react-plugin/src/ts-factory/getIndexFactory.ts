@@ -1,9 +1,15 @@
+import type { CreateAPIClientOptionsFnEntry } from '../lib/createApiClientOptionsFn.js';
 import type { ServiceFactoryOptions } from './getServiceFactory.js';
 import ts from 'typescript';
 import { maybeResolveImport } from '../lib/maybeResolveImport.js';
+import {
+  getBrandedClientOptionsImportPath,
+  getBrandedClientOptionsTypeNames,
+} from './getCreateAPIClientOptionsFactory.js';
 
 export const getIndexFactory = ({
   createApiClientFn,
+  createApiClientOptionsFn,
   openapiTypesImportPath,
   servicesDirName,
   explicitImportExtensions,
@@ -11,6 +17,7 @@ export const getIndexFactory = ({
   createApiClientFn: Array<
     [functionName: string, value: CreateAPIClientFnOptions]
   >;
+  createApiClientOptionsFn?: CreateAPIClientOptionsFnEntry[] | undefined;
   servicesDirName: string;
   explicitImportExtensions: '.js' | '.ts' | undefined;
 } & Partial<Pick<ServiceFactoryOptions, 'openapiTypesImportPath'>>) => {
@@ -109,6 +116,49 @@ export const getIndexFactory = ({
         undefined
       )
     ),
+    ...(createApiClientOptionsFn ?? []).flatMap(([functionName, value]) => {
+      const importPath = getBrandedClientOptionsImportPath(
+        value.filename,
+        explicitImportExtensions
+      );
+      const { exportedInterfaceNames } = getBrandedClientOptionsTypeNames(
+        functionName,
+        value.brand
+      );
+
+      return [
+        factory.createExportDeclaration(
+          undefined,
+          false,
+          factory.createNamedExports([
+            factory.createExportSpecifier(
+              false,
+              undefined,
+              factory.createIdentifier(functionName)
+            ),
+          ]),
+          factory.createStringLiteral(importPath),
+          undefined
+        ),
+        factory.createExportDeclaration(
+          undefined,
+          true,
+          factory.createNamedExports(
+            [...exportedInterfaceNames]
+              .sort()
+              .map((typeName) =>
+                factory.createExportSpecifier(
+                  false,
+                  undefined,
+                  factory.createIdentifier(typeName)
+                )
+              )
+          ),
+          factory.createStringLiteral(importPath),
+          undefined
+        ),
+      ];
+    }),
   ];
 };
 
@@ -117,4 +167,5 @@ export type CreateAPIClientFnOptions = {
   callbacks: ['all' | 'none'] | string[];
   filename: [string];
   context?: [string];
+  optionsFn?: string;
 };

@@ -29,11 +29,11 @@ const queriesData = api.<service>.<operation>.getQueriesData(filters);
 ## Returns
 
 Returns `[]` if there are no matches, or an array of tuples:
-1. The _Query Key_ of the matched query.
+1. The [`DataTag`](../options-and-filters/data-tag.mdx)-typed _Query Key_ of the matched query (`ServiceOperationTaggedQueryKey`, or `ServiceOperationTaggedInfiniteQueryKey` when `infinite: true`).
 2. The data associated with that query.
 
 ```ts
-[queryKey: QueryKey, data: TQueryFnData | undefined][]
+[queryKey: TaggedQueryKey, data: TQueryFnData | undefined][]
 ```
 
 ## Examples

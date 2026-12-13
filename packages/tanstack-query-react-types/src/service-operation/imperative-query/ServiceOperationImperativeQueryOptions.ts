@@ -3,6 +3,7 @@ import type {
   DeepReadonly,
   RequestFn,
   ServiceOperationQueryKey,
+  ServiceOperationTaggedQueryKey,
 } from '@openapi-qraft/tanstack-query-react-types';
 import type {
   DefaultError,
@@ -32,7 +33,7 @@ type ImperativeQueryOptionsBase<
     TError,
     TData,
     TQueryFnData,
-    ServiceOperationQueryKey<TSchema, TParams>
+    ServiceOperationTaggedQueryKey<TSchema, TParams, TQueryFnData, TError>
   >,
   'queryKey' | 'queryFn'
 >;
@@ -77,7 +78,7 @@ type ImperativeQueryOptionsQueryFn<
   | {
       queryFn: QueryFunction<
         TQueryFnData,
-        ServiceOperationQueryKey<TSchema, TParams>
+        ServiceOperationTaggedQueryKey<TSchema, TParams, TQueryFnData, TError>
       >;
       requestFn?: never;
       baseUrl?: never;

@@ -1,3 +1,4 @@
+import type { CreateAPIClientFnArg } from './lib/createApiClientOptionsFn.js';
 import type { OverrideImportType } from './ts-factory/OverrideImportType.js';
 import { fileURLToPath } from 'node:url';
 import {
@@ -9,14 +10,25 @@ import { QraftCommandPlugin } from '@openapi-qraft/plugin/lib/QraftCommandPlugin
 import { CommanderError, Option } from 'commander';
 import { generateCode } from './generateCode.js';
 import { applyRootSecurityToServices } from './lib/applyRootSecurityToServices.js';
+import {
+  BARE_CREATE_API_CLIENT_OPTIONS_FN_PRESET,
+  isValidJsIdentifier,
+  normalizeAndValidateClientOptions,
+  parseCreateApiClientOptionsFn,
+  validateOptionsFnSubOptionValues,
+} from './lib/createApiClientOptionsFn.js';
+import {
+  parseFilterCallbacksOption,
+  resolveFilteredCallbacks,
+} from './lib/filterCallbacks.js';
 import { parseOptionSubValues } from './lib/parseOptionSubValues.js';
 import {
   formatResolvedTanStackQueryVersion,
+  MIN_IMPERATIVE_QUERY_TANSTACK_VERSION,
   resolveTanStackQueryCapabilities,
   resolveTanStackQueryVersion,
 } from './lib/resolveTanStackQueryVersion.js';
-import { getAllAvailableCallbackNames } from './ts-factory/getCallbackNames.js';
-import { CreateAPIClientFnOptions } from './ts-factory/getIndexFactory.js';
+import { getOperationCallbackNames } from './ts-factory/getCallbackNames.js';
 
 export const plugin: QraftCommandPlugin = {
   setupCommand(command: QraftCommand) {
@@ -54,7 +66,7 @@ export const plugin: QraftCommandPlugin = {
         (() => {
           const option = new Option(
             '--create-api-client-fn <functionName> [options...]',
-            'Configure API client creation function. Allows specifying the function name, included services, and callbacks. Can be specified multiple times to generate several different API client functions from a single OpenAPI document.'
+            'Configure API client creation function. Allows specifying the function name, included services, callbacks, context, and optionsFn. Can be specified multiple times to generate several different API client functions from a single OpenAPI document.'
           )
             .argParser(parseCreateApiClientFn)
             .default(createApiClientFnDefault);
@@ -63,6 +75,14 @@ export const plugin: QraftCommandPlugin = {
 
           return option;
         })()
+      )
+      .addOption(
+        new Option(
+          '--create-api-client-options-fn [functionName] [options...]',
+          'Configure branded API client options creation function. Allows specifying the function name, output filename (filename:<name>), and branded properties (brand:<all | requestFn,baseUrl,queryClient>). Can be specified multiple times.'
+        )
+          .argParser(parseCreateApiClientOptionsFn)
+          .preset(BARE_CREATE_API_CLIENT_OPTIONS_FN_PRESET)
       )
       .addOption(
         new Option(
@@ -85,125 +105,155 @@ export const plugin: QraftCommandPlugin = {
         'Emit @deprecated JSDoc tags for methods deprecated in the target @tanstack/react-query version. Defaults to true when deprecations apply to the target version, false otherwise.',
         parseBooleanOption
       )
-      .action(async ({ spinner, output, args, services, schema }, resolve) => {
-        const resolvedTanStackQueryVersion = resolveTanStackQueryVersion({
-          explicitVersion: args.tanstackQueryVersion,
-          outputDir: fileURLToPath(output.dir),
-          cwd: process.cwd(),
-        });
-        const capabilities = resolveTanStackQueryCapabilities(
-          resolvedTanStackQueryVersion.version
-        );
-
-        spinner.info(
-          formatResolvedTanStackQueryVersion(resolvedTanStackQueryVersion)
-        );
-
-        if (
-          args.tanstackQueryDeprecations === true &&
-          capabilities.deprecatedMethods.size === 0
-        ) {
-          throw new CommanderError(
-            1,
-            'ERR_UNSUPPORTED_TANSTACK_QUERY_DEPRECATIONS',
-            `--tanstack-query-deprecations cannot be enabled for @tanstack/react-query ${resolvedTanStackQueryVersion.raw ?? '< 5.108.1'} because there are no deprecated methods for this version.`
-          );
-        }
-
-        const emitDeprecations =
-          args.tanstackQueryDeprecations ??
-          capabilities.deprecatedMethods.size > 0;
-
-        const normalizedCreateApiClientFn = normalizeCreateApiClientFn(
-          args.createApiClientFn
-        );
-
-        const supportedCallbacks = new Set([
-          'all',
-          'none',
-          'operationInvokeFn',
-          ...getAllAvailableCallbackNames({
-            imperativeQuery: capabilities.imperativeQuery,
-          }),
-        ]);
-
-        for (const [
-          functionName,
-          clientOptions,
-        ] of normalizedCreateApiClientFn) {
-          const unsupportedCallback = clientOptions.callbacks.find(
-            (callbackName) => !supportedCallbacks.has(callbackName)
+      .option(
+        '--service-object-exports [bool]',
+        'Export the deprecated aggregating service object (e.g., `filesService`) from each generated service file. Set to `false` to omit it and reduce generated code/exports without relying on bundler tree-shaking.',
+        parseBooleanOption,
+        true
+      )
+      .addOption(
+        new Option(
+          '--filter-callbacks <patterns...>',
+          'Filter callback types generated in service interfaces. Accepts "all" (default), "none", "used" (union of callbacks from --create-api-client-fn), callback names/glob patterns (e.g. "queryOptions,infiniteQueryOptions" or "*,!use*"), or per-operation rules (e.g. "/files/** => queryOptions" or "post /** => mutationOptions").'
+        )
+          .argParser(parseFilterCallbacksOption)
+          .default('all')
+      )
+      .action(
+        async (
+          {
+            spinner,
+            output,
+            args,
+            services,
+            schema,
+            operationPredefinedParameters,
+          },
+          resolve
+        ) => {
+          const resolvedTanStackQueryVersion = resolveTanStackQueryVersion({
+            explicitVersion: args.tanstackQueryVersion,
+            outputDir: fileURLToPath(output.dir),
+            cwd: process.cwd(),
+          });
+          const capabilities = resolveTanStackQueryCapabilities(
+            resolvedTanStackQueryVersion.version
           );
 
-          if (unsupportedCallback) {
+          spinner.info(
+            formatResolvedTanStackQueryVersion(resolvedTanStackQueryVersion)
+          );
+
+          if (
+            args.tanstackQueryDeprecations === true &&
+            capabilities.deprecatedMethods.size === 0
+          ) {
             throw new CommanderError(
               1,
-              'ERR_UNSUPPORTED_CALLBACK',
-              `Callback '${unsupportedCallback}' in --create-api-client-fn '${functionName}' requires @tanstack/react-query >= 5.108.1 (target resolved as ${resolvedTanStackQueryVersion.raw ?? '< 5.108.1'}).`
+              'ERR_UNSUPPORTED_TANSTACK_QUERY_DEPRECATIONS',
+              `--tanstack-query-deprecations cannot be enabled for @tanstack/react-query ${resolvedTanStackQueryVersion.raw ?? '< 5.108.1'} because there are no deprecated methods for this version.`
             );
           }
-        }
 
-        const resolvedServices = args.rootSecurity
-          ? applyRootSecurityToServices({ services, schema })
-          : services;
+          const emitDeprecations =
+            args.tanstackQueryDeprecations ??
+            capabilities.deprecatedMethods.size > 0;
 
-        return void (await generateCode({
-          spinner,
-          services: resolvedServices,
-          serviceOptions: {
-            openapiTypesImportPath: args.openapiTypesImportPath,
-            queryableWriteOperations: args.queryableWriteOperations,
-            imperativeQuery: capabilities.imperativeQuery,
-            deprecatedMethods: emitDeprecations
-              ? capabilities.deprecatedMethods
-              : new Set(),
-            operationParametersTypeWrapper: Array.isArray(
-              args.operationParametersTypeWrapper
-            )
-              ? args.operationParametersTypeWrapper[0]
-              : undefined,
-          },
-          overrideImportType: Array.isArray(args.overrideImportType)
-            ? args.overrideImportType[0]
-            : undefined,
-          output: {
-            ...output,
-            fileHeader: args.fileHeader,
-            explicitImportExtensions: args.explicitImportExtensions,
-            servicesDirName: 'services',
-            exportSchemaTypes: args.exportOpenapiTypes,
-            operationPredefinedParameters: args.operationPredefinedParameters
-              ? createPredefinedParametersGlobs(
-                  schema,
-                  parseOperationPredefinedParametersOption(
-                    ...args.operationPredefinedParameters
-                  )
-                )
-              : undefined, // This value is inherited from the `--operation-predefined-parameters` option
+          const {
             createApiClientFn: normalizedCreateApiClientFn,
-          },
-        }).then(resolve));
-      });
+            createApiClientOptionsFn: normalizedCreateApiClientOptionsFn,
+          } = normalizeAndValidateClientOptions({
+            createApiClientFn: args.createApiClientFn,
+            createApiClientOptionsFn: args.createApiClientOptionsFn,
+          });
+
+          const supportedCallbacks = new Set([
+            'all',
+            'none',
+            ...getOperationCallbackNames({
+              imperativeQuery: capabilities.imperativeQuery,
+            }),
+          ]);
+
+          for (const [
+            functionName,
+            clientOptions,
+          ] of normalizedCreateApiClientFn) {
+            const unsupportedCallback = clientOptions.callbacks.find(
+              (callbackName) => !supportedCallbacks.has(callbackName)
+            );
+
+            if (unsupportedCallback) {
+              throw new CommanderError(
+                1,
+                'ERR_UNSUPPORTED_CALLBACK',
+                `Callback '${unsupportedCallback}' in --create-api-client-fn '${functionName}' requires @tanstack/react-query >= ${MIN_IMPERATIVE_QUERY_TANSTACK_VERSION} (target resolved as ${resolvedTanStackQueryVersion.raw ?? `< ${MIN_IMPERATIVE_QUERY_TANSTACK_VERSION}`}).`
+              );
+            }
+          }
+
+          const resolvedServices = args.rootSecurity
+            ? applyRootSecurityToServices({ services, schema })
+            : services;
+
+          const resolveIncludedCallbacks = resolveFilteredCallbacks({
+            filterCallbacks: args.filterCallbacks,
+            imperativeQuery: capabilities.imperativeQuery,
+            queryableWriteOperations: Boolean(args.queryableWriteOperations),
+            clientFns: normalizedCreateApiClientFn,
+            operations: resolvedServices.flatMap(
+              (service) => service.operations
+            ),
+          });
+
+          return void (await generateCode({
+            spinner,
+            services: resolvedServices,
+            serviceOptions: {
+              openapiTypesImportPath: args.openapiTypesImportPath,
+              queryableWriteOperations: args.queryableWriteOperations,
+              imperativeQuery: capabilities.imperativeQuery,
+              deprecatedMethods: emitDeprecations
+                ? capabilities.deprecatedMethods
+                : new Set(),
+              operationParametersTypeWrapper: Array.isArray(
+                args.operationParametersTypeWrapper
+              )
+                ? args.operationParametersTypeWrapper[0]
+                : undefined,
+              exportServiceObject: args.serviceObjectExports,
+              resolveIncludedCallbacks,
+            },
+            overrideImportType: Array.isArray(args.overrideImportType)
+              ? args.overrideImportType[0]
+              : undefined,
+            output: {
+              ...output,
+              fileHeader: args.fileHeader,
+              explicitImportExtensions: args.explicitImportExtensions,
+              servicesDirName: 'services',
+              exportSchemaTypes: args.exportOpenapiTypes,
+              operationPredefinedParameters:
+                operationPredefinedParameters ??
+                (args.operationPredefinedParameters
+                  ? createPredefinedParametersGlobs(
+                      schema,
+                      parseOperationPredefinedParametersOption(
+                        ...args.operationPredefinedParameters
+                      )
+                    )
+                  : undefined), // This value is inherited from the `--operation-predefined-parameters` option
+              createApiClientFn: normalizedCreateApiClientFn,
+              createApiClientOptionsFn: normalizedCreateApiClientOptionsFn,
+            },
+          }).then(resolve));
+        }
+      );
   },
 };
 
 function parseBooleanOption(arg: string) {
   return arg?.toLowerCase() !== 'false';
-}
-
-function normalizeCreateApiClientFn(
-  value: CreateAPIClientFnArg[]
-): Array<[functionName: string, value: CreateAPIClientFnOptions]> {
-  return value.map(([functionName, value]) => [
-    functionName,
-    {
-      services: value.services ?? ['all'],
-      callbacks: value.callbacks ?? ['all'],
-      filename: value.filename ?? [functionName],
-      context: value.context,
-    },
-  ]);
 }
 
 function parseCreateApiClientFn(
@@ -217,9 +267,28 @@ function parseCreateApiClientFn(
     previous = [];
   }
 
+  if (!value.includes(':') && !isValidJsIdentifier(value)) {
+    throw new CommanderError(
+      1,
+      'ERR_INVALID_CLIENT_FN_NAME',
+      `Invalid function name '${value}' for --create-api-client-fn. Function name must be a valid JavaScript identifier.`
+    );
+  }
+
+  if (
+    value.startsWith('optionsFn:') &&
+    value.indexOf(':', 'optionsFn:'.length) !== -1
+  ) {
+    throw new CommanderError(
+      1,
+      'ERR_INVALID_SUB_OPTION_VALUE',
+      `Invalid sub-option value '${value}' for --create-api-client-fn.`
+    );
+  }
+
   const nextValue = parseOptionSubValues(
     value,
-    Array.isArray(previous) ? previous : undefined
+    Array.isArray(previous) ? (previous as CreateAPIClientFnArg[]) : undefined
   );
 
   const lastOptionConfig = nextValue.at(-1)?.[1];
@@ -238,8 +307,7 @@ function parseCreateApiClientFn(
     const availableCallbackNames = [
       'all',
       'none',
-      'operationInvokeFn',
-      ...getAllAvailableCallbackNames(),
+      ...getOperationCallbackNames(),
     ];
     const unknownCallback = lastOptionConfig.callbacks.find(
       (callbackName) => !availableCallbackNames.includes(callbackName)
@@ -312,6 +380,16 @@ function parseCreateApiClientFn(
         `Invalid context name '${contextName}'. Context name must be a valid JavaScript identifier.`
       );
     }
+  }
+
+  if (
+    'optionsFn' in lastOptionConfig &&
+    Array.isArray(lastOptionConfig.optionsFn)
+  ) {
+    validateOptionsFnSubOptionValues(
+      lastOptionConfig.optionsFn,
+      nextValue.at(-1)?.[0]
+    );
   }
 
   return nextValue;
@@ -447,11 +525,6 @@ function parseOperationParametersType(
 
   return [result, currentPattern];
 }
-
-type CreateAPIClientFnArg = [
-  functionName: string,
-  value: Partial<CreateAPIClientFnOptions>,
-];
 
 const createApiClientFnDefault = [
   [

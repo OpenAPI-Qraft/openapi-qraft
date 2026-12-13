@@ -9,13 +9,16 @@ import type { DeepReadonly } from './DeepReadonly.js';
 import type { PartialParameters } from './PartialParameters.js';
 import type { ServiceOperationMutationKey } from './ServiceOperationKey.js';
 
-interface UseMutationStateFiltersBase<
+interface MutationFiltersCoreBase<
   TBody,
   TData,
   TParams,
   TError = DefaultError,
   TContext = unknown,
-> extends Omit<TanStackMutationFilters, 'mutationKey' | 'predicate'> {
+> extends Omit<
+  TanStackMutationFilters,
+  'mutationKey' | 'predicate' | 'status'
+> {
   /**
    * Include mutations matching this predicate function
    */
@@ -29,13 +32,18 @@ interface UseMutationStateFiltersBase<
   ) => boolean;
 }
 
-export interface MutationFiltersByParameters<
+interface UseMutationStateFiltersBase<
   TBody,
   TData,
   TParams,
   TError = DefaultError,
   TContext = unknown,
-> extends UseMutationStateFiltersBase<TBody, TData, TParams, TError, TContext> {
+>
+  extends
+    MutationFiltersCoreBase<TBody, TData, TParams, TError, TContext>,
+    Pick<TanStackMutationFilters, 'status'> {}
+
+interface MutationFiltersByParametersFields<TParams> {
   /**
    * Include mutations matching these parameters
    */
@@ -43,14 +51,10 @@ export interface MutationFiltersByParameters<
   mutationKey?: never;
 }
 
-export interface MutationFiltersByMutationKey<
+interface MutationFiltersByMutationKeyFields<
   TSchema extends { url: string; method: string },
-  TBody,
-  TData,
   TParams,
-  TError = DefaultError,
-  TContext = unknown,
-> extends UseMutationStateFiltersBase<TBody, TData, TParams, TError, TContext> {
+> {
   /**
    * Include mutations matching this mutation key
    */
@@ -61,6 +65,52 @@ export interface MutationFiltersByMutationKey<
   parameters?: never;
 }
 
+export interface MutationFiltersByParameters<
+  TBody,
+  TData,
+  TParams,
+  TError = DefaultError,
+  TContext = unknown,
+>
+  extends
+    UseMutationStateFiltersBase<TBody, TData, TParams, TError, TContext>,
+    MutationFiltersByParametersFields<TParams> {}
+
+export interface MutationFiltersByMutationKey<
+  TSchema extends { url: string; method: string },
+  TBody,
+  TData,
+  TParams,
+  TError = DefaultError,
+  TContext = unknown,
+>
+  extends
+    UseMutationStateFiltersBase<TBody, TData, TParams, TError, TContext>,
+    MutationFiltersByMutationKeyFields<TSchema, TParams> {}
+
+interface IsMutatingMutationFiltersByParameters<
+  TBody,
+  TData,
+  TParams,
+  TError = DefaultError,
+  TContext = unknown,
+>
+  extends
+    MutationFiltersCoreBase<TBody, TData, TParams, TError, TContext>,
+    MutationFiltersByParametersFields<TParams> {}
+
+interface IsMutatingMutationFiltersByMutationKey<
+  TSchema extends { url: string; method: string },
+  TBody,
+  TData,
+  TParams,
+  TError = DefaultError,
+  TContext = unknown,
+>
+  extends
+    MutationFiltersCoreBase<TBody, TData, TParams, TError, TContext>,
+    MutationFiltersByMutationKeyFields<TSchema, TParams> {}
+
 export type IsMutatingMutationFilters<
   TSchema extends { url: string; method: string },
   TBody,
@@ -69,20 +119,20 @@ export type IsMutatingMutationFilters<
   TError = DefaultError,
   TContext = unknown,
 > =
-  | Omit<
-      MutationFiltersByParameters<TBody, TData, TParams, TError, TContext>,
-      'status'
+  | IsMutatingMutationFiltersByParameters<
+      TBody,
+      TData,
+      TParams,
+      TError,
+      TContext
     >
-  | Omit<
-      MutationFiltersByMutationKey<
-        TSchema,
-        TBody,
-        TData,
-        TParams,
-        TError,
-        TContext
-      >,
-      'status'
+  | IsMutatingMutationFiltersByMutationKey<
+      TSchema,
+      TBody,
+      TData,
+      TParams,
+      TError,
+      TContext
     >;
 
 export type MutationVariables<TBody, TParams> = TBody extends FormData
@@ -95,16 +145,23 @@ export type MutationVariables<TBody, TParams> = TBody extends FormData
 
 type NonNullableObject<T> = NonNullable<T> extends never ? {} : T;
 
-export type ServiceOperationUseMutationOptions<
+export interface ServiceOperationUseMutationOptions<
   TSchema extends { url: string; method: string },
   TData,
   TParams,
   TVariables,
   TError,
   TContext = unknown,
-> = Omit<
+> extends Omit<
   UseMutationOptions<TData, TError, TVariables, TContext>,
   'mutationKey'
-> & {
+> {
   mutationKey?: ServiceOperationMutationKey<TSchema, TParams>;
-};
+}
+
+export interface ServiceOperationMutationFilterResult<
+  TSchema extends { url: string; method: string },
+  TParams,
+> extends Omit<TanStackMutationFilters, 'mutationKey'> {
+  mutationKey: ServiceOperationMutationKey<TSchema, PartialParameters<TParams>>;
+}

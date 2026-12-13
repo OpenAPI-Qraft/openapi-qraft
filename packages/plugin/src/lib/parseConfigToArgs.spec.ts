@@ -16,7 +16,7 @@ describe('configParser', () => {
     ]);
   });
 
-  it('should parse simple boolean, null and undefined values as toggles', () => {
+  it('should parse simple boolean, null and undefined values', () => {
     expect(
       parseConfigToArgs({
         'some-boolean-flag': true,
@@ -24,7 +24,7 @@ describe('configParser', () => {
         'some-null-boolean-flag': null,
         'some-undefined-boolean-flag': undefined,
       })
-    ).toEqual(['--some-boolean-flag']);
+    ).toEqual(['--some-boolean-flag', '--some-disabled-boolean-flag=false']);
   });
 
   it('should parse arrays', () => {
@@ -44,22 +44,109 @@ describe('configParser', () => {
     ]);
   });
 
-  it('should parse not nested objects with key-value mappings', () => {
+  it('should parse operation-predefined-parameters key-value mappings with => separator', () => {
     expect(
       parseConfigToArgs({
         'operation-predefined-parameters': {
           '/approval_policies/{approval_policy_id}/**':
             'header.x-monite-entity-id',
           '/entities/{entity_id}/documents': 'header.x-monite-version',
+          '/v1/items:query': 'header.x-entity-id',
+          '/files/**': ['header.x-a', 'query.x-b'],
         },
       })
     ).toEqual([
       '--operation-predefined-parameters',
-      '/approval_policies/{approval_policy_id}/**',
-      'header.x-monite-entity-id',
+      '/approval_policies/{approval_policy_id}/** => header.x-monite-entity-id',
       '--operation-predefined-parameters',
-      '/entities/{entity_id}/documents',
-      'header.x-monite-version',
+      '/entities/{entity_id}/documents => header.x-monite-version',
+      '--operation-predefined-parameters',
+      '/v1/items:query => header.x-entity-id',
+      '--operation-predefined-parameters',
+      '/files/** => header.x-a,query.x-b',
+    ]);
+  });
+
+  it('should keep generic non-arrow key-value mappings as separate tokens', () => {
+    expect(
+      parseConfigToArgs({
+        'custom-option': {
+          key: 'value',
+          listKey: ['a', 'b'],
+        },
+      })
+    ).toEqual([
+      '--custom-option',
+      'key',
+      'value',
+      '--custom-option',
+      'listKey',
+      'a,b',
+    ]);
+  });
+
+  it('should parse filter-callbacks YAML mappings with => separator including colon paths and mixed arrays', () => {
+    expect(
+      parseConfigToArgs({
+        'filter-callbacks': {
+          '/v1/items:query': 'useQuery',
+          '/files/**': ['queryOptions', 'infiniteQueryOptions'],
+          '/empty/**': [],
+        },
+      })
+    ).toEqual([
+      '--filter-callbacks',
+      '/v1/items:query => useQuery',
+      '--filter-callbacks',
+      '/files/** => queryOptions,infiniteQueryOptions',
+      '--filter-callbacks',
+      '/empty/** => ',
+    ]);
+
+    expect(
+      parseConfigToArgs({
+        'filter-callbacks': [
+          'none',
+          {
+            '/v1/items:query': 'useQuery',
+            '/files/**': ['queryOptions', 'infiniteQueryOptions'],
+          },
+        ],
+      })
+    ).toEqual([
+      '--filter-callbacks',
+      'none',
+      '--filter-callbacks',
+      '/v1/items:query => useQuery',
+      '/files/** => queryOptions,infiniteQueryOptions',
+    ]);
+  });
+
+  it('should parse operation-name-modifier flat, nested, and array YAML mappings with => separator', () => {
+    expect(
+      parseConfigToArgs({
+        'operation-name-modifier': {
+          '/v1/items:query': '^get$ => find',
+          '/v1/items:archive': '^post$ ==> archiveOne',
+          '/v1/items:search': {
+            '^get$': 'find',
+            '^delete': '',
+          },
+          '/v1/items:batch': ['^get$ => find', '^post$ => create'],
+        },
+      })
+    ).toEqual([
+      '--operation-name-modifier',
+      '/v1/items:query => ^get$ => find',
+      '--operation-name-modifier',
+      '/v1/items:archive => ^post$ ==> archiveOne',
+      '--operation-name-modifier',
+      '/v1/items:search => ^get$ => find',
+      '/v1/items:search => ^delete => ',
+      '--operation-name-modifier',
+      '/v1/items:batch => ^get$ => find',
+      '--operation-name-modifier',
+      '/v1/items:batch => ^post$ => create',
     ]);
   });
 
@@ -161,5 +248,128 @@ describe('configParser', () => {
       'create-client',
       '@openapi-qraft/react:UseQueryOperation:../UseQueryOperation',
     ]);
+  });
+
+  it('should parse create-api-client-options-fn boolean, shorthand, list, and nested map forms', () => {
+    expect(
+      parseConfigToArgs({
+        'create-api-client-options-fn': true,
+      })
+    ).toEqual(['--create-api-client-options-fn']);
+
+    expect(
+      parseConfigToArgs({
+        'create-api-client-options-fn': false,
+      })
+    ).toEqual(['--create-api-client-options-fn=false']);
+
+    expect(
+      parseConfigToArgs({
+        'create-api-client-options-fn': 'createBrandedOptions',
+      })
+    ).toEqual(['--create-api-client-options-fn', 'createBrandedOptions']);
+
+    expect(
+      parseConfigToArgs({
+        'create-api-client-options-fn': ['createOptionsA', 'createOptionsB'],
+      })
+    ).toEqual([
+      '--create-api-client-options-fn',
+      'createOptionsA',
+      'createOptionsB',
+    ]);
+
+    expect(
+      parseConfigToArgs({
+        'create-api-client-options-fn': {
+          createBrandedOptions: {
+            filename: 'branded-options',
+            brand: ['requestFn', 'baseUrl'],
+          },
+          createSecondOptions: true,
+          createDisabledOptions: false,
+          createEmptyOptions: {},
+          createEmptyBrandOptions: {
+            brand: [],
+          },
+        },
+      })
+    ).toEqual([
+      '--create-api-client-options-fn',
+      'createBrandedOptions',
+      'filename:branded-options',
+      'brand:requestFn,baseUrl',
+      '--create-api-client-options-fn',
+      'createSecondOptions',
+      '--create-api-client-options-fn',
+      'createEmptyOptions',
+      '--create-api-client-options-fn',
+      'createEmptyBrandOptions',
+      'brand:',
+    ]);
+  });
+
+  it('should parse create-api-client-fn with optionsFn', () => {
+    expect(
+      parseConfigToArgs({
+        'create-api-client-fn': {
+          createAPIClient: {
+            filename: 'create-api-client',
+            optionsFn: 'createBrandedOptions',
+          },
+          createPlainClient: {
+            optionsFn: 'none',
+          },
+        },
+      })
+    ).toEqual([
+      '--create-api-client-fn',
+      'createAPIClient',
+      'filename:create-api-client',
+      'optionsFn:createBrandedOptions',
+      '--create-api-client-fn',
+      'createPlainClient',
+      'optionsFn:none',
+    ]);
+  });
+
+  it('should filter nullish entries before joining primitive arrays in arrow mapping options', () => {
+    expect(
+      parseConfigToArgs({
+        'filter-callbacks': {
+          '/files/**': ['queryOptions', null, 'infiniteQueryOptions'],
+          '/empty/**': [null, undefined],
+        },
+      })
+    ).toEqual([
+      '--filter-callbacks',
+      '/files/** => queryOptions,infiniteQueryOptions',
+    ]);
+  });
+
+  it('should skip top-level arrays containing only nullish entries while preserving empty arrays', () => {
+    expect(
+      parseConfigToArgs({
+        'filter-services': [null],
+      })
+    ).toEqual([]);
+
+    expect(
+      parseConfigToArgs({
+        'filter-services': [null, undefined],
+      })
+    ).toEqual([]);
+
+    expect(
+      parseConfigToArgs({
+        'filter-services': ['/entities/**', null, undefined, '/files/**'],
+      })
+    ).toEqual(['--filter-services', '/entities/**', '/files/**']);
+
+    expect(
+      parseConfigToArgs({
+        'create-api-client-options-fn': [],
+      })
+    ).toEqual(['--create-api-client-options-fn']);
   });
 });

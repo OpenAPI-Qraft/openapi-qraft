@@ -1,6 +1,6 @@
 import type {
   AreAllOptional,
-  DeepReadonly,
+  OperationError,
   OperationInfiniteData,
   ServiceOperationEnsureInfiniteQueryDataOptions,
   ServiceOperationFetchInfiniteQueryOptions,
@@ -13,63 +13,63 @@ export interface ServiceOperationFetchInfiniteQuery<
   TQueryParams,
   TError,
 > {
-  fetchInfiniteQuery<TPageParam extends TQueryParams>(
+  fetchInfiniteQuery<TPageParam extends TQueryParams = TQueryParams>(
     options: AreAllOptional<TQueryParams> extends true
       ?
           | ServiceOperationFetchInfiniteQueryOptions<
               TSchema,
               TOperationQueryFnData,
               TQueryParams,
-              DeepReadonly<TPageParam>,
-              TError
+              NoInfer<TPageParam>,
+              OperationError<TError>
             >
           | ServiceOperationFetchInfiniteQueryVoidOption
       : ServiceOperationFetchInfiniteQueryOptions<
           TSchema,
           TOperationQueryFnData,
           TQueryParams,
-          DeepReadonly<TPageParam>,
-          TError
+          NoInfer<TPageParam>,
+          OperationError<TError>
         >
   ): Promise<OperationInfiniteData<TOperationQueryFnData, TQueryParams>>;
 
-  prefetchInfiniteQuery<TPageParam extends TQueryParams>(
+  prefetchInfiniteQuery<TPageParam extends TQueryParams = TQueryParams>(
     options: AreAllOptional<TQueryParams> extends true
       ?
           | ServiceOperationFetchInfiniteQueryOptions<
               TSchema,
               TOperationQueryFnData,
               TQueryParams,
-              DeepReadonly<TPageParam>,
-              TError
+              NoInfer<TPageParam>,
+              OperationError<TError>
             >
           | ServiceOperationFetchInfiniteQueryVoidOption
       : ServiceOperationFetchInfiniteQueryOptions<
           TSchema,
           TOperationQueryFnData,
           TQueryParams,
-          DeepReadonly<TPageParam>,
-          TError
+          NoInfer<TPageParam>,
+          OperationError<TError>
         >
   ): Promise<void>;
 
-  ensureInfiniteQueryData<TPageParam extends TQueryParams>(
+  ensureInfiniteQueryData<TPageParam extends TQueryParams = TQueryParams>(
     options: AreAllOptional<TQueryParams> extends true
       ?
           | ServiceOperationEnsureInfiniteQueryDataOptions<
               TSchema,
               TOperationQueryFnData,
               TQueryParams,
-              DeepReadonly<TPageParam>,
-              TError
+              NoInfer<TPageParam>,
+              OperationError<TError>
             >
           | ServiceOperationFetchInfiniteQueryVoidOption
       : ServiceOperationEnsureInfiniteQueryDataOptions<
           TSchema,
           TOperationQueryFnData,
           TQueryParams,
-          DeepReadonly<TPageParam>,
-          TError
+          NoInfer<TPageParam>,
+          OperationError<TError>
         >
   ): Promise<OperationInfiniteData<TOperationQueryFnData, TQueryParams>>;
 }

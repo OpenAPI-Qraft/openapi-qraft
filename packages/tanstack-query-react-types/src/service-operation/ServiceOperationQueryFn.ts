@@ -1,5 +1,6 @@
 import type {
   AreAllOptional,
+  OperationError,
   QueryFnOptions,
   QueryFnOptionsByParameters,
   QueryFnOptionsByQueryKey,
@@ -31,6 +32,8 @@ export interface ServiceOperationQueryFn<
         signal?: TSignal;
         meta?: TMeta;
       }
-    ) => Promise<RequestFnResponse<TOperationQueryFnData, TError>>
-  ): Promise<RequestFnResponse<TOperationQueryFnData, TError>>;
+    ) => Promise<
+      RequestFnResponse<TOperationQueryFnData, OperationError<TError>>
+    >
+  ): Promise<RequestFnResponse<TOperationQueryFnData, OperationError<TError>>>;
 }

@@ -22,6 +22,13 @@ export function composeBaseQueryKey<TSchema extends OperationSchema, TParams>(
 export function composeBaseQueryKey<TSchema extends OperationSchema, TParams>(
   schema: TSchema,
   parameters: TParams | undefined,
+  infinite: boolean
+):
+  | ServiceOperationQueryKey<TSchema, TParams>
+  | ServiceOperationInfiniteQueryKey<TSchema, TParams>;
+export function composeBaseQueryKey<TSchema extends OperationSchema, TParams>(
+  schema: TSchema,
+  parameters: TParams | undefined,
   infinite: boolean | undefined
 ):
   | ServiceOperationQueryKey<TSchema, TParams>

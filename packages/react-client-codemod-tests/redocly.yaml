@@ -1,0 +1,74 @@
+x-openapi-qraft:
+  plugin:
+    tanstack-query-react: true
+    openapi-typescript: true
+
+rules:
+  operation-operationId-unique:
+    severity: 'error'
+
+apis:
+  api:
+    root: ../test-fixtures/openapi.json
+    x-openapi-qraft:
+      output-dir: src/bundler/generated/api
+      clean: true
+      enum-values: true
+      openapi-types-file-name: openapi.ts
+      openapi-types-import-path: '../openapi'
+      filter-services:
+        - '/approval_policies/**'
+        - '/entities/**'
+        - '/files/**'
+        - '!/internal/**'
+      operation-predefined-parameters:
+        '/approval_policies/{approval_policy_id}/**': 'header.x-monite-entity-id'
+        '/entities/{entity_id}/documents': 'header.x-monite-version'
+      operation-name-modifier:
+        - '/files/list:[a-zA-Z]+List ==> findAll'
+
+  context-api:
+    root: ../test-fixtures/openapi.json
+    x-openapi-qraft:
+      output-dir: src/bundler/generated/context-api
+      clean: true
+      openapi-types-file-name: openapi.ts
+      openapi-types-import-path: '../openapi'
+      filter-services:
+        - '/approval_policies/**'
+        - '/entities/**'
+        - '/files/**'
+        - '!/internal/**'
+      operation-name-modifier:
+        - '/files/list:[a-zA-Z]+List ==> findAll'
+      create-api-client-fn:
+        createAPIClient:
+          filename: create-api-client
+          services: all
+          callbacks: all
+          context: APIClientContext
+          optionsFn: none
+        createAllCallbacksReactAPIClient:
+          services: all
+          callbacks: all
+          context: InternalReactAPIClientContext
+          optionsFn: none
+
+  queryable-write-api:
+    root: ../test-fixtures/openapi.json
+    x-openapi-qraft:
+      output-dir: src/bundler/generated/queryable-write-api
+      clean: true
+      queryable-write-operations: true
+      openapi-types-file-name: openapi.ts
+      openapi-types-import-path: '../openapi'
+      filter-services:
+        - '/approval_policies/**'
+        - '/entities/**'
+        - '/files/**'
+        - '!/internal/**'
+      operation-predefined-parameters:
+        '/approval_policies/{approval_policy_id}/**': 'header.x-monite-entity-id'
+        '/entities/{entity_id}/documents': 'header.x-monite-version'
+      operation-name-modifier:
+        - '/files/list:[a-zA-Z]+List ==> findAll'

@@ -1,9 +1,11 @@
 import '@qraft/test-utils/vitestFsMock';
+import type { OpenAPISchemaType } from '@openapi-qraft/plugin/lib/open-api/OpenAPISchemaType';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { createFileHeader } from '@qraft/cli-utils';
-import { beforeAll, describe, expect, test } from 'vitest';
+import { beforeAll, describe, expect, test, vi } from 'vitest';
 
 describe('TanStack Query React Client Generation', () => {
   const openAPIDocumentFixturePath = createRequire(process.cwd()).resolve(
@@ -270,7 +272,7 @@ describe('TanStack Query React Client Generation', () => {
         '--override-import-type',
         'services',
         '@openapi-qraft/tanstack-query-react-types:OperationError:../../type-overrides/operation-error.js',
-        '@tanstack/react-query:UseSuspenseQueryOptions:../../type-overrides/suspense-query.js',
+        '@openapi-qraft/tanstack-query-react-types:ServiceOperationUseSuspenseQueryOptions:../../type-overrides/suspense-query.js',
         '@tanstack/react-query:UseSuspenseQueryResult:../../type-overrides/suspense-query.js',
         '@tanstack/react-query:UseInfiniteQueryResult:../../type-overrides/use-infinite-query-result.js',
         '--override-import-type',
@@ -351,17 +353,77 @@ describe('TanStack Query React Client Generation', () => {
     });
 
     test('generates POST services with an optional `body` in the parameters', async () => {
-      expect(
-        fs.readFileSync('/mock-fs/services/FilesService.ts', 'utf-8')
-      ).toMatchFileSnapshot(
+      const filesService = fs.readFileSync(
+        '/mock-fs/services/FilesService.ts',
+        'utf-8'
+      );
+
+      expect(filesService).not.toContain('@tanstack/query-core');
+      const postFilesSection = filesService.slice(
+        filesService.indexOf('postFiles: {'),
+        filesService.indexOf('schema: PostFilesSchema;')
+      );
+      expect(postFilesSection).toContain(
+        'queryOptions<TData = PostFilesData>('
+      );
+      expect(postFilesSection).toContain(
+        'infiniteQueryOptions<TPageParam extends PostFilesQueryParameters'
+      );
+      expect(postFilesSection).toContain(
+        'queryFilter(filters?: ServiceOperationRegularQueryFilterInput<'
+      );
+      expect(postFilesSection).toContain(
+        'infiniteQueryFilter(filters?: ServiceOperationInfiniteQueryFilterInput<'
+      );
+      expect(postFilesSection).toContain(
+        'ServiceOperationTaggedQueryKey<PostFilesSchema, PostFilesQueryParameters'
+      );
+      expect(postFilesSection).toContain(
+        'ServiceOperationTaggedInfiniteQueryKey<PostFilesSchema, PostFilesQueryParameters'
+      );
+      expect(postFilesSection).toContain(
+        'mutationOptions<TVariables extends PostFilesBody'
+      );
+      expect(postFilesSection).toContain('mutationFilter<TContext = unknown>(');
+
+      await expect(filesService).toMatchFileSnapshot(
         './__snapshots__/queryable-write-operations/services/FilesService.ts.snapshot.ts'
       );
     });
 
     test('generates POST services that require a `body` in the parameters', async () => {
-      expect(
-        fs.readFileSync('/mock-fs/services/ApprovalPoliciesService.ts', 'utf-8')
-      ).toMatchFileSnapshot(
+      const approvalPoliciesService = fs.readFileSync(
+        '/mock-fs/services/ApprovalPoliciesService.ts',
+        'utf-8'
+      );
+
+      expect(approvalPoliciesService).not.toContain('@tanstack/query-core');
+      const patchPolicySection = approvalPoliciesService.slice(
+        approvalPoliciesService.indexOf('patchApprovalPoliciesId: {'),
+        approvalPoliciesService.indexOf(
+          'schema: PatchApprovalPoliciesIdSchema;'
+        )
+      );
+      expect(patchPolicySection).toContain(
+        'queryOptions<TData = PatchApprovalPoliciesIdData>('
+      );
+      expect(patchPolicySection).toContain(
+        'infiniteQueryOptions<TPageParam extends PatchApprovalPoliciesIdQueryParameters'
+      );
+      expect(patchPolicySection).toContain(
+        'queryFilter(filters?: ServiceOperationRegularQueryFilterInput<'
+      );
+      expect(patchPolicySection).toContain(
+        'infiniteQueryFilter(filters?: ServiceOperationInfiniteQueryFilterInput<'
+      );
+      expect(patchPolicySection).toContain(
+        'mutationOptions<TVariables extends PatchApprovalPoliciesIdBody'
+      );
+      expect(patchPolicySection).toContain(
+        'mutationFilter<TContext = unknown>('
+      );
+
+      await expect(approvalPoliciesService).toMatchFileSnapshot(
         './__snapshots__/queryable-write-operations/services/ApprovalPoliciesService.ts.snapshot.ts'
       );
     });
@@ -528,6 +590,76 @@ describe('TanStack Query React Client Generation', () => {
         fs.readFileSync('/mock-fs/create-api-operation-client.ts', 'utf-8')
       ).toMatchFileSnapshot(
         './__snapshots__/create-api-client-fn/specific-hooks-create-api-operation-client.ts.snapshot.ts'
+      );
+    });
+  });
+
+  describe('--create-api-client-fn with options and filter callbacks', () => {
+    test('supports callbacks:queryOptions,mutationOptions,queryFilter and full options/filter callback list', async () => {
+      const { QraftCommand } =
+        await import('@openapi-qraft/plugin/lib/QraftCommand');
+      const { plugin } = await import('./plugin.js');
+      const command = new QraftCommand(undefined, {
+        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+      });
+      plugin.setupCommand(command);
+
+      await command.parseAsync([
+        'dummy-node',
+        'dummy-qraft-bin',
+        openAPIDocumentFixturePath,
+        '--clean',
+        '-o',
+        '/mock-fs/options-filter-callbacks',
+        '--openapi-types-import-path',
+        '../../openapi.d.ts',
+        '--filter-services',
+        '/files/**',
+        '--tanstack-query-version',
+        '5.80.0',
+        '--create-api-client-fn',
+        'createAPIClient',
+        'callbacks:queryOptions,mutationOptions,queryFilter',
+        '--create-api-client-fn',
+        'createFullOptionsClient',
+        'callbacks:queryOptions,infiniteQueryOptions,mutationOptions,queryFilter,infiniteQueryFilter,mutationFilter',
+      ]);
+
+      const subsetClient = fs.readFileSync(
+        '/mock-fs/options-filter-callbacks/createAPIClient.ts',
+        'utf-8'
+      );
+      expect(subsetClient).toContain(
+        'import { queryOptions, mutationOptions, queryFilter } from "@openapi-qraft/react/callbacks/index";'
+      );
+      expect(subsetClient).toContain(
+        [
+          'const defaultCallbacks = {',
+          '    queryOptions,',
+          '    mutationOptions,',
+          '    queryFilter',
+          '} as const;',
+        ].join('\n')
+      );
+
+      const fullClient = fs.readFileSync(
+        '/mock-fs/options-filter-callbacks/createFullOptionsClient.ts',
+        'utf-8'
+      );
+      expect(fullClient).toContain(
+        'import { queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, infiniteQueryFilter, mutationFilter } from "@openapi-qraft/react/callbacks/index";'
+      );
+      expect(fullClient).toContain(
+        [
+          'const defaultCallbacks = {',
+          '    queryOptions,',
+          '    infiniteQueryOptions,',
+          '    mutationOptions,',
+          '    queryFilter,',
+          '    infiniteQueryFilter,',
+          '    mutationFilter',
+          '} as const;',
+        ].join('\n')
       );
     });
   });
@@ -1015,6 +1147,2017 @@ describe('TanStack Query React Client Generation', () => {
       ).rejects.toMatchObject({
         code: 'ERR_INVALID_TANSTACK_QUERY_VERSION',
       });
+    });
+  });
+
+  describe('--service-object-exports', () => {
+    test('marks aggregating service export as @deprecated by default and uses per-operation imports in services/index.ts', async () => {
+      const { QraftCommand } =
+        await import('@openapi-qraft/plugin/lib/QraftCommand');
+      const { plugin } = await import('./plugin.js');
+      const command = new QraftCommand(undefined, {
+        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+      });
+      plugin.setupCommand(command);
+
+      await command.parseAsync([
+        'dummy-node',
+        'dummy-qraft-bin',
+        openAPIDocumentFixturePath,
+        '--clean',
+        '-o',
+        '/mock-fs/default-service-exports',
+        '--openapi-types-import-path',
+        '../../openapi.js',
+        '--explicit-import-extensions',
+        '--filter-services',
+        '/files/**',
+      ]);
+
+      const filesService = fs.readFileSync(
+        '/mock-fs/default-service-exports/services/FilesService.ts',
+        'utf-8'
+      );
+      const servicesIndex = fs.readFileSync(
+        '/mock-fs/default-service-exports/services/index.ts',
+        'utf-8'
+      );
+
+      expect(filesService).toContain(
+        [
+          '/** @deprecated Import individual operations directly from this module instead. Pass `--service-object-exports false` to omit this export. */',
+          'export const filesService = {',
+        ].join('\n')
+      );
+      expect(servicesIndex).not.toContain('filesService');
+      expect(servicesIndex).toContain(
+        'import { type FilesService, getFiles as files_getFiles, postFiles as files_postFiles, deleteFiles as files_deleteFiles, trashFiles as files_trashFiles, getFileList as files_getFileList } from "./FilesService.js";'
+      );
+    });
+
+    test('emits aggregating service object export when --service-object-exports is set to true or passed without a value', async () => {
+      const { QraftCommand } =
+        await import('@openapi-qraft/plugin/lib/QraftCommand');
+      const { plugin } = await import('./plugin.js');
+
+      for (const [outputSuffix, extraArgs] of [
+        ['true', ['--service-object-exports', 'true']],
+        ['bare', ['--service-object-exports']],
+      ] as const) {
+        const command = new QraftCommand(undefined, {
+          defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+        });
+        plugin.setupCommand(command);
+
+        const outputDir = `/mock-fs/service-object-exports-${outputSuffix}`;
+        await command.parseAsync([
+          'dummy-node',
+          'dummy-qraft-bin',
+          openAPIDocumentFixturePath,
+          '--clean',
+          '-o',
+          outputDir,
+          '--openapi-types-import-path',
+          '../../openapi.js',
+          '--explicit-import-extensions',
+          ...extraArgs,
+          '--filter-services',
+          '/files/**',
+        ]);
+
+        const filesService = fs.readFileSync(
+          `${outputDir}/services/FilesService.ts`,
+          'utf-8'
+        );
+
+        expect(filesService).toContain(
+          [
+            '/** @deprecated Import individual operations directly from this module instead. Pass `--service-object-exports false` to omit this export. */',
+            'export const filesService = {',
+          ].join('\n')
+        );
+      }
+    });
+
+    test('omits aggregating service object export when --service-object-exports is false while preserving types and client files', async () => {
+      const { QraftCommand } =
+        await import('@openapi-qraft/plugin/lib/QraftCommand');
+      const { plugin } = await import('./plugin.js');
+      const command = new QraftCommand(undefined, {
+        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+      });
+      plugin.setupCommand(command);
+
+      await command.parseAsync([
+        'dummy-node',
+        'dummy-qraft-bin',
+        openAPIDocumentFixturePath,
+        '--clean',
+        '-o',
+        '/mock-fs/service-object-exports-false',
+        '--openapi-types-import-path',
+        '../../openapi.js',
+        '--explicit-import-extensions',
+        '--service-object-exports',
+        'false',
+        '--filter-services',
+        '/files/**',
+      ]);
+
+      const filesService = fs.readFileSync(
+        '/mock-fs/service-object-exports-false/services/FilesService.ts',
+        'utf-8'
+      );
+      const servicesIndex = fs.readFileSync(
+        '/mock-fs/service-object-exports-false/services/index.ts',
+        'utf-8'
+      );
+      const rootIndex = fs.readFileSync(
+        '/mock-fs/service-object-exports-false/index.ts',
+        'utf-8'
+      );
+      const createApiClient = fs.readFileSync(
+        '/mock-fs/service-object-exports-false/create-api-client.ts',
+        'utf-8'
+      );
+
+      expect(filesService).not.toContain('export const filesService');
+      expect(filesService).toContain('export interface FilesService {');
+      expect(filesService).toContain('export const getFiles =');
+      expect(filesService).toContain('export const postFiles =');
+      expect(filesService).toContain('export const deleteFiles =');
+      expect(filesService).toContain('export const trashFiles =');
+      expect(filesService).toContain('export const getFileList =');
+
+      expect(servicesIndex).not.toContain('filesService');
+      expect(servicesIndex).toContain(
+        'export type Services = {\n    files: FilesService;\n};'
+      );
+      expect(servicesIndex).toContain('getFiles as files_getFiles');
+      expect(rootIndex).toContain(
+        'export { services } from "./services/index.js";'
+      );
+      expect(rootIndex).toContain(
+        'export type { Services } from "./services/index.js";'
+      );
+      expect(createApiClient).toContain(
+        'import { services } from "./services/index.js";'
+      );
+    });
+  });
+
+  describe('--create-api-client-options-fn and optionsFn validation', () => {
+    async function runPluginCommand(extraArgs: string[]) {
+      const { QraftCommand } =
+        await import('@openapi-qraft/plugin/lib/QraftCommand');
+      const { plugin } = await import('./plugin.js');
+      const command = new QraftCommand(undefined, {
+        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+      });
+      plugin.setupCommand(command);
+
+      await command.parseAsync([
+        'dummy-node',
+        'dummy-qraft-bin',
+        openAPIDocumentFixturePath,
+        '-o',
+        '/mock-fs/options-fn-tests',
+        '--openapi-types-import-path',
+        '../../openapi.d.ts',
+        '--filter-services',
+        '/files/**',
+        ...extraArgs,
+      ]);
+
+      return command;
+    }
+
+    async function parseAndNormalize(extraArgs: string[]) {
+      const { normalizeAndValidateClientOptions } =
+        await import('./lib/createApiClientOptionsFn.js');
+      const command = await runPluginCommand(extraArgs);
+      return {
+        command,
+        normalized: normalizeAndValidateClientOptions({
+          createApiClientFn: command.opts().createApiClientFn,
+          createApiClientOptionsFn: command.opts().createApiClientOptionsFn,
+        }),
+      };
+    }
+
+    test('parses bare shorthand with default name, filename, and all brands', async () => {
+      const {
+        parseCreateApiClientOptionsFn,
+        normalizeAndValidateClientOptions,
+      } = await import('./lib/createApiClientOptionsFn.js');
+
+      const { command, normalized } = await parseAndNormalize([
+        '--create-api-client-options-fn',
+      ]);
+
+      expect(command.opts().createApiClientOptionsFn).toEqual([
+        ['createAPIClientOptions', { filename: ['create-api-client-options'] }],
+      ]);
+
+      expect(normalized.createApiClientOptionsFn).toEqual([
+        [
+          'createAPIClientOptions',
+          {
+            filename: 'create-api-client-options',
+            brand: ['requestFn', 'baseUrl', 'queryClient'],
+          },
+        ],
+      ]);
+      expect(normalized.createApiClientFn).toEqual([
+        [
+          'createAPIClient',
+          {
+            services: ['all'],
+            callbacks: ['all'],
+            filename: ['create-api-client'],
+            context: undefined,
+            optionsFn: 'createAPIClientOptions',
+          },
+        ],
+      ]);
+
+      // Sub-option-only shorthand without functionName uses bare defaults unless overridden.
+      let subOptionOnly = parseCreateApiClientOptionsFn(
+        'brand:requestFn,baseUrl',
+        undefined
+      );
+      expect(
+        normalizeAndValidateClientOptions({
+          createApiClientFn: [
+            ['createAPIClient', { filename: ['create-api-client'] }],
+          ],
+          createApiClientOptionsFn: subOptionOnly,
+        }).createApiClientOptionsFn
+      ).toEqual([
+        [
+          'createAPIClientOptions',
+          {
+            filename: 'create-api-client-options',
+            brand: ['requestFn', 'baseUrl'],
+          },
+        ],
+      ]);
+
+      subOptionOnly = parseCreateApiClientOptionsFn(
+        'filename:custom-opts',
+        undefined
+      );
+      subOptionOnly = parseCreateApiClientOptionsFn(
+        'brand:queryClient',
+        subOptionOnly
+      );
+      expect(
+        normalizeAndValidateClientOptions({
+          createApiClientFn: [
+            ['createAPIClient', { filename: ['create-api-client'] }],
+          ],
+          createApiClientOptionsFn: subOptionOnly,
+        }).createApiClientOptionsFn
+      ).toEqual([
+        [
+          'createAPIClientOptions',
+          {
+            filename: 'custom-opts',
+            brand: ['queryClient'],
+          },
+        ],
+      ]);
+    });
+
+    test('parses named shorthand and explicit createAPIClientOptions with functionName as default filename', async () => {
+      const { normalized: named } = await parseAndNormalize([
+        '--create-api-client-options-fn',
+        'createBrandedOptions',
+      ]);
+
+      expect(named.createApiClientOptionsFn).toEqual([
+        [
+          'createBrandedOptions',
+          {
+            filename: 'createBrandedOptions',
+            brand: ['requestFn', 'baseUrl', 'queryClient'],
+          },
+        ],
+      ]);
+
+      // Explicit functionName "createAPIClientOptions" defaults filename to "createAPIClientOptions".
+      const { normalized: explicitDefaultName } = await parseAndNormalize([
+        '--create-api-client-options-fn',
+        'createAPIClientOptions',
+      ]);
+
+      expect(explicitDefaultName.createApiClientOptionsFn).toEqual([
+        [
+          'createAPIClientOptions',
+          {
+            filename: 'createAPIClientOptions',
+            brand: ['requestFn', 'baseUrl', 'queryClient'],
+          },
+        ],
+      ]);
+    });
+
+    test('parses custom filename, brand subsets, brand:all, and brand deduplication', async () => {
+      const { normalized } = await parseAndNormalize([
+        '--create-api-client-options-fn',
+        'createPrimaryOptions',
+        'filename:primary-options',
+        'brand:requestFn,baseUrl,requestFn',
+        '--create-api-client-options-fn',
+        'createFullOptions',
+        'brand:all',
+        '--create-api-client-fn',
+        'createPrimaryClient',
+        'optionsFn:createPrimaryOptions',
+        '--create-api-client-fn',
+        'createSecondaryClient',
+        'optionsFn:createFullOptions',
+        '--create-api-client-fn',
+        'createUnbrandedClient',
+        'optionsFn:none',
+      ]);
+
+      expect(normalized.createApiClientOptionsFn).toEqual([
+        [
+          'createPrimaryOptions',
+          {
+            filename: 'primary-options',
+            brand: ['requestFn', 'baseUrl'],
+          },
+        ],
+        [
+          'createFullOptions',
+          {
+            filename: 'createFullOptions',
+            brand: ['requestFn', 'baseUrl', 'queryClient'],
+          },
+        ],
+      ]);
+
+      expect(normalized.createApiClientFn).toEqual([
+        [
+          'createPrimaryClient',
+          {
+            services: ['all'],
+            callbacks: ['all'],
+            filename: ['createPrimaryClient'],
+            context: undefined,
+            optionsFn: 'createPrimaryOptions',
+          },
+        ],
+        [
+          'createSecondaryClient',
+          {
+            services: ['all'],
+            callbacks: ['all'],
+            filename: ['createSecondaryClient'],
+            context: undefined,
+            optionsFn: 'createFullOptions',
+          },
+        ],
+        [
+          'createUnbrandedClient',
+          {
+            services: ['all'],
+            callbacks: ['all'],
+            filename: ['createUnbrandedClient'],
+            context: undefined,
+          },
+        ],
+      ]);
+    });
+
+    test('auto-wires a single options function to all clients unless optionsFn:none is set', async () => {
+      const { normalized } = await parseAndNormalize([
+        '--create-api-client-options-fn',
+        'createSharedOptions',
+        '--create-api-client-fn',
+        'createAutoClientA',
+        '--create-api-client-fn',
+        'createAutoClientB',
+        'optionsFn:createSharedOptions',
+        '--create-api-client-fn',
+        'createOptOutClient',
+        'optionsFn:none',
+      ]);
+
+      expect(normalized.createApiClientFn).toEqual([
+        [
+          'createAutoClientA',
+          {
+            services: ['all'],
+            callbacks: ['all'],
+            filename: ['createAutoClientA'],
+            context: undefined,
+            optionsFn: 'createSharedOptions',
+          },
+        ],
+        [
+          'createAutoClientB',
+          {
+            services: ['all'],
+            callbacks: ['all'],
+            filename: ['createAutoClientB'],
+            context: undefined,
+            optionsFn: 'createSharedOptions',
+          },
+        ],
+        [
+          'createOptOutClient',
+          {
+            services: ['all'],
+            callbacks: ['all'],
+            filename: ['createOptOutClient'],
+            context: undefined,
+          },
+        ],
+      ]);
+    });
+
+    test('supports bare shorthand combined with named options functions in both orders', async () => {
+      const { normalized: bareFirst } = await parseAndNormalize([
+        '--create-api-client-options-fn',
+        '--create-api-client-options-fn',
+        'createAdminOptions',
+        '--create-api-client-fn',
+        'createPublicClient',
+        'optionsFn:createAPIClientOptions',
+        '--create-api-client-fn',
+        'createAdminClient',
+        'optionsFn:createAdminOptions',
+      ]);
+
+      expect(bareFirst.createApiClientOptionsFn).toEqual([
+        [
+          'createAPIClientOptions',
+          {
+            filename: 'create-api-client-options',
+            brand: ['requestFn', 'baseUrl', 'queryClient'],
+          },
+        ],
+        [
+          'createAdminOptions',
+          {
+            filename: 'createAdminOptions',
+            brand: ['requestFn', 'baseUrl', 'queryClient'],
+          },
+        ],
+      ]);
+
+      const { normalized: bareSecond } = await parseAndNormalize([
+        '--create-api-client-options-fn',
+        'createAdminOptions',
+        '--create-api-client-options-fn',
+        '--create-api-client-fn',
+        'createPublicClient',
+        'optionsFn:createAPIClientOptions',
+        '--create-api-client-fn',
+        'createAdminClient',
+        'optionsFn:createAdminOptions',
+      ]);
+
+      expect(bareSecond.createApiClientOptionsFn).toEqual([
+        [
+          'createAdminOptions',
+          {
+            filename: 'createAdminOptions',
+            brand: ['requestFn', 'baseUrl', 'queryClient'],
+          },
+        ],
+        [
+          'createAPIClientOptions',
+          {
+            filename: 'create-api-client-options',
+            brand: ['requestFn', 'baseUrl', 'queryClient'],
+          },
+        ],
+      ]);
+    });
+
+    test('integrates with parseConfigToArgs for Redocly YAML boolean, shorthand, and nested map forms', async () => {
+      const { parseConfigToArgs } =
+        await import('@qraft/plugin/lib/parseConfigToArgs');
+
+      const trueArgs = parseConfigToArgs({
+        'create-api-client-options-fn': true,
+      });
+      const { normalized: trueNormalized } = await parseAndNormalize(trueArgs);
+      expect(trueNormalized.createApiClientOptionsFn).toEqual([
+        [
+          'createAPIClientOptions',
+          {
+            filename: 'create-api-client-options',
+            brand: ['requestFn', 'baseUrl', 'queryClient'],
+          },
+        ],
+      ]);
+
+      const falseArgs = parseConfigToArgs({
+        'create-api-client-options-fn': false,
+      });
+      const falseCommand = await runPluginCommand(falseArgs);
+      expect(falseCommand.opts().createApiClientOptionsFn).toBeUndefined();
+
+      const nestedArgs = parseConfigToArgs({
+        'create-api-client-options-fn': {
+          createBrandedOptions: {
+            filename: 'branded-options',
+            brand: ['requestFn', 'baseUrl'],
+          },
+          createDefaultMapOptions: {},
+        },
+        'create-api-client-fn': {
+          createClientA: {
+            optionsFn: 'createBrandedOptions',
+          },
+          createClientB: {
+            optionsFn: 'none',
+          },
+        },
+      });
+      const { normalized: normalizedNested } =
+        await parseAndNormalize(nestedArgs);
+
+      expect(normalizedNested.createApiClientOptionsFn).toEqual([
+        [
+          'createBrandedOptions',
+          {
+            filename: 'branded-options',
+            brand: ['requestFn', 'baseUrl'],
+          },
+        ],
+        [
+          'createDefaultMapOptions',
+          {
+            filename: 'createDefaultMapOptions',
+            brand: ['requestFn', 'baseUrl', 'queryClient'],
+          },
+        ],
+      ]);
+      expect(normalizedNested.createApiClientFn).toEqual([
+        [
+          'createClientA',
+          {
+            services: ['all'],
+            callbacks: ['all'],
+            filename: ['createClientA'],
+            context: undefined,
+            optionsFn: 'createBrandedOptions',
+          },
+        ],
+        [
+          'createClientB',
+          {
+            services: ['all'],
+            callbacks: ['all'],
+            filename: ['createClientB'],
+            context: undefined,
+          },
+        ],
+      ]);
+
+      const emptyBrandArgs = parseConfigToArgs({
+        'create-api-client-options-fn': {
+          createBadOptions: {
+            brand: [],
+          },
+        },
+      });
+      await expect(runPluginCommand(emptyBrandArgs)).rejects.toMatchObject({
+        code: 'ERR_INVALID_BRAND_OPTION',
+      });
+    });
+
+    test('allows multiple clients sharing the same context when resolved optionsFn matches', async () => {
+      const { normalized } = await parseAndNormalize([
+        '--create-api-client-options-fn',
+        'createSharedOptions',
+        '--create-api-client-fn',
+        'createClientA',
+        'context:SharedAPIClientContext',
+        '--create-api-client-fn',
+        'createClientB',
+        'context:SharedAPIClientContext',
+        'optionsFn:createSharedOptions',
+      ]);
+
+      expect(
+        normalized.createApiClientFn.map(([name, opts]) => [
+          name,
+          opts.context?.[0],
+          opts.optionsFn,
+        ])
+      ).toEqual([
+        ['createClientA', 'SharedAPIClientContext', 'createSharedOptions'],
+        ['createClientB', 'SharedAPIClientContext', 'createSharedOptions'],
+      ]);
+    });
+
+    test('allows optionsFn:none when no options functions are configured', async () => {
+      const { normalized } = await parseAndNormalize([
+        '--create-api-client-fn',
+        'createAPIClient',
+        'optionsFn:none',
+      ]);
+
+      expect(normalized.createApiClientOptionsFn).toEqual([]);
+      expect(normalized.createApiClientFn[0][1]).not.toHaveProperty(
+        'optionsFn'
+      );
+    });
+
+    test('throws ERR_AMBIGUOUS_OPTIONS_FN when 2+ options functions exist and default or custom client omits optionsFn', async () => {
+      await expect(
+        runPluginCommand([
+          '--create-api-client-options-fn',
+          'createOptionsA',
+          '--create-api-client-options-fn',
+          'createOptionsB',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_AMBIGUOUS_OPTIONS_FN',
+      });
+
+      await expect(
+        runPluginCommand([
+          '--create-api-client-options-fn',
+          'createOptionsA',
+          '--create-api-client-options-fn',
+          'createOptionsB',
+          '--create-api-client-fn',
+          'createClientA',
+          'optionsFn:createOptionsA',
+          '--create-api-client-fn',
+          'createClientB',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_AMBIGUOUS_OPTIONS_FN',
+      });
+    });
+
+    test('throws ERR_UNKNOWN_OPTIONS_FN, ERR_INVALID_OPTIONS_FN, and ERR_MULTIPLE_OPTIONS_FN', async () => {
+      await expect(
+        runPluginCommand([
+          '--create-api-client-fn',
+          'createAPIClient',
+          'optionsFn:missingOptionsFn',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_UNKNOWN_OPTIONS_FN',
+      });
+
+      await expect(
+        runPluginCommand([
+          '--create-api-client-options-fn',
+          'createOptionsA',
+          '--create-api-client-fn',
+          'createAPIClient',
+          'optionsFn:createOptionsB',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_UNKNOWN_OPTIONS_FN',
+      });
+
+      await expect(
+        runPluginCommand([
+          '--create-api-client-fn',
+          'createAPIClient',
+          'optionsFn:',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_INVALID_OPTIONS_FN',
+      });
+
+      await expect(
+        runPluginCommand([
+          '--create-api-client-fn',
+          'createAPIClient',
+          'optionsFn:one,two',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_MULTIPLE_OPTIONS_FN',
+      });
+    });
+
+    test('throws ERR_DUPLICATE_OPTIONS_FN_NAME for duplicate options function names', async () => {
+      await expect(
+        runPluginCommand([
+          '--create-api-client-options-fn',
+          'createSharedOptions',
+          '--create-api-client-options-fn',
+          'createSharedOptions',
+          'filename:other-file',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_DUPLICATE_OPTIONS_FN_NAME',
+      });
+
+      await expect(
+        runPluginCommand([
+          '--create-api-client-options-fn',
+          '--create-api-client-options-fn',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_DUPLICATE_OPTIONS_FN_NAME',
+      });
+
+      await expect(
+        runPluginCommand([
+          '--create-api-client-options-fn',
+          '--create-api-client-options-fn',
+          'createAPIClientOptions',
+          'filename:custom-options-file',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_DUPLICATE_OPTIONS_FN_NAME',
+      });
+    });
+
+    test('throws ERR_DUPLICATE_FILENAME across options, client, and context files', async () => {
+      await expect(
+        runPluginCommand([
+          '--create-api-client-options-fn',
+          'createOptionsA',
+          'filename:shared-name',
+          '--create-api-client-options-fn',
+          'createOptionsB',
+          'filename:shared-name',
+          '--create-api-client-fn',
+          'createAPIClient',
+          'optionsFn:none',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_DUPLICATE_FILENAME',
+      });
+
+      // Collision with default client filename ("create-api-client").
+      await expect(
+        runPluginCommand([
+          '--create-api-client-options-fn',
+          'createOptionsA',
+          'filename:create-api-client',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_DUPLICATE_FILENAME',
+      });
+
+      // Collision with custom client filename.
+      await expect(
+        runPluginCommand([
+          '--create-api-client-options-fn',
+          'createOptionsA',
+          'filename:createCustomClient',
+          '--create-api-client-fn',
+          'createCustomClient',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_DUPLICATE_FILENAME',
+      });
+
+      // Collision between options filename and context filename.
+      await expect(
+        runPluginCommand([
+          '--create-api-client-options-fn',
+          'createOptionsA',
+          'filename:SharedContext',
+          '--create-api-client-fn',
+          'createCustomClient',
+          'context:SharedContext',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_DUPLICATE_FILENAME',
+      });
+
+      // Collision between client filename and context filename.
+      await expect(
+        runPluginCommand([
+          '--create-api-client-fn',
+          'createCustomClient',
+          'filename:SharedContext',
+          'context:SharedContext',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_DUPLICATE_FILENAME',
+      });
+
+      // Collision between two client filenames.
+      await expect(
+        runPluginCommand([
+          '--create-api-client-fn',
+          'createClientA',
+          'filename:shared-client',
+          '--create-api-client-fn',
+          'createClientB',
+          'filename:shared-client',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_DUPLICATE_FILENAME',
+      });
+    });
+
+    test('throws ERR_CONFLICTING_CONTEXT_OPTIONS_FN when shared context has different resolved optionsFn', async () => {
+      await expect(
+        runPluginCommand([
+          '--create-api-client-options-fn',
+          'createOptionsA',
+          '--create-api-client-options-fn',
+          'createOptionsB',
+          '--create-api-client-fn',
+          'createClientA',
+          'context:SharedContext',
+          'optionsFn:createOptionsA',
+          '--create-api-client-fn',
+          'createClientB',
+          'context:SharedContext',
+          'optionsFn:createOptionsB',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_CONFLICTING_CONTEXT_OPTIONS_FN',
+      });
+
+      // Auto-wired vs explicit optionsFn:none for the same context.
+      await expect(
+        runPluginCommand([
+          '--create-api-client-options-fn',
+          'createOptionsA',
+          '--create-api-client-fn',
+          'createClientA',
+          'context:SharedContext',
+          '--create-api-client-fn',
+          'createClientB',
+          'context:SharedContext',
+          'optionsFn:none',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_CONFLICTING_CONTEXT_OPTIONS_FN',
+      });
+    });
+
+    test('throws ERR_INVALID_BRAND_OPTION for unknown, empty, or none brand values', async () => {
+      for (const badBrand of [
+        'brand:unknownProp',
+        'brand:none',
+        'brand:',
+        'brand:,',
+        'brand:requestFn,invalid',
+      ]) {
+        await expect(
+          runPluginCommand([
+            '--create-api-client-options-fn',
+            'createOptionsA',
+            badBrand,
+          ])
+        ).rejects.toMatchObject({
+          code: 'ERR_INVALID_BRAND_OPTION',
+        });
+      }
+    });
+
+    test('throws ERR_INVALID_OPTIONS_FN_NAME and ERR_INVALID_CLIENT_FN_NAME for invalid JS identifiers or reserved words', async () => {
+      for (const badName of [
+        '123bad',
+        'create-options',
+        'class',
+        'default',
+        'false',
+        'eval',
+        'arguments',
+        'none',
+      ]) {
+        await expect(
+          runPluginCommand(['--create-api-client-options-fn', badName])
+        ).rejects.toMatchObject({
+          code: 'ERR_INVALID_OPTIONS_FN_NAME',
+        });
+      }
+
+      for (const badClientName of [
+        '123badClient',
+        'create-client',
+        'class',
+        'eval',
+        'arguments',
+      ]) {
+        await expect(
+          runPluginCommand(['--create-api-client-fn', badClientName])
+        ).rejects.toMatchObject({
+          code: 'ERR_INVALID_CLIENT_FN_NAME',
+        });
+      }
+    });
+
+    test('throws ERR_DUPLICATE_FILENAME for case-insensitive filename collisions and ERR_RESERVED_FILENAME for reserved options filenames', async () => {
+      // Case-insensitive collision between two options files.
+      await expect(
+        runPluginCommand([
+          '--create-api-client-options-fn',
+          'createFoo',
+          '--create-api-client-options-fn',
+          'CreateFoo',
+          '--create-api-client-fn',
+          'createAPIClient',
+          'optionsFn:none',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_DUPLICATE_FILENAME',
+      });
+
+      // Case-insensitive collision between options filename and client filename.
+      await expect(
+        runPluginCommand([
+          '--create-api-client-options-fn',
+          'createOptionsA',
+          'filename:Create-API-Client',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_DUPLICATE_FILENAME',
+      });
+
+      // Reserved filenames for options helper files (case-insensitive).
+      for (const reservedFilename of [
+        'index',
+        'INDEX',
+        'services',
+        'SERVICES',
+        'services/custom-options',
+        'Services/CustomOptions',
+      ]) {
+        await expect(
+          runPluginCommand([
+            '--create-api-client-options-fn',
+            'createOptionsA',
+            `filename:${reservedFilename}`,
+          ])
+        ).rejects.toMatchObject({
+          code: 'ERR_RESERVED_FILENAME',
+        });
+      }
+    });
+
+    test('throws ERR_DUPLICATE_EXPORT_SYMBOL for index.ts symbol collisions', async () => {
+      // Options function name collides with client function name (distinct filenames).
+      await expect(
+        runPluginCommand([
+          '--create-api-client-options-fn',
+          'createAPIClient',
+          'filename:custom-options-file',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_DUPLICATE_EXPORT_SYMBOL',
+      });
+
+      // Options function name collides with context name (distinct filenames).
+      await expect(
+        runPluginCommand([
+          '--create-api-client-options-fn',
+          'SharedContext',
+          'filename:custom-options-file',
+          '--create-api-client-fn',
+          'createCustomClient',
+          'context:SharedContext',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_DUPLICATE_EXPORT_SYMBOL',
+      });
+
+      // Options function name collides with reserved index.ts exports (services, Services).
+      for (const reservedSymbol of ['services', 'Services']) {
+        await expect(
+          runPluginCommand([
+            '--create-api-client-options-fn',
+            reservedSymbol,
+            'filename:custom-options-file',
+          ])
+        ).rejects.toMatchObject({
+          code: 'ERR_DUPLICATE_EXPORT_SYMBOL',
+        });
+      }
+
+      // Generated branded interface names collide across options helpers differing only by leading case.
+      await expect(
+        runPluginCommand([
+          '--create-api-client-options-fn',
+          'createFoo',
+          'filename:foo-lower',
+          '--create-api-client-options-fn',
+          'CreateFoo',
+          'filename:foo-upper',
+          '--create-api-client-fn',
+          'createAPIClient',
+          'optionsFn:none',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_DUPLICATE_EXPORT_SYMBOL',
+      });
+
+      // Generated branded interface name collides with client function name.
+      await expect(
+        runPluginCommand([
+          '--create-api-client-options-fn',
+          'createFoo',
+          '--create-api-client-fn',
+          'CreateFooBrandedQueryClientOptions',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_DUPLICATE_EXPORT_SYMBOL',
+      });
+
+      // Generated branded interface name collides with context name.
+      await expect(
+        runPluginCommand([
+          '--create-api-client-options-fn',
+          'createFoo',
+          '--create-api-client-fn',
+          'createCustomClient',
+          'context:CreateFooBrandedQueryClientOptions',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_DUPLICATE_EXPORT_SYMBOL',
+      });
+
+      // Generated branded interface name collides with another options function name.
+      await expect(
+        runPluginCommand([
+          '--create-api-client-options-fn',
+          'createFoo',
+          '--create-api-client-options-fn',
+          'CreateFooBrandedQueryClientOptions',
+          '--create-api-client-fn',
+          'createAPIClient',
+          'optionsFn:none',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_DUPLICATE_EXPORT_SYMBOL',
+      });
+    });
+
+    test('throws sub-option errors for unknown sub-options, invalid filenames, and extra colons', async () => {
+      await expect(
+        runPluginCommand([
+          '--create-api-client-options-fn',
+          'createOptionsA',
+          'unknown:value',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_UNKNOWN_SUB_OPTION',
+      });
+
+      await expect(
+        runPluginCommand([
+          '--create-api-client-options-fn',
+          'createOptionsA',
+          'filename:',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_INVALID_FILENAME',
+      });
+
+      await expect(
+        runPluginCommand([
+          '--create-api-client-options-fn',
+          'createOptionsA',
+          'filename:a,b',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_MULTIPLE_FILENAMES',
+      });
+
+      await expect(
+        runPluginCommand([
+          '--create-api-client-options-fn',
+          'createOptionsA',
+          'filename:a:b',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_INVALID_SUB_OPTION_VALUE',
+      });
+
+      await expect(
+        runPluginCommand([
+          '--create-api-client-fn',
+          'createAPIClient',
+          'optionsFn:a:b',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_INVALID_SUB_OPTION_VALUE',
+      });
+    });
+  });
+
+  describe('--create-api-client-options-fn end-to-end codegen', () => {
+    async function runBrandedCodegenCommand(
+      outputDir: string,
+      extraArgs: string[]
+    ) {
+      const { QraftCommand } =
+        await import('@openapi-qraft/plugin/lib/QraftCommand');
+      const { plugin } = await import('./plugin.js');
+      const command = new QraftCommand(undefined, {
+        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+      });
+      plugin.setupCommand(command);
+
+      await command.parseAsync([
+        'dummy-node',
+        'dummy-qraft-bin',
+        openAPIDocumentFixturePath,
+        '--clean',
+        '-o',
+        outputDir,
+        '--openapi-types-import-path',
+        '../../openapi.d.ts',
+        '--filter-services',
+        '/files/**',
+        ...extraArgs,
+      ]);
+    }
+
+    describe('bare --create-api-client-options-fn with --explicit-import-extensions', () => {
+      const outputDir = '/mock-fs/branded-bare';
+
+      beforeAll(async () => {
+        await runBrandedCodegenCommand(outputDir, [
+          '--explicit-import-extensions',
+          '--create-api-client-options-fn',
+        ]);
+      });
+
+      test('create-api-client-options.ts', async () => {
+        await expect(
+          fs.readFileSync(`${outputDir}/create-api-client-options.ts`, 'utf-8')
+        ).toMatchFileSnapshot(
+          './__snapshots__/create-api-client-options-fn/bare-create-api-client-options.ts.snapshot.ts'
+        );
+      });
+
+      test('create-api-client.ts replaces all Qraft option imports with branded types', async () => {
+        const content = fs.readFileSync(
+          `${outputDir}/create-api-client.ts`,
+          'utf-8'
+        );
+        expect(content).not.toMatch(/\bCreateAPIQueryClientOptions\b/);
+        expect(content).not.toMatch(/\bCreateAPIBasicQueryClientOptions\b/);
+        expect(content).not.toMatch(/\bCreateAPIBasicClientOptions\b/);
+        expect(content).not.toMatch(/\bCreateAPIClientOptions\b/);
+
+        await expect(content).toMatchFileSnapshot(
+          './__snapshots__/create-api-client-options-fn/bare-create-api-client.ts.snapshot.ts'
+        );
+      });
+
+      test('index.ts re-exports options helper and branded interfaces', async () => {
+        await expect(
+          fs.readFileSync(`${outputDir}/index.ts`, 'utf-8')
+        ).toMatchFileSnapshot(
+          './__snapshots__/create-api-client-options-fn/bare-index.ts.snapshot.ts'
+        );
+      });
+    });
+
+    describe('partial brand (requestFn,baseUrl) with context, specific callbacks, and .ts extensions', () => {
+      const outputDir = '/mock-fs/branded-partial-context';
+
+      beforeAll(async () => {
+        await runBrandedCodegenCommand(outputDir, [
+          '--explicit-import-extensions',
+          '.ts',
+          '--create-api-client-options-fn',
+          'createBaseOptions',
+          'filename:create-base-options',
+          'brand:requestFn,baseUrl',
+          '--create-api-client-fn',
+          'createAPIClient',
+          'callbacks:useQuery,useMutation',
+          'context:APIClientContext',
+        ]);
+      });
+
+      test('create-base-options.ts', async () => {
+        await expect(
+          fs.readFileSync(`${outputDir}/create-base-options.ts`, 'utf-8')
+        ).toMatchFileSnapshot(
+          './__snapshots__/create-api-client-options-fn/partial-context-create-base-options.ts.snapshot.ts'
+        );
+      });
+
+      test('APIClientContext.ts imports only branded QueryClientOptions', async () => {
+        const content = fs.readFileSync(
+          `${outputDir}/APIClientContext.ts`,
+          'utf-8'
+        );
+        expect(content).not.toContain('@openapi-qraft/react');
+
+        await expect(content).toMatchFileSnapshot(
+          './__snapshots__/create-api-client-options-fn/partial-context-APIClientContext.ts.snapshot.ts'
+        );
+      });
+
+      test('createAPIClient.ts keeps unbranded CreateAPIBasicQueryClientOptions', async () => {
+        const content = fs.readFileSync(
+          `${outputDir}/createAPIClient.ts`,
+          'utf-8'
+        );
+        expect(content).toContain('CreateAPIBasicQueryClientOptions');
+        expect(content).not.toContain('CreateAPIQueryClientOptions');
+        expect(content).not.toContain('CreateAPIBasicClientOptions');
+        expect(content).not.toContain('CreateAPIClientOptions');
+
+        await expect(content).toMatchFileSnapshot(
+          './__snapshots__/create-api-client-options-fn/partial-context-createAPIClient.ts.snapshot.ts'
+        );
+      });
+
+      test('index.ts', async () => {
+        await expect(
+          fs.readFileSync(`${outputDir}/index.ts`, 'utf-8')
+        ).toMatchFileSnapshot(
+          './__snapshots__/create-api-client-options-fn/partial-context-index.ts.snapshot.ts'
+        );
+      });
+    });
+
+    describe('queryClient-only brand with services:none and callbacks:none', () => {
+      const outputDir = '/mock-fs/branded-query-only';
+
+      beforeAll(async () => {
+        await runBrandedCodegenCommand(outputDir, [
+          '--create-api-client-options-fn',
+          'createQueryOnlyOptions',
+          'brand:queryClient',
+          '--create-api-client-fn',
+          'createQueryOnlyClient',
+          'services:none',
+          'callbacks:none',
+        ]);
+      });
+
+      test('createQueryOnlyOptions.ts', async () => {
+        await expect(
+          fs.readFileSync(`${outputDir}/createQueryOnlyOptions.ts`, 'utf-8')
+        ).toMatchFileSnapshot(
+          './__snapshots__/create-api-client-options-fn/query-only-createQueryOnlyOptions.ts.snapshot.ts'
+        );
+      });
+
+      test('createQueryOnlyClient.ts keeps unbranded CreateAPIBasicClientOptions', async () => {
+        const content = fs.readFileSync(
+          `${outputDir}/createQueryOnlyClient.ts`,
+          'utf-8'
+        );
+        expect(content).toContain('CreateAPIBasicClientOptions');
+        expect(content).toContain(
+          'CreateQueryOnlyOptionsBrandedQueryClientOptions'
+        );
+        expect(content).toContain(
+          'CreateQueryOnlyOptionsBrandedBasicQueryClientOptions'
+        );
+        expect(content).not.toContain('CreateAPIQueryClientOptions');
+        expect(content).not.toContain('CreateAPIBasicQueryClientOptions');
+        expect(content).not.toContain('CreateAPIClientOptions');
+
+        await expect(content).toMatchFileSnapshot(
+          './__snapshots__/create-api-client-options-fn/query-only-createQueryOnlyClient.ts.snapshot.ts'
+        );
+      });
+    });
+
+    describe('multi-client with optionsFn:none and --override-import-type', () => {
+      const outputDir = '/mock-fs/branded-multi-client';
+
+      beforeAll(async () => {
+        await runBrandedCodegenCommand(outputDir, [
+          '--create-api-client-options-fn',
+          'createPublicOptions',
+          'filename:create-public-options',
+          '--create-api-client-options-fn',
+          'createAdminOptions',
+          '--create-api-client-fn',
+          'createPublicClient',
+          'optionsFn:createPublicOptions',
+          'context:PublicAPIClientContext',
+          '--create-api-client-fn',
+          'createAdminClient',
+          'optionsFn:createAdminOptions',
+          'services:none',
+          'callbacks:none',
+          '--create-api-client-fn',
+          'createLegacyClient',
+          'optionsFn:none',
+          '--override-import-type',
+          'create-public-options',
+          '@openapi-qraft/react:CreateAPIQueryClientOptions:../type-overrides/create-query-client-options.js',
+          '--override-import-type',
+          'createPublicClient',
+          '@openapi-qraft/react:CreateAPIQueryClientOptions:../type-overrides/unused-option-override.js',
+          '@openapi-qraft/react:APIBasicClientMethodsServices:../type-overrides/custom-services.js',
+        ]);
+      });
+
+      test('create-public-options.ts', async () => {
+        await expect(
+          fs.readFileSync(`${outputDir}/create-public-options.ts`, 'utf-8')
+        ).toMatchFileSnapshot(
+          './__snapshots__/create-api-client-options-fn/multi-client-create-public-options.ts.snapshot.ts'
+        );
+      });
+
+      test('createAdminOptions.ts', async () => {
+        await expect(
+          fs.readFileSync(`${outputDir}/createAdminOptions.ts`, 'utf-8')
+        ).toMatchFileSnapshot(
+          './__snapshots__/create-api-client-options-fn/multi-client-createAdminOptions.ts.snapshot.ts'
+        );
+      });
+
+      test('PublicAPIClientContext.ts', async () => {
+        await expect(
+          fs.readFileSync(`${outputDir}/PublicAPIClientContext.ts`, 'utf-8')
+        ).toMatchFileSnapshot(
+          './__snapshots__/create-api-client-options-fn/multi-client-PublicAPIClientContext.ts.snapshot.ts'
+        );
+      });
+
+      test('createPublicClient.ts skips unused overridden option type and preserves kept overrides', async () => {
+        const content = fs.readFileSync(
+          `${outputDir}/createPublicClient.ts`,
+          'utf-8'
+        );
+        expect(content).not.toContain('unused-option-override.js');
+        expect(content).toContain('custom-services.js');
+
+        await expect(content).toMatchFileSnapshot(
+          './__snapshots__/create-api-client-options-fn/multi-client-createPublicClient.ts.snapshot.ts'
+        );
+      });
+
+      test('createAdminClient.ts', async () => {
+        await expect(
+          fs.readFileSync(`${outputDir}/createAdminClient.ts`, 'utf-8')
+        ).toMatchFileSnapshot(
+          './__snapshots__/create-api-client-options-fn/multi-client-createAdminClient.ts.snapshot.ts'
+        );
+      });
+
+      test('createLegacyClient.ts stays unbranded', async () => {
+        await expect(
+          fs.readFileSync(`${outputDir}/createLegacyClient.ts`, 'utf-8')
+        ).toMatchFileSnapshot(
+          './__snapshots__/create-api-client-options-fn/multi-client-createLegacyClient.ts.snapshot.ts'
+        );
+      });
+
+      test('index.ts exports all clients, context, options helpers, and branded types', async () => {
+        await expect(
+          fs.readFileSync(`${outputDir}/index.ts`, 'utf-8')
+        ).toMatchFileSnapshot(
+          './__snapshots__/create-api-client-options-fn/multi-client-index.ts.snapshot.ts'
+        );
+      });
+    });
+
+    describe('shared context deduplication and direct generateCode validation', () => {
+      const outputDir = '/mock-fs/branded-shared-context';
+
+      test('deduplicates shared context files and index exports when optionsFn matches', async () => {
+        await runBrandedCodegenCommand(outputDir, [
+          '--explicit-import-extensions',
+          '--create-api-client-options-fn',
+          'createSharedOptions',
+          '--create-api-client-fn',
+          'createClientA',
+          'context:SharedAPIClientContext',
+          '--create-api-client-fn',
+          'createClientB',
+          'context:SharedAPIClientContext',
+          'optionsFn:createSharedOptions',
+        ]);
+
+        const contextContent = fs.readFileSync(
+          `${outputDir}/SharedAPIClientContext.ts`,
+          'utf-8'
+        );
+        expect(contextContent).toContain(
+          'CreateSharedOptionsBrandedQueryClientOptions'
+        );
+        expect(contextContent).not.toContain('@openapi-qraft/react');
+
+        const indexContent = fs.readFileSync(`${outputDir}/index.ts`, 'utf-8');
+        const contextExportLines = indexContent
+          .split('\n')
+          .filter((line) => line.includes('SharedAPIClientContext'));
+        expect(contextExportLines).toHaveLength(1);
+      });
+
+      test('deduplicates shared context and rejects unknown or conflicting optionsFn in direct generateCode calls', async () => {
+        const { getServices } =
+          await import('@openapi-qraft/plugin/lib/open-api/getServices');
+        const { default: ora } = await import('ora');
+        const { generateCode } = await import('./generateCode.js');
+
+        const testSchema: OpenAPISchemaType = {
+          openapi: '3.1.0',
+          info: { title: 'Shared Context Test API', version: '1.0.0' },
+          components: { parameters: undefined },
+          paths: {
+            '/files': {
+              get: {
+                operationId: 'getFiles',
+                responses: {
+                  200: {
+                    description: 'Files list',
+                    content: {
+                      'application/json': { schema: { type: 'string' } },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        };
+        const services = getServices(testSchema);
+
+        const baseParams = {
+          spinner: ora({ isSilent: true }),
+          services,
+          serviceOptions: {
+            openapiTypesImportPath: '../../openapi.js',
+            queryableWriteOperations: false,
+            imperativeQuery: true,
+            deprecatedMethods: new Set<never>(),
+            operationParametersTypeWrapper: undefined,
+            exportServiceObject: true,
+          },
+          overrideImportType: undefined,
+        };
+
+        const sharedResult = await generateCode({
+          ...baseParams,
+          output: {
+            dir: pathToFileURL('/mock-fs/direct-shared/'),
+            clean: false,
+            fileHeader: undefined,
+            servicesDirName: 'services',
+            explicitImportExtensions: '.js',
+            exportSchemaTypes: false,
+            operationPredefinedParameters: undefined,
+            createApiClientFn: [
+              [
+                'createClientA',
+                {
+                  services: ['all'],
+                  callbacks: ['all'],
+                  filename: ['createClientA'],
+                  context: ['SharedContext'],
+                  optionsFn: 'createSharedOptions',
+                },
+              ],
+              [
+                'createClientB',
+                {
+                  services: ['all'],
+                  callbacks: ['all'],
+                  filename: ['createClientB'],
+                  context: ['SharedContext'],
+                  optionsFn: 'createSharedOptions',
+                },
+              ],
+            ],
+            createApiClientOptionsFn: [
+              [
+                'createSharedOptions',
+                {
+                  filename: 'createSharedOptions',
+                  brand: ['requestFn', 'baseUrl', 'queryClient'],
+                },
+              ],
+            ],
+          },
+        });
+
+        const contextFiles = sharedResult.filter(
+          (item): item is { file: URL; code: string } =>
+            'file' in item && item.file.pathname.endsWith('/SharedContext.ts')
+        );
+        expect(contextFiles).toHaveLength(1);
+        expect(contextFiles[0].code).toContain(
+          'CreateSharedOptionsBrandedQueryClientOptions'
+        );
+
+        await expect(
+          generateCode({
+            ...baseParams,
+            output: {
+              dir: pathToFileURL('/mock-fs/direct-unknown/'),
+              clean: false,
+              fileHeader: undefined,
+              servicesDirName: 'services',
+              explicitImportExtensions: '.js',
+              exportSchemaTypes: false,
+              operationPredefinedParameters: undefined,
+              createApiClientFn: [
+                [
+                  'createClientA',
+                  {
+                    services: ['all'],
+                    callbacks: ['all'],
+                    filename: ['createClientA'],
+                    optionsFn: 'missingOptionsFn',
+                  },
+                ],
+              ],
+              createApiClientOptionsFn: [],
+            },
+          })
+        ).rejects.toThrow(/Unknown optionsFn 'missingOptionsFn'/);
+
+        await expect(
+          generateCode({
+            ...baseParams,
+            output: {
+              dir: pathToFileURL('/mock-fs/direct-conflict/'),
+              clean: false,
+              fileHeader: undefined,
+              servicesDirName: 'services',
+              explicitImportExtensions: '.js',
+              exportSchemaTypes: false,
+              operationPredefinedParameters: undefined,
+              createApiClientFn: [
+                [
+                  'createClientA',
+                  {
+                    services: ['all'],
+                    callbacks: ['all'],
+                    filename: ['createClientA'],
+                    context: ['SharedContext'],
+                    optionsFn: 'createSharedOptions',
+                  },
+                ],
+                [
+                  'createClientB',
+                  {
+                    services: ['all'],
+                    callbacks: ['all'],
+                    filename: ['createClientB'],
+                    context: ['SharedContext'],
+                  },
+                ],
+              ],
+              createApiClientOptionsFn: [
+                [
+                  'createSharedOptions',
+                  {
+                    filename: 'createSharedOptions',
+                    brand: ['requestFn', 'baseUrl', 'queryClient'],
+                  },
+                ],
+              ],
+            },
+          })
+        ).rejects.toThrow(
+          /Context 'SharedContext' is shared by multiple clients with different optionsFn settings/
+        );
+      });
+    });
+  });
+
+  describe('--filter-callbacks', () => {
+    async function runFilterCallbacksCommand(
+      outputDir: string,
+      extraArgs: string[]
+    ) {
+      const { QraftCommand } =
+        await import('@openapi-qraft/plugin/lib/QraftCommand');
+      const { plugin } = await import('./plugin.js');
+      const command = new QraftCommand(undefined, {
+        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+      });
+      plugin.setupCommand(command);
+
+      await command.parseAsync([
+        'dummy-node',
+        'dummy-qraft-bin',
+        openAPIDocumentFixturePath,
+        '--clean',
+        '-o',
+        outputDir,
+        '--openapi-types-import-path',
+        '../../openapi.d.ts',
+        '--filter-services',
+        '/files/**,/approval_policies/**',
+        ...extraArgs,
+      ]);
+    }
+
+    test('filters service operation methods and prunes unused imports', async () => {
+      const outputDir = '/mock-fs/filter-callbacks-explicit';
+      await runFilterCallbacksCommand(outputDir, [
+        '--filter-callbacks',
+        'queryOptions,infiniteQueryOptions,mutationOptions',
+      ]);
+
+      const filesService = fs.readFileSync(
+        `${outputDir}/services/FilesService.ts`,
+        'utf-8'
+      );
+
+      expect(filesService).toContain('queryOptions<');
+      expect(filesService).toContain('infiniteQueryOptions<');
+      expect(filesService).toContain('schema: GetFilesSchema;');
+      expect(filesService).toContain('types: {');
+
+      expect(filesService).not.toContain('useQuery<');
+      expect(filesService).not.toContain('useSuspenseQuery<');
+      expect(filesService).not.toContain('fetchQuery<');
+      expect(filesService).not.toContain('UseQueryResult');
+      expect(filesService).not.toContain('QueryFnOptionsByQueryKey');
+      expect(filesService).not.toContain('ServiceOperationMutationFnOptions');
+    });
+
+    test('supports glob patterns with exclusions (*,!use*)', async () => {
+      const outputDir = '/mock-fs/filter-callbacks-glob-exclude';
+      await runFilterCallbacksCommand(outputDir, [
+        '--filter-callbacks',
+        '*,!use*',
+      ]);
+
+      const filesService = fs.readFileSync(
+        `${outputDir}/services/FilesService.ts`,
+        'utf-8'
+      );
+      const approvalService = fs.readFileSync(
+        `${outputDir}/services/ApprovalPoliciesService.ts`,
+        'utf-8'
+      );
+
+      expect(filesService).toContain('queryOptions<');
+      expect(filesService).toContain('infiniteQueryOptions<');
+      expect(filesService).toContain('fetchQuery(');
+      expect(filesService).toContain('getQueryKey(');
+      expect(filesService).toContain('mutationOptions<');
+      expect(filesService).toContain('getMutationKey(');
+      expect(filesService).toContain('QueryFnOptionsByQueryKey');
+      expect(filesService).not.toMatch(/^\s+use[A-Z]\w*[<(]/m);
+      expect(filesService).not.toContain('UseQueryResult');
+      expect(filesService).not.toContain('UseMutationResult');
+
+      expect(approvalService).toContain('queryOptions<');
+      expect(approvalService).toContain('mutationOptions<');
+      expect(approvalService).not.toMatch(/^\s+use[A-Z]\w*[<(]/m);
+      expect(approvalService).not.toContain('UseQueryResult');
+      expect(approvalService).not.toContain('UseMutationResult');
+    });
+
+    test('supports "used" mode across multiple --create-api-client-fn factories', async () => {
+      const outputDir = '/mock-fs/filter-callbacks-used';
+      await runFilterCallbacksCommand(outputDir, [
+        '--filter-callbacks',
+        'used',
+        '--create-api-client-fn',
+        'createQueryOptionsClient',
+        'callbacks:queryOptions,infiniteQueryOptions',
+        '--create-api-client-fn',
+        'createMutationClient',
+        'callbacks:useMutation',
+      ]);
+
+      const filesService = fs.readFileSync(
+        `${outputDir}/services/FilesService.ts`,
+        'utf-8'
+      );
+
+      expect(filesService).toContain('queryOptions<');
+      expect(filesService).toContain('infiniteQueryOptions<');
+      expect(filesService).not.toContain('useQuery<');
+      expect(filesService).not.toContain('fetchQuery<');
+
+      const approvalService = fs.readFileSync(
+        `${outputDir}/services/ApprovalPoliciesService.ts`,
+        'utf-8'
+      );
+      expect(approvalService).toContain('useMutation<');
+      expect(approvalService).not.toContain('mutationOptions<');
+    });
+
+    test('throws ERR_UNSUPPORTED_CALLBACK with --filter-callbacks used when --create-api-client-fn uses imperative query on version < 5.108.1', async () => {
+      await expect(
+        runFilterCallbacksCommand(
+          '/mock-fs/filter-callbacks-used-unsupported',
+          [
+            '--filter-callbacks',
+            'used',
+            '--tanstack-query-version',
+            '5.80.0',
+            '--create-api-client-fn',
+            'createClient',
+            'callbacks:query',
+          ]
+        )
+      ).rejects.toMatchObject({
+        code: 'ERR_UNSUPPORTED_CALLBACK',
+        message: expect.stringMatching(
+          /requires @tanstack\/react-query >= 5\.108\.1/
+        ),
+      });
+    });
+
+    test('supports "none" mode keeping only schema and types', async () => {
+      const outputDir = '/mock-fs/filter-callbacks-none';
+      await runFilterCallbacksCommand(outputDir, [
+        '--filter-callbacks',
+        'none',
+      ]);
+
+      const filesService = fs.readFileSync(
+        `${outputDir}/services/FilesService.ts`,
+        'utf-8'
+      );
+
+      expect(filesService).toContain('schema: GetFilesSchema;');
+      expect(filesService).toContain('types: {');
+      expect(filesService).toContain(
+        'import type { QraftServiceOperationsToken } from "@openapi-qraft/tanstack-query-react-types";'
+      );
+      expect(filesService).not.toContain('queryOptions<');
+      expect(filesService).not.toContain('useQuery<');
+      expect(filesService).not.toContain('@tanstack/react-query');
+      expect(filesService).not.toContain('MutationFiltersByParameters');
+
+      const approvalService = fs.readFileSync(
+        `${outputDir}/services/ApprovalPoliciesService.ts`,
+        'utf-8'
+      );
+      expect(approvalService).toContain('schema: GetApprovalPoliciesIdSchema;');
+      expect(approvalService).not.toContain('@tanstack/react-query');
+
+      await expect(filesService).toMatchFileSnapshot(
+        './__snapshots__/filter-callbacks/none/services/FilesService.ts.snapshot.ts'
+      );
+    });
+
+    test('supports per-operation rules (method and path globs) and Redocly YAML mappings', async () => {
+      const outputDir = '/mock-fs/filter-callbacks-per-operation';
+      const { parseConfigToArgs } =
+        await import('@qraft/plugin/lib/parseConfigToArgs');
+      const yamlArgs = parseConfigToArgs({
+        'filter-callbacks': {
+          '/files/**': ['queryOptions', 'infiniteQueryOptions'],
+          'patch,delete /approval_policies/**': 'mutationOptions',
+          'get /approval_policies/**': 'useQuery',
+        },
+      });
+
+      await runFilterCallbacksCommand(outputDir, yamlArgs);
+
+      const filesService = fs.readFileSync(
+        `${outputDir}/services/FilesService.ts`,
+        'utf-8'
+      );
+      expect(filesService).toContain('queryOptions<');
+      expect(filesService).toContain('infiniteQueryOptions<');
+      expect(filesService).not.toContain('useQuery<');
+
+      const approvalService = fs.readFileSync(
+        `${outputDir}/services/ApprovalPoliciesService.ts`,
+        'utf-8'
+      );
+      expect(approvalService).toContain('mutationOptions<');
+      expect(approvalService).toContain('useQuery<');
+      expect(approvalService).not.toContain('useMutation<');
+      expect(approvalService).not.toContain('queryOptions<');
+
+      await expect(filesService).toMatchFileSnapshot(
+        './__snapshots__/filter-callbacks/per-operation/services/FilesService.ts.snapshot.ts'
+      );
+      await expect(approvalService).toMatchFileSnapshot(
+        './__snapshots__/filter-callbacks/per-operation/services/ApprovalPoliciesService.ts.snapshot.ts'
+      );
+    });
+
+    test('throws when --create-api-client-fn explicitly requests a callback excluded by --filter-callbacks', async () => {
+      await expect(
+        runFilterCallbacksCommand('/mock-fs/filter-callbacks-conflict', [
+          '--filter-callbacks',
+          'queryOptions',
+          '--create-api-client-fn',
+          'createClient',
+          'callbacks:queryOptions,useQuery',
+        ])
+      ).rejects.toThrow(
+        /Callback 'useQuery' in --create-api-client-fn 'createClient' is excluded by --filter-callbacks/
+      );
+    });
+
+    test('supports colon-containing OpenAPI paths via Redocly YAML mappings', async () => {
+      const outputDir = '/mock-fs/filter-callbacks-colon-output';
+      const colonSchema: OpenAPISchemaType = {
+        openapi: '3.1.0',
+        info: { title: 'Colon Paths API', version: '1.0.0' },
+        components: { parameters: undefined },
+        paths: {
+          '/v1/items:query': {
+            get: {
+              operationId: 'queryItems',
+              responses: {
+                200: {
+                  description: 'OK',
+                  content: {
+                    'application/json': {
+                      schema: { type: 'array', items: { type: 'string' } },
+                    },
+                  },
+                },
+              },
+            },
+            post: {
+              operationId: 'postQueryItems',
+              responses: {
+                200: {
+                  description: 'OK',
+                  content: {
+                    'application/json': {
+                      schema: { type: 'array', items: { type: 'string' } },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '/users/{id}:archive': {
+            get: {
+              operationId: 'getArchiveStatus',
+              parameters: [
+                {
+                  name: 'id',
+                  in: 'path',
+                  required: true,
+                  schema: { type: 'string' },
+                },
+              ],
+              responses: {
+                200: {
+                  description: 'OK',
+                  content: {
+                    'application/json': { schema: { type: 'boolean' } },
+                  },
+                },
+              },
+            },
+            post: {
+              operationId: 'archiveUser',
+              parameters: [
+                {
+                  name: 'id',
+                  in: 'path',
+                  required: true,
+                  schema: { type: 'string' },
+                },
+              ],
+              responses: {
+                200: {
+                  description: 'Archived',
+                  content: {
+                    'application/json': { schema: { type: 'boolean' } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      };
+
+      const { parseConfigToArgs } =
+        await import('@qraft/plugin/lib/parseConfigToArgs');
+      const yamlArgs = parseConfigToArgs({
+        'filter-callbacks': {
+          'get /users/{id}:archive': ['queryOptions'],
+          'post /users/{id}:archive': 'mutationOptions',
+          '/v1/items:query': 'useQuery',
+        },
+      });
+
+      const { QraftCommand } =
+        await import('@openapi-qraft/plugin/lib/QraftCommand');
+      const { getServices } =
+        await import('@openapi-qraft/plugin/lib/open-api/getServices');
+      const { normalizeOutputDirPath } = await import('@qraft/plugin');
+      const { plugin } = await import('./plugin.js');
+
+      class InlineSchemaCommand extends QraftCommand {
+        protected override async prepareActionOptions(
+          inputs: string[],
+          args: Record<string, any>
+        ) {
+          return {
+            inputs,
+            args,
+            spinner: QraftCommand.spinner,
+            services: getServices(colonSchema),
+            schema: colonSchema,
+            output: {
+              dir: normalizeOutputDirPath(String(args.outputDir)),
+              clean: Boolean(args.clean),
+            },
+          };
+        }
+      }
+
+      const command = new InlineSchemaCommand(undefined, {
+        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+      });
+      plugin.setupCommand(command);
+
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        await command.parseAsync([
+          'dummy-node',
+          'dummy-qraft-bin',
+          'inline-schema.json',
+          '--clean',
+          '-o',
+          outputDir,
+          '--openapi-types-import-path',
+          '../../openapi.d.ts',
+          ...yamlArgs,
+        ]);
+      } finally {
+        expect(warnSpy).not.toHaveBeenCalled();
+        warnSpy.mockRestore();
+      }
+
+      const usersService = fs.readFileSync(
+        `${outputDir}/services/UsersService.ts`,
+        'utf-8'
+      );
+      expect(usersService).toContain('queryOptions<');
+      expect(usersService).toContain('mutationOptions<');
+      expect(usersService).not.toContain('useQuery<');
+      expect(usersService).not.toContain('useMutation<');
+
+      const v1Service = fs.readFileSync(
+        `${outputDir}/services/V1Service.ts`,
+        'utf-8'
+      );
+      expect(v1Service).toContain('useQuery<');
+      expect(v1Service).not.toContain('queryOptions<');
+      expect(v1Service).not.toContain('useMutation<');
+      expect(v1Service).not.toContain('mutationOptions<');
+    });
+
+    test('rejects empty Redocly YAML callback arrays with ERR_INVALID_FILTER_CALLBACKS', async () => {
+      const { parseConfigToArgs } =
+        await import('@qraft/plugin/lib/parseConfigToArgs');
+      const yamlArgs = parseConfigToArgs({
+        'filter-callbacks': {
+          '/files/**': [],
+        },
+      });
+
+      await expect(
+        runFilterCallbacksCommand(
+          '/mock-fs/filter-callbacks-empty-yaml-array',
+          yamlArgs
+        )
+      ).rejects.toMatchObject({
+        code: 'ERR_INVALID_FILTER_CALLBACKS',
+      });
+    });
+
+    test('respects --queryable-write-operations during per-operation conflict detection', async () => {
+      await expect(
+        runFilterCallbacksCommand(
+          '/mock-fs/filter-callbacks-queryable-write-conflict',
+          [
+            '--filter-callbacks',
+            'get /**:queryOptions',
+            'post /**:useQuery,useMutation',
+            '--create-api-client-fn',
+            'createClient',
+            'callbacks:useQuery',
+          ]
+        )
+      ).rejects.toMatchObject({
+        code: 'ERR_FILTERED_OUT_CALLBACK',
+      });
+
+      await expect(
+        runFilterCallbacksCommand(
+          '/mock-fs/filter-callbacks-queryable-write-ok',
+          [
+            '--queryable-write-operations',
+            '--filter-callbacks',
+            'get /**:queryOptions',
+            'post /**:useQuery,useMutation',
+            '--create-api-client-fn',
+            'createClient',
+            'callbacks:useQuery',
+          ]
+        )
+      ).resolves.toBeUndefined();
     });
   });
 });

@@ -1,4 +1,5 @@
 import type {
+  OperationError,
   OperationSchema,
   RequestFnResponse,
   ServiceOperationMutationFn,
@@ -23,7 +24,7 @@ export const operationInvokeFn: <
     | Parameters<
         ServiceOperationMutationFn<TSchema, TBody, TData, TParams, TError>
       >
-) => Promise<RequestFnResponse<TData, TError>> = (
+) => Promise<RequestFnResponse<TData, OperationError<TError>>> = (
   qraftOptions,
   schema,
   args
