@@ -17,12 +17,12 @@ import { resolveQueryFn, resolveQueryKey } from './composeQueryOptions.js';
  * @internal
  */
 export function useComposeUseQueriesOptions<
-  TOptions extends UseQueriesOptionsInput,
+  TQueriesOptions extends UseQueriesOptionsInput,
 >(
   qraftOptions: CreateAPIQueryClientOptions,
   schema: OperationSchema,
-  args: [options: TOptions]
-): [ComposedUseQueriesOptions<TOptions>, QueryClient | undefined] {
+  args: [options: TQueriesOptions]
+): [ComposedUseQueriesOptions<TQueriesOptions>, QueryClient | undefined] {
   const [options] = args;
   const { queries: queriesOption, ...restOptions } = options;
   const { requestFn, baseUrl } = qraftOptions;
@@ -84,9 +84,7 @@ interface UseQueriesOptionsInput {
   queries: ReadonlyArray<UseQueriesItemOptionsInput>;
 }
 
-type ComposedUseQueriesOptions<TOptions extends UseQueriesOptionsInput> = Omit<
-  TOptions,
-  'queries'
-> & {
-  queries: Array<ComposedQueryOptions<false>>;
-};
+type ComposedUseQueriesOptions<TQueriesOptions extends UseQueriesOptionsInput> =
+  Omit<TQueriesOptions, 'queries'> & {
+    queries: Array<ComposedQueryOptions<false>>;
+  };

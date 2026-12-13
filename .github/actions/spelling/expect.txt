@@ -106,6 +106,7 @@ TOperation
 TPage
 TParameters
 TParams
+TQueries
 TQuery
 TRequest
 TResult
