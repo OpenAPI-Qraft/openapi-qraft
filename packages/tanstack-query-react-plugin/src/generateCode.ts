@@ -70,6 +70,7 @@ export const generateCode = async ({
     ...(await generateContext(spinner, output, optionsFnLookup)),
     ...(await generateOperationClient(
       spinner,
+      serviceOptions,
       output,
       overrideImportType,
       optionsFnLookup
@@ -269,6 +270,7 @@ const generateCreateAPIClientOptions = async (
 
 const generateOperationClient = async (
   spinner: Ora,
+  serviceOptions: ServiceFactoryOptions,
   output: OutputOptions,
   overrideImportType: OverrideImportType | undefined,
   optionsFnLookup: ReadonlyMap<string, BrandedClientOptionsReference>
@@ -297,6 +299,7 @@ const generateOperationClient = async (
           createAPIClientFnImportTypeOverrides: overrideImportType?.[fileName],
           contextName,
           optionsFn,
+          imperativeQuery: serviceOptions.imperativeQuery,
         })
       );
 
