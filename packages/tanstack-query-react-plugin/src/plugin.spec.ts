@@ -697,6 +697,71 @@ describe('TanStack Query React Client Generation', () => {
         './__snapshots__/create-api-client-fn/all-createAPIClient.ts.snapshot.ts'
       );
     });
+
+    test('filters query and infiniteQuery out of callbacks:all when --tanstack-query-version is below 5.108.1', async () => {
+      const { QraftCommand } =
+        await import('@openapi-qraft/plugin/lib/QraftCommand');
+      const { plugin } = await import('./plugin.js');
+
+      const commandLegacy = new QraftCommand(undefined, {
+        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+      });
+      plugin.setupCommand(commandLegacy);
+
+      await commandLegacy.parseAsync([
+        'dummy-node',
+        'dummy-qraft-bin',
+        openAPIDocumentFixturePath,
+        '--clean',
+        '-o',
+        '/mock-fs/callbacks-all-legacy',
+        '--openapi-types-import-path',
+        '../../openapi.d.ts',
+        '--filter-services',
+        '/files/**',
+        '--tanstack-query-version',
+        '5.80.0',
+      ]);
+
+      const legacyClient = fs.readFileSync(
+        '/mock-fs/callbacks-all-legacy/create-api-client.ts',
+        'utf-8'
+      );
+      expect(legacyClient).not.toContain('import * as allCallbacks');
+      expect(legacyClient).toContain('const allCallbacks = {');
+      expect(legacyClient).not.toMatch(/\bquery,/);
+      expect(legacyClient).not.toMatch(/\binfiniteQuery,/);
+      expect(legacyClient).toContain('    useQuery,');
+
+      const commandModern = new QraftCommand(undefined, {
+        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+      });
+      plugin.setupCommand(commandModern);
+
+      await commandModern.parseAsync([
+        'dummy-node',
+        'dummy-qraft-bin',
+        openAPIDocumentFixturePath,
+        '--clean',
+        '-o',
+        '/mock-fs/callbacks-all-modern',
+        '--openapi-types-import-path',
+        '../../openapi.d.ts',
+        '--filter-services',
+        '/files/**',
+        '--tanstack-query-version',
+        '5.108.1',
+      ]);
+
+      const modernClient = fs.readFileSync(
+        '/mock-fs/callbacks-all-modern/create-api-client.ts',
+        'utf-8'
+      );
+      expect(modernClient).not.toContain('import * as allCallbacks');
+      expect(modernClient).toContain('const allCallbacks = {');
+      expect(modernClient).toContain('    query,');
+      expect(modernClient).toContain('    infiniteQuery,');
+    });
   });
 
   describe('--create-api-client-fn with "none" value', () => {

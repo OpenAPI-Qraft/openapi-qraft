@@ -1,6 +1,7 @@
 import type { BrandedClientOptionsReference } from './getCreateAPIClientOptionsFactory.js';
 import type { OverrideImportType } from './OverrideImportType.js';
 import ts from 'typescript';
+import { getOperationCallbackNames } from './getCallbackNames.js';
 import {
   getBrandedClientOptionsImportPath,
   getBrandedClientOptionsTypeNames,
@@ -18,6 +19,7 @@ type Options = {
     | undefined;
   contextName: string | undefined;
   optionsFn?: BrandedClientOptionsReference | undefined;
+  imperativeQuery?: boolean;
 };
 
 export const getCreateAPIClientFactory = (options: Options) => {
@@ -35,6 +37,7 @@ const getOperationClientImportsFactory = ({
   createAPIClientFnImportTypeOverrides,
   contextName,
   optionsFn,
+  imperativeQuery = true,
 }: Options) => {
   const factory = ts.factory;
   const brandedTypeNames = optionsFn
@@ -172,18 +175,22 @@ const getOperationClientImportsFactory = ({
     );
   }
 
-  imports.push(
-    factory.createImportDeclaration(
-      undefined,
-      factory.createImportClause(
-        !shouldImportAllCallbacks,
+  if (!shouldImportAllCallbacks) {
+    imports.push(
+      factory.createImportDeclaration(
         undefined,
-        factory.createNamespaceImport(factory.createIdentifier('allCallbacks'))
-      ),
-      factory.createStringLiteral('@openapi-qraft/react/callbacks/index'),
-      undefined
-    )
-  );
+        factory.createImportClause(
+          true,
+          undefined,
+          factory.createNamespaceImport(
+            factory.createIdentifier('allCallbacks')
+          )
+        ),
+        factory.createStringLiteral('@openapi-qraft/react/callbacks/index'),
+        undefined
+      )
+    );
+  }
 
   imports.push(
     factory.createImportDeclaration(
@@ -204,7 +211,11 @@ const getOperationClientImportsFactory = ({
     )
   );
 
-  if (!shouldImportAllCallbacks && clientCallbacks.length) {
+  const importedCallbacks = shouldImportAllCallbacks
+    ? getOperationCallbackNames({ imperativeQuery })
+    : clientCallbacks;
+
+  if (importedCallbacks.length) {
     imports.push(
       factory.createImportDeclaration(
         undefined,
@@ -212,7 +223,7 @@ const getOperationClientImportsFactory = ({
           false,
           undefined,
           factory.createNamedImports(
-            clientCallbacks.map((name) =>
+            importedCallbacks.map((name) =>
               factory.createImportSpecifier(
                 false,
                 undefined,
@@ -229,34 +240,7 @@ const getOperationClientImportsFactory = ({
 
   if (!shouldImportAllCallbacks) {
     imports.push(
-      factory.createVariableStatement(
-        undefined,
-        factory.createVariableDeclarationList(
-          [
-            factory.createVariableDeclaration(
-              factory.createIdentifier('defaultCallbacks'),
-              undefined,
-              undefined,
-              factory.createAsExpression(
-                factory.createObjectLiteralExpression(
-                  clientCallbacks.map((name) =>
-                    factory.createShorthandPropertyAssignment(
-                      factory.createIdentifier(name),
-                      undefined
-                    )
-                  ),
-                  true
-                ),
-                factory.createTypeReferenceNode(
-                  factory.createIdentifier('const'),
-                  undefined
-                )
-              )
-            ),
-          ],
-          ts.NodeFlags.Const
-        )
-      )
+      createCallbacksObjectStatement('defaultCallbacks', clientCallbacks)
     );
   }
 
@@ -280,6 +264,12 @@ const getOperationClientImportsFactory = ({
         ),
         undefined
       )
+    );
+  }
+
+  if (shouldImportAllCallbacks) {
+    imports.push(
+      createCallbacksObjectStatement('allCallbacks', importedCallbacks)
     );
   }
 
@@ -1192,6 +1182,42 @@ function createOverloadOptionsTypeNode(
       )
     ),
   ]);
+}
+
+function createCallbacksObjectStatement(
+  identifierName: string,
+  callbackNames: readonly string[]
+): ts.VariableStatement {
+  const factory = ts.factory;
+
+  return factory.createVariableStatement(
+    undefined,
+    factory.createVariableDeclarationList(
+      [
+        factory.createVariableDeclaration(
+          factory.createIdentifier(identifierName),
+          undefined,
+          undefined,
+          factory.createAsExpression(
+            factory.createObjectLiteralExpression(
+              callbackNames.map((name) =>
+                factory.createShorthandPropertyAssignment(
+                  factory.createIdentifier(name),
+                  undefined
+                )
+              ),
+              true
+            ),
+            factory.createTypeReferenceNode(
+              factory.createIdentifier('const'),
+              undefined
+            )
+          )
+        ),
+      ],
+      ts.NodeFlags.Const
+    )
+  );
 }
 
 function nonNullable<T>(value: T | null | undefined): value is T {
