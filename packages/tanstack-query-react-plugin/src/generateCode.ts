@@ -9,6 +9,7 @@ import { GeneratorFile } from '@qraft/plugin/lib/GeneratorFile';
 import { OutputOptions as OutputOptionsBase } from '@qraft/plugin/lib/OutputOptions';
 import c from 'ansi-colors';
 import { Ora } from 'ora';
+import { collectGeneratedCallbackNames } from './lib/filterCallbacks.js';
 import { astToString } from './ts-factory/astToString.js';
 import { getContextFactory } from './ts-factory/getContextFactory.js';
 import { getCreateAPIClientFactory } from './ts-factory/getCreateAPIClientFactory.js';
@@ -70,6 +71,7 @@ export const generateCode = async ({
     ...(await generateContext(spinner, output, optionsFnLookup)),
     ...(await generateOperationClient(
       spinner,
+      services,
       serviceOptions,
       output,
       overrideImportType,
@@ -270,6 +272,7 @@ const generateCreateAPIClientOptions = async (
 
 const generateOperationClient = async (
   spinner: Ora,
+  services: OpenAPIService[],
   serviceOptions: ServiceFactoryOptions,
   output: OutputOptions,
   overrideImportType: OverrideImportType | undefined,
@@ -278,6 +281,13 @@ const generateOperationClient = async (
   spinner.start('Generating operation client');
 
   const operationClientFiles: GeneratorFile[] = [];
+  const imperativeQuery = Boolean(serviceOptions.imperativeQuery);
+  const availableCallbacks = collectGeneratedCallbackNames({
+    operations: services.flatMap((service) => service.operations),
+    imperativeQuery,
+    queryableWriteOperations: Boolean(serviceOptions.queryableWriteOperations),
+    resolveIncludedCallbacks: serviceOptions.resolveIncludedCallbacks,
+  });
 
   try {
     output.createApiClientFn.map(([functionName, value]) => {
@@ -299,7 +309,8 @@ const generateOperationClient = async (
           createAPIClientFnImportTypeOverrides: overrideImportType?.[fileName],
           contextName,
           optionsFn,
-          imperativeQuery: Boolean(serviceOptions.imperativeQuery),
+          imperativeQuery,
+          availableCallbacks,
         })
       );
 

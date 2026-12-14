@@ -762,6 +762,126 @@ describe('TanStack Query React Client Generation', () => {
       expect(modernClient).toContain('    query,');
       expect(modernClient).toContain('    infiniteQuery,');
     });
+
+    test('prunes callbacks filtered out by --filter-callbacks from generated create-api-client.ts', async () => {
+      const { QraftCommand } =
+        await import('@openapi-qraft/plugin/lib/QraftCommand');
+      const { plugin } = await import('./plugin.js');
+
+      const commandGlobalFilter = new QraftCommand(undefined, {
+        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+      });
+      plugin.setupCommand(commandGlobalFilter);
+
+      await commandGlobalFilter.parseAsync([
+        'dummy-node',
+        'dummy-qraft-bin',
+        openAPIDocumentFixturePath,
+        '--clean',
+        '-o',
+        '/mock-fs/callbacks-all-filtered-global',
+        '--openapi-types-import-path',
+        '../../openapi.d.ts',
+        '--filter-services',
+        '/files/**',
+        '--filter-callbacks',
+        'queryOptions,mutationOptions',
+      ]);
+
+      const globalFilteredClient = fs.readFileSync(
+        '/mock-fs/callbacks-all-filtered-global/create-api-client.ts',
+        'utf-8'
+      );
+      expect(globalFilteredClient).toContain(
+        'import { mutationOptions, queryOptions } from "@openapi-qraft/react/callbacks/index";'
+      );
+      expect(globalFilteredClient).toContain(
+        [
+          'const allCallbacks = {',
+          '    mutationOptions,',
+          '    queryOptions',
+          '} as const;',
+        ].join('\n')
+      );
+      expect(globalFilteredClient).not.toContain('useQuery');
+      expect(globalFilteredClient).not.toContain('useMutation');
+
+      const commandPerOpFilter = new QraftCommand(undefined, {
+        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+      });
+      plugin.setupCommand(commandPerOpFilter);
+
+      await commandPerOpFilter.parseAsync([
+        'dummy-node',
+        'dummy-qraft-bin',
+        openAPIDocumentFixturePath,
+        '--clean',
+        '-o',
+        '/mock-fs/callbacks-all-filtered-per-op',
+        '--openapi-types-import-path',
+        '../../openapi.d.ts',
+        '--filter-services',
+        '/files/**',
+        '--filter-callbacks',
+        'none',
+        'get /files/** => queryOptions,queryFilter',
+        'post /files/** => mutationOptions',
+        '--create-api-client-fn',
+        'createAPIClient',
+        'callbacks:queryOptions',
+        'services:all',
+      ]);
+
+      const perOpFilteredClient = fs.readFileSync(
+        '/mock-fs/callbacks-all-filtered-per-op/createAPIClient.ts',
+        'utf-8'
+      );
+      expect(perOpFilteredClient).toContain(
+        'import type { mutationOptions, queryFilter } from "@openapi-qraft/react/callbacks/index";'
+      );
+      expect(perOpFilteredClient).toContain(
+        'import { queryOptions } from "@openapi-qraft/react/callbacks/index";'
+      );
+      expect(perOpFilteredClient).toContain(
+        [
+          'type AllCallbacks = {',
+          '    mutationOptions: typeof mutationOptions;',
+          '    queryFilter: typeof queryFilter;',
+          '    queryOptions: typeof queryOptions;',
+          '};',
+        ].join('\n')
+      );
+      expect(perOpFilteredClient).not.toContain('useQuery');
+
+      const commandNoneFilter = new QraftCommand(undefined, {
+        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+      });
+      plugin.setupCommand(commandNoneFilter);
+
+      await commandNoneFilter.parseAsync([
+        'dummy-node',
+        'dummy-qraft-bin',
+        openAPIDocumentFixturePath,
+        '--clean',
+        '-o',
+        '/mock-fs/callbacks-all-filtered-none',
+        '--openapi-types-import-path',
+        '../../openapi.d.ts',
+        '--filter-services',
+        '/files/**',
+        '--filter-callbacks',
+        'none',
+      ]);
+
+      const noneFilteredClient = fs.readFileSync(
+        '/mock-fs/callbacks-all-filtered-none/create-api-client.ts',
+        'utf-8'
+      );
+      expect(noneFilteredClient).not.toContain(
+        '@openapi-qraft/react/callbacks/index'
+      );
+      expect(noneFilteredClient).toContain('const allCallbacks = {} as const;');
+    });
   });
 
   describe('--create-api-client-fn with "none" value', () => {

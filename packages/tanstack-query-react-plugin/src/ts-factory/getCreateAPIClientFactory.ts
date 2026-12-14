@@ -20,6 +20,7 @@ type Options = {
   contextName: string | undefined;
   optionsFn?: BrandedClientOptionsReference | undefined;
   imperativeQuery?: boolean;
+  availableCallbacks?: readonly string[] | undefined;
 };
 
 export const getCreateAPIClientFactory = (options: Options) => {
@@ -38,6 +39,7 @@ const getOperationClientImportsFactory = ({
   contextName,
   optionsFn,
   imperativeQuery = true,
+  availableCallbacks: availableCallbacksOption,
 }: Options) => {
   const factory = ts.factory;
   const brandedTypeNames = optionsFn
@@ -175,7 +177,11 @@ const getOperationClientImportsFactory = ({
     );
   }
 
-  const availableCallbacks = getOperationCallbackNames({ imperativeQuery });
+  const availableCallbacks = resolveAvailableCallbacks(
+    availableCallbacksOption,
+    imperativeQuery,
+    shouldImportAllCallbacks ? [] : clientCallbacks
+  );
 
   if (!shouldImportAllCallbacks) {
     const clientCallbackSet = new Set(clientCallbacks);
@@ -298,6 +304,7 @@ const getCreateOperationClientFunctionFactory = ({
   contextName,
   optionsFn,
   imperativeQuery = true,
+  availableCallbacks: availableCallbacksOption,
 }: Options) => {
   const factory = ts.factory;
   const brandedTypeNames = optionsFn
@@ -1159,7 +1166,11 @@ const getCreateOperationClientFunctionFactory = ({
             undefined
           )
         : factory.createTypeLiteralNode(
-            getOperationCallbackNames({ imperativeQuery }).map((name) =>
+            resolveAvailableCallbacks(
+              availableCallbacksOption,
+              imperativeQuery,
+              clientCallbacks
+            ).map((name) =>
               factory.createPropertySignature(
                 undefined,
                 factory.createIdentifier(name),
@@ -1249,6 +1260,27 @@ function createCallbacksObjectStatement(
       ts.NodeFlags.Const
     )
   );
+}
+
+function resolveAvailableCallbacks(
+  availableCallbacks: readonly string[] | undefined,
+  imperativeQuery: boolean,
+  requiredCallbacks: readonly string[]
+): readonly string[] {
+  const baseCallbacks =
+    availableCallbacks ?? getOperationCallbackNames({ imperativeQuery });
+
+  if (!requiredCallbacks.length) {
+    return baseCallbacks;
+  }
+
+  const baseSet = new Set(baseCallbacks);
+  const missingRequired = requiredCallbacks.filter(
+    (name) => !baseSet.has(name)
+  );
+  return missingRequired.length
+    ? [...baseCallbacks, ...missingRequired]
+    : baseCallbacks;
 }
 
 function nonNullable<T>(value: T | null | undefined): value is T {
