@@ -172,4 +172,63 @@ describe('getCreateAPIClientFactory', () => {
     expect(codeWithTrue).toContain('    infiniteQuery,');
     expect(codeWithTrue).toContain('type AllCallbacks = typeof allCallbacks;');
   });
+
+  it('emits explicit import type and AllCallbacks object type without duplicate identifiers for subset callbacks and callbacks:none', () => {
+    const callbacksWithoutImperative = getOperationCallbackNames({
+      imperativeQuery: false,
+    });
+    const subset = ['useQuery', 'useMutation'];
+    const remaining = callbacksWithoutImperative.filter(
+      (name) => !subset.includes(name)
+    );
+
+    const subsetCode = astToString(
+      getCreateAPIClientFactory({
+        servicesDirName: 'services',
+        explicitImportExtensions: '.js',
+        defaultClientCallbacks: subset,
+        defaultClientServices: ['all'],
+        createAPIClientFnName: 'createAPIClient',
+        createAPIClientFnImportTypeOverrides: undefined,
+        contextName: undefined,
+        imperativeQuery: false,
+      })
+    );
+
+    expect(subsetCode).not.toContain('import type * as allCallbacks');
+    expect(subsetCode).toContain(
+      `import type { ${remaining.join(', ')} } from "@openapi-qraft/react/callbacks/index";`
+    );
+    expect(subsetCode).toContain(
+      'import { useQuery, useMutation } from "@openapi-qraft/react/callbacks/index";'
+    );
+    expect(subsetCode).toContain('type AllCallbacks = {');
+    expect(subsetCode).toContain('    useQuery: typeof useQuery;');
+    expect(subsetCode).toContain('    useMutation: typeof useMutation;');
+    expect(subsetCode).not.toContain('    query: typeof query;');
+    expect(subsetCode).not.toContain(
+      '    infiniteQuery: typeof infiniteQuery;'
+    );
+
+    const noneCode = astToString(
+      getCreateAPIClientFactory({
+        servicesDirName: 'services',
+        explicitImportExtensions: '.js',
+        defaultClientCallbacks: ['none'],
+        defaultClientServices: ['all'],
+        createAPIClientFnName: 'createAPIClient',
+        createAPIClientFnImportTypeOverrides: undefined,
+        contextName: undefined,
+        imperativeQuery: false,
+      })
+    );
+
+    expect(noneCode).not.toContain('import type * as allCallbacks');
+    expect(noneCode).toContain(
+      `import type { ${callbacksWithoutImperative.join(', ')} } from "@openapi-qraft/react/callbacks/index";`
+    );
+    expect(noneCode).toContain('type AllCallbacks = {');
+    expect(noneCode).not.toContain('    query: typeof query;');
+    expect(noneCode).not.toContain('    infiniteQuery: typeof infiniteQuery;');
+  });
 });

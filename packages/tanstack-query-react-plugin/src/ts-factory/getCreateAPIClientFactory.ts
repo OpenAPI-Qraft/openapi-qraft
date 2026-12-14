@@ -175,21 +175,36 @@ const getOperationClientImportsFactory = ({
     );
   }
 
+  const availableCallbacks = getOperationCallbackNames({ imperativeQuery });
+
   if (!shouldImportAllCallbacks) {
-    imports.push(
-      factory.createImportDeclaration(
-        undefined,
-        factory.createImportClause(
-          true,
-          undefined,
-          factory.createNamespaceImport(
-            factory.createIdentifier('allCallbacks')
-          )
-        ),
-        factory.createStringLiteral('@openapi-qraft/react/callbacks/index'),
-        undefined
-      )
+    const clientCallbackSet = new Set(clientCallbacks);
+    const typeOnlyCallbacks = availableCallbacks.filter(
+      (name) => !clientCallbackSet.has(name)
     );
+
+    if (typeOnlyCallbacks.length) {
+      imports.push(
+        factory.createImportDeclaration(
+          undefined,
+          factory.createImportClause(
+            true,
+            undefined,
+            factory.createNamedImports(
+              typeOnlyCallbacks.map((name) =>
+                factory.createImportSpecifier(
+                  false,
+                  undefined,
+                  factory.createIdentifier(name)
+                )
+              )
+            )
+          ),
+          factory.createStringLiteral('@openapi-qraft/react/callbacks/index'),
+          undefined
+        )
+      );
+    }
   }
 
   imports.push(
@@ -212,7 +227,7 @@ const getOperationClientImportsFactory = ({
   );
 
   const importedCallbacks = shouldImportAllCallbacks
-    ? getOperationCallbackNames({ imperativeQuery })
+    ? availableCallbacks
     : clientCallbacks;
 
   if (importedCallbacks.length) {
@@ -282,6 +297,7 @@ const getCreateOperationClientFunctionFactory = ({
   createAPIClientFnName,
   contextName,
   optionsFn,
+  imperativeQuery = true,
 }: Options) => {
   const factory = ts.factory;
   const brandedTypeNames = optionsFn
@@ -1137,10 +1153,24 @@ const getCreateOperationClientFunctionFactory = ({
       undefined,
       factory.createIdentifier('AllCallbacks'),
       undefined,
-      factory.createTypeQueryNode(
-        factory.createIdentifier('allCallbacks'),
-        undefined
-      )
+      shouldImportAllCallbacks
+        ? factory.createTypeQueryNode(
+            factory.createIdentifier('allCallbacks'),
+            undefined
+          )
+        : factory.createTypeLiteralNode(
+            getOperationCallbackNames({ imperativeQuery }).map((name) =>
+              factory.createPropertySignature(
+                undefined,
+                factory.createIdentifier(name),
+                undefined,
+                factory.createTypeQueryNode(
+                  factory.createIdentifier(name),
+                  undefined
+                )
+              )
+            )
+          )
     ),
     shouldImportAllServices
       ? factory.createTypeAliasDeclaration(

@@ -299,7 +299,7 @@ const generateOperationClient = async (
           createAPIClientFnImportTypeOverrides: overrideImportType?.[fileName],
           contextName,
           optionsFn,
-          imperativeQuery: serviceOptions.imperativeQuery,
+          imperativeQuery: Boolean(serviceOptions.imperativeQuery),
         })
       );
 
