@@ -203,7 +203,7 @@ const runtimeClient = createAPIClientMjs({
 });
 
 const queryKey = runtimeClient.pet.findPetsByStatus.getQueryKey();
-if (!Array.isArray(queryKey) || queryKey.length === 0) {
+if (!Array.isArray(queryKey) || queryKey[0].url !== '/pet/findByStatus') {
   console.error(
     'Expected runtimeClient.pet.findPetsByStatus.getQueryKey() to return a query key.'
   );
