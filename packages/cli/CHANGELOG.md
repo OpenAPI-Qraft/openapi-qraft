@@ -1,5 +1,37 @@
 # @qraft/cli
 
+## 1.0.0-beta.11
+
+### Minor Changes
+
+- d4ea325: Unify `=>` as the primary separator for path-based CLI options and improve glob/method parsing:
+  - **`@openapi-qraft/plugin` / `@openapi-qraft/tanstack-query-react-plugin` / `@openapi-qraft/cli` / `@qraft/cli`**:
+    - Support `=>` (with surrounding spaces) as the primary separator for `--filter-callbacks` (`<operationPattern> => <callbacks>`), `--operation-predefined-parameters` (`<operationPattern> => <params>`), and `--operation-name-modifier` (`<operationPattern> => <regex> => <replacement>`), cleanly supporting OpenAPI paths containing `:` (e.g., `post /v1/items:query => useQuery`).
+    - Keep full backward compatibility with legacy `:` (and `==>`) syntax; emit a warning suggesting `=>` when legacy `:` syntax contains multiple colons.
+    - Make `splitCommaSeparatedGlobs` brace-aware so brace globs like `/{a,b}/**` and `use{Query,Mutation}` are not split on inner commas.
+    - Export `supportedOperationMethods` and `isSupportedOperationMethod` from `parseOperationGlobs`, validate unknown HTTP methods strictly, and support negated path starts (`!/internal/**`, `post !/internal/**`).
+  - **`@qraft/plugin`**:
+    - Serialize `redocly.yaml` mappings for `filter-callbacks`, `operation-predefined-parameters`, and `operation-name-modifier` with `=>` so colon-containing paths (e.g., `'/v1/items:query': useQuery`) work without ambiguity.
+
+### Patch Changes
+
+- Updated dependencies [daf7294]
+- Updated dependencies [d4ea325]
+- Updated dependencies [4276d3a]
+- Updated dependencies [e64aa31]
+- Updated dependencies [2cb22fe]
+- Updated dependencies [acd81e0]
+- Updated dependencies [c554ea1]
+- Updated dependencies [16246f3]
+- Updated dependencies [d4ea325]
+  - @openapi-qraft/tanstack-query-react-plugin@2.15.0-beta.12
+  - @qraft/plugin@1.0.0-beta.11
+  - @openapi-qraft/plugin@2.15.0-beta.12
+  - @qraft/asyncapi-plugin@1.0.0-beta.11
+  - @qraft/cli-utils@1.0.0-beta.11
+  - @qraft/asyncapi-typescript-plugin@1.0.0-beta.11
+  - @openapi-qraft/openapi-typescript-plugin@2.15.0-beta.12
+
 ## 1.0.0-beta.10
 
 ### Patch Changes
