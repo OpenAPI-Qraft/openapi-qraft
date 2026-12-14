@@ -1,6 +1,5 @@
 import type { CreateAPIQueryClientOptions } from '@openapi-qraft/react';
 import type { components, paths } from './api/index.js';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import {
   qraftAPIClient,
@@ -197,31 +196,39 @@ if (Object.keys(allCallbacks580).length !== 42) {
   process.exit(1);
 }
 
-const generatedClientSource = readFileSync(
-  new URL('../src/api/create-api-client.ts', import.meta.url),
-  'utf8'
-);
+const runtimeClient = createAPIClientMjs({
+  baseUrl: 'https://api.example.com',
+  queryClient: new QueryClient(),
+  requestFn,
+});
 
-if (generatedClientSource.includes('import * as allCallbacks')) {
+const queryKey = runtimeClient.pet.findPetsByStatus.getQueryKey();
+if (!Array.isArray(queryKey) || queryKey.length === 0) {
   console.error(
-    'Expected generated create-api-client.ts to use named barrel imports instead of namespace import.'
+    'Expected runtimeClient.pet.findPetsByStatus.getQueryKey() to return a query key.'
   );
   process.exit(1);
 }
 
-if (
-  !generatedClientSource.includes('const allCallbacks = {') ||
-  /\b(?:query|infiniteQuery)\b/.test(
-    generatedClientSource.slice(
-      generatedClientSource.indexOf('const allCallbacks = {'),
-      generatedClientSource.indexOf('} as const;')
-    )
-  )
-) {
-  console.error(
-    'Expected generated create-api-client.ts to define allCallbacks without query/infiniteQuery for 5.80.0.'
-  );
-  process.exit(1);
+for (const unsupportedMethod of ['query', 'infiniteQuery'] as const) {
+  let threw = false;
+  try {
+    (
+      runtimeClient.pet.findPetsByStatus as unknown as Record<
+        string,
+        (...args: unknown[]) => unknown
+      >
+    )[unsupportedMethod]();
+  } catch {
+    threw = true;
+  }
+
+  if (!threw) {
+    console.error(
+      `Expected generated 5.80.0 client to reject runtime call to ${unsupportedMethod}().`
+    );
+    process.exit(1);
+  }
 }
 
 function useTsCheck() {
