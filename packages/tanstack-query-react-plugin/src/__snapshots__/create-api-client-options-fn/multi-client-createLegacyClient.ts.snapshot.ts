@@ -8,8 +8,13 @@ import * as allCallbacks from "@openapi-qraft/react/callbacks/index";
 import { qraftAPIClient } from "@openapi-qraft/react";
 import { services } from "./services/index";
 export function createLegacyClient(options: CreateAPIQueryClientOptions): APIDefaultQueryClientServices<Services>;
-export function createLegacyClient(options: CreateAPIBasicQueryClientOptions): APIBasicQueryClientServices<Services, AllCallbacks>;
-export function createLegacyClient(options: CreateAPIBasicClientOptions): APIBasicClientServices<Services, AllCallbacks>;
+export function createLegacyClient(options: CreateAPIBasicQueryClientOptions & {
+    requestFn?: never;
+    baseUrl?: never;
+}): APIBasicQueryClientServices<Services, AllCallbacks>;
+export function createLegacyClient(options: CreateAPIBasicClientOptions & {
+    queryClient?: never;
+}): APIBasicClientServices<Services, AllCallbacks>;
 export function createLegacyClient(): APIUtilityClientServices<Services, AllCallbacks>;
 export function createLegacyClient(options?: CreateAPIClientOptions): APIDefaultQueryClientServices<Services> | APIBasicQueryClientServices<Services, AllCallbacks> | APIBasicClientServices<Services, AllCallbacks> | APIUtilityClientServices<Services, AllCallbacks> {
     if (options) {
