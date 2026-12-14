@@ -1,5 +1,16 @@
 # @qraft/asyncapi-typescript-plugin
 
+## 1.0.0-beta.11
+
+### Patch Changes
+
+- Updated dependencies [daf7294]
+- Updated dependencies [16246f3]
+- Updated dependencies [d4ea325]
+  - @qraft/plugin@1.0.0-beta.11
+  - @qraft/asyncapi-plugin@1.0.0-beta.11
+  - @qraft/cli-utils@1.0.0-beta.11
+
 ## 1.0.0-beta.10
 
 ### Patch Changes

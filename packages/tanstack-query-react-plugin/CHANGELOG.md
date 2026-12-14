@@ -1,5 +1,97 @@
 # @openapi-qraft/tanstack-query-react-plugin
 
+## 2.15.0-beta.12
+
+### Minor Changes
+
+- daf7294: Add branded API client options generation and generic context typing for `qraftReactAPIClient`:
+  - **`@openapi-qraft/tanstack-query-react-plugin`**:
+    - Add `--create-api-client-options-fn [functionName] [options...]` (supporting `filename:<name>` and `brand:<all | requestFn,baseUrl,queryClient>`, repeatable for multiple option factories) to generate branded client options factory modules and types.
+    - Add the `optionsFn:<name>` sub-option to `--create-api-client-fn` to bind generated API client factories and contexts to specific branded options types.
+    - Update generated `*Context.ts`, `create-api-client.ts`, and `index.ts` files to type contexts with branded options, re-export generated options factories/types from `index.ts`, and pass typed contexts directly to `qraftReactAPIClient` without casts.
+  - **`@openapi-qraft/react`**:
+    - Add an optional third generic type parameter `Options extends CreateAPIQueryClientOptions = CreateAPIQueryClientOptions` to `qraftReactAPIClient` so it accepts `Context<Options | undefined>` (such as branded client options contexts) without type casts.
+  - **`@qraft/plugin`**:
+    - Update `parseConfigToArgs` and `QraftCommand` to support optional variadic CLI flags (`[arg...]`) and empty arrays or maps in Redocly configuration.
+
+- d4ea325: Add the `--filter-callbacks <patterns...>` option to filter callback method types generated in service interfaces (`services/*.ts`) and prune unused imports:
+  - **`@openapi-qraft/tanstack-query-react-plugin` / `@openapi-qraft/cli`**:
+    - Support global modes: `all` (default), `none` (keeps only `schema` and `types`), `used` (union of callbacks across all `--create-api-client-fn` definitions), and explicit callback names or `micromatch` glob patterns with exclusions (e.g., `*Options`, `*,!use*`, `operationInvokeFn`).
+    - Support per-operation rules by HTTP method and OpenAPI path via CLI (`'/files/** => queryOptions,infiniteQueryOptions'`, `'patch,delete /approval_policies/** => mutationOptions'`) and `redocly.yaml` (`x-openapi-qraft.filter-callbacks`), with optional global fallback and last-match-wins precedence.
+    - Validate conflicts with `--create-api-client-fn`, failing with a clear error when an explicitly requested callback is excluded across all compatible operations, while respecting `--queryable-write-operations` and target `@tanstack/react-query` version capabilities.
+  - **`@openapi-qraft/react`**:
+    - Relax `OperationDeclaration` so generated service operations remain type-compatible with `qraftAPIClient` when `operationInvokeFn` is filtered out.
+
+- 2cb22fe: Add support for TanStack Query `5.108.1+` imperative `QueryClient` methods (`query` and `infiniteQuery`), version-aware code generation, and opt-in deprecation annotations:
+  - **`@openapi-qraft/tanstack-query-react-types`**: Add an isolated `@openapi-qraft/tanstack-query-react-types/imperative-query` subpath export (`ServiceOperationImperativeQuery`, `ServiceOperationImperativeInfiniteQuery`, `ServiceOperationImperativeQueryOptions`, and `ServiceOperationImperativeInfiniteQueryOptions`) with `NoInfer` on `TPageParam` and full `typesVersions` support for `moduleResolution: "Node"`, keeping `@tanstack/react-query` `5.80.0` compatibility intact.
+  - **`@openapi-qraft/react`**: Add `query` and `infiniteQuery` client callbacks while keeping public declaration files decoupled from `QueryClient.prototype` for `< 5.108.1` compatibility.
+  - **`@openapi-qraft/tanstack-query-react-plugin`**:
+    - Add `--tanstack-query-version <version>` (auto-detected from installed `node_modules` or nearest `package.json`, defaulting conservatively to `< 5.108.1` when undetectable) to generate `query` and `infiniteQuery` methods for targets `>= 5.108.1`.
+    - Add `--tanstack-query-deprecations [bool]` (defaulting to `true` for `>= 5.108.1` and `false` otherwise) to emit `@deprecated` TSDoc tags on `fetchQuery`, `prefetchQuery`, `ensureQueryData`, `fetchInfiniteQuery`, `prefetchInfiniteQuery`, and `ensureInfiniteQueryData`.
+    - Add TSDoc `@see` links and `@example` blocks for `query`, `infiniteQuery`, and the six legacy `QueryClient` methods.
+
+- acd81e0: Optimize generated service TypeScript types and client type utilities for faster `tsc` type-checking:
+  - **`@openapi-qraft/tanstack-query-react-types` & `@openapi-qraft/tanstack-query-react-plugin`**:
+    - Extract shared `ServiceOperationUse*Options` aliases (`ServiceOperationUseQueryDefinedOptions`, `ServiceOperationUseQueryUndefinedOptions`, `ServiceOperationUseSuspenseQueryOptions`, `ServiceOperationUseInfiniteQueryDefinedOptions`, `ServiceOperationUseInfiniteQueryUndefinedOptions`, `ServiceOperationUseSuspenseInfiniteQueryOptions`) and `ServiceOperationMutationCacheBase` so generated `*Service.ts` files reference reusable aliases instead of repeating inline `Omit<...>` expressions.
+    - Factor Cartesian unions in `ServiceOperationFetchQueryOptions`, `ServiceOperationEnsureQueryDataOptions`, `ServiceOperationFetchInfiniteQueryOptions`, and `ServiceOperationEnsureInfiniteQueryDataOptions` into orthogonal intersections.
+    - Eliminate redundant double `DeepReadonly<TPageParam>` wrapping on infinite query fetch/ensure/imperative methods.
+  - **`@openapi-qraft/react`**:
+    - Extract `FilterOperation` and apply `NoInfer` inside `ServicesFilteredByCallbacks` to avoid `LiteralKeyof` object synthesis and speed up type-checking on large API schemas.
+
+  **Notes on `--override-import-type` and breaking type-level changes**:
+  - **`--override-import-type` migration (type-level breaking)**: Generated `*Service.ts` files no longer directly import the 8 `@tanstack/react-query` types listed below. Existing `--override-import-type` entries targeting them are silently ignored without an error or warning; update your configuration to override the corresponding alias from `@openapi-qraft/tanstack-query-react-types` instead:
+
+    | Old type (`@tanstack/react-query`)    | New alias (`@openapi-qraft/tanstack-query-react-types`)                                             |
+    | ------------------------------------- | --------------------------------------------------------------------------------------------------- |
+    | `DefinedInitialDataOptions`           | `ServiceOperationUseQueryDefinedOptions`                                                            |
+    | `UndefinedInitialDataOptions`         | `ServiceOperationUseQueryUndefinedOptions`                                                          |
+    | `UseSuspenseQueryOptions`             | `ServiceOperationUseSuspenseQueryOptions`                                                           |
+    | `DefinedInitialDataInfiniteOptions`   | `ServiceOperationUseInfiniteQueryDefinedOptions`                                                    |
+    | `UndefinedInitialDataInfiniteOptions` | `ServiceOperationUseInfiniteQueryUndefinedOptions`                                                  |
+    | `UseSuspenseInfiniteQueryOptions`     | `ServiceOperationUseSuspenseInfiniteQueryOptions`                                                   |
+    | `InfiniteQueryPageParamsOptions`      | Folded into the `ServiceOperationUse*InfiniteQuery*Options` aliases above (no separate replacement) |
+    | `MutationCache`                       | `ServiceOperationMutationCacheBase`                                                                 |
+
+  - **Exact filtered client types (type-level breaking)**: `ServicesFilteredByCallbacks` (`FilterOperation`) no longer intersects with `Record<string, never>` when `operationInvokeFn` is excluded. `keyof` on filtered operations is now exact, and referencing filtered-out methods without invoking them is now a TypeScript error instead of resolving to `never`.
+  - **Stricter `queryFn` exclusivity in fetch/ensure options (type-level breaking)**: `ServiceOperationFetchQueryOptions`, `ServiceOperationEnsureQueryDataOptions`, `ServiceOperationFetchInfiniteQueryOptions`, and `ServiceOperationEnsureInfiniteQueryDataOptions` now type `requestFn?: never` and `baseUrl?: never` in the `queryFn` branch to match runtime behavior (passing `queryFn` alongside `requestFn` throws at runtime, and `baseUrl` is ignored when `queryFn` is supplied).
+
+- c554ea1: **Breaking change:** Remove internal `OperationError<TError>` wrapping from `RequestFnResponse`'s server-error branch and pass `OperationError<TError>` from generated `ServiceOperationQueryFn` / `ServiceOperationMutationFn` signatures instead.
+
+  Previously, `RequestFnResponse<TData, TError>` hardcoded the internal, non-overridable `OperationError<TError>` (`TError | Error`) on its server-error branch (`response: Response`), while generated direct-call operation signatures passed raw `TError`. As a result, overriding `OperationError` via `--override-import-type` did not apply cleanly to direct operation calls and leaked `| Error` onto server-error responses.
+  - **Generated services & custom `OperationError` overrides:** Regenerate your service files after upgrading. Direct operation calls now use `OperationError<TError>` consistently with `fetchQuery` / `queryOptions` / `mutationOptions`, and narrowing `if (res.response && res.error)` yields your `OperationError<TError>` directly without `| Error` (you no longer need a custom `RequestFnResponse` override to propagate a custom `OperationError` on server responses).
+  - **Custom / direct `requestFn` usage:** If you implement a custom generic `requestFn<TData, TError>(): Promise<RequestFnResponse<TData, TError>>` that returns `{ response, error: new Error(...) }` on the server-error branch without a cast, cast the return value to `RequestFnResponse<TData, TError>` or wrap the error accordingly. If you call `requestFn<TData, TError>` directly and expect `TError | Error` when `response` is present, pass `OperationError<TError>` as `TError`.
+
+- 16246f3: Decouple `services/index.ts` from aggregating service objects and make service object exports configurable:
+  - Switch generated `services/index.ts` to per-operation imports with unique local aliases (preserving original operation keys, `typeof` annotations for `declaration: true` / `TS4023` safety, and `export type Services`).
+  - Add the `--service-object-exports [bool]` option (default: `true`; disable via `--service-object-exports false` or Redocly config `service-object-exports: false`) to control whether the aggregating `export const <name>Service = { ... } as const;` object is emitted in generated service files while preserving `export interface <Name>Service` and individual operation exports, reducing generated code/exports without relying on bundler tree-shaking heuristics.
+  - Mark the default aggregating `export const <name>Service` export with a `@deprecated` JSDoc tag recommending importing individual operations directly.
+  - Support boolean `false` values in Redocly YAML configuration (`parseConfigToArgs` / `QraftCommand`) for optional `[bool]` CLI options while keeping plain boolean toggle flags working when set to `false`.
+
+- d4ea325: Unify `=>` as the primary separator for path-based CLI options and improve glob/method parsing:
+  - **`@openapi-qraft/plugin` / `@openapi-qraft/tanstack-query-react-plugin` / `@openapi-qraft/cli` / `@qraft/cli`**:
+    - Support `=>` (with surrounding spaces) as the primary separator for `--filter-callbacks` (`<operationPattern> => <callbacks>`), `--operation-predefined-parameters` (`<operationPattern> => <params>`), and `--operation-name-modifier` (`<operationPattern> => <regex> => <replacement>`), cleanly supporting OpenAPI paths containing `:` (e.g., `post /v1/items:query => useQuery`).
+    - Keep full backward compatibility with legacy `:` (and `==>`) syntax; emit a warning suggesting `=>` when legacy `:` syntax contains multiple colons.
+    - Make `splitCommaSeparatedGlobs` brace-aware so brace globs like `/{a,b}/**` and `use{Query,Mutation}` are not split on inner commas.
+    - Export `supportedOperationMethods` and `isSupportedOperationMethod` from `parseOperationGlobs`, validate unknown HTTP methods strictly, and support negated path starts (`!/internal/**`, `post !/internal/**`).
+  - **`@qraft/plugin`**:
+    - Serialize `redocly.yaml` mappings for `filter-callbacks`, `operation-predefined-parameters`, and `operation-name-modifier` with `=>` so colon-containing paths (e.g., `'/v1/items:query': useQuery`) work without ambiguity.
+
+### Patch Changes
+
+- 4276d3a: Align generated service query, state, cache, and filter method error types with `OperationError<TError>` instead of raw `TError`:
+  - Pass `OperationError<TError>` (respecting `--override-import-type`) into `useQuery`, `useInfiniteQuery`, `useSuspenseQuery`, `useSuspenseInfiniteQuery`, `useQueries`, `useSuspenseQueries`, `fetchQuery`, `prefetchQuery`, `ensureQueryData`, `fetchInfiniteQuery`, `prefetchInfiniteQuery`, and `ensureInfiniteQueryData` options (affecting callbacks such as `retry`, `retryDelay`, `throwOnError`, and `requestFn`).
+  - Use `OperationError<TError>` in `useQueries` / `useSuspenseQueries` results and `combine`, `getQueryState` / `getInfiniteQueryState`, `getMutationCache().find` / `findAll` return types, and query-filter methods (`getQueriesData`, `setQueriesData`, `invalidateQueries`, `cancelQueries`, `refetchQueries`, `removeQueries`, `resetQueries`, `isFetching`, `useIsFetching`).
+
+  **Migration note**: Regenerate your service files after upgrading. If you manually instantiate `ServiceOperationFetchQueryOptions`, `ServiceOperationEnsureQueryDataOptions`, `ServiceOperationFetchInfiniteQueryOptions`, `ServiceOperationEnsureInfiniteQueryDataOptions`, `UseQueryOptionsForUseQueries`, `UseQueryOptionsForUseSuspenseQuery`, `QueryFiltersByParameters`, `QueryFiltersByQueryKey`, `IsFetchingQueryFilters`, or `InvalidateQueryFilters` and pass them to generated service methods, wrap the error type argument with `OperationError<...>`.
+
+- e64aa31: Remove redundant `NoInfer` wrappers from `setQueryData` and `setInfiniteQueryData` updater types so TypeScript's built-in `NoInfer` no longer rejects valid object literals for nullable (`T | null`) and object union (`A | B`) operation responses.
+- Updated dependencies [daf7294]
+- Updated dependencies [16246f3]
+- Updated dependencies [d4ea325]
+  - @qraft/plugin@1.0.0-beta.11
+  - @openapi-qraft/plugin@2.15.0-beta.12
+  - @qraft/cli-utils@1.0.0-beta.11
+
 ## 2.15.0-beta.11
 
 ### Patch Changes

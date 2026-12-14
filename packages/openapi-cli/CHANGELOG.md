@@ -1,5 +1,49 @@
 # @openapi-qraft/cli
 
+## 2.15.0-beta.12
+
+### Minor Changes
+
+- d4ea325: Add the `--filter-callbacks <patterns...>` option to filter callback method types generated in service interfaces (`services/*.ts`) and prune unused imports:
+  - **`@openapi-qraft/tanstack-query-react-plugin` / `@openapi-qraft/cli`**:
+    - Support global modes: `all` (default), `none` (keeps only `schema` and `types`), `used` (union of callbacks across all `--create-api-client-fn` definitions), and explicit callback names or `micromatch` glob patterns with exclusions (e.g., `*Options`, `*,!use*`, `operationInvokeFn`).
+    - Support per-operation rules by HTTP method and OpenAPI path via CLI (`'/files/** => queryOptions,infiniteQueryOptions'`, `'patch,delete /approval_policies/** => mutationOptions'`) and `redocly.yaml` (`x-openapi-qraft.filter-callbacks`), with optional global fallback and last-match-wins precedence.
+    - Validate conflicts with `--create-api-client-fn`, failing with a clear error when an explicitly requested callback is excluded across all compatible operations, while respecting `--queryable-write-operations` and target `@tanstack/react-query` version capabilities.
+  - **`@openapi-qraft/react`**:
+    - Relax `OperationDeclaration` so generated service operations remain type-compatible with `qraftAPIClient` when `operationInvokeFn` is filtered out.
+
+- 16246f3: Decouple `services/index.ts` from aggregating service objects and make service object exports configurable:
+  - Switch generated `services/index.ts` to per-operation imports with unique local aliases (preserving original operation keys, `typeof` annotations for `declaration: true` / `TS4023` safety, and `export type Services`).
+  - Add the `--service-object-exports [bool]` option (default: `true`; disable via `--service-object-exports false` or Redocly config `service-object-exports: false`) to control whether the aggregating `export const <name>Service = { ... } as const;` object is emitted in generated service files while preserving `export interface <Name>Service` and individual operation exports, reducing generated code/exports without relying on bundler tree-shaking heuristics.
+  - Mark the default aggregating `export const <name>Service` export with a `@deprecated` JSDoc tag recommending importing individual operations directly.
+  - Support boolean `false` values in Redocly YAML configuration (`parseConfigToArgs` / `QraftCommand`) for optional `[bool]` CLI options while keeping plain boolean toggle flags working when set to `false`.
+
+- d4ea325: Unify `=>` as the primary separator for path-based CLI options and improve glob/method parsing:
+  - **`@openapi-qraft/plugin` / `@openapi-qraft/tanstack-query-react-plugin` / `@openapi-qraft/cli` / `@qraft/cli`**:
+    - Support `=>` (with surrounding spaces) as the primary separator for `--filter-callbacks` (`<operationPattern> => <callbacks>`), `--operation-predefined-parameters` (`<operationPattern> => <params>`), and `--operation-name-modifier` (`<operationPattern> => <regex> => <replacement>`), cleanly supporting OpenAPI paths containing `:` (e.g., `post /v1/items:query => useQuery`).
+    - Keep full backward compatibility with legacy `:` (and `==>`) syntax; emit a warning suggesting `=>` when legacy `:` syntax contains multiple colons.
+    - Make `splitCommaSeparatedGlobs` brace-aware so brace globs like `/{a,b}/**` and `use{Query,Mutation}` are not split on inner commas.
+    - Export `supportedOperationMethods` and `isSupportedOperationMethod` from `parseOperationGlobs`, validate unknown HTTP methods strictly, and support negated path starts (`!/internal/**`, `post !/internal/**`).
+  - **`@qraft/plugin`**:
+    - Serialize `redocly.yaml` mappings for `filter-callbacks`, `operation-predefined-parameters`, and `operation-name-modifier` with `=>` so colon-containing paths (e.g., `'/v1/items:query': useQuery`) work without ambiguity.
+
+### Patch Changes
+
+- Updated dependencies [daf7294]
+- Updated dependencies [d4ea325]
+- Updated dependencies [4276d3a]
+- Updated dependencies [e64aa31]
+- Updated dependencies [2cb22fe]
+- Updated dependencies [acd81e0]
+- Updated dependencies [c554ea1]
+- Updated dependencies [16246f3]
+- Updated dependencies [d4ea325]
+  - @openapi-qraft/tanstack-query-react-plugin@2.15.0-beta.12
+  - @qraft/plugin@1.0.0-beta.11
+  - @openapi-qraft/plugin@2.15.0-beta.12
+  - @qraft/cli-utils@1.0.0-beta.11
+  - @openapi-qraft/openapi-typescript-plugin@2.15.0-beta.12
+
 ## 2.15.0-beta.11
 
 ### Patch Changes

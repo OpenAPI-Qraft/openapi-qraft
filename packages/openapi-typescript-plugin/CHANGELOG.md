@@ -1,5 +1,16 @@
 # @openapi-qraft/openapi-typescript
 
+## 2.15.0-beta.12
+
+### Patch Changes
+
+- Updated dependencies [daf7294]
+- Updated dependencies [16246f3]
+- Updated dependencies [d4ea325]
+  - @qraft/plugin@1.0.0-beta.11
+  - @openapi-qraft/plugin@2.15.0-beta.12
+  - @qraft/cli-utils@1.0.0-beta.11
+
 ## 2.15.0-beta.11
 
 ### Patch Changes
