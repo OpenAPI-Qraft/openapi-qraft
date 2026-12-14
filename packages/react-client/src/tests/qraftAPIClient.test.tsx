@@ -2604,8 +2604,8 @@ describe('Qraft uses "fetchQuery(...) & "prefetchQuery(...)" & "ensureQueryData(
   it('throws an error if requestFn is not provided', async () => {
     const qraft = createAPIClient({
       queryClient: new QueryClient(),
-      // @ts-expect-error - incorrect usage case, `requestFn` is not defined
       requestFn: undefined,
+      // @ts-expect-error - incorrect usage case, `requestFn` is not defined
       baseUrl: 'http://any',
     });
 
@@ -2956,8 +2956,8 @@ describe('Qraft uses "query(...)"', () => {
   it('throws an error if requestFn is not provided', async () => {
     const qraft = createAPIClient({
       queryClient: new QueryClient(),
-      // @ts-expect-error - incorrect usage case, `requestFn` is not defined
       requestFn: undefined,
+      // @ts-expect-error - incorrect usage case, `requestFn` is not defined
       baseUrl: 'http://any',
     });
 
@@ -3202,8 +3202,8 @@ describe('Qraft uses "infiniteQuery(...)"', () => {
   it('throws an error if requestFn is not provided', async () => {
     const qraft = createAPIClient({
       queryClient: new QueryClient(),
-      // @ts-expect-error - incorrect usage case, `requestFn` is not defined
       requestFn: undefined,
+      // @ts-expect-error - incorrect usage case, `requestFn` is not defined
       baseUrl: 'http://any',
     });
 
