@@ -19,56 +19,56 @@ type Options = {
     | undefined;
   contextName: string | undefined;
   optionsFn?: BrandedClientOptionsReference | undefined;
-  imperativeQuery?: boolean;
   availableCallbacks?: readonly string[] | undefined;
 };
 
+type ClientFactoryContext = {
+  readonly options: Options;
+  readonly brandedTypeNames:
+    | ReturnType<typeof getBrandedClientOptionsTypeNames>
+    | undefined;
+  readonly shouldImportAllCallbacks: boolean;
+  readonly shouldImportAllServices: boolean;
+  readonly clientCallbacks: readonly string[];
+  readonly availableCallbacks: readonly string[];
+  readonly qraftClientFactoryName: 'qraftReactAPIClient' | 'qraftAPIClient';
+  readonly basicQueryClientServicesTypeName:
+    | 'APIBasicQueryClientMethodsServices'
+    | 'APIBasicQueryClientServices';
+  readonly basicClientServicesTypeName:
+    | 'APIBasicClientMethodsServices'
+    | 'APIBasicClientServices';
+};
+
 export const getCreateAPIClientFactory = (options: Options) => {
+  const context = createClientFactoryContext(options);
+
   return [
-    ...getOperationClientImportsFactory(options),
-    ...getCreateOperationClientFunctionFactory(options),
+    ...getOperationClientImportsFactory(context),
+    ...getCreateOperationClientFunctionFactory(context),
   ];
 };
 
 const getOperationClientImportsFactory = ({
-  servicesDirName,
-  explicitImportExtensions,
-  defaultClientCallbacks,
-  defaultClientServices,
-  createAPIClientFnImportTypeOverrides,
-  contextName,
-  optionsFn,
-  imperativeQuery = true,
-  availableCallbacks: availableCallbacksOption,
-}: Options) => {
+  options: {
+    servicesDirName,
+    explicitImportExtensions,
+    createAPIClientFnImportTypeOverrides,
+    contextName,
+    optionsFn,
+  },
+  brandedTypeNames,
+  shouldImportAllCallbacks,
+  shouldImportAllServices,
+  clientCallbacks,
+  availableCallbacks,
+  qraftClientFactoryName,
+  basicQueryClientServicesTypeName,
+  basicClientServicesTypeName,
+}: ClientFactoryContext) => {
   const factory = ts.factory;
-  const brandedTypeNames = optionsFn
-    ? getBrandedClientOptionsTypeNames(optionsFn.functionName, optionsFn.brand)
-    : undefined;
-
-  const shouldImportAllCallbacks = defaultClientCallbacks?.some(
-    (name) => name === 'all'
-  );
-  const shouldImportAllServices = defaultClientServices?.some(
-    (name) => name === 'all'
-  );
-
-  const clientCallbacks =
-    defaultClientCallbacks?.filter(
-      (name) => name !== 'all' && name !== 'none'
-    ) || [];
-
   const qraftImportTypeOverrides =
     createAPIClientFnImportTypeOverrides?.['@openapi-qraft/react'];
-  const qraftClientFactoryName = contextName
-    ? 'qraftReactAPIClient'
-    : 'qraftAPIClient';
-  const basicQueryClientServicesTypeName = contextName
-    ? 'APIBasicQueryClientMethodsServices'
-    : 'APIBasicQueryClientServices';
-  const basicClientServicesTypeName = contextName
-    ? 'APIBasicClientMethodsServices'
-    : 'APIBasicClientServices';
 
   const availableQraftImportedTypes = [
     basicClientServicesTypeName,
@@ -177,12 +177,6 @@ const getOperationClientImportsFactory = ({
     );
   }
 
-  const availableCallbacks = resolveAvailableCallbacks(
-    availableCallbacksOption,
-    imperativeQuery,
-    shouldImportAllCallbacks ? [] : clientCallbacks
-  );
-
   if (!shouldImportAllCallbacks) {
     const clientCallbackSet = new Set(clientCallbacks);
     const typeOnlyCallbacks = availableCallbacks.filter(
@@ -190,26 +184,7 @@ const getOperationClientImportsFactory = ({
     );
 
     if (typeOnlyCallbacks.length) {
-      imports.push(
-        factory.createImportDeclaration(
-          undefined,
-          factory.createImportClause(
-            true,
-            undefined,
-            factory.createNamedImports(
-              typeOnlyCallbacks.map((name) =>
-                factory.createImportSpecifier(
-                  false,
-                  undefined,
-                  factory.createIdentifier(name)
-                )
-              )
-            )
-          ),
-          factory.createStringLiteral('@openapi-qraft/react/callbacks/index'),
-          undefined
-        )
-      );
+      imports.push(createCallbacksImportDeclaration(typeOnlyCallbacks, true));
     }
   }
 
@@ -237,26 +212,7 @@ const getOperationClientImportsFactory = ({
     : clientCallbacks;
 
   if (importedCallbacks.length) {
-    imports.push(
-      factory.createImportDeclaration(
-        undefined,
-        factory.createImportClause(
-          false,
-          undefined,
-          factory.createNamedImports(
-            importedCallbacks.map((name) =>
-              factory.createImportSpecifier(
-                false,
-                undefined,
-                factory.createIdentifier(name)
-              )
-            )
-          )
-        ),
-        factory.createStringLiteral('@openapi-qraft/react/callbacks/index'),
-        undefined
-      )
-    );
+    imports.push(createCallbacksImportDeclaration(importedCallbacks, false));
   }
 
   if (!shouldImportAllCallbacks) {
@@ -298,18 +254,17 @@ const getOperationClientImportsFactory = ({
 };
 
 const getCreateOperationClientFunctionFactory = ({
-  defaultClientCallbacks,
-  defaultClientServices,
-  createAPIClientFnName,
-  contextName,
-  optionsFn,
-  imperativeQuery = true,
-  availableCallbacks: availableCallbacksOption,
-}: Options) => {
+  options: { createAPIClientFnName, contextName },
+  brandedTypeNames,
+  shouldImportAllCallbacks,
+  shouldImportAllServices,
+  clientCallbacks,
+  availableCallbacks,
+  qraftClientFactoryName,
+  basicQueryClientServicesTypeName,
+  basicClientServicesTypeName,
+}: ClientFactoryContext) => {
   const factory = ts.factory;
-  const brandedTypeNames = optionsFn
-    ? getBrandedClientOptionsTypeNames(optionsFn.functionName, optionsFn.brand)
-    : undefined;
   const queryClientOptionsTypeName =
     brandedTypeNames?.queryClientOptions ?? 'CreateAPIQueryClientOptions';
   const basicQueryClientOptionsTypeName =
@@ -317,30 +272,9 @@ const getCreateOperationClientFunctionFactory = ({
     'CreateAPIBasicQueryClientOptions';
   const basicClientOptionsTypeName =
     brandedTypeNames?.basicClientOptions ?? 'CreateAPIBasicClientOptions';
-  const qraftClientFactoryName = contextName
-    ? 'qraftReactAPIClient'
-    : 'qraftAPIClient';
   const queryClientServicesTypeName = contextName
     ? 'APIQueryClientMethodsServices'
     : 'APIQueryClientServices';
-  const basicQueryClientServicesTypeName = contextName
-    ? 'APIBasicQueryClientMethodsServices'
-    : 'APIBasicQueryClientServices';
-  const basicClientServicesTypeName = contextName
-    ? 'APIBasicClientMethodsServices'
-    : 'APIBasicClientServices';
-
-  const shouldImportAllCallbacks = defaultClientCallbacks?.some(
-    (name) => name === 'all'
-  );
-  const shouldImportAllServices = defaultClientServices?.some(
-    (name) => name === 'all'
-  );
-
-  const clientCallbacks =
-    defaultClientCallbacks?.filter(
-      (name) => name !== 'all' && name !== 'none'
-    ) || [];
 
   return [
     factory.createFunctionDeclaration(
@@ -1165,11 +1099,7 @@ const getCreateOperationClientFunctionFactory = ({
             undefined
           )
         : factory.createTypeLiteralNode(
-            resolveAvailableCallbacks(
-              availableCallbacksOption,
-              imperativeQuery,
-              clientCallbacks
-            ).map((name) =>
+            availableCallbacks.map((name) =>
               factory.createPropertySignature(
                 undefined,
                 factory.createIdentifier(name),
@@ -1195,6 +1125,73 @@ const getCreateOperationClientFunctionFactory = ({
       : null,
   ].filter(nonNullable);
 };
+
+function createClientFactoryContext(options: Options): ClientFactoryContext {
+  const brandedTypeNames = options.optionsFn
+    ? getBrandedClientOptionsTypeNames(
+        options.optionsFn.functionName,
+        options.optionsFn.brand
+      )
+    : undefined;
+  const shouldImportAllCallbacks = Boolean(
+    options.defaultClientCallbacks?.some((name) => name === 'all')
+  );
+  const shouldImportAllServices = Boolean(
+    options.defaultClientServices?.some((name) => name === 'all')
+  );
+  const clientCallbacks =
+    options.defaultClientCallbacks?.filter(
+      (name) => name !== 'all' && name !== 'none'
+    ) ?? [];
+  const availableCallbacks = resolveAvailableCallbacks(
+    options.availableCallbacks,
+    shouldImportAllCallbacks ? [] : clientCallbacks
+  );
+
+  return {
+    options,
+    brandedTypeNames,
+    shouldImportAllCallbacks,
+    shouldImportAllServices,
+    clientCallbacks,
+    availableCallbacks,
+    qraftClientFactoryName: options.contextName
+      ? 'qraftReactAPIClient'
+      : 'qraftAPIClient',
+    basicQueryClientServicesTypeName: options.contextName
+      ? 'APIBasicQueryClientMethodsServices'
+      : 'APIBasicQueryClientServices',
+    basicClientServicesTypeName: options.contextName
+      ? 'APIBasicClientMethodsServices'
+      : 'APIBasicClientServices',
+  };
+}
+
+function createCallbacksImportDeclaration(
+  callbackNames: readonly string[],
+  isTypeOnly: boolean
+): ts.ImportDeclaration {
+  const factory = ts.factory;
+
+  return factory.createImportDeclaration(
+    undefined,
+    factory.createImportClause(
+      isTypeOnly,
+      undefined,
+      factory.createNamedImports(
+        callbackNames.map((name) =>
+          factory.createImportSpecifier(
+            false,
+            undefined,
+            factory.createIdentifier(name)
+          )
+        )
+      )
+    ),
+    factory.createStringLiteral('@openapi-qraft/react/callbacks/index'),
+    undefined
+  );
+}
 
 function createOverloadOptionsTypeNode(
   baseTypeName: string,
@@ -1263,11 +1260,9 @@ function createCallbacksObjectStatement(
 
 function resolveAvailableCallbacks(
   availableCallbacks: readonly string[] | undefined,
-  imperativeQuery: boolean,
   requiredCallbacks: readonly string[]
 ): readonly string[] {
-  const baseCallbacks =
-    availableCallbacks ?? getOperationCallbackNames({ imperativeQuery });
+  const baseCallbacks = availableCallbacks ?? getOperationCallbackNames();
 
   if (!requiredCallbacks.length) {
     return baseCallbacks;
