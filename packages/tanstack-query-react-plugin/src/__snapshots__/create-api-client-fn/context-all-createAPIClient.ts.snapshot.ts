@@ -9,8 +9,13 @@ import * as allCallbacks from "@openapi-qraft/react/callbacks/index";
 import { qraftReactAPIClient } from "@openapi-qraft/react";
 import { services } from "./services/index";
 export function createAPIClient(options: CreateAPIQueryClientOptions): APIQueryClientMethodsServices<Services, AllCallbacks>;
-export function createAPIClient(options: CreateAPIBasicQueryClientOptions): APIBasicQueryClientMethodsServices<Services, AllCallbacks>;
-export function createAPIClient(options: CreateAPIBasicClientOptions): APIBasicClientMethodsServices<Services, AllCallbacks>;
+export function createAPIClient(options: CreateAPIBasicQueryClientOptions & {
+    requestFn?: never;
+    baseUrl?: never;
+}): APIBasicQueryClientMethodsServices<Services, AllCallbacks>;
+export function createAPIClient(options: CreateAPIBasicClientOptions & {
+    queryClient?: never;
+}): APIBasicClientMethodsServices<Services, AllCallbacks>;
 export function createAPIClient(): APIQueryClientHooksServices<Services, AllCallbacks>;
 export function createAPIClient(options?: CreateAPIClientOptions): APIQueryClientMethodsServices<Services, AllCallbacks> | APIQueryClientHooksServices<Services, AllCallbacks> | APIBasicQueryClientMethodsServices<Services, AllCallbacks> | APIBasicClientMethodsServices<Services, AllCallbacks> {
     if (options) {

@@ -90,4 +90,35 @@ describe('getCreateAPIClientFactory', () => {
       ].join('\n')
     );
   });
+
+  it('tightens non-branded basic overloads with mutually exclusive never properties', () => {
+    const code = astToString(
+      getCreateAPIClientFactory({
+        servicesDirName: 'services',
+        explicitImportExtensions: undefined,
+        defaultClientCallbacks: ['all'],
+        defaultClientServices: ['all'],
+        createAPIClientFnName: 'createAPIClient',
+        createAPIClientFnImportTypeOverrides: undefined,
+        contextName: undefined,
+        optionsFn: undefined,
+      })
+    );
+
+    expect(code).toContain(
+      [
+        'export function createAPIClient(options: CreateAPIBasicQueryClientOptions & {',
+        '    requestFn?: never;',
+        '    baseUrl?: never;',
+        '}): APIBasicQueryClientServices<Services, AllCallbacks>;',
+      ].join('\n')
+    );
+    expect(code).toContain(
+      [
+        'export function createAPIClient(options: CreateAPIBasicClientOptions & {',
+        '    queryClient?: never;',
+        '}): APIBasicClientServices<Services, AllCallbacks>;',
+      ].join('\n')
+    );
+  });
 });
