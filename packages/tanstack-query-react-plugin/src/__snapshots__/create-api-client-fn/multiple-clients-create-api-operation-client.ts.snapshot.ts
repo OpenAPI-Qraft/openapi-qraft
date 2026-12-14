@@ -4,7 +4,7 @@
  */
 
 import type { APIBasicClientServices, APIBasicQueryClientServices, APIDefaultQueryClientServices, APIQueryClientServices, APIUtilityClientServices, CreateAPIBasicClientOptions, CreateAPIBasicQueryClientOptions, CreateAPIClientOptions, CreateAPIQueryClientOptions, UnionServiceOperationsDeclaration } from "@openapi-qraft/react";
-import type * as allCallbacks from "@openapi-qraft/react/callbacks/index";
+import type { operationInvokeFn, cancelQueries, ensureInfiniteQueryData, ensureQueryData, fetchInfiniteQuery, fetchQuery, getInfiniteQueryData, getInfiniteQueryKey, getInfiniteQueryState, getMutationCache, getMutationKey, getQueriesData, getQueryData, getQueryKey, getQueryState, infiniteQuery, infiniteQueryFilter, infiniteQueryOptions, invalidateQueries, isFetching, isMutating, mutationFilter, mutationOptions, prefetchInfiniteQuery, prefetchQuery, query, queryFilter, queryOptions, refetchQueries, removeQueries, resetQueries, setInfiniteQueryData, setQueriesData, setQueryData, useInfiniteQuery, useIsFetching, useIsMutating, useMutationState, useQueries, useSuspenseInfiniteQuery, useSuspenseQueries, useSuspenseQuery } from "@openapi-qraft/react/callbacks/index";
 import { qraftAPIClient } from "@openapi-qraft/react";
 import { useQuery, useMutation } from "@openapi-qraft/react/callbacks/index";
 const defaultCallbacks = {
@@ -31,4 +31,49 @@ export function createAPIOperationClient<Services extends UnionServiceOperations
     return qraftAPIClient(services, callbacksOrOptions ?? callbacks);
 }
 type DefaultCallbacks = typeof defaultCallbacks;
-type AllCallbacks = typeof allCallbacks;
+type AllCallbacks = {
+    operationInvokeFn: typeof operationInvokeFn;
+    cancelQueries: typeof cancelQueries;
+    ensureInfiniteQueryData: typeof ensureInfiniteQueryData;
+    ensureQueryData: typeof ensureQueryData;
+    fetchInfiniteQuery: typeof fetchInfiniteQuery;
+    fetchQuery: typeof fetchQuery;
+    getInfiniteQueryData: typeof getInfiniteQueryData;
+    getInfiniteQueryKey: typeof getInfiniteQueryKey;
+    getInfiniteQueryState: typeof getInfiniteQueryState;
+    getMutationCache: typeof getMutationCache;
+    getMutationKey: typeof getMutationKey;
+    getQueriesData: typeof getQueriesData;
+    getQueryData: typeof getQueryData;
+    getQueryKey: typeof getQueryKey;
+    getQueryState: typeof getQueryState;
+    infiniteQuery: typeof infiniteQuery;
+    infiniteQueryFilter: typeof infiniteQueryFilter;
+    infiniteQueryOptions: typeof infiniteQueryOptions;
+    invalidateQueries: typeof invalidateQueries;
+    isFetching: typeof isFetching;
+    isMutating: typeof isMutating;
+    mutationFilter: typeof mutationFilter;
+    mutationOptions: typeof mutationOptions;
+    prefetchInfiniteQuery: typeof prefetchInfiniteQuery;
+    prefetchQuery: typeof prefetchQuery;
+    query: typeof query;
+    queryFilter: typeof queryFilter;
+    queryOptions: typeof queryOptions;
+    refetchQueries: typeof refetchQueries;
+    removeQueries: typeof removeQueries;
+    resetQueries: typeof resetQueries;
+    setInfiniteQueryData: typeof setInfiniteQueryData;
+    setQueriesData: typeof setQueriesData;
+    setQueryData: typeof setQueryData;
+    useInfiniteQuery: typeof useInfiniteQuery;
+    useIsFetching: typeof useIsFetching;
+    useIsMutating: typeof useIsMutating;
+    useMutation: typeof useMutation;
+    useMutationState: typeof useMutationState;
+    useQueries: typeof useQueries;
+    useQuery: typeof useQuery;
+    useSuspenseInfiniteQuery: typeof useSuspenseInfiniteQuery;
+    useSuspenseQueries: typeof useSuspenseQueries;
+    useSuspenseQuery: typeof useSuspenseQuery;
+};
