@@ -579,10 +579,10 @@ const getCreateOperationClientFunctionFactory = ({
           undefined,
           factory.createIdentifier('options'),
           undefined,
-          createOverloadOptionsTypeNode(
-            basicQueryClientOptionsTypeName,
-            optionsFn ? ['requestFn', 'baseUrl'] : undefined
-          ),
+          createOverloadOptionsTypeNode(basicQueryClientOptionsTypeName, [
+            'requestFn',
+            'baseUrl',
+          ]),
           undefined
         ),
         shouldImportAllCallbacks
@@ -680,10 +680,9 @@ const getCreateOperationClientFunctionFactory = ({
           undefined,
           factory.createIdentifier('options'),
           undefined,
-          createOverloadOptionsTypeNode(
-            basicClientOptionsTypeName,
-            optionsFn ? ['queryClient'] : undefined
-          ),
+          createOverloadOptionsTypeNode(basicClientOptionsTypeName, [
+            'queryClient',
+          ]),
           undefined
         ),
         shouldImportAllCallbacks
