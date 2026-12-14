@@ -1,6 +1,7 @@
 import type { BrandedClientOptionsReference } from './getCreateAPIClientOptionsFactory.js';
 import type { OverrideImportType } from './OverrideImportType.js';
 import ts from 'typescript';
+import { getOperationCallbackNames } from './getCallbackNames.js';
 import {
   getBrandedClientOptionsImportPath,
   getBrandedClientOptionsTypeNames,
@@ -18,52 +19,56 @@ type Options = {
     | undefined;
   contextName: string | undefined;
   optionsFn?: BrandedClientOptionsReference | undefined;
+  availableCallbacks?: readonly string[] | undefined;
+};
+
+type ClientFactoryContext = {
+  readonly options: Options;
+  readonly brandedTypeNames:
+    | ReturnType<typeof getBrandedClientOptionsTypeNames>
+    | undefined;
+  readonly shouldImportAllCallbacks: boolean;
+  readonly shouldImportAllServices: boolean;
+  readonly clientCallbacks: readonly string[];
+  readonly availableCallbacks: readonly string[];
+  readonly qraftClientFactoryName: 'qraftReactAPIClient' | 'qraftAPIClient';
+  readonly basicQueryClientServicesTypeName:
+    | 'APIBasicQueryClientMethodsServices'
+    | 'APIBasicQueryClientServices';
+  readonly basicClientServicesTypeName:
+    | 'APIBasicClientMethodsServices'
+    | 'APIBasicClientServices';
 };
 
 export const getCreateAPIClientFactory = (options: Options) => {
+  const context = createClientFactoryContext(options);
+
   return [
-    ...getOperationClientImportsFactory(options),
-    ...getCreateOperationClientFunctionFactory(options),
+    ...getOperationClientImportsFactory(context),
+    ...getCreateOperationClientFunctionFactory(context),
   ];
 };
 
 const getOperationClientImportsFactory = ({
-  servicesDirName,
-  explicitImportExtensions,
-  defaultClientCallbacks,
-  defaultClientServices,
-  createAPIClientFnImportTypeOverrides,
-  contextName,
-  optionsFn,
-}: Options) => {
+  options: {
+    servicesDirName,
+    explicitImportExtensions,
+    createAPIClientFnImportTypeOverrides,
+    contextName,
+    optionsFn,
+  },
+  brandedTypeNames,
+  shouldImportAllCallbacks,
+  shouldImportAllServices,
+  clientCallbacks,
+  availableCallbacks,
+  qraftClientFactoryName,
+  basicQueryClientServicesTypeName,
+  basicClientServicesTypeName,
+}: ClientFactoryContext) => {
   const factory = ts.factory;
-  const brandedTypeNames = optionsFn
-    ? getBrandedClientOptionsTypeNames(optionsFn.functionName, optionsFn.brand)
-    : undefined;
-
-  const shouldImportAllCallbacks = defaultClientCallbacks?.some(
-    (name) => name === 'all'
-  );
-  const shouldImportAllServices = defaultClientServices?.some(
-    (name) => name === 'all'
-  );
-
-  const clientCallbacks =
-    defaultClientCallbacks?.filter(
-      (name) => name !== 'all' && name !== 'none'
-    ) || [];
-
   const qraftImportTypeOverrides =
     createAPIClientFnImportTypeOverrides?.['@openapi-qraft/react'];
-  const qraftClientFactoryName = contextName
-    ? 'qraftReactAPIClient'
-    : 'qraftAPIClient';
-  const basicQueryClientServicesTypeName = contextName
-    ? 'APIBasicQueryClientMethodsServices'
-    : 'APIBasicQueryClientServices';
-  const basicClientServicesTypeName = contextName
-    ? 'APIBasicClientMethodsServices'
-    : 'APIBasicClientServices';
 
   const availableQraftImportedTypes = [
     basicClientServicesTypeName,
@@ -172,18 +177,16 @@ const getOperationClientImportsFactory = ({
     );
   }
 
-  imports.push(
-    factory.createImportDeclaration(
-      undefined,
-      factory.createImportClause(
-        !shouldImportAllCallbacks,
-        undefined,
-        factory.createNamespaceImport(factory.createIdentifier('allCallbacks'))
-      ),
-      factory.createStringLiteral('@openapi-qraft/react/callbacks/index'),
-      undefined
-    )
-  );
+  if (!shouldImportAllCallbacks) {
+    const clientCallbackSet = new Set(clientCallbacks);
+    const typeOnlyCallbacks = availableCallbacks.filter(
+      (name) => !clientCallbackSet.has(name)
+    );
+
+    if (typeOnlyCallbacks.length) {
+      imports.push(createCallbacksImportDeclaration(typeOnlyCallbacks, true));
+    }
+  }
 
   imports.push(
     factory.createImportDeclaration(
@@ -204,59 +207,17 @@ const getOperationClientImportsFactory = ({
     )
   );
 
-  if (!shouldImportAllCallbacks && clientCallbacks.length) {
-    imports.push(
-      factory.createImportDeclaration(
-        undefined,
-        factory.createImportClause(
-          false,
-          undefined,
-          factory.createNamedImports(
-            clientCallbacks.map((name) =>
-              factory.createImportSpecifier(
-                false,
-                undefined,
-                factory.createIdentifier(name)
-              )
-            )
-          )
-        ),
-        factory.createStringLiteral('@openapi-qraft/react/callbacks/index'),
-        undefined
-      )
-    );
+  const importedCallbacks = shouldImportAllCallbacks
+    ? availableCallbacks
+    : clientCallbacks;
+
+  if (importedCallbacks.length) {
+    imports.push(createCallbacksImportDeclaration(importedCallbacks, false));
   }
 
   if (!shouldImportAllCallbacks) {
     imports.push(
-      factory.createVariableStatement(
-        undefined,
-        factory.createVariableDeclarationList(
-          [
-            factory.createVariableDeclaration(
-              factory.createIdentifier('defaultCallbacks'),
-              undefined,
-              undefined,
-              factory.createAsExpression(
-                factory.createObjectLiteralExpression(
-                  clientCallbacks.map((name) =>
-                    factory.createShorthandPropertyAssignment(
-                      factory.createIdentifier(name),
-                      undefined
-                    )
-                  ),
-                  true
-                ),
-                factory.createTypeReferenceNode(
-                  factory.createIdentifier('const'),
-                  undefined
-                )
-              )
-            ),
-          ],
-          ts.NodeFlags.Const
-        )
-      )
+      createCallbacksObjectStatement('defaultCallbacks', clientCallbacks)
     );
   }
 
@@ -283,20 +244,27 @@ const getOperationClientImportsFactory = ({
     );
   }
 
+  if (shouldImportAllCallbacks) {
+    imports.push(
+      createCallbacksObjectStatement('allCallbacks', importedCallbacks)
+    );
+  }
+
   return imports;
 };
 
 const getCreateOperationClientFunctionFactory = ({
-  defaultClientCallbacks,
-  defaultClientServices,
-  createAPIClientFnName,
-  contextName,
-  optionsFn,
-}: Options) => {
+  options: { createAPIClientFnName, contextName, optionsFn },
+  brandedTypeNames,
+  shouldImportAllCallbacks,
+  shouldImportAllServices,
+  clientCallbacks,
+  availableCallbacks,
+  qraftClientFactoryName,
+  basicQueryClientServicesTypeName,
+  basicClientServicesTypeName,
+}: ClientFactoryContext) => {
   const factory = ts.factory;
-  const brandedTypeNames = optionsFn
-    ? getBrandedClientOptionsTypeNames(optionsFn.functionName, optionsFn.brand)
-    : undefined;
   const queryClientOptionsTypeName =
     brandedTypeNames?.queryClientOptions ?? 'CreateAPIQueryClientOptions';
   const basicQueryClientOptionsTypeName =
@@ -304,30 +272,9 @@ const getCreateOperationClientFunctionFactory = ({
     'CreateAPIBasicQueryClientOptions';
   const basicClientOptionsTypeName =
     brandedTypeNames?.basicClientOptions ?? 'CreateAPIBasicClientOptions';
-  const qraftClientFactoryName = contextName
-    ? 'qraftReactAPIClient'
-    : 'qraftAPIClient';
   const queryClientServicesTypeName = contextName
     ? 'APIQueryClientMethodsServices'
     : 'APIQueryClientServices';
-  const basicQueryClientServicesTypeName = contextName
-    ? 'APIBasicQueryClientMethodsServices'
-    : 'APIBasicQueryClientServices';
-  const basicClientServicesTypeName = contextName
-    ? 'APIBasicClientMethodsServices'
-    : 'APIBasicClientServices';
-
-  const shouldImportAllCallbacks = defaultClientCallbacks?.some(
-    (name) => name === 'all'
-  );
-  const shouldImportAllServices = defaultClientServices?.some(
-    (name) => name === 'all'
-  );
-
-  const clientCallbacks =
-    defaultClientCallbacks?.filter(
-      (name) => name !== 'all' && name !== 'none'
-    ) || [];
 
   return [
     factory.createFunctionDeclaration(
@@ -1147,10 +1094,24 @@ const getCreateOperationClientFunctionFactory = ({
       undefined,
       factory.createIdentifier('AllCallbacks'),
       undefined,
-      factory.createTypeQueryNode(
-        factory.createIdentifier('allCallbacks'),
-        undefined
-      )
+      shouldImportAllCallbacks
+        ? factory.createTypeQueryNode(
+            factory.createIdentifier('allCallbacks'),
+            undefined
+          )
+        : factory.createTypeLiteralNode(
+            availableCallbacks.map((name) =>
+              factory.createPropertySignature(
+                undefined,
+                factory.createIdentifier(name),
+                undefined,
+                factory.createTypeQueryNode(
+                  factory.createIdentifier(name),
+                  undefined
+                )
+              )
+            )
+          )
     ),
     shouldImportAllServices
       ? factory.createTypeAliasDeclaration(
@@ -1165,6 +1126,73 @@ const getCreateOperationClientFunctionFactory = ({
       : null,
   ].filter(nonNullable);
 };
+
+function createClientFactoryContext(options: Options): ClientFactoryContext {
+  const brandedTypeNames = options.optionsFn
+    ? getBrandedClientOptionsTypeNames(
+        options.optionsFn.functionName,
+        options.optionsFn.brand
+      )
+    : undefined;
+  const shouldImportAllCallbacks = Boolean(
+    options.defaultClientCallbacks?.some((name) => name === 'all')
+  );
+  const shouldImportAllServices = Boolean(
+    options.defaultClientServices?.some((name) => name === 'all')
+  );
+  const clientCallbacks =
+    options.defaultClientCallbacks?.filter(
+      (name) => name !== 'all' && name !== 'none'
+    ) ?? [];
+  const availableCallbacks = resolveAvailableCallbacks(
+    options.availableCallbacks,
+    shouldImportAllCallbacks ? [] : clientCallbacks
+  );
+
+  return {
+    options,
+    brandedTypeNames,
+    shouldImportAllCallbacks,
+    shouldImportAllServices,
+    clientCallbacks,
+    availableCallbacks,
+    qraftClientFactoryName: options.contextName
+      ? 'qraftReactAPIClient'
+      : 'qraftAPIClient',
+    basicQueryClientServicesTypeName: options.contextName
+      ? 'APIBasicQueryClientMethodsServices'
+      : 'APIBasicQueryClientServices',
+    basicClientServicesTypeName: options.contextName
+      ? 'APIBasicClientMethodsServices'
+      : 'APIBasicClientServices',
+  };
+}
+
+function createCallbacksImportDeclaration(
+  callbackNames: readonly string[],
+  isTypeOnly: boolean
+): ts.ImportDeclaration {
+  const factory = ts.factory;
+
+  return factory.createImportDeclaration(
+    undefined,
+    factory.createImportClause(
+      isTypeOnly,
+      undefined,
+      factory.createNamedImports(
+        callbackNames.map((name) =>
+          factory.createImportSpecifier(
+            false,
+            undefined,
+            factory.createIdentifier(name)
+          )
+        )
+      )
+    ),
+    factory.createStringLiteral('@openapi-qraft/react/callbacks/index'),
+    undefined
+  );
+}
 
 function createOverloadOptionsTypeNode(
   baseTypeName: string,
@@ -1193,6 +1221,61 @@ function createOverloadOptionsTypeNode(
       )
     ),
   ]);
+}
+
+function createCallbacksObjectStatement(
+  identifierName: string,
+  callbackNames: readonly string[]
+): ts.VariableStatement {
+  const factory = ts.factory;
+
+  return factory.createVariableStatement(
+    undefined,
+    factory.createVariableDeclarationList(
+      [
+        factory.createVariableDeclaration(
+          factory.createIdentifier(identifierName),
+          undefined,
+          undefined,
+          factory.createAsExpression(
+            factory.createObjectLiteralExpression(
+              callbackNames.map((name) =>
+                factory.createShorthandPropertyAssignment(
+                  factory.createIdentifier(name),
+                  undefined
+                )
+              ),
+              true
+            ),
+            factory.createTypeReferenceNode(
+              factory.createIdentifier('const'),
+              undefined
+            )
+          )
+        ),
+      ],
+      ts.NodeFlags.Const
+    )
+  );
+}
+
+function resolveAvailableCallbacks(
+  availableCallbacks: readonly string[] | undefined,
+  requiredCallbacks: readonly string[]
+): readonly string[] {
+  const baseCallbacks = availableCallbacks ?? getOperationCallbackNames();
+
+  if (!requiredCallbacks.length) {
+    return baseCallbacks;
+  }
+
+  const baseSet = new Set(baseCallbacks);
+  const missingRequired = requiredCallbacks.filter(
+    (name) => !baseSet.has(name)
+  );
+  return missingRequired.length
+    ? [...baseCallbacks, ...missingRequired]
+    : baseCallbacks;
 }
 
 function nonNullable<T>(value: T | null | undefined): value is T {
