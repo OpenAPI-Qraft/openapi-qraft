@@ -281,10 +281,9 @@ const generateOperationClient = async (
   spinner.start('Generating operation client');
 
   const operationClientFiles: GeneratorFile[] = [];
-  const imperativeQuery = Boolean(serviceOptions.imperativeQuery);
   const availableCallbacks = collectGeneratedCallbackNames({
     operations: services.flatMap((service) => service.operations),
-    imperativeQuery,
+    imperativeQuery: Boolean(serviceOptions.imperativeQuery),
     queryableWriteOperations: Boolean(serviceOptions.queryableWriteOperations),
     resolveIncludedCallbacks: serviceOptions.resolveIncludedCallbacks,
   });
@@ -309,7 +308,6 @@ const generateOperationClient = async (
           createAPIClientFnImportTypeOverrides: overrideImportType?.[fileName],
           contextName,
           optionsFn,
-          imperativeQuery,
           availableCallbacks,
         })
       );

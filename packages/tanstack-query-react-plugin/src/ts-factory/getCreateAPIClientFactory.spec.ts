@@ -94,7 +94,7 @@ describe('getCreateAPIClientFactory', () => {
     );
   });
 
-  it('emits named callback imports and const allCallbacks without query/infiniteQuery when callbacks:all and imperativeQuery is false', () => {
+  it('emits named callback imports and const allCallbacks without query/infiniteQuery when callbacks:all and availableCallbacks omits imperative callbacks', () => {
     const expectedCallbacks = getOperationCallbackNames({
       imperativeQuery: false,
     });
@@ -107,7 +107,7 @@ describe('getCreateAPIClientFactory', () => {
         createAPIClientFnName: 'createAPIClient',
         createAPIClientFnImportTypeOverrides: undefined,
         contextName: undefined,
-        imperativeQuery: false,
+        availableCallbacks: expectedCallbacks,
       })
     );
 
@@ -131,11 +131,11 @@ describe('getCreateAPIClientFactory', () => {
     expect(code).toContain('type AllCallbacks = typeof allCallbacks;');
   });
 
-  it('emits named callback imports and const allCallbacks including query/infiniteQuery when callbacks:all and imperativeQuery is true or omitted', () => {
+  it('emits named callback imports and const allCallbacks including query/infiniteQuery when callbacks:all and availableCallbacks includes all callbacks or is omitted', () => {
     const expectedCallbacks = getOperationCallbackNames({
       imperativeQuery: true,
     });
-    const codeWithTrue = astToString(
+    const codeWithExplicit = astToString(
       getCreateAPIClientFactory({
         servicesDirName: 'services',
         explicitImportExtensions: '.js',
@@ -144,7 +144,7 @@ describe('getCreateAPIClientFactory', () => {
         createAPIClientFnName: 'createAPIClient',
         createAPIClientFnImportTypeOverrides: undefined,
         contextName: undefined,
-        imperativeQuery: true,
+        availableCallbacks: expectedCallbacks,
       })
     );
     const codeWithDefault = astToString(
@@ -162,15 +162,17 @@ describe('getCreateAPIClientFactory', () => {
     expect(expectedCallbacks).toHaveLength(44);
     expect(expectedCallbacks).toContain('query');
     expect(expectedCallbacks).toContain('infiniteQuery');
-    expect(codeWithDefault).toBe(codeWithTrue);
-    expect(codeWithTrue).not.toContain('import * as allCallbacks');
-    expect(codeWithTrue).toContain(
+    expect(codeWithDefault).toBe(codeWithExplicit);
+    expect(codeWithExplicit).not.toContain('import * as allCallbacks');
+    expect(codeWithExplicit).toContain(
       `import { ${expectedCallbacks.join(', ')} } from "@openapi-qraft/react/callbacks/index";`
     );
-    expect(codeWithTrue).toContain('const allCallbacks = {');
-    expect(codeWithTrue).toContain('    query,');
-    expect(codeWithTrue).toContain('    infiniteQuery,');
-    expect(codeWithTrue).toContain('type AllCallbacks = typeof allCallbacks;');
+    expect(codeWithExplicit).toContain('const allCallbacks = {');
+    expect(codeWithExplicit).toContain('    query,');
+    expect(codeWithExplicit).toContain('    infiniteQuery,');
+    expect(codeWithExplicit).toContain(
+      'type AllCallbacks = typeof allCallbacks;'
+    );
   });
 
   it('emits explicit import type and AllCallbacks object type without duplicate identifiers for subset callbacks and callbacks:none', () => {
@@ -191,7 +193,7 @@ describe('getCreateAPIClientFactory', () => {
         createAPIClientFnName: 'createAPIClient',
         createAPIClientFnImportTypeOverrides: undefined,
         contextName: undefined,
-        imperativeQuery: false,
+        availableCallbacks: callbacksWithoutImperative,
       })
     );
 
@@ -219,7 +221,7 @@ describe('getCreateAPIClientFactory', () => {
         createAPIClientFnName: 'createAPIClient',
         createAPIClientFnImportTypeOverrides: undefined,
         contextName: undefined,
-        imperativeQuery: false,
+        availableCallbacks: callbacksWithoutImperative,
       })
     );
 

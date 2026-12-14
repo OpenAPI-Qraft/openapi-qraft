@@ -44,7 +44,15 @@ type OperationCallbackRule = {
   includedCallbacks: ReadonlySet<string> | undefined;
 };
 
+type OperationCallbackSets = {
+  readonly query: ReadonlySet<string>;
+  readonly mutation: ReadonlySet<string>;
+};
+
 const GLOB_CHAR_REGEX = /[*?[\]{}]|[@+*?!]\(/;
+const OPERATION_INVOKE_CALLBACK_SET: ReadonlySet<string> = new Set([
+  'operationInvokeFn',
+]);
 
 /**
  * Parses `--filter-callbacks` CLI arguments into an array of rule entries,
@@ -210,30 +218,18 @@ export function collectGeneratedCallbackNames({
     return allKnownCallbacks;
   }
 
-  const queryCallbackSet = getAvailableQueryCallbackNameSet({
-    imperativeQuery,
-  });
-  const mutationCallbackSet = getAvailableMutationCallbackNameSet();
+  const callbackSets = createOperationCallbackSets(imperativeQuery);
   const collected = new Set<string>();
 
   for (const operation of operations) {
     const included = resolveIncludedCallbacks?.(operation);
 
-    if (included === undefined || included.has('operationInvokeFn')) {
-      collected.add('operationInvokeFn');
-    }
-
-    const isReadOnly = isReadOnlyOperation(operation);
-    if (isReadOnly || queryableWriteOperations) {
-      for (const callbackName of queryCallbackSet) {
-        if (included === undefined || included.has(callbackName)) {
-          collected.add(callbackName);
-        }
-      }
-    }
-
-    if (!isReadOnly) {
-      for (const callbackName of mutationCallbackSet) {
+    for (const supportedSet of getOperationSupportedCallbackSets(
+      operation,
+      callbackSets,
+      queryableWriteOperations
+    )) {
+      for (const callbackName of supportedSet) {
         if (included === undefined || included.has(callbackName)) {
           collected.add(callbackName);
         }
@@ -587,10 +583,7 @@ function validateClientCallbacksConflict({
   const hasOperationRules = possibleSets.length > 1;
   const callbackSets =
     hasOperationRules && operations.length > 0
-      ? {
-          query: getAvailableQueryCallbackNameSet({ imperativeQuery }),
-          mutation: getAvailableMutationCallbackNameSet(),
-        }
+      ? createOperationCallbackSets(imperativeQuery)
       : undefined;
 
   for (const [
@@ -652,9 +645,7 @@ function isClientCallbackAllowed({
   operations: readonly ServiceOperation[];
   resolver: CallbackFilterResolver;
   possibleSets: Array<ReadonlySet<string> | undefined>;
-  callbackSets:
-    | { query: ReadonlySet<string>; mutation: ReadonlySet<string> }
-    | undefined;
+  callbackSets: OperationCallbackSets | undefined;
   queryableWriteOperations: boolean;
 }): boolean {
   if (callbackSets) {
@@ -662,8 +653,7 @@ function isClientCallbackAllowed({
       isCallbackSupportedByOperation(
         operation,
         callbackName,
-        callbackSets.query,
-        callbackSets.mutation,
+        callbackSets,
         queryableWriteOperations
       )
     );
@@ -679,27 +669,38 @@ function isClientCallbackAllowed({
   return possibleSets.some((set) => set === undefined || set.has(callbackName));
 }
 
+function createOperationCallbackSets(
+  imperativeQuery: boolean
+): OperationCallbackSets {
+  return {
+    query: getAvailableQueryCallbackNameSet({ imperativeQuery }),
+    mutation: getAvailableMutationCallbackNameSet(),
+  };
+}
+
+function getOperationSupportedCallbackSets(
+  operation: ServiceOperation,
+  callbackSets: OperationCallbackSets,
+  queryableWriteOperations: boolean
+): readonly ReadonlySet<string>[] {
+  if (isReadOnlyOperation(operation)) {
+    return [OPERATION_INVOKE_CALLBACK_SET, callbackSets.query];
+  }
+
+  return queryableWriteOperations
+    ? [OPERATION_INVOKE_CALLBACK_SET, callbackSets.query, callbackSets.mutation]
+    : [OPERATION_INVOKE_CALLBACK_SET, callbackSets.mutation];
+}
+
 function isCallbackSupportedByOperation(
   operation: ServiceOperation,
   callbackName: string,
-  queryCallbackSet: ReadonlySet<string>,
-  mutationCallbackSet: ReadonlySet<string>,
+  callbackSets: OperationCallbackSets,
   queryableWriteOperations: boolean
 ): boolean {
-  if (callbackName === 'operationInvokeFn') {
-    return true;
-  }
-
-  if (isReadOnlyOperation(operation)) {
-    return queryCallbackSet.has(callbackName);
-  }
-
-  if (queryableWriteOperations) {
-    return (
-      queryCallbackSet.has(callbackName) ||
-      mutationCallbackSet.has(callbackName)
-    );
-  }
-
-  return mutationCallbackSet.has(callbackName);
+  return getOperationSupportedCallbackSets(
+    operation,
+    callbackSets,
+    queryableWriteOperations
+  ).some((supportedSet) => supportedSet.has(callbackName));
 }
