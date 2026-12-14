@@ -49,19 +49,19 @@
     "!src/__tests__"
   ],
   "dependencies": {
-    "@typescript-eslint/utils": "^8.58.1"
+    "@typescript-eslint/utils": "^8.75.0"
   },
   "devDependencies": {
     "@openapi-qraft/eslint-config": "workspace:*",
     "@openapi-qraft/rollup-config": "workspace:*",
-    "@typescript-eslint/rule-tester": "^8.58.1",
-    "@typescript-eslint/typescript-estree": "^8.58.1",
-    "@vitest/coverage-v8": "^4.1.2",
-    "eslint": "^10.2.0",
-    "rimraf": "^6.1.3",
+    "@typescript-eslint/rule-tester": "^8.75.0",
+    "@typescript-eslint/typescript-estree": "^8.75.0",
+    "@vitest/coverage-v8": "^4.1.12",
+    "eslint": "^10.17.0",
+    "rimraf": "^6.1.5",
     "rollup": "~4.60.1",
     "typescript": "^5.9.3",
-    "vitest": "^4.1.4"
+    "vitest": "^4.1.12"
   },
   "peerDependencies": {
     "eslint": "^8.57.0 || ^9.0.0"
