@@ -5,11 +5,11 @@
     "packages/eslint-config",
     "packages/rollup-config",
     "packages/ts-factory-code-generator",
-    "website",
     "e2e"
   ],
   "workspaces": {
     ".": {
+      "ignore": ["website/**"],
       "ignoreDependencies": ["memfs", "@vitest/coverage-v8"]
     },
     "packages/*": {
