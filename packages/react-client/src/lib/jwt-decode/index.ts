@@ -84,15 +84,12 @@ export function jwtDecode<T = JwtHeader | JwtPayload>(
 }
 
 function decodeBase64Url(input: string): string {
-  if (input.length % 4 === 1) {
-    throw new Error('Base64URL string has an invalid length');
+  const remainder = input.length % 4;
+  if (remainder === 1) {
+    throw new Error('base64 string is not of the correct length');
   }
 
-  if (/[^A-Za-z0-9_-]/.test(input)) {
-    throw new Error('Invalid Base64URL character');
-  }
-
-  const padding = '='.repeat((4 - (input.length % 4)) % 4);
+  const padding = remainder === 0 ? '' : '='.repeat(4 - remainder);
   const base64 = input.replace(/-/g, '+').replace(/_/g, '/') + padding;
   const binary = atob(base64);
 
@@ -101,13 +98,13 @@ function decodeBase64Url(input: string): string {
     return binary;
   }
 
-  if (typeof TextDecoder === 'function') {
+  const utf8Decoder = createFatalUtf8Decoder();
+
+  if (utf8Decoder) {
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i++) {
       bytes[i] = binary.charCodeAt(i);
     }
-
-    const utf8Decoder = new TextDecoder('utf-8', { fatal: true });
 
     try {
       return utf8Decoder.decode(bytes);
@@ -135,6 +132,18 @@ function decodeBase64Url(input: string): string {
   // here as the fallback for legacy non-UTF-8 tokens when strict UTF-8
   // decoding fails (safe because JSON.parse validates the output next).
   return binary;
+}
+
+function createFatalUtf8Decoder(): TextDecoder | undefined {
+  if (typeof TextDecoder !== 'function') {
+    return undefined;
+  }
+
+  try {
+    return new TextDecoder('utf-8', { fatal: true });
+  } catch {
+    return undefined;
+  }
 }
 
 function getErrorMessage(error: unknown): string {

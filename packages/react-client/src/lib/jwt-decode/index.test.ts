@@ -81,6 +81,18 @@ describe('jwtDecode', () => {
         vi.stubGlobal('TextDecoder', undefined);
       },
     },
+    {
+      label:
+        'when TextDecoder constructor throws (decodeURIComponent fallback)',
+      setup: () => {
+        vi.stubGlobal(
+          'TextDecoder',
+          vi.fn(function () {
+            throw new RangeError('fatal option is not supported');
+          })
+        );
+      },
+    },
   ])('UTF-8 and Latin-1 decoding $label', ({ setup }) => {
     it('decodes UTF-8 payloads including multi-byte and emoji characters', () => {
       setup();
@@ -138,6 +150,49 @@ describe('jwtDecode', () => {
 
     const token = `${encodeJsonBase64Url({ alg: 'HS256' })}.${encoded}.sig`;
     expect(jwtDecode<JwtPayload & { a: string }>(token)).toEqual(payload);
+  });
+
+  it('decodes standard Base64 (+, /), padded (=, ==), and atob-accepted whitespace', () => {
+    const headerPart = encodeJsonBase64Url({ alg: 'HS256' });
+
+    // Standard Base64 with '+' and '/'
+    const standardPayload = { a: '??>>??' };
+    const standardBase64 = btoa(JSON.stringify(standardPayload));
+    expect(standardBase64).toContain('+');
+    expect(standardBase64).toContain('/');
+    expect(
+      jwtDecode<JwtPayload & { a: string }>(
+        `${headerPart}.${standardBase64}.sig`
+      )
+    ).toEqual(standardPayload);
+
+    // Explicitly padded Base64URL with '=' and '=='
+    const paddedCases = [{ a: '1' }, { a: '12' }, { a: '123' }];
+    const paddingSuffixes = new Set<string>();
+    for (const payload of paddedCases) {
+      const paddedBase64Url = btoa(JSON.stringify(payload))
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_');
+      const match = paddedBase64Url.match(/=+$/);
+      paddingSuffixes.add(match ? match[0] : '');
+      expect(
+        jwtDecode<JwtPayload & { a: string }>(
+          `${headerPart}.${paddedBase64Url}.sig`
+        )
+      ).toEqual(payload);
+    }
+    expect(paddingSuffixes).toEqual(new Set(['', '=', '==']));
+
+    // Whitespace accepted by atob when length % 4 === 0
+    const whitespacePayload = { a: '1' };
+    const base64Url = encodeJsonBase64Url(whitespacePayload);
+    const withWhitespace = ` ${base64Url.slice(0, 4)}\n${base64Url.slice(4)}\t `;
+    expect(withWhitespace.length % 4).toBe(0);
+    expect(
+      jwtDecode<JwtPayload & { a: string }>(
+        `${headerPart}.${withWhitespace}.sig`
+      )
+    ).toEqual(whitespacePayload);
   });
 
   it('works without global Buffer', () => {
@@ -208,7 +263,7 @@ describe('jwtDecode', () => {
     expect(() => jwtDecode('a.b', { header: true })).toThrow(
       /Invalid token specified: invalid base64 for part #1/
     );
-    expect(() => jwtDecode('ab+d.b', { header: true })).toThrow(
+    expect(() => jwtDecode('ab!d.b', { header: true })).toThrow(
       /Invalid token specified: invalid base64 for part #1/
     );
   });
@@ -217,7 +272,7 @@ describe('jwtDecode', () => {
     expect(() => jwtDecode('header.a')).toThrow(
       /Invalid token specified: invalid base64 for part #2/
     );
-    expect(() => jwtDecode('header.ab/d')).toThrow(
+    expect(() => jwtDecode('header.ab!d')).toThrow(
       /Invalid token specified: invalid base64 for part #2/
     );
     expect(() => jwtDecode('header.ab=d')).toThrow(

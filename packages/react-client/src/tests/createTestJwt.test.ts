@@ -104,25 +104,37 @@ describe('createTestJwt', () => {
         expect(jwtDecode<{ s: string }>(token)).toEqual(expected);
       });
 
-      it('rejects non-Base64URL characters and invalid lengths consistently', () => {
+      it('accepts padded and standard Base64 payloads consistently', () => {
+        setupDecoderMode();
+        const validHeader = encodeWithBuffer({ alg: 'HS256' });
+        const payload = { a: '??>>??', b: '12' };
+        const standardBase64 = Buffer.from(
+          JSON.stringify(payload),
+          'utf-8'
+        ).toString('base64');
+
+        expect(standardBase64).toContain('+');
+        expect(standardBase64).toContain('/');
+        expect(standardBase64.endsWith('=')).toBe(true);
+        expect(
+          jwtDecode<{ a: string; b: string }>(
+            `${validHeader}.${standardBase64}.sig`
+          )
+        ).toEqual(payload);
+      });
+
+      it('rejects invalid Base64 characters and invalid lengths consistently', () => {
         setupDecoderMode();
         const validHeader = encodeWithBuffer({ alg: 'HS256' });
 
-        const invalidParts = [
-          'a',
-          'abcde',
-          'ab+d',
-          'ab/d',
-          'ab=d',
-          'ab cd',
-          'a\nb',
-          'a\tb',
-          'abécd',
-        ];
+        const invalidParts = ['a', 'abcde', 'ab=d', 'ab!d', 'abéd', 'abécd'];
 
         for (const badPart of invalidParts) {
           expect(() => jwtDecode(`${validHeader}.${badPart}.sig`)).toThrow(
             InvalidTokenError
+          );
+          expect(() => jwtDecode(`${validHeader}.${badPart}.sig`)).toThrow(
+            /Invalid token specified: invalid base64 for part #2/
           );
         }
       });
