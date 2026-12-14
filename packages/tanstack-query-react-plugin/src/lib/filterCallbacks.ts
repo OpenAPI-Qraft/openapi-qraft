@@ -187,6 +187,65 @@ export function resolveFilteredCallbacks({
   return resolver;
 }
 
+/**
+ * Collects the union of callback names actually emitted across all generated operations,
+ * respecting `imperativeQuery`, `queryableWriteOperations`, and `--filter-callbacks`.
+ *
+ * @returns Ordered readonly array of callback names present in generated service types.
+ */
+export function collectGeneratedCallbackNames({
+  operations,
+  imperativeQuery,
+  queryableWriteOperations,
+  resolveIncludedCallbacks,
+}: {
+  operations: readonly ServiceOperation[];
+  imperativeQuery: boolean;
+  queryableWriteOperations: boolean;
+  resolveIncludedCallbacks: CallbackFilterResolver | undefined;
+}): readonly string[] {
+  const allKnownCallbacks = getOperationCallbackNames({ imperativeQuery });
+
+  if (operations.length === 0) {
+    return allKnownCallbacks;
+  }
+
+  const queryCallbackSet = getAvailableQueryCallbackNameSet({
+    imperativeQuery,
+  });
+  const mutationCallbackSet = getAvailableMutationCallbackNameSet();
+  const collected = new Set<string>();
+
+  for (const operation of operations) {
+    const included = resolveIncludedCallbacks?.(operation);
+
+    if (included === undefined || included.has('operationInvokeFn')) {
+      collected.add('operationInvokeFn');
+    }
+
+    const isReadOnly = isReadOnlyOperation(operation);
+    if (isReadOnly || queryableWriteOperations) {
+      for (const callbackName of queryCallbackSet) {
+        if (included === undefined || included.has(callbackName)) {
+          collected.add(callbackName);
+        }
+      }
+    }
+
+    if (!isReadOnly) {
+      for (const callbackName of mutationCallbackSet) {
+        if (included === undefined || included.has(callbackName)) {
+          collected.add(callbackName);
+        }
+      }
+    }
+  }
+
+  return allKnownCallbacks.filter((callbackName) =>
+    collected.has(callbackName)
+  );
+}
+
 function isOperationPatternToken(token: string): boolean {
   return token.includes('/');
 }
