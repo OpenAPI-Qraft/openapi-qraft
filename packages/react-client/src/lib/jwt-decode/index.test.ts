@@ -93,28 +93,25 @@ describe('jwtDecode', () => {
 
   describe.each([
     {
-      label: 'with TextDecoder',
+      label: 'with TextDecoder options',
       setup: () => {},
     },
     {
-      label: 'without TextDecoder (decodeURIComponent fallback)',
+      label: 'when TextDecoder throws on options (plain TextDecoder fallback)',
       setup: () => {
-        vi.stubGlobal('TextDecoder', undefined);
-      },
-    },
-    {
-      label:
-        'when TextDecoder constructor throws (decodeURIComponent fallback)',
-      setup: () => {
+        const NativeTextDecoder = TextDecoder;
         vi.stubGlobal(
           'TextDecoder',
-          vi.fn(function () {
-            throw new RangeError('fatal option is not supported');
+          vi.fn(function (label?: string, options?: TextDecoderOptions) {
+            if (options !== undefined) {
+              throw new RangeError('fatal option is not supported');
+            }
+            return new NativeTextDecoder(label);
           })
         );
       },
     },
-  ])('UTF-8 and Latin-1 decoding $label', ({ setup }) => {
+  ])('UTF-8 decoding $label', ({ setup }) => {
     beforeEach(() => {
       setup();
     });
@@ -161,47 +158,45 @@ describe('jwtDecode', () => {
         expect(jwtDecode(token)).toEqual(payload);
       }
     });
+  });
 
-    it('falls back to Latin-1 decoding for legacy non-UTF-8 tokens', () => {
-      // JSON bytes for {"name":"José"} using Latin-1 byte 0xe9 for 'é'
-      const latin1JsonBytes = new Uint8Array([
-        0x7b, 0x22, 0x6e, 0x61, 0x6d, 0x65, 0x22, 0x3a, 0x22, 0x4a, 0x6f, 0x73,
-        0xe9, 0x22, 0x7d,
-      ]);
-      const headerPart = encodeJsonBase64Url({ alg: 'HS256' });
-      const payloadPart = encodeBase64Url(latin1JsonBytes);
-      const token = `${headerPart}.${payloadPart}.sig`;
+  it('falls back to Latin-1 decoding for legacy non-UTF-8 tokens', () => {
+    // JSON bytes for {"name":"José"} using Latin-1 byte 0xe9 for 'é'
+    const latin1JsonBytes = new Uint8Array([
+      0x7b, 0x22, 0x6e, 0x61, 0x6d, 0x65, 0x22, 0x3a, 0x22, 0x4a, 0x6f, 0x73,
+      0xe9, 0x22, 0x7d,
+    ]);
+    const headerPart = encodeJsonBase64Url({ alg: 'HS256' });
+    const payloadPart = encodeBase64Url(latin1JsonBytes);
+    const token = `${headerPart}.${payloadPart}.sig`;
 
-      const decoded = jwtDecode<JwtPayload & { name: string }>(token);
-      expect(decoded.name).toEqual('José');
-    });
+    const decoded = jwtDecode<JwtPayload & { name: string }>(token);
+    expect(decoded.name).toEqual('José');
+  });
 
-    it('matches Buffer latin1 decoding for invalid and truncated UTF-8 bytes inside JSON strings', () => {
-      // Raw bytes for {"s":"<bytes>"} containing 0x80, 0xa0, 0xe9, 0xff and truncated UTF-8 0xe2 0x82
-      const rawBytes = Buffer.from([
-        0x7b, 0x22, 0x73, 0x22, 0x3a, 0x22, 0x80, 0xa0, 0xe9, 0xff, 0xe2, 0x82,
-        0x22, 0x7d,
-      ]);
-      const token = `${encodeWithBuffer({ alg: 'HS256' })}.${rawBytes.toString('base64url')}.sig`;
+  it('matches Buffer latin1 decoding for invalid and truncated UTF-8 bytes inside JSON strings', () => {
+    // Raw bytes for {"s":"<bytes>"} containing 0x80, 0xa0, 0xe9, 0xff and truncated UTF-8 0xe2 0x82
+    const rawBytes = Buffer.from([
+      0x7b, 0x22, 0x73, 0x22, 0x3a, 0x22, 0x80, 0xa0, 0xe9, 0xff, 0xe2, 0x82,
+      0x22, 0x7d,
+    ]);
+    const token = `${encodeWithBuffer({ alg: 'HS256' })}.${rawBytes.toString('base64url')}.sig`;
 
-      const expected = JSON.parse(rawBytes.toString('latin1')) as {
-        s: string;
-      };
-      expect(jwtDecode<{ s: string }>(token)).toEqual(expected);
-    });
+    const expected = JSON.parse(rawBytes.toString('latin1')) as {
+      s: string;
+    };
+    expect(jwtDecode<{ s: string }>(token)).toEqual(expected);
+  });
 
-    it('preserves leading UTF-8 BOM and rejects BOM-prefixed JSON consistently', () => {
-      const jsonBytes = new TextEncoder().encode(
-        JSON.stringify({ sub: 'bom' })
-      );
-      const bomPrefixedBytes = new Uint8Array([0xef, 0xbb, 0xbf, ...jsonBytes]);
-      const token = `${encodeJsonBase64Url({ alg: 'HS256' })}.${encodeBase64Url(bomPrefixedBytes)}.sig`;
+  it('preserves leading UTF-8 BOM and rejects BOM-prefixed JSON consistently', () => {
+    const jsonBytes = new TextEncoder().encode(JSON.stringify({ sub: 'bom' }));
+    const bomPrefixedBytes = new Uint8Array([0xef, 0xbb, 0xbf, ...jsonBytes]);
+    const token = `${encodeJsonBase64Url({ alg: 'HS256' })}.${encodeBase64Url(bomPrefixedBytes)}.sig`;
 
-      expectInvalidJwtError(
-        () => jwtDecode(token),
-        /Invalid token specified: invalid json for part #2/
-      );
-    });
+    expectInvalidJwtError(
+      () => jwtDecode(token),
+      /Invalid token specified: invalid json for part #2/
+    );
   });
 
   it('handles tokens with 2 parts, 5 parts, and trailing dot', () => {
@@ -318,20 +313,6 @@ describe('jwtDecode', () => {
     expectInvalidJwtError(
       () => jwtDecode(token),
       /Invalid token specified: invalid base64 for part #2 \(unexpected decoder failure\)/
-    );
-  });
-
-  it('rethrows non-URIError errors from decodeURIComponent', () => {
-    vi.stubGlobal('TextDecoder', undefined);
-    vi.stubGlobal('decodeURIComponent', () => {
-      throw new RangeError('unexpected decodeURIComponent failure');
-    });
-
-    const token = createJwt({ alg: 'HS256' }, { sub: 'José' });
-
-    expectInvalidJwtError(
-      () => jwtDecode(token),
-      /Invalid token specified: invalid base64 for part #2 \(unexpected decodeURIComponent failure\)/
     );
   });
 

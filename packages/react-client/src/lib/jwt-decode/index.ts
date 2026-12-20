@@ -110,30 +110,13 @@ function decodeBase64Url(input: string): string {
     return binary;
   }
 
-  const utf8Decoder = createFatalUtf8Decoder();
+  const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
 
-  if (utf8Decoder) {
-    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
-
-    try {
-      return utf8Decoder.decode(bytes);
-    } catch (error) {
-      if (!(error instanceof TypeError)) {
-        throw error;
-      }
-    }
-  } else {
-    let percentEncoded = '';
-    for (let i = 0; i < binary.length; i++) {
-      percentEncoded += `%${binary.charCodeAt(i).toString(16).padStart(2, '0')}`;
-    }
-
-    try {
-      return decodeURIComponent(percentEncoded);
-    } catch (error) {
-      if (!(error instanceof URIError)) {
-        throw error;
-      }
+  try {
+    return createUtf8Decoder().decode(bytes);
+  } catch (error) {
+    if (!(error instanceof TypeError)) {
+      throw error;
     }
   }
 
@@ -143,15 +126,11 @@ function decodeBase64Url(input: string): string {
   return binary;
 }
 
-function createFatalUtf8Decoder(): TextDecoder | undefined {
-  if (typeof TextDecoder !== 'function') {
-    return undefined;
-  }
-
+function createUtf8Decoder(): TextDecoder {
   try {
     return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
   } catch {
-    return undefined;
+    return new TextDecoder();
   }
 }
 
