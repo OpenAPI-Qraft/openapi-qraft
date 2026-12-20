@@ -18,15 +18,32 @@ export interface JwtPayload {
   jti?: string;
 }
 
-export class InvalidTokenError extends Error {
-  override readonly name = 'InvalidTokenError';
+const INVALID_JWT_ERROR_SYMBOL = /*#__PURE__*/ Symbol.for(
+  '@qraft/InvalidJwtError'
+);
+
+export class InvalidJwtError extends Error {
+  override readonly name = 'InvalidJwtError';
+  readonly [INVALID_JWT_ERROR_SYMBOL] = true;
+
+  static [Symbol.hasInstance](instance: unknown): instance is InvalidJwtError {
+    if (this !== InvalidJwtError) {
+      return Function.prototype[Symbol.hasInstance].call(this, instance);
+    }
+
+    return (
+      typeof instance === 'object' &&
+      instance !== null &&
+      Reflect.get(instance, INVALID_JWT_ERROR_SYMBOL) === true
+    );
+  }
 }
 
 /**
  * Decodes the header of a JWT without verifying its signature.
  *
  * @returns The decoded JWT header object.
- * @throws {@link InvalidTokenError} When the token is not a string, is missing the header part, or contains invalid Base64URL or JSON.
+ * @throws {@link InvalidJwtError} When the token is not a string, is missing the header part, or contains invalid Base64URL or JSON.
  */
 export function jwtDecode<T = JwtHeader>(
   token: string,
@@ -36,7 +53,7 @@ export function jwtDecode<T = JwtHeader>(
  * Decodes the payload of a JWT without verifying its signature.
  *
  * @returns The decoded JWT payload object.
- * @throws {@link InvalidTokenError} When the token is not a string, is missing the payload part, or contains invalid Base64URL or JSON.
+ * @throws {@link InvalidJwtError} When the token is not a string, is missing the payload part, or contains invalid Base64URL or JSON.
  */
 export function jwtDecode<T = JwtPayload>(
   token: string,
@@ -46,21 +63,21 @@ export function jwtDecode<T = JwtPayload>(
  * Decodes either the header or payload of a JWT without verifying its signature.
  *
  * @returns The decoded JWT header or payload object.
- * @throws {@link InvalidTokenError} When the token is not a string, is missing the requested part, or contains invalid Base64URL or JSON.
+ * @throws {@link InvalidJwtError} When the token is not a string, is missing the requested part, or contains invalid Base64URL or JSON.
  */
 export function jwtDecode<T = JwtHeader | JwtPayload>(
   token: string,
   options?: JwtDecodeOptions
 ): T {
   if (typeof token !== 'string') {
-    throw new InvalidTokenError('Invalid token specified: must be a string');
+    throw new InvalidJwtError('Invalid token specified: must be a string');
   }
 
   const pos = options?.header === true ? 0 : 1;
   const part = token.split('.')[pos];
 
   if (typeof part !== 'string') {
-    throw new InvalidTokenError(
+    throw new InvalidJwtError(
       `Invalid token specified: missing part #${pos + 1}`
     );
   }
@@ -69,7 +86,7 @@ export function jwtDecode<T = JwtHeader | JwtPayload>(
   try {
     decoded = decodeBase64Url(part);
   } catch (error) {
-    throw new InvalidTokenError(
+    throw new InvalidJwtError(
       `Invalid token specified: invalid base64 for part #${pos + 1} (${getErrorMessage(error)})`
     );
   }
@@ -77,7 +94,7 @@ export function jwtDecode<T = JwtHeader | JwtPayload>(
   try {
     return JSON.parse(decoded) as T;
   } catch (error) {
-    throw new InvalidTokenError(
+    throw new InvalidJwtError(
       `Invalid token specified: invalid json for part #${pos + 1} (${getErrorMessage(error)})`
     );
   }

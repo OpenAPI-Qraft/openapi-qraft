@@ -1,12 +1,12 @@
 import type { JwtHeader, JwtPayload } from './index.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { InvalidTokenError, jwtDecode } from './index.js';
+import { InvalidJwtError, jwtDecode } from './index.js';
 
 function encodeWithBuffer(value: unknown): string {
   return Buffer.from(JSON.stringify(value), 'utf-8').toString('base64url');
 }
 
-function expectInvalidTokenError(
+function expectInvalidJwtError(
   fn: () => unknown,
   messagePattern: RegExp
 ): void {
@@ -17,8 +17,8 @@ function expectInvalidTokenError(
     caught = error;
   }
 
-  expect(caught).toBeInstanceOf(InvalidTokenError);
-  if (caught instanceof InvalidTokenError) {
+  expect(caught).toBeInstanceOf(InvalidJwtError);
+  if (caught instanceof InvalidJwtError) {
     expect(caught.message).toMatch(messagePattern);
   }
 }
@@ -197,7 +197,7 @@ describe('jwtDecode', () => {
       const bomPrefixedBytes = new Uint8Array([0xef, 0xbb, 0xbf, ...jsonBytes]);
       const token = `${encodeJsonBase64Url({ alg: 'HS256' })}.${encodeBase64Url(bomPrefixedBytes)}.sig`;
 
-      expectInvalidTokenError(
+      expectInvalidJwtError(
         () => jwtDecode(token),
         /Invalid token specified: invalid json for part #2/
       );
@@ -315,7 +315,7 @@ describe('jwtDecode', () => {
 
     const token = createJwt({ alg: 'HS256' }, { sub: 'José' });
 
-    expectInvalidTokenError(
+    expectInvalidJwtError(
       () => jwtDecode(token),
       /Invalid token specified: invalid base64 for part #2 \(unexpected decoder failure\)/
     );
@@ -329,75 +329,89 @@ describe('jwtDecode', () => {
 
     const token = createJwt({ alg: 'HS256' }, { sub: 'José' });
 
-    expectInvalidTokenError(
+    expectInvalidJwtError(
       () => jwtDecode(token),
       /Invalid token specified: invalid base64 for part #2 \(unexpected decodeURIComponent failure\)/
     );
   });
 
-  it('creates InvalidTokenError with expected name and prototype chain', () => {
-    const error = new InvalidTokenError('bad');
+  it('creates InvalidJwtError with expected name, prototype chain, and cross-bundle instanceof support', () => {
+    const error = new InvalidJwtError('bad');
     expect(error).toBeInstanceOf(Error);
-    expect(error).toBeInstanceOf(InvalidTokenError);
-    expect(error.name).toBe('InvalidTokenError');
+    expect(error).toBeInstanceOf(InvalidJwtError);
+    expect(error.name).toBe('InvalidJwtError');
+
+    const crossBundleError = Object.assign(new Error('from another bundle'), {
+      [Symbol.for('@qraft/InvalidJwtError')]: true,
+    });
+    expect(crossBundleError instanceof InvalidJwtError).toBe(true);
+
+    expect(new Error('plain') instanceof InvalidJwtError).toBe(false);
+    expect(({} as unknown) instanceof InvalidJwtError).toBe(false);
+    expect((null as unknown) instanceof InvalidJwtError).toBe(false);
+    expect(('bad' as unknown) instanceof InvalidJwtError).toBe(false);
+
+    class SubInvalidJwtError extends InvalidJwtError {}
+    const subError = new SubInvalidJwtError('sub');
+    expect(subError instanceof InvalidJwtError).toBe(true);
+    expect(subError instanceof SubInvalidJwtError).toBe(true);
+    expect(error instanceof SubInvalidJwtError).toBe(false);
   });
 
-  it('throws InvalidTokenError when token is not a string', () => {
+  it('throws InvalidJwtError when token is not a string', () => {
     expect(() => jwtDecode(null as unknown as string)).toThrow(
-      new InvalidTokenError('Invalid token specified: must be a string')
+      new InvalidJwtError('Invalid token specified: must be a string')
     );
     expect(() =>
       jwtDecode(undefined as unknown as string, { header: true })
-    ).toThrow(
-      new InvalidTokenError('Invalid token specified: must be a string')
-    );
+    ).toThrow(new InvalidJwtError('Invalid token specified: must be a string'));
   });
 
-  it('throws InvalidTokenError when part #2 is missing', () => {
+  it('throws InvalidJwtError when part #2 is missing', () => {
     expect(() => jwtDecode('headerOnly')).toThrow(
-      new InvalidTokenError('Invalid token specified: missing part #2')
+      new InvalidJwtError('Invalid token specified: missing part #2')
     );
   });
 
-  it('throws InvalidTokenError when part #1 has invalid length or characters', () => {
-    expectInvalidTokenError(
+  it('throws InvalidJwtError when part #1 has invalid length or characters', () => {
+    expectInvalidJwtError(
       () => jwtDecode('a.b', { header: true }),
       /Invalid token specified: invalid base64 for part #1/
     );
-    expectInvalidTokenError(
+    expectInvalidJwtError(
       () => jwtDecode('ab!d.b', { header: true }),
       /Invalid token specified: invalid base64 for part #1/
     );
   });
 
-  it('throws InvalidTokenError when part #2 has invalid length or characters', () => {
+  it('throws InvalidJwtError when part #2 has invalid length or characters', () => {
     for (const badPart of ['a', 'abcde', 'ab=d', 'ab!d', 'abéd', 'abécd']) {
-      expectInvalidTokenError(
+      expectInvalidJwtError(
         () => jwtDecode(`header.${badPart}`),
         /Invalid token specified: invalid base64 for part #2/
       );
     }
   });
 
-  it('throws InvalidTokenError when part #1 is empty or invalid JSON', () => {
-    expectInvalidTokenError(
+  it('throws InvalidJwtError when part #1 is empty or invalid JSON', () => {
+    expectInvalidJwtError(
       () => jwtDecode('.payload', { header: true }),
       /Invalid token specified: invalid json for part #1/
     );
     const notJson = encodeBase64Url(new TextEncoder().encode('not-json'));
-    expectInvalidTokenError(
+    expectInvalidJwtError(
       () => jwtDecode(`${notJson}.payload`, { header: true }),
       /Invalid token specified: invalid json for part #1/
     );
   });
 
-  it('throws InvalidTokenError when part #2 is empty or invalid JSON', () => {
-    expectInvalidTokenError(
+  it('throws InvalidJwtError when part #2 is empty or invalid JSON', () => {
+    expectInvalidJwtError(
       () => jwtDecode('header.'),
       /Invalid token specified: invalid json for part #2/
     );
     const notJson = encodeBase64Url(new TextEncoder().encode('not-json'));
-    expectInvalidTokenError(
+    expectInvalidJwtError(
       () => jwtDecode(`header.${notJson}`),
       /Invalid token specified: invalid json for part #2/
     );
