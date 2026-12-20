@@ -252,6 +252,21 @@ function validateOptionsFnName(functionName: string): void {
   }
 }
 
+function validateFilenameSegment(filename: string, label: string): void {
+  if (
+    filename.length === 0 ||
+    filename === '.' ||
+    filename === '..' ||
+    /[\\/\0]/.test(filename)
+  ) {
+    throw new CommanderError(
+      1,
+      'ERR_INVALID_FILENAME',
+      `Invalid filename '${filename}' for ${label}. Filename must be a flat path segment without path separators or '.'/'..' segments.`
+    );
+  }
+}
+
 function validateFilenameValues(
   filenameValues: string[],
   optionFlag: string
@@ -272,7 +287,12 @@ function validateFilenameValues(
     );
   }
 
-  return filenameValues[0];
+  const filename = filenameValues[0];
+  if (!isReservedGeneratedFilename(normalizeFilenameKey(filename))) {
+    validateFilenameSegment(filename, `the ${optionFlag} option`);
+  }
+
+  return filename;
 }
 
 export function validateOptionsFnSubOptionValues(
@@ -513,25 +533,23 @@ function validateUniqueGeneratedFilenames(
   const filenameSources = new Map<string, string>();
   const useCaseInsensitiveCheck = normalizedOptionsFnEntries.length > 0;
 
-  const registerFilename = (
-    filename: string,
-    sourceDescription: string,
-    checkReserved: boolean
-  ) => {
+  const registerFilename = (filename: string, sourceDescription: string) => {
     const normalizedKey = useCaseInsensitiveCheck
       ? normalizeFilenameKey(filename)
       : filename;
 
-    if (
-      checkReserved &&
-      isReservedGeneratedFilename(normalizeFilenameKey(filename))
-    ) {
+    if (isReservedGeneratedFilename(normalizeFilenameKey(filename))) {
       throw new CommanderError(
         1,
         'ERR_RESERVED_FILENAME',
         `Reserved generated filename '${filename}' used by ${sourceDescription}. Filenames 'index', 'services', and paths under 'services/' are reserved.`
       );
     }
+
+    validateFilenameSegment(
+      filename,
+      `generated file from ${sourceDescription}`
+    );
 
     const existingSource = filenameSources.get(normalizedKey);
     if (existingSource) {
@@ -547,16 +565,14 @@ function validateUniqueGeneratedFilenames(
   for (const [functionName, options] of normalizedOptionsFnEntries) {
     registerFilename(
       options.filename,
-      `--create-api-client-options-fn '${functionName}'`,
-      true
+      `--create-api-client-options-fn '${functionName}'`
     );
   }
 
   for (const [functionName, clientOptions] of normalizedClients) {
     registerFilename(
       clientOptions.filename[0],
-      `--create-api-client-fn '${functionName}'`,
-      false
+      `--create-api-client-fn '${functionName}'`
     );
   }
 
@@ -567,7 +583,7 @@ function validateUniqueGeneratedFilenames(
   );
 
   for (const contextName of uniqueContextNames) {
-    registerFilename(contextName, `context '${contextName}'`, false);
+    registerFilename(contextName, `context '${contextName}'`);
   }
 }
 
