@@ -70,34 +70,36 @@ export function jwtDecode<T = JwtHeader | JwtPayload>(
   options?: JwtDecodeOptions
 ): T {
   if (typeof token !== 'string') {
-    throw new InvalidJwtError('Invalid token specified: must be a string');
+    throwInvalidJwt('must be a string');
   }
 
   const pos = options?.header === true ? 0 : 1;
   const part = token.split('.')[pos];
 
   if (typeof part !== 'string') {
-    throw new InvalidJwtError(
-      `Invalid token specified: missing part #${pos + 1}`
-    );
+    throwInvalidJwt(`missing part #${pos + 1}`);
   }
 
   let decoded: string;
   try {
     decoded = decodeBase64Url(part);
   } catch (error) {
-    throw new InvalidJwtError(
-      `Invalid token specified: invalid base64 for part #${pos + 1} (${getErrorMessage(error)})`
+    throwInvalidJwt(
+      `invalid base64 for part #${pos + 1} (${getErrorMessage(error)})`
     );
   }
 
   try {
     return JSON.parse(decoded) as T;
   } catch (error) {
-    throw new InvalidJwtError(
-      `Invalid token specified: invalid json for part #${pos + 1} (${getErrorMessage(error)})`
+    throwInvalidJwt(
+      `invalid json for part #${pos + 1} (${getErrorMessage(error)})`
     );
   }
+}
+
+function throwInvalidJwt(reason: string): never {
+  throw new InvalidJwtError(`Invalid token specified: ${reason}`);
 }
 
 function decodeBase64Url(input: string): string {
