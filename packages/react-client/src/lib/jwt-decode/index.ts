@@ -18,9 +18,9 @@ export interface JwtPayload {
   jti?: string;
 }
 
-export class InvalidTokenError extends Error {}
-
-InvalidTokenError.prototype.name = 'InvalidTokenError';
+export class InvalidTokenError extends Error {
+  override readonly name = 'InvalidTokenError';
+}
 
 /**
  * Decodes the header of a JWT without verifying its signature.
@@ -140,7 +140,7 @@ function createFatalUtf8Decoder(): TextDecoder | undefined {
   }
 
   try {
-    return new TextDecoder('utf-8', { fatal: true });
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
   } catch {
     return undefined;
   }
