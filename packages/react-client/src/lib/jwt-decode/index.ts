@@ -120,10 +120,7 @@ function decodeBase64Url(input: string): string {
   const utf8Decoder = createFatalUtf8Decoder();
 
   if (utf8Decoder) {
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) {
-      bytes[i] = binary.charCodeAt(i);
-    }
+    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
 
     try {
       return utf8Decoder.decode(bytes);
