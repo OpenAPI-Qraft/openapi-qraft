@@ -103,14 +103,7 @@ function throwInvalidJwt(reason: string): never {
 }
 
 function decodeBase64Url(input: string): string {
-  const remainder = input.length % 4;
-  if (remainder === 1) {
-    throw new Error('base64 string is not of the correct length');
-  }
-
-  const padding = remainder === 0 ? '' : '='.repeat(4 - remainder);
-  const base64 = input.replace(/-/g, '+').replace(/_/g, '/') + padding;
-  const binary = atob(base64);
+  const binary = atob(input.replace(/-/g, '+').replace(/_/g, '/'));
 
   // Pure ASCII bytes are identical in UTF-8 and Latin-1, so skip Uint8Array/TextDecoder.
   if (!/[\x80-\xff]/.test(binary)) {
