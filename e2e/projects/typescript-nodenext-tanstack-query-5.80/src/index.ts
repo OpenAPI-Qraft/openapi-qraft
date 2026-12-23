@@ -144,6 +144,8 @@ if (typeof QraftSecureRequestFn !== 'undefined') {
   process.exit(1);
 }
 
+// Explicit 42-callback map for @tanstack/react-query 5.80.0 (omits query/infiniteQuery)
+// used to verify @openapi-qraft/react library types independently of generated code.
 const allCallbacks580 = {
   operationInvokeFn,
   cancelQueries,
@@ -211,7 +213,7 @@ if (!Array.isArray(queryKey) || queryKey[0].url !== '/pet/findByStatus') {
 }
 
 for (const unsupportedMethod of ['query', 'infiniteQuery'] as const) {
-  let threw = false;
+  let errorMessage = '';
   try {
     (
       runtimeClient.pet.findPetsByStatus as unknown as Record<
@@ -219,13 +221,14 @@ for (const unsupportedMethod of ['query', 'infiniteQuery'] as const) {
         (...args: unknown[]) => unknown
       >
     )[unsupportedMethod]();
-  } catch {
-    threw = true;
+  } catch (error) {
+    errorMessage = error instanceof Error ? error.message : String(error);
   }
 
-  if (!threw) {
+  const expectedErrorMessage = `Callback for 'qraft.<service>.<operation>.${unsupportedMethod}()' is not provided in the 'callbacks' object.`;
+  if (!errorMessage.includes(expectedErrorMessage)) {
     console.error(
-      `Expected generated 5.80.0 client to reject runtime call to ${unsupportedMethod}().`
+      `Expected generated 5.80.0 client to reject runtime call to ${unsupportedMethod}() with "${expectedErrorMessage}", received: "${errorMessage}".`
     );
     process.exit(1);
   }
