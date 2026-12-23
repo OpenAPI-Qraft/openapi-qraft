@@ -782,5 +782,23 @@ describe('resolveFilteredCallbacks', () => {
     });
     expect(queryableWriteCallbacks).toContain('queryOptions');
     expect(queryableWriteCallbacks).toContain('mutationOptions');
+
+    // Empty operation lists emit no callbacks regardless of filter resolver
+    expect(
+      collectGeneratedCallbackNames({
+        operations: [],
+        imperativeQuery: true,
+        queryableWriteOperations: false,
+        resolveIncludedCallbacks: undefined,
+      })
+    ).toEqual([]);
+    expect(
+      collectGeneratedCallbackNames({
+        operations: [],
+        imperativeQuery: true,
+        queryableWriteOperations: false,
+        resolveIncludedCallbacks: noneResolver,
+      })
+    ).toEqual([]);
   });
 });

@@ -4,6 +4,8 @@ import {
   createServicesQueryOperationNodes,
 } from './serviceOperationNodes.js';
 
+export const OPERATION_INVOKE_CALLBACK_NAME = 'operationInvokeFn';
+
 let cachedQueryCallbacksImperative: readonly string[] | undefined;
 let cachedQueryCallbacksNonImperative: readonly string[] | undefined;
 let cachedMutationCallbacks: readonly string[] | undefined;
@@ -19,6 +21,28 @@ let cachedOperationCallbackSetImperative: ReadonlySet<string> | undefined;
 let cachedOperationCallbackSetNonImperative: ReadonlySet<string> | undefined;
 
 /**
+ * Deduplicates and orders operation callback names canonically:
+ * `'operationInvokeFn'` first (when present), followed by remaining names in lexicographical order.
+ *
+ * @returns Deduplicated, canonically ordered array of callback names.
+ */
+export function orderOperationCallbackNames(
+  callbackNames: Iterable<string>
+): string[] {
+  const uniqueCallbacks = new Set(callbackNames);
+  const ordered = [...uniqueCallbacks].sort();
+
+  if (!uniqueCallbacks.has(OPERATION_INVOKE_CALLBACK_NAME)) {
+    return ordered;
+  }
+
+  return [
+    OPERATION_INVOKE_CALLBACK_NAME,
+    ...ordered.filter((name) => name !== OPERATION_INVOKE_CALLBACK_NAME),
+  ];
+}
+
+/**
  * Returns a list of all operation callback names, including `'operationInvokeFn'`.
  *
  * @returns Cached readonly array of operation callback names with `'operationInvokeFn'` first, followed by sorted query and mutation callback names.
@@ -30,14 +54,14 @@ export function getOperationCallbackNames({
 } = {}): readonly string[] {
   if (imperativeQuery) {
     cachedOperationCallbacksImperative ??= Object.freeze([
-      'operationInvokeFn',
+      OPERATION_INVOKE_CALLBACK_NAME,
       ...getAllAvailableCallbackNames({ imperativeQuery: true }),
     ]);
     return cachedOperationCallbacksImperative;
   }
 
   cachedOperationCallbacksNonImperative ??= Object.freeze([
-    'operationInvokeFn',
+    OPERATION_INVOKE_CALLBACK_NAME,
     ...getAllAvailableCallbackNames({ imperativeQuery: false }),
   ]);
   return cachedOperationCallbacksNonImperative;

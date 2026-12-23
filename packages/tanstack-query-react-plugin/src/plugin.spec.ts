@@ -728,10 +728,13 @@ describe('TanStack Query React Client Generation', () => {
         'utf-8'
       );
       expect(legacyClient).not.toContain('import * as allCallbacks');
-      expect(legacyClient).toContain('const allCallbacks = {');
-      expect(legacyClient).not.toMatch(/\bquery,/);
-      expect(legacyClient).not.toMatch(/\binfiniteQuery,/);
-      expect(legacyClient).toContain('    useQuery,');
+      const legacyCallbacksBlock = legacyClient.match(
+        /const allCallbacks = \{([\s\S]*?)\} as const;/
+      )?.[1];
+      expect(legacyCallbacksBlock).toBeDefined();
+      expect(legacyCallbacksBlock).not.toMatch(/\bquery\b/);
+      expect(legacyCallbacksBlock).not.toMatch(/\binfiniteQuery\b/);
+      expect(legacyCallbacksBlock).toMatch(/\buseQuery\b/);
 
       const commandModern = new QraftCommand(undefined, {
         defaultFileHeader: createFileHeader('@openapi-qraft/cli'),

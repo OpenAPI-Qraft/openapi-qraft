@@ -18,6 +18,7 @@ import {
   getAvailableQueryCallbackNameSet,
   getOperationCallbackNames,
   getOperationCallbackNameSet,
+  OPERATION_INVOKE_CALLBACK_NAME,
 } from '../ts-factory/getCallbackNames.js';
 import { MIN_IMPERATIVE_QUERY_TANSTACK_VERSION } from './resolveTanStackQueryVersion.js';
 
@@ -51,7 +52,7 @@ type OperationCallbackSets = {
 
 const GLOB_CHAR_REGEX = /[*?[\]{}]|[@+*?!]\(/;
 const OPERATION_INVOKE_CALLBACK_SET: ReadonlySet<string> = new Set([
-  'operationInvokeFn',
+  OPERATION_INVOKE_CALLBACK_NAME,
 ]);
 
 /**
@@ -212,11 +213,11 @@ export function collectGeneratedCallbackNames({
   queryableWriteOperations: boolean;
   resolveIncludedCallbacks: CallbackFilterResolver | undefined;
 }): readonly string[] {
-  const allKnownCallbacks = getOperationCallbackNames({ imperativeQuery });
-
   if (operations.length === 0) {
-    return allKnownCallbacks;
+    return [];
   }
+
+  const allKnownCallbacks = getOperationCallbackNames({ imperativeQuery });
 
   const callbackSets = createOperationCallbackSets(imperativeQuery);
   const collected = new Set<string>();
