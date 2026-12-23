@@ -820,17 +820,13 @@ function createCallbacksImportDeclaration(
 
 function createOverloadOptionsTypeNode(
   baseTypeName: string,
-  disallowedProperties?: readonly string[]
+  disallowedProperties: readonly string[]
 ): ts.TypeNode {
   const factory = ts.factory;
   const baseTypeNode = factory.createTypeReferenceNode(
     factory.createIdentifier(baseTypeName),
     undefined
   );
-
-  if (!disallowedProperties?.length) {
-    return baseTypeNode;
-  }
 
   return factory.createIntersectionTypeNode([
     baseTypeNode,

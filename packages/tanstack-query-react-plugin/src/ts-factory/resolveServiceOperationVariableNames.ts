@@ -1,9 +1,9 @@
 import type { ServiceOperation } from '@openapi-qraft/plugin/lib/open-api/OpenAPIService';
 import { createServicePathMatch } from '@openapi-qraft/plugin/lib/createServicePathMatch';
-import { isReadOnlyOperation } from '@openapi-qraft/plugin/lib/isReadOnlyOperation';
 import { parseOperationGlobs } from '@openapi-qraft/plugin/lib/parseOperationGlobs';
 import { splitCommaSeparatedGlobs } from '@openapi-qraft/plugin/lib/splitCommaSeparatedGlobs';
 import ts from 'typescript';
+import { getOperationCallbackKind } from '../lib/operationCallbacks.js';
 import { getOperationVariableNames } from './getOperationVariableNames.js';
 import {
   createServicesMutationOperationNodes,
@@ -144,11 +144,26 @@ export const getModuleTypeImports = (
     'queryableWriteOperations' | 'imperativeQuery'
   >
 ): Record<string, string[]> => {
-  const hasReadOnlyOperations = operations.some(isReadOnlyOperation);
-  const hasWriteOperations = operations.some(
-    (operation) => !isReadOnlyOperation(operation)
-  );
-  const cacheKey = `${hasReadOnlyOperations}:${hasWriteOperations}:${Boolean(options.queryableWriteOperations)}:${Boolean(options.imperativeQuery)}`;
+  let hasReadOnly = false;
+  let hasQueryableWrite = false;
+  let hasMutation = false;
+  const queryableWriteOperations = Boolean(options.queryableWriteOperations);
+
+  for (const operation of operations) {
+    switch (getOperationCallbackKind(operation, queryableWriteOperations)) {
+      case 'read-only':
+        hasReadOnly = true;
+        break;
+      case 'queryable-write':
+        hasQueryableWrite = true;
+        break;
+      case 'mutation':
+        hasMutation = true;
+        break;
+    }
+  }
+
+  const cacheKey = `${hasReadOnly}:${hasQueryableWrite}:${hasMutation}:${Boolean(options.imperativeQuery)}`;
   const cached = moduleTypeImportsCache.get(cacheKey);
 
   if (cached) {
@@ -157,16 +172,16 @@ export const getModuleTypeImports = (
 
   const nodes = [];
 
-  if (hasReadOnlyOperations || options.queryableWriteOperations) {
+  if (hasReadOnly || hasQueryableWrite) {
     nodes.push(
       ...createServicesQueryOperationNodes({
-        omitOperationQueryFnNodes: !hasReadOnlyOperations,
+        omitOperationQueryFnNodes: !hasReadOnly,
         imperativeQuery: options.imperativeQuery,
       })
     );
   }
 
-  if (hasWriteOperations) {
+  if (hasQueryableWrite || hasMutation) {
     nodes.push(...createServicesMutationOperationNodes());
   }
 
