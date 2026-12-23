@@ -9,9 +9,13 @@ import {
 } from '@openapi-qraft/plugin/lib/processOperationNameModifierOption';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import { resolveFilteredCallbacks } from '../lib/filterCallbacks.js';
+import {
+  collectGeneratedCallbackNames,
+  resolveFilteredCallbacks,
+} from '../lib/filterCallbacks.js';
 import { resolveTanStackQueryCapabilities } from '../lib/resolveTanStackQueryVersion.js';
 import { astToString } from './astToString.js';
+import { getCreateAPIClientFactory } from './getCreateAPIClientFactory.js';
 import { getServiceFactory } from './getServiceFactory.js';
 import { getServiceIndexFactory } from './getServiceIndexFactory.js';
 
@@ -1318,7 +1322,8 @@ export interface paths {
 
   function compileGeneratedServiceFiles(
     service: OpenAPIService,
-    options: Partial<ServiceFactoryOptions>
+    options: Partial<ServiceFactoryOptions>,
+    clientCallbacksList?: readonly (readonly string[])[]
   ): string[] {
     const virtualDir = path.join(
       process.cwd(),
@@ -1348,6 +1353,36 @@ export interface paths {
       [path.join(servicesDir, `${service.fileBaseName}.ts`), serviceSource],
       [path.join(servicesDir, 'index.ts'), serviceIndexSource],
     ]);
+
+    if (clientCallbacksList?.length) {
+      const availableCallbacks = collectGeneratedCallbackNames({
+        operations: service.operations,
+        imperativeQuery: Boolean(serviceOptions.imperativeQuery),
+        queryableWriteOperations: Boolean(
+          serviceOptions.queryableWriteOperations
+        ),
+        resolveIncludedCallbacks: serviceOptions.resolveIncludedCallbacks,
+      });
+
+      clientCallbacksList.forEach((defaultClientCallbacks, index) => {
+        const clientSource = astToString(
+          getCreateAPIClientFactory({
+            servicesDirName: 'services',
+            explicitImportExtensions: '.js',
+            defaultClientCallbacks: [...defaultClientCallbacks],
+            defaultClientServices: ['all'],
+            createAPIClientFnName: `createAPIClient${index}`,
+            createAPIClientFnImportTypeOverrides: undefined,
+            contextName: undefined,
+            availableCallbacks,
+          })
+        );
+        vfs.set(
+          path.join(virtualDir, `create-api-client-${index}.ts`),
+          clientSource
+        );
+      });
+    }
     const virtualDirectories = new Set([virtualDir, servicesDir]);
 
     const compilerOptions: ts.CompilerOptions = {
@@ -1619,7 +1654,157 @@ export interface paths {
       expect(diagnostics).toEqual([]);
     }
   );
+
+  it.each([
+    {
+      name: 'all (imperativeQuery=true)',
+      filterCallbacks: 'all',
+      imperativeQuery: true,
+      queryableWriteOperations: false,
+    },
+    {
+      name: 'all (imperativeQuery=false)',
+      filterCallbacks: 'all',
+      imperativeQuery: false,
+      queryableWriteOperations: false,
+    },
+    {
+      name: 'none',
+      filterCallbacks: 'none',
+      imperativeQuery: true,
+      queryableWriteOperations: false,
+    },
+    {
+      name: 'queryOptions',
+      filterCallbacks: 'queryOptions',
+      imperativeQuery: true,
+      queryableWriteOperations: false,
+    },
+    {
+      name: 'queryableWriteOperations + queryOptions',
+      filterCallbacks: 'queryOptions',
+      imperativeQuery: false,
+      queryableWriteOperations: true,
+    },
+    {
+      name: 'per-operation filter',
+      filterCallbacks: ['none', 'get /items => queryOptions,operationInvokeFn'],
+      imperativeQuery: true,
+      queryableWriteOperations: false,
+    },
+  ])(
+    'matches collectGeneratedCallbackNames with emitted service operation callbacks ($name)',
+    ({ filterCallbacks, imperativeQuery, queryableWriteOperations }) => {
+      const service = createMixedService();
+      const resolveIncludedCallbacks = resolveFilteredCallbacks({
+        filterCallbacks,
+        imperativeQuery,
+        queryableWriteOperations,
+        clientFns: [['createAPIClient', { callbacks: ['all'] }]],
+        operations: service.operations,
+      });
+
+      const collected = collectGeneratedCallbackNames({
+        operations: service.operations,
+        imperativeQuery,
+        queryableWriteOperations,
+        resolveIncludedCallbacks,
+      });
+      const source = generateService(service, {
+        imperativeQuery,
+        queryableWriteOperations,
+        resolveIncludedCallbacks,
+      });
+      const emitted = extractEmittedOperationCallbacks(source);
+
+      expect([...collected].sort()).toEqual([...emitted].sort());
+    }
+  );
+
+  it.each([
+    {
+      name: 'callbacks:all + callbacks:none with --filter-callbacks none',
+      filterCallbacks: 'none',
+      imperativeQuery: true,
+      clientCallbacksList: [['all'], ['none']],
+    },
+    {
+      name: 'callbacks:all + subset + none with --filter-callbacks queryOptions,mutationOptions',
+      filterCallbacks: 'queryOptions,mutationOptions',
+      imperativeQuery: false,
+      clientCallbacksList: [['all'], ['queryOptions'], ['none']],
+    },
+  ])(
+    'compiles generated create-api-client files cleanly with strict TypeScript and noUnusedLocals ($name)',
+    ({ filterCallbacks, imperativeQuery, clientCallbacksList }) => {
+      const service = createMixedService();
+      const resolveIncludedCallbacks = resolveFilteredCallbacks({
+        filterCallbacks,
+        imperativeQuery,
+        queryableWriteOperations: false,
+        clientFns: clientCallbacksList.map((callbacks, index) => [
+          `createAPIClient${index}`,
+          { callbacks },
+        ]),
+        operations: service.operations,
+      });
+
+      const diagnostics = compileGeneratedServiceFiles(
+        service,
+        {
+          imperativeQuery,
+          queryableWriteOperations: false,
+          resolveIncludedCallbacks,
+        },
+        clientCallbacksList
+      );
+
+      expect(diagnostics).toEqual([]);
+    }
+  );
 });
+
+function extractEmittedOperationCallbacks(source: string): Set<string> {
+  const sourceFile = ts.createSourceFile(
+    'service.ts',
+    source,
+    ts.ScriptTarget.Latest,
+    true
+  );
+  const emitted = new Set<string>();
+
+  for (const statement of sourceFile.statements) {
+    if (!ts.isInterfaceDeclaration(statement)) {
+      continue;
+    }
+
+    for (const member of statement.members) {
+      if (
+        !ts.isPropertySignature(member) ||
+        !member.type ||
+        !ts.isTypeLiteralNode(member.type)
+      ) {
+        continue;
+      }
+
+      for (const opMember of member.type.members) {
+        if (ts.isCallSignatureDeclaration(opMember)) {
+          emitted.add('operationInvokeFn');
+        } else if (
+          (ts.isMethodSignature(opMember) ||
+            ts.isPropertySignature(opMember)) &&
+          ts.isIdentifier(opMember.name) &&
+          opMember.name.text !== 'schema' &&
+          opMember.name.text !== 'types'
+        ) {
+          emitted.add(opMember.name.text);
+        }
+      }
+    }
+  }
+
+  return emitted;
+}
 
 function getOperationBlock(source: string, operationName: string): string {
   const start = source.indexOf(`\n    ${operationName}: {`);
