@@ -58,7 +58,7 @@ export const getServiceFactory = (
   const availableQueryCallbacks: ReadonlySet<string> | undefined =
     options.queryableWriteOperations && options.resolveIncludedCallbacks
       ? getAvailableQueryCallbackNameSet({
-          imperativeQuery: options.imperativeQuery,
+          imperativeQuery: Boolean(options.imperativeQuery),
         })
       : undefined;
   const operationCallbackConfigs = new Map<
