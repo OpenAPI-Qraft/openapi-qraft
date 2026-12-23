@@ -7,6 +7,7 @@ import {
   extractArgvPluginOptions,
   setupPlugins,
 } from '@qraft/cli-utils';
+import { runQraftCli } from '@qraft/plugin';
 import {
   OPENAPI_QRAFT_REDOC_CONFIG_KEY,
   RedoclyConfigCommand,
@@ -14,6 +15,13 @@ import {
 import { Option } from 'commander';
 import { builtInPlugins } from './builtInPlugins.js';
 import { handleDeprecatedOptions } from './handleDeprecatedOptions.js';
+
+export function runCli(
+  processArgv: string[],
+  processArgvParseOptions?: ParseOptions
+) {
+  return runQraftCli(() => main(processArgv, processArgvParseOptions));
+}
 
 export async function main(
   processArgv: string[],

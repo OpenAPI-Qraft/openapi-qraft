@@ -1,6 +1,13 @@
 #!/usr/bin/env node
 import type { ParseOptions } from 'commander';
 import {
+  configureCommandOutput,
+  createSpinnerReporter,
+  getCliContext,
+  QraftCommand,
+  runQraftCli,
+} from '@qraft/plugin';
+import {
   ASYNCAPI_QRAFT_REDOC_CONFIG_KEY,
   OPENAPI_QRAFT_REDOC_CONFIG_KEY,
 } from '@qraft/plugin/lib/getRedocAPIsToQraft';
@@ -12,11 +19,26 @@ import c from 'ansi-colors';
 import { Command } from 'commander';
 import { packageVersion } from './packageVersion.js';
 
+export function runCli(
+  processArgv: string[],
+  processArgvParseOptions?: ParseOptions
+) {
+  return runQraftCli(() => main(processArgv, processArgvParseOptions));
+}
+
 export async function main(
   processArgv: string[],
   processArgvParseOptions?: ParseOptions
 ) {
   const program = new Command();
+  const cliContext = getCliContext();
+  const reporter =
+    cliContext?.reporter ?? createSpinnerReporter(QraftCommand.spinner);
+
+  configureCommandOutput(program, reporter, {
+    suppressOutputError: cliContext?.suppressOutputError,
+    exitOverride: cliContext?.exitOverride,
+  });
 
   program
     .name('qraft')
@@ -33,7 +55,11 @@ export async function main(
     .allowUnknownOption()
     .allowExcessArguments()
     .action(async () => {
-      const subcommandArgv = extractSubcommandArgv(processArgv, 'openapi');
+      const subcommandArgv = extractSubcommandArgv(
+        processArgv,
+        'openapi',
+        processArgvParseOptions
+      );
       const { qraftOpenapi } = await import('./commands/openapi.js');
       await qraftOpenapi(subcommandArgv, processArgvParseOptions);
     })
@@ -45,7 +71,11 @@ export async function main(
     .allowUnknownOption()
     .allowExcessArguments()
     .action(async () => {
-      const subcommandArgv = extractSubcommandArgv(processArgv, 'asyncapi');
+      const subcommandArgv = extractSubcommandArgv(
+        processArgv,
+        'asyncapi',
+        processArgvParseOptions
+      );
       const { qraftAsyncapi } = await import('./commands/asyncapi.js');
       await qraftAsyncapi(subcommandArgv, processArgvParseOptions);
     })
@@ -122,13 +152,20 @@ function buildRedoclyArgv(
 
 function extractSubcommandArgv(
   processArgv: string[],
-  subcommand: string
+  subcommand: string,
+  parseOptions?: ParseOptions
 ): string[] {
   const subcommandIndex = processArgv.indexOf(subcommand);
   if (subcommandIndex === -1) return processArgv;
 
+  if (parseOptions?.from === 'user') {
+    return processArgv.slice(subcommandIndex + 1);
+  }
+
+  const prefixLength = parseOptions?.from === 'electron' ? 1 : 2;
+
   return [
-    ...processArgv.slice(0, 2),
+    ...processArgv.slice(0, prefixLength),
     ...processArgv.slice(subcommandIndex + 1),
   ];
 }

@@ -1,3 +1,4 @@
+import { reportCliWarning } from '@qraft/plugin';
 import c from 'ansi-colors';
 
 const deprecatedOptionsMap: Record<string, { replacement: string }> = {
@@ -8,7 +9,7 @@ export function handleDeprecatedOptions(argv: string[]): string[] {
   return argv.map((arg) => {
     const deprecated = deprecatedOptionsMap[arg];
     if (deprecated) {
-      console.warn(
+      reportCliWarning(
         c.yellow(
           `⚠ Option '${arg}' is deprecated and will be removed in v3.0. Please use '${deprecated.replacement}' instead.`
         )

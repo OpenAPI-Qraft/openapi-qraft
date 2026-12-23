@@ -2,7 +2,19 @@ import { relative } from 'node:path';
 import { fileURLToPath, pathToFileURL, URL } from 'node:url';
 import { CONFIG_FILE_NAMES } from '@redocly/openapi-core';
 import c from 'ansi-colors';
-import { Command, CommanderError, Option, ParseOptions } from 'commander';
+import { Command, Option, ParseOptions } from 'commander';
+import {
+  configureCommandOutput,
+  formatCommanderOutputError,
+  formatUnexpectedError,
+  isExpectedCliError,
+  QraftCliError,
+} from './cliErrors.js';
+import {
+  createSpinnerReporter,
+  getCliContext,
+  runWithCliContext,
+} from './cliReporter.js';
 import {
   ASYNCAPI_QRAFT_REDOC_CONFIG_KEY,
   getRedocAPIsToQraft,
@@ -57,6 +69,14 @@ export class RedoclyConfigCommand extends Command {
   constructor(name?: string) {
     super(name);
     this.cwd = pathToFileURL(`${process.cwd()}/`);
+    const cliContext = getCliContext();
+    const reporter =
+      cliContext?.reporter ?? createSpinnerReporter(QraftCommand.spinner);
+
+    configureCommandOutput(this, reporter, {
+      suppressOutputError: cliContext?.suppressOutputError,
+      exitOverride: cliContext?.exitOverride,
+    });
 
     this.usage(c.green('[apis...] --redocly <config>'))
       .argument(
@@ -75,100 +95,97 @@ export class RedoclyConfigCommand extends Command {
 
         spinner.start('Loading Redocly configuration ⚙︎');
 
-        const redoc = await loadRedoclyConfig(redocly || true, this.cwd);
+        try {
+          const redoc = await loadRedoclyConfig(redocly || true, this.cwd);
 
-        const redocConfigFile = redoc.configFile;
+          const redocConfigFile = redoc.configFile;
 
-        if (!redocConfigFile) {
-          spinner.fail(
-            'No "configFile" found in the Redocly configuration. Please specify the correct path to the Redocly configuration file.'
-          );
-          process.exit(1);
-        }
-
-        type RawApisMap = ReturnType<typeof getRedocAPIsToQraft>;
-        const allRawApisByConfigKey: Record<string, RawApisMap> = {};
-
-        for (const configKey of this.configKeys) {
-          const apisForKey = getRedocAPIsToQraft(
-            redoc,
-            this.cwd,
-            spinner,
-            configKey
-          );
-          if (Object.keys(apisForKey).length > 0) {
-            allRawApisByConfigKey[configKey] = apisForKey;
-          }
-        }
-
-        const allApiNames = new Set(
-          Object.values(allRawApisByConfigKey).flatMap((apis) =>
-            Object.keys(apis)
-          )
-        );
-
-        if (apis.length) {
-          const notFoundAPIs = apis.filter(
-            (inputAPIName) => !allApiNames.has(inputAPIName)
-          );
-
-          if (notFoundAPIs.length) {
-            spinner.fail(
-              `The specified API${
-                notFoundAPIs.length > 1 ? 's' : ''
-              } ${notFoundAPIs.map(c.red).join(', ')} ${notFoundAPIs.length > 1 ? 'were' : 'was'} not found in the Redocly configuration.`
-            );
-
-            throw new CommanderError(
-              1,
-              'ERR_API_NOT_FOUND',
-              `The specified API${
-                notFoundAPIs.length > 1 ? 's' : ''
-              } ${c.red(notFoundAPIs.join(', '))} ${notFoundAPIs.length > 1 ? 'were' : 'was'} not found in the Redocly configuration.`
+          if (!redocConfigFile) {
+            throw new QraftCliError(
+              'No "configFile" found in the Redocly configuration. Please specify the correct path to the Redocly configuration file.',
+              { code: 'ERR_MISSING_CONFIG_FILE' }
             );
           }
-        }
 
-        for (const [configKey, apisForKey] of Object.entries(
-          allRawApisByConfigKey
-        )) {
-          const filteredEntries = Object.entries(apisForKey).filter(
-            ([apiName]) => !apis.length || apis.includes(apiName)
+          type RawApisMap = ReturnType<typeof getRedocAPIsToQraft>;
+          const allRawApisByConfigKey: Record<string, RawApisMap> = {};
+
+          for (const configKey of this.configKeys) {
+            const apisForKey = getRedocAPIsToQraft(
+              redoc,
+              this.cwd,
+              spinner,
+              configKey
+            );
+            if (Object.keys(apisForKey).length > 0) {
+              allRawApisByConfigKey[configKey] = apisForKey;
+            }
+          }
+
+          const allApiNames = new Set(
+            Object.values(allRawApisByConfigKey).flatMap((apis) =>
+              Object.keys(apis)
+            )
           );
 
-          if (filteredEntries.length === 0) continue;
+          if (apis.length) {
+            const notFoundAPIs = apis.filter(
+              (inputAPIName) => !allApiNames.has(inputAPIName)
+            );
 
-          this.parsedAPIsByConfigKey[configKey] = {};
+            if (notFoundAPIs.length) {
+              throw new QraftCliError(
+                `The specified API${
+                  notFoundAPIs.length > 1 ? 's' : ''
+                } ${c.red(notFoundAPIs.join(', '))} ${notFoundAPIs.length > 1 ? 'were' : 'was'} not found in the Redocly configuration.`,
+                { code: 'ERR_API_NOT_FOUND' }
+              );
+            }
+          }
 
-          for (const [apiName, api] of filteredEntries) {
-            const globalQraftConfig =
-              configKey in redoc.rawConfig
-                ? (redoc.rawConfig as Record<string, unknown>)[configKey]
-                : undefined;
+          for (const [configKey, apisForKey] of Object.entries(
+            allRawApisByConfigKey
+          )) {
+            const filteredEntries = Object.entries(apisForKey).filter(
+              ([apiName]) => !apis.length || apis.includes(apiName)
+            );
 
-            const apiQraftConfigWithOutput = (
-              api as unknown as Record<string, unknown>
-            )[configKey] as { ['output-dir']: string };
-            const { ['output-dir']: outputDir, ...apiQraftConfig } =
-              apiQraftConfigWithOutput;
+            if (filteredEntries.length === 0) continue;
 
-            const cwd = fileURLToPath(this.cwd);
+            this.parsedAPIsByConfigKey[configKey] = {};
 
-            this.parsedAPIsByConfigKey[configKey][apiName] = [
-              apiName,
-              ...parseConfigToArgs({
-                redocly: relative(cwd, redocConfigFile),
-                'output-dir': relative(cwd, outputDir),
-                ...(globalQraftConfig && typeof globalQraftConfig === 'object'
-                  ? globalQraftConfig
-                  : undefined),
-                ...apiQraftConfig,
-              }),
-            ];
+            for (const [apiName, api] of filteredEntries) {
+              const globalQraftConfig =
+                configKey in redoc.rawConfig
+                  ? (redoc.rawConfig as Record<string, unknown>)[configKey]
+                  : undefined;
+
+              const apiQraftConfigWithOutput = (
+                api as unknown as Record<string, unknown>
+              )[configKey] as { ['output-dir']: string };
+              const { ['output-dir']: outputDir, ...apiQraftConfig } =
+                apiQraftConfigWithOutput;
+
+              const cwd = fileURLToPath(this.cwd);
+
+              this.parsedAPIsByConfigKey[configKey][apiName] = [
+                apiName,
+                ...parseConfigToArgs({
+                  redocly: relative(cwd, redocConfigFile),
+                  'output-dir': relative(cwd, outputDir),
+                  ...(globalQraftConfig && typeof globalQraftConfig === 'object'
+                    ? globalQraftConfig
+                    : undefined),
+                  ...apiQraftConfig,
+                }),
+              ];
+            }
+          }
+        } finally {
+          if (spinner.isSpinning) {
+            spinner.stop();
           }
         }
-
-        spinner.stop();
       });
   }
 
@@ -198,11 +215,13 @@ export class RedoclyConfigCommand extends Command {
     callbacks: ConfigKeyCallbacks<T>
   ) {
     const spinner = QraftCommand.spinner;
+    const reporter =
+      getCliContext()?.reporter ?? createSpinnerReporter(spinner);
 
     spinner.info('Loading Redocly configuration...');
 
     const allResults: T[] = [];
-    const allErrors: unknown[] = [];
+    const allErrors: RedoclyAPIError[] = [];
 
     for (const [configKey, apis] of Object.entries(apisByConfigKey)) {
       const callback = callbacks[configKey];
@@ -228,16 +247,30 @@ export class RedoclyConfigCommand extends Command {
             spinner.text = '';
             spinner.start();
 
-            return await callback([openAPIDocument, ...apiProcessArgv], {
-              from: 'user',
-            });
+            return await runWithCliContext(
+              {
+                reporter,
+                exitOverride: true,
+                suppressOutputError: true,
+              },
+              () =>
+                callback([openAPIDocument, ...apiProcessArgv], {
+                  from: 'user',
+                })
+            );
           }
         )
-      ).then((results) =>
-        results.reduce<{ errors: unknown[]; results: T[] }>(
-          (acc, result) => {
-            if (result.status === 'rejected') acc.errors.push(result.reason);
-            else acc.results.push(result.value);
+      ).then((settledResults) =>
+        settledResults.reduce<{ errors: RedoclyAPIError[]; results: T[] }>(
+          (acc, result, index) => {
+            if (result.status === 'rejected') {
+              acc.errors.push({
+                apiName: apiEntries[index][0],
+                error: result.reason,
+              });
+            } else {
+              acc.results.push(result.value);
+            }
 
             return acc;
           },
@@ -249,18 +282,16 @@ export class RedoclyConfigCommand extends Command {
       allErrors.push(...errors);
     }
 
+    if (spinner.isSpinning) {
+      spinner.stop();
+    }
+
     if (allErrors.length) {
-      throw new CommanderError(
-        1,
-        'ERROR',
-        'The following errors occurred during API client generation:\n' +
-          allErrors
-            .map((error) =>
-              error instanceof Error
-                ? error.message + '\n' + error.stack
-                : JSON.stringify(error, null, 2)
-            )
-            .join('\n\n')
+      throw new QraftCliError(
+        allErrors
+          .map(({ apiName, error }) => formatRedoclyAPIError(apiName, error))
+          .join('\n\n'),
+        { code: 'ERR_REDOCLY_GENERATION_FAILED' }
       );
     }
 
@@ -277,6 +308,19 @@ export class RedoclyConfigCommand extends Command {
     return allResults;
   }
 }
+
+function formatRedoclyAPIError(apiName: string, error: unknown): string {
+  const details = isExpectedCliError(error)
+    ? formatCommanderOutputError(error.message)
+    : formatUnexpectedError(error);
+
+  return `Failed to generate API client for "${apiName}":\n${details}`;
+}
+
+type RedoclyAPIError = {
+  apiName: string;
+  error: unknown;
+};
 
 type CallbackFn<T> = (
   processArgv: string[],

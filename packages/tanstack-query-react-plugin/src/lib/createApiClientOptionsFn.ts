@@ -1,5 +1,5 @@
 import type { CreateAPIClientFnOptions } from '../ts-factory/getIndexFactory.js';
-import { CommanderError } from 'commander';
+import { CommanderError, InvalidArgumentError } from 'commander';
 import { getBrandedClientOptionsTypeNames } from '../ts-factory/getCreateAPIClientOptionsFactory.js';
 import { parseOptionSubValues } from './parseOptionSubValues.js';
 
@@ -136,18 +136,14 @@ export function parseCreateApiClientOptionsFn(
 
   if (colonIndex !== -1) {
     if (value.indexOf(':', colonIndex + 1) !== -1) {
-      throw new CommanderError(
-        1,
-        'ERR_INVALID_SUB_OPTION_VALUE',
+      throw new InvalidArgumentError(
         `Invalid sub-option value '${value}' for --create-api-client-options-fn.`
       );
     }
 
     const subOptionName = value.slice(0, colonIndex);
     if (!VALID_OPTIONS_FN_SUB_OPTIONS.has(subOptionName)) {
-      throw new CommanderError(
-        1,
-        'ERR_UNKNOWN_SUB_OPTION',
+      throw new InvalidArgumentError(
         `Unknown sub-option '${subOptionName}' for --create-api-client-options-fn. Supported sub-options: filename, brand.`
       );
     }
@@ -166,11 +162,7 @@ export function parseCreateApiClientOptionsFn(
     const lastOptionConfig = nextValue.at(-1)?.[1];
 
     if (!lastOptionConfig) {
-      throw new CommanderError(
-        1,
-        'ERR_INVALID_SUB_OPTION_VALUE',
-        `Invalid sub-option value: ${value}`
-      );
+      throw new InvalidArgumentError(`Invalid sub-option value: ${value}`);
     }
 
     if (Array.isArray(lastOptionConfig.filename)) {
@@ -236,17 +228,13 @@ export function normalizeAndValidateClientOptions({
 
 function validateOptionsFnName(functionName: string): void {
   if (functionName === 'none') {
-    throw new CommanderError(
-      1,
-      'ERR_INVALID_OPTIONS_FN_NAME',
+    throw new InvalidArgumentError(
       `Invalid function name 'none' for --create-api-client-options-fn. 'none' is reserved for disabling options wiring via optionsFn:none.`
     );
   }
 
   if (!isValidJsIdentifier(functionName)) {
-    throw new CommanderError(
-      1,
-      'ERR_INVALID_OPTIONS_FN_NAME',
+    throw new InvalidArgumentError(
       `Invalid function name '${functionName}' for --create-api-client-options-fn. Function name must be a valid JavaScript identifier.`
     );
   }
@@ -257,17 +245,13 @@ function validateFilenameValues(
   optionFlag: string
 ): string {
   if (filenameValues.length === 0) {
-    throw new CommanderError(
-      1,
-      'ERR_INVALID_FILENAME',
+    throw new InvalidArgumentError(
       `Provide a non-empty filename for the ${optionFlag} option`
     );
   }
 
   if (filenameValues.length > 1) {
-    throw new CommanderError(
-      1,
-      'ERR_MULTIPLE_FILENAMES',
+    throw new InvalidArgumentError(
       `Provide only one filename for the ${optionFlag} option`
     );
   }
@@ -282,17 +266,13 @@ export function validateOptionsFnSubOptionValues(
   const clientLabel = clientFunctionName ? ` '${clientFunctionName}'` : '';
 
   if (optionsFnValues.length === 0) {
-    throw new CommanderError(
-      1,
-      'ERR_INVALID_OPTIONS_FN',
+    throw new InvalidArgumentError(
       `Provide an options function name or 'none' for optionsFn in --create-api-client-fn${clientLabel}.`
     );
   }
 
   if (optionsFnValues.length > 1) {
-    throw new CommanderError(
-      1,
-      'ERR_MULTIPLE_OPTIONS_FN',
+    throw new InvalidArgumentError(
       `Provide only one optionsFn for --create-api-client-fn${clientLabel}.`
     );
   }
@@ -308,9 +288,7 @@ function resolveBrandProperties(
   }
 
   if (brandValues.length === 0) {
-    throw new CommanderError(
-      1,
-      'ERR_INVALID_BRAND_OPTION',
+    throw new InvalidArgumentError(
       `Invalid empty 'brand' sub-option in --create-api-client-options-fn. Expected 'all' or a comma-separated list of: ${ALL_BRANDABLE_OPTION_PROPERTIES.join(', ')}.`
     );
   }
@@ -319,9 +297,7 @@ function resolveBrandProperties(
     (token) => !VALID_BRAND_TOKENS.has(token)
   );
   if (invalidToken !== undefined) {
-    throw new CommanderError(
-      1,
-      'ERR_INVALID_BRAND_OPTION',
+    throw new InvalidArgumentError(
       `Invalid brand property '${invalidToken}' in --create-api-client-options-fn. Allowed values: all, ${ALL_BRANDABLE_OPTION_PROPERTIES.join(', ')}.`
     );
   }

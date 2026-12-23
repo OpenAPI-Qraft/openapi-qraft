@@ -3,9 +3,62 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { runQraftCli, runWithCliContext } from '@qraft/plugin';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { main } from './bin.js';
 
 const binPath = fileURLToPath(new URL('../bin.mjs', import.meta.url));
+
+function stripAnsiCodes(str: string): string {
+  return str.replace(
+    // eslint-disable-next-line no-control-regex
+    /[\u001b\u009b][[()#;?]*(?:[0-9]{1,4}(?:;[0-9]{0,4})*)?[0-9A-ORZcf-nqry=><]/g,
+    ''
+  );
+}
+
+function createFixture(directory: string, operationIds: string[]) {
+  const schemaPath = path.join(directory, 'schema.json');
+  const outputDir = path.join(directory, 'out');
+  const servicesDir = path.join(outputDir, 'services');
+  const existingService = path.join(servicesDir, 'existing.ts');
+  fs.mkdirSync(servicesDir, { recursive: true });
+  fs.writeFileSync(existingService, 'export const existing = true;');
+  fs.writeFileSync(
+    schemaPath,
+    JSON.stringify({
+      openapi: '3.1.0',
+      info: { title: 'Naming errors', version: '1.0.0' },
+      paths: {
+        '/items': Object.fromEntries(
+          operationIds.map((operationId, index) => [
+            index === 0 ? 'get' : 'post',
+            { operationId, responses: { 200: { description: 'OK' } } },
+          ])
+        ),
+      },
+    })
+  );
+
+  const configPath = path.join(directory, 'redocly.yaml');
+  fs.writeFileSync(
+    configPath,
+    `
+x-openapi-qraft:
+  plugin:
+    tanstack-query-react: true
+    openapi-typescript: true
+apis:
+  main:
+    root: ./schema.json
+    x-openapi-qraft:
+      output-dir: ./out
+      clean: true
+`
+  );
+
+  return { schemaPath, outputDir, servicesDir, existingService, configPath };
+}
 
 describe.each(['direct', 'redocly'])('%s operation naming errors', (mode) => {
   let directory: string;
@@ -31,45 +84,14 @@ describe.each(['direct', 'redocly'])('%s operation naming errors', (mode) => {
     },
   ])(
     'prints $message once without a stack trace',
-    ({ operationIds, message, endpoints }) => {
-      const schemaPath = path.join(directory, 'schema.json');
-      const outputDir = path.join(directory, 'out');
-      const servicesDir = path.join(outputDir, 'services');
-      const existingService = path.join(servicesDir, 'existing.ts');
-      fs.mkdirSync(servicesDir, { recursive: true });
-      fs.writeFileSync(existingService, 'export const existing = true;');
-      fs.writeFileSync(
+    async ({ operationIds, message, endpoints }) => {
+      const {
         schemaPath,
-        JSON.stringify({
-          openapi: '3.1.0',
-          info: { title: 'Naming errors', version: '1.0.0' },
-          paths: {
-            '/items': Object.fromEntries(
-              operationIds.map((operationId, index) => [
-                index === 0 ? 'get' : 'post',
-                { operationId, responses: { 200: { description: 'OK' } } },
-              ])
-            ),
-          },
-        })
-      );
-
-      const configPath = path.join(directory, 'redocly.yaml');
-      fs.writeFileSync(
+        outputDir,
+        servicesDir,
+        existingService,
         configPath,
-        `
-x-openapi-qraft:
-  plugin:
-    tanstack-query-react: true
-    openapi-typescript: true
-apis:
-  main:
-    root: ./schema.json
-    x-openapi-qraft:
-      output-dir: ./out
-      clean: true
-`
-      );
+      } = createFixture(directory, operationIds);
 
       const args =
         mode === 'redocly'
@@ -84,18 +106,41 @@ apis:
               outputDir,
               '--clean',
             ];
-      const result = spawnSync(process.execPath, [binPath, ...args], {
-        cwd: directory,
-        encoding: 'utf8',
-        timeout: 15_000,
-        env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' },
-      });
-      const output = result.stdout + result.stderr;
 
-      expect(result.error).toBeUndefined();
-      expect(result.status).toBe(1);
+      const failures: string[] = [];
+      const reporter = {
+        info: vi.fn(),
+        warn: vi.fn(),
+        fail: vi.fn((msg: string) => {
+          failures.push(stripAnsiCodes(msg));
+        }),
+        succeed: vi.fn(),
+        stop: vi.fn(),
+      };
+      let exitCode: number | undefined;
+
+      await runQraftCli(
+        () =>
+          runWithCliContext({ reporter, exitOverride: true }, () =>
+            main(args, { from: 'user' })
+          ),
+        {
+          reporter,
+          onExitCode: (code) => {
+            exitCode = code;
+          },
+        }
+      );
+
+      const output = failures.join('\n');
+
+      expect(exitCode).toBe(1);
+      expect(failures).toHaveLength(1);
       expect(output.split(message), output).toHaveLength(2);
       for (const endpoint of endpoints) expect(output).toContain(endpoint);
+      if (mode === 'redocly') {
+        expect(output).toContain('"main"');
+      }
       expect(output).not.toContain('CommanderError:');
       expect(output).not.toContain('The following errors occurred');
       expect(output).not.toContain('Node.js v');
@@ -104,7 +149,53 @@ apis:
         'export const existing = true;'
       );
       expect(fs.readdirSync(servicesDir)).toEqual(['existing.ts']);
-    },
-    20_000
+    }
   );
+});
+
+describe('bin.mjs smoke test for operation naming errors', () => {
+  let directory: string;
+
+  beforeEach(() => {
+    directory = fs.mkdtempSync(path.join(os.tmpdir(), 'qraft-naming-smoke-'));
+  });
+
+  afterEach(() => {
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+
+  it('exits with code 1 and clean stderr/stdout at the Node process level', () => {
+    const { configPath, servicesDir, existingService } = createFixture(
+      directory,
+      ['getItems', 'get_items']
+    );
+
+    const result = spawnSync(
+      process.execPath,
+      [binPath, 'main', '--redocly', configPath],
+      {
+        cwd: directory,
+        encoding: 'utf8',
+        timeout: 15_000,
+        env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' },
+      }
+    );
+    const output = result.stdout + result.stderr;
+    const message = 'Operation name collision in service "items"';
+
+    expect(result.error).toBeUndefined();
+    expect(result.status).toBe(1);
+    expect(output.split(message), output).toHaveLength(2);
+    expect(output).toContain('"main"');
+    expect(output).toContain('GET /items');
+    expect(output).toContain('POST /items');
+    expect(output).not.toContain('CommanderError:');
+    expect(output).not.toContain('The following errors occurred');
+    expect(output).not.toContain('Node.js v');
+    expect(output).not.toMatch(/\n\s+at /);
+    expect(fs.readFileSync(existingService, 'utf8')).toBe(
+      'export const existing = true;'
+    );
+    expect(fs.readdirSync(servicesDir)).toEqual(['existing.ts']);
+  }, 20_000);
 });

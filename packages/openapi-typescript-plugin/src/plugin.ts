@@ -1,7 +1,7 @@
 import { QraftCommandPlugin } from '@openapi-qraft/plugin/lib/QraftCommandPlugin';
 import { formatFileHeader } from '@qraft/plugin/lib/formatFileHeader';
 import c from 'ansi-colors';
-import { CommanderError } from 'commander';
+import { CommanderError, InvalidArgumentError } from 'commander';
 import { generateSchemaTypes } from './generateSchemaTypes.js';
 import {
   createOpenapiTypesImportPath,
@@ -151,25 +151,19 @@ export const plugin: QraftCommandPlugin = {
 
 export function openapiTypesFileNameOptionParser(value: string) {
   if (!isValidTypeScriptFileName(value)) {
-    throw new CommanderError(
-      1,
-      'ERR_INVALID_SCHEMA_FILE_NAME',
+    throw new InvalidArgumentError(
       'OpenAPI Schema types file name must end with ".ts" or ".d.ts"'
     );
   }
 
   if (value.includes('/') || value.includes('\\')) {
-    throw new CommanderError(
-      1,
-      'ERR_INVALID_SCHEMA_FILE_NAME',
+    throw new InvalidArgumentError(
       'OpenAPI Schema types file name must not include path'
     );
   }
 
   if (value.startsWith('.')) {
-    throw new CommanderError(
-      1,
-      'ERR_INVALID_SCHEMA_FILE_NAME',
+    throw new InvalidArgumentError(
       'OpenAPI Schema types file name must not start with "."'
     );
   }

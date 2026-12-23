@@ -1,3 +1,4 @@
+import { reportCliWarning } from '@qraft/plugin';
 import c from 'ansi-colors';
 
 const ARROW_SEPARATOR_REGEX = /\s+=>(?:\s+|$)/;
@@ -114,7 +115,7 @@ export function warnAmbiguousLegacyColonSeparator({
   rawEntry: string;
   suggestedEntry: string;
 }): void {
-  console.warn(
+  reportCliWarning(
     c.yellow(
       `⚠ Ambiguous legacy ':' separator in ${optionName} '${rawEntry}'. Use ' => ' instead (e.g. '${suggestedEntry}').`
     )

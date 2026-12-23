@@ -4,7 +4,9 @@ import os from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { afterEach, describe, expect, it } from 'vitest';
+import { runQraftCli, runWithCliContext } from '@qraft/plugin';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { main } from './bin.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -728,7 +730,93 @@ describe('openapi --filter-callbacks execution', { timeout: 30_000 }, () => {
     expect(result.stderr).toContain(
       "Callback 'useQuery' in --create-api-client-fn 'createClient' is excluded by --filter-callbacks"
     );
+    expect(result.stderr).not.toContain('CommanderError:');
+    expect(result.stderr).not.toMatch(/\n\s+at /);
     expect(fs.existsSync(join(outputDir, 'services'))).toBe(false);
+  });
+});
+
+describe('in-process CLI error handling', () => {
+  async function runInProcessCli(args: string[]) {
+    const failures: string[] = [];
+    const reporter = {
+      info: vi.fn(),
+      warn: vi.fn(),
+      fail: vi.fn((message: string) => {
+        failures.push(stripAnsiCodes(message));
+      }),
+      succeed: vi.fn(),
+      stop: vi.fn(),
+    };
+    let exitCode: number | undefined;
+
+    await runQraftCli(
+      () =>
+        runWithCliContext({ reporter, exitOverride: true }, () =>
+          main(args, { from: 'user' })
+        ),
+      {
+        reporter,
+        onExitCode: (code) => {
+          exitCode = code;
+        },
+      }
+    );
+
+    return { exitCode, failures };
+  }
+
+  it('reports missing --plugin cleanly without a stack trace', async () => {
+    const { exitCode, failures } = await runInProcessCli([
+      'openapi',
+      './schema.json',
+      '-o',
+      './out',
+    ]);
+
+    expect(exitCode).toBe(1);
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toContain(
+      'Plugin must be explicitly specified for openapi command'
+    );
+    expect(failures[0]).not.toMatch(/\n\s+at /);
+  });
+
+  it('reports unknown --plugin cleanly without a stack trace', async () => {
+    const { exitCode, failures } = await runInProcessCli([
+      'openapi',
+      '--plugin',
+      'does-not-exist',
+      './schema.json',
+      '-o',
+      './out',
+    ]);
+
+    expect(exitCode).toBe(1);
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toContain("Unknown plugin: 'does-not-exist'");
+    expect(failures[0]).not.toMatch(/\n\s+at /);
+  });
+
+  it('reports InvalidArgumentError from argParser cleanly without a stack trace', async () => {
+    const { exitCode, failures } = await runInProcessCli([
+      'openapi',
+      '--plugin',
+      'openapi-typescript',
+      './schema.json',
+      '-o',
+      './out',
+      '--openapi-types-file-name',
+      'invalid.js',
+    ]);
+
+    expect(exitCode).toBe(1);
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toContain(
+      'OpenAPI Schema types file name must end with ".ts" or ".d.ts"'
+    );
+    expect(failures[0]).not.toContain('CommanderError:');
+    expect(failures[0]).not.toMatch(/\n\s+at /);
   });
 });
 

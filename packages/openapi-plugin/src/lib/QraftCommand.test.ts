@@ -2,6 +2,7 @@ import type { OpenAPISchemaType } from './open-api/OpenAPISchemaType.js';
 import type { QraftCommandActionCallback } from './QraftCommand.js';
 import { parseConfigToArgs } from '@qraft/plugin/lib/parseConfigToArgs';
 import { writeGeneratorFiles } from '@qraft/plugin/lib/writeGeneratorFiles';
+import { CommanderError } from 'commander';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readSchema } from './open-api/readSchema.js';
 import { QraftCommand, splitOptionFlags } from './QraftCommand.js';
@@ -111,16 +112,12 @@ describe('QraftCommand', () => {
   });
 
   describe('final operation name validation', () => {
-    const exitError = new Error('Process exited');
-
     beforeEach(() => {
       vi.clearAllMocks();
       vi.spyOn(QraftCommand.spinner, 'start').mockReturnThis();
       vi.spyOn(QraftCommand.spinner, 'succeed').mockReturnThis();
       vi.spyOn(QraftCommand.spinner, 'fail').mockReturnThis();
-      vi.spyOn(process, 'exit').mockImplementation(() => {
-        throw exitError;
-      });
+      vi.spyOn(QraftCommand.spinner, 'stop').mockReturnThis();
     });
 
     afterEach(() => {
@@ -141,21 +138,20 @@ describe('QraftCommand', () => {
       const pluginAction = vi.fn<QraftCommandActionCallback>(
         async (_options, resolve) => resolve([])
       );
-      const command = new QraftCommand().action(pluginAction);
+      const command = new QraftCommand().exitOverride().action(pluginAction);
 
       await expect(
         command.actionCallback('schema.json', {
           outputDir: '/generated',
           clean: true,
         })
-      ).rejects.toBe(exitError);
-
-      expect(QraftCommand.spinner.fail).toHaveBeenCalledExactlyOnceWith(
-        expect.stringContaining(
+      ).rejects.toMatchObject({
+        code: 'ERR_INVALID_OPERATION_NAME',
+        exitCode: 1,
+        message: expect.stringContaining(
           'Operation name collision in service "items" for normalized name "getItems": GET /items, POST /items/search.'
-        )
-      );
-      expect(process.exit).toHaveBeenCalledExactlyOnceWith(1);
+        ),
+      });
 
       expect(pluginAction).not.toHaveBeenCalled();
       expect(writeGeneratorFiles).not.toHaveBeenCalled();
@@ -175,21 +171,20 @@ describe('QraftCommand', () => {
       const pluginAction = vi.fn<QraftCommandActionCallback>(
         async (_options, resolve) => resolve([])
       );
-      const command = new QraftCommand().action(pluginAction);
+      const command = new QraftCommand().exitOverride().action(pluginAction);
 
       await expect(
         command.actionCallback('schema.json', {
           outputDir: '/generated',
           operationNameModifier: '/items/search:searchItems ==> get_items',
         })
-      ).rejects.toBe(exitError);
-
-      expect(QraftCommand.spinner.fail).toHaveBeenCalledExactlyOnceWith(
-        expect.stringContaining(
+      ).rejects.toMatchObject({
+        code: 'ERR_INVALID_OPERATION_NAME',
+        exitCode: 1,
+        message: expect.stringContaining(
           'Operation name collision in service "items" for normalized name "getItems": GET /items, POST /items/search.'
-        )
-      );
-      expect(process.exit).toHaveBeenCalledExactlyOnceWith(1);
+        ),
+      });
 
       expect(pluginAction).not.toHaveBeenCalled();
       expect(writeGeneratorFiles).not.toHaveBeenCalled();
@@ -261,18 +256,68 @@ describe('QraftCommand', () => {
       const pluginAction = vi.fn<QraftCommandActionCallback>(
         async (_options, resolve) => resolve([])
       );
-      const command = new QraftCommand().action(pluginAction);
+      const command = new QraftCommand().exitOverride().action(pluginAction);
 
       await expect(
         command.actionCallback('schema.json', { outputDir: '/generated' })
-      ).rejects.toBe(exitError);
-
-      expect(QraftCommand.spinner.fail).toHaveBeenCalledExactlyOnceWith(
-        expect.stringContaining(
+      ).rejects.toMatchObject({
+        code: 'ERR_INVALID_OPERATION_NAME',
+        exitCode: 1,
+        message: expect.stringContaining(
           'Empty normalized operation name in service "items": GET /items.'
-        )
+        ),
+      });
+
+      expect(pluginAction).not.toHaveBeenCalled();
+      expect(writeGeneratorFiles).not.toHaveBeenCalled();
+    });
+
+    it('rejects invalid --operation-predefined-parameters without calling process.exit', async () => {
+      vi.mocked(readSchema).mockResolvedValue(
+        createSchema({
+          '/items': {
+            get: { operationId: 'getItems', responses: { default: {} } },
+          },
+        })
       );
-      expect(process.exit).toHaveBeenCalledExactlyOnceWith(1);
+      const pluginAction = vi.fn<QraftCommandActionCallback>(
+        async (_options, resolve) => resolve([])
+      );
+      const command = new QraftCommand().exitOverride().action(pluginAction);
+
+      await expect(
+        command.actionCallback('schema.json', {
+          outputDir: '/generated',
+          operationPredefinedParameters: ['/nonexistent/** => header.x-key'],
+        })
+      ).rejects.toBeInstanceOf(CommanderError);
+
+      expect(pluginAction).not.toHaveBeenCalled();
+      expect(writeGeneratorFiles).not.toHaveBeenCalled();
+    });
+
+    it('rejects unused --operation-name-modifier without calling process.exit', async () => {
+      vi.mocked(readSchema).mockResolvedValue(
+        createSchema({
+          '/items': {
+            get: { operationId: 'getItems', responses: { default: {} } },
+          },
+        })
+      );
+      const pluginAction = vi.fn<QraftCommandActionCallback>(
+        async (_options, resolve) => resolve([])
+      );
+      const command = new QraftCommand().exitOverride().action(pluginAction);
+
+      await expect(
+        command.actionCallback('schema.json', {
+          outputDir: '/generated',
+          operationNameModifier: '/nonexistent/** => ^get$ => list',
+        })
+      ).rejects.toMatchObject({
+        code: 'ERR_INVALID_OPERATION_NAME_MODIFIER',
+        exitCode: 1,
+      });
 
       expect(pluginAction).not.toHaveBeenCalled();
       expect(writeGeneratorFiles).not.toHaveBeenCalled();
@@ -284,14 +329,13 @@ describe('QraftCommand', () => {
       const pluginAction = vi.fn<QraftCommandActionCallback>(
         async (_options, resolve) => resolve([])
       );
-      const command = new QraftCommand().action(pluginAction);
+      const command = new QraftCommand().exitOverride().action(pluginAction);
 
       await expect(
         command.actionCallback('schema.json', { outputDir: '/generated' })
       ).rejects.toBe(error);
 
       expect(QraftCommand.spinner.fail).not.toHaveBeenCalled();
-      expect(process.exit).not.toHaveBeenCalled();
       expect(pluginAction).not.toHaveBeenCalled();
       expect(writeGeneratorFiles).not.toHaveBeenCalled();
     });

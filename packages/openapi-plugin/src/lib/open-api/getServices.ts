@@ -1,4 +1,5 @@
 import type { OpenAPISchemaType } from './OpenAPISchemaType.js';
+import { reportCliWarning } from '@qraft/plugin';
 import camelCase from 'camelcase';
 import { getContentMediaType } from './getContent.js';
 import { getOperationName } from './getOperationName.js';
@@ -49,7 +50,7 @@ export const getServices = (
       if (!Object.prototype.hasOwnProperty.call(paths[path], method)) continue;
 
       if (!supportedMethod(method)) {
-        console.warn(
+        reportCliWarning(
           `The path "${path}" HTTP method "${method}" is not supported`
         );
         continue;

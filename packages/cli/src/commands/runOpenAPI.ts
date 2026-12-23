@@ -5,6 +5,7 @@ import {
   hasHelpOption,
   setupPlugins,
 } from '@qraft/cli-utils';
+import { QraftCliError } from '@qraft/plugin';
 import { Option, ParseOptions } from 'commander';
 import { openApiBuiltInPlugins } from '../builtInPlugins.js';
 
@@ -42,8 +43,9 @@ export async function runOpenAPI(
     );
 
     if (!hasHelpOption(argv)) {
-      throw new Error(
-        `Plugin must be explicitly specified for openapi command. Available plugins: ${Object.keys(openApiBuiltInPlugins).join(', ')}`
+      throw new QraftCliError(
+        `Plugin must be explicitly specified for openapi command. Available plugins: ${Object.keys(openApiBuiltInPlugins).join(', ')}`,
+        { code: 'ERR_MISSING_PLUGIN' }
       );
     }
   }

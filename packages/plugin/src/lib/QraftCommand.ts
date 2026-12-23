@@ -4,12 +4,20 @@ import { pathToFileURL, URL } from 'node:url';
 import c from 'ansi-colors';
 import { Command, Option, ParseOptions } from 'commander';
 import ora, { Ora } from 'ora';
+import { configureCommandOutput, isExpectedCliError } from './cliErrors.js';
+import {
+  CliReporter,
+  createSpinnerReporter,
+  getCliContext,
+  runWithCliContext,
+} from './cliReporter.js';
 import { GeneratorFile } from './GeneratorFile.js';
 import { OutputOptions } from './OutputOptions.js';
 import { writeGeneratorFiles } from './writeGeneratorFiles.js';
 
 export interface QraftCommandOptions {
   defaultFileHeader?: string;
+  spinner?: Ora;
 }
 
 export class QraftCommand<
@@ -18,12 +26,22 @@ export class QraftCommand<
   static spinner = ora();
 
   protected readonly cwd: URL;
+  protected readonly spinner: Ora;
+  protected readonly reporter: CliReporter;
   protected registeredPluginActions: QraftCommandActionCallback<TActionOptions>[] =
     [];
 
   constructor(name?: string, options?: QraftCommandOptions) {
     super(name);
     this.cwd = pathToFileURL(`${process.cwd()}/`);
+    this.spinner = options?.spinner ?? QraftCommand.spinner;
+    const cliContext = getCliContext();
+    this.reporter = cliContext?.reporter ?? createSpinnerReporter(this.spinner);
+
+    configureCommandOutput(this, this.reporter, {
+      suppressOutputError: cliContext?.suppressOutputError,
+      exitOverride: cliContext?.exitOverride,
+    });
 
     this.option(
       '-o, --output-dir <path>',
@@ -58,22 +76,22 @@ export class QraftCommand<
 
     if (!args) throw new Error('Arguments object not found');
 
-    const spinner = QraftCommand.spinner;
+    const spinner = this.spinner;
 
     spinner.start('Initializing process...');
 
-    const actionOptions = await this.prepareActionOptions(inputs, args);
+    try {
+      const actionOptions = await this.prepareActionOptions(inputs, args);
 
-    spinner.text = 'Generating code...';
+      spinner.text = 'Generating code...';
 
-    for (const pluginAction of this.registeredPluginActions) {
-      const fileItems = await new Promise<GeneratorFile[]>(
-        (resolve, reject) => {
-          pluginAction(actionOptions, resolve).catch(reject);
-        }
-      );
+      for (const pluginAction of this.registeredPluginActions) {
+        const fileItems = await new Promise<GeneratorFile[]>(
+          (resolve, reject) => {
+            pluginAction(actionOptions, resolve).catch(reject);
+          }
+        );
 
-      try {
         if (this.registeredPluginActions.indexOf(pluginAction) === 0) {
           await writeGeneratorFiles({
             fileItems: [
@@ -85,20 +103,23 @@ export class QraftCommand<
         } else {
           await writeGeneratorFiles({ fileItems, spinner });
         }
-      } catch (error) {
-        spinner.fail(
-          c.red('An error occurred during the code generation process.')
-        );
-
-        if (error instanceof Error) {
-          console.error(c.red(error.message), c.red(error.stack ?? ''));
-        }
-
-        throw error;
       }
-    }
 
-    spinner.succeed(c.green('Qraft process completed successfully'));
+      spinner.succeed(c.green('Qraft process completed successfully'));
+    } catch (error) {
+      if (spinner.isSpinning) {
+        spinner.stop();
+      }
+
+      if (isExpectedCliError(error)) {
+        this.error(error.message, {
+          exitCode: error.exitCode || 1,
+          code: error.code,
+        });
+      }
+
+      throw error;
+    }
   }
 
   protected async prepareActionOptions(
@@ -110,7 +131,7 @@ export class QraftCommand<
     return {
       inputs,
       args,
-      spinner: QraftCommand.spinner,
+      spinner: this.spinner,
       output: {
         dir: outputDir,
         clean: args.clean,
@@ -232,16 +253,31 @@ export class QraftCommand<
   }
 
   parseAsync(argv?: readonly string[], options?: ParseOptions): Promise<this> {
-    if (options?.from !== 'user') this.logVersion();
-    return super.parseAsync(
-      this.normalizeBooleanFalseArgs(argv, options),
-      options
-    );
+    const run = () => {
+      if (options?.from !== 'user') this.logVersion();
+      return super.parseAsync(
+        this.normalizeBooleanFalseArgs(argv, options),
+        options
+      );
+    };
+
+    return getCliContext()
+      ? run()
+      : runWithCliContext({ reporter: this.reporter }, run);
   }
 
   parse(argv?: readonly string[], options?: ParseOptions): this {
-    if (options?.from !== 'user') this.logVersion();
-    return super.parse(this.normalizeBooleanFalseArgs(argv, options), options);
+    const run = () => {
+      if (options?.from !== 'user') this.logVersion();
+      return super.parse(
+        this.normalizeBooleanFalseArgs(argv, options),
+        options
+      );
+    };
+
+    return getCliContext()
+      ? run()
+      : runWithCliContext({ reporter: this.reporter }, run);
   }
 
   protected normalizeBooleanFalseArgs(
@@ -312,23 +348,11 @@ export class QraftCommand<
   }
 
   protected logVersion() {
-    QraftCommand.spinner.info(`✨ ${c.bold('Qraft')}`);
+    this.spinner.info(`✨ ${c.bold('Qraft')}`);
   }
 
   protected findSimilarOption(option: { flags: string; mandatory: boolean }) {
-    try {
-      return findSimilarOption(option, this.options);
-    } catch (error) {
-      console.error(
-        c.red(
-          error instanceof Error
-            ? error.message
-            : 'An error occurred during command option setup'
-        )
-      );
-
-      throw error;
-    }
+    return findSimilarOption(option, this.options);
   }
 }
 

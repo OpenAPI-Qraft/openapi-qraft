@@ -4,6 +4,7 @@ import { URL } from 'node:url';
 import {
   handleSchemaInput,
   normalizeOutputDirPath,
+  QraftCliError,
   QraftCommandActionOptions,
   QraftCommand as QraftCommandBase,
   QraftCommandOptions,
@@ -15,7 +16,6 @@ import {
 import { loadRedoclyConfig } from '@qraft/plugin/lib/loadRedoclyConfig';
 import { createRedoclyOption } from '@qraft/plugin/lib/RedoclyConfigCommand';
 import c from 'ansi-colors';
-import { CommanderError } from 'commander';
 import { Ora } from 'ora';
 import { packageVersion } from '../packageVersion.js';
 import { readSchema } from './readSchema.js';
@@ -37,7 +37,7 @@ export class QraftCommand extends QraftCommandBase<AsyncAPIQraftCommandActionOpt
     inputs: string[],
     args: Record<string, any>
   ): Promise<AsyncAPIQraftCommandActionOptions> {
-    const spinner = QraftCommand.spinner;
+    const spinner = this.spinner;
 
     const input = args.redocly
       ? await handleRedoclySchemaInput(
@@ -68,9 +68,7 @@ export class QraftCommand extends QraftCommandBase<AsyncAPIQraftCommandActionOpt
   }
 
   protected override logVersion() {
-    QraftCommand.spinner.info(
-      `✨ ${c.bold(`AsyncAPI Qraft ${packageVersion}`)}`
-    );
+    this.spinner.info(`✨ ${c.bold(`AsyncAPI Qraft ${packageVersion}`)}`);
   }
 }
 
@@ -86,10 +84,9 @@ async function handleRedoclySchemaInput(
   spinner: Ora
 ) {
   if (!inputAPIName) {
-    throw new CommanderError(
-      1,
-      'ERR_MISSING_API',
-      'No API specified. Please specify the API to be generated.'
+    throw new QraftCliError(
+      'No API specified. Please specify the API to be generated.',
+      { code: 'ERR_MISSING_API' }
     );
   }
 
@@ -104,10 +101,9 @@ async function handleRedoclySchemaInput(
   )[inputAPIName];
 
   if (!api)
-    throw new CommanderError(
-      1,
-      'ERR_MISSING_API',
-      `API not found in Redocly API (${inputAPIName}) found in the Redocly configuration: ${inputAPIName}. Please specify the correct API.`
+    throw new QraftCliError(
+      `API not found in Redocly API (${inputAPIName}) found in the Redocly configuration: ${inputAPIName}. Please specify the correct API.`,
+      { code: 'ERR_MISSING_API' }
     );
 
   return new URL(api['root'], cwd);

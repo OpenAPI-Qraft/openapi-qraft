@@ -7,7 +7,7 @@ import {
 } from '@openapi-qraft/plugin/lib/predefineSchemaParameters';
 import { QraftCommand } from '@openapi-qraft/plugin/lib/QraftCommand';
 import { QraftCommandPlugin } from '@openapi-qraft/plugin/lib/QraftCommandPlugin';
-import { CommanderError, Option } from 'commander';
+import { CommanderError, InvalidArgumentError, Option } from 'commander';
 import { generateCode } from './generateCode.js';
 import { applyRootSecurityToServices } from './lib/applyRootSecurityToServices.js';
 import {
@@ -268,9 +268,7 @@ function parseCreateApiClientFn(
   }
 
   if (!value.includes(':') && !isValidJsIdentifier(value)) {
-    throw new CommanderError(
-      1,
-      'ERR_INVALID_CLIENT_FN_NAME',
+    throw new InvalidArgumentError(
       `Invalid function name '${value}' for --create-api-client-fn. Function name must be a valid JavaScript identifier.`
     );
   }
@@ -279,9 +277,7 @@ function parseCreateApiClientFn(
     value.startsWith('optionsFn:') &&
     value.indexOf(':', 'optionsFn:'.length) !== -1
   ) {
-    throw new CommanderError(
-      1,
-      'ERR_INVALID_SUB_OPTION_VALUE',
+    throw new InvalidArgumentError(
       `Invalid sub-option value '${value}' for --create-api-client-fn.`
     );
   }
@@ -294,11 +290,7 @@ function parseCreateApiClientFn(
   const lastOptionConfig = nextValue.at(-1)?.[1];
 
   if (!lastOptionConfig)
-    throw new CommanderError(
-      1,
-      'ERR_INVALID_SUB_OPTION_VALUE',
-      `Invalid sub-option value: ${value}`
-    );
+    throw new InvalidArgumentError(`Invalid sub-option value: ${value}`);
 
   if (
     'callbacks' in lastOptionConfig &&
@@ -314,9 +306,7 @@ function parseCreateApiClientFn(
     );
 
     if (unknownCallback) {
-      throw new CommanderError(
-        1,
-        'ERR_UNKNOWN_CALLBACK',
+      throw new InvalidArgumentError(
         `Unknown callback '${unknownCallback}'\n` +
           `Available callbacks: ${availableCallbackNames.join(', ')}`
       );
@@ -328,11 +318,7 @@ function parseCreateApiClientFn(
     Array.isArray(lastOptionConfig.services)
   ) {
     if (lastOptionConfig.services.length > 1)
-      throw new CommanderError(
-        1,
-        'ERR_MULTIPLE_SERVICES',
-        `Multiple services are not supported`
-      );
+      throw new InvalidArgumentError(`Multiple services are not supported`);
 
     const availableServiceOptions = ['all', 'none'];
     const unknownServiceOption = lastOptionConfig.services.find(
@@ -340,9 +326,7 @@ function parseCreateApiClientFn(
     );
 
     if (unknownServiceOption) {
-      throw new CommanderError(
-        1,
-        'ERR_UNKNOWN_SERVICE_OPTION',
+      throw new InvalidArgumentError(
         `Unknown service option '${unknownServiceOption}'\n` +
           `Available service options: ${availableServiceOptions.join(', ')}`
       );
@@ -354,9 +338,7 @@ function parseCreateApiClientFn(
     Array.isArray(lastOptionConfig.filename)
   ) {
     if (lastOptionConfig.filename.length > 1)
-      throw new CommanderError(
-        1,
-        'ERR_MULTIPLE_FILENAMES',
+      throw new InvalidArgumentError(
         `Provide only one filename for the --create-api-client-fn option`
       );
   }
@@ -366,17 +348,13 @@ function parseCreateApiClientFn(
     Array.isArray(lastOptionConfig.context)
   ) {
     if (lastOptionConfig.context.length > 1)
-      throw new CommanderError(
-        1,
-        'ERR_MULTIPLE_CONTEXTS',
+      throw new InvalidArgumentError(
         `Provide only one context name for the --create-api-client-fn option`
       );
 
     const contextName = lastOptionConfig.context[0];
     if (contextName && !/^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(contextName)) {
-      throw new CommanderError(
-        1,
-        'ERR_INVALID_CONTEXT_NAME',
+      throw new InvalidArgumentError(
         `Invalid context name '${contextName}'. Context name must be a valid JavaScript identifier.`
       );
     }
@@ -422,9 +400,7 @@ function parseOverrideImportType(
     const overrideModule = importOverrides[2];
 
     if (!originalModule || !typeName || !overrideModule) {
-      throw new CommanderError(
-        1,
-        'ERR_INVALID_IMPORT_TYPE_OVERRIDE',
+      throw new InvalidArgumentError(
         `Invalid import type override: ${value}. Expected format: originalModule:importTypeName:customImportPath`
       );
     }
@@ -432,9 +408,7 @@ function parseOverrideImportType(
     const filePath = previous[previous.length - 1];
 
     if (!filePath || typeof filePath !== 'string') {
-      throw new CommanderError(
-        1,
-        'ERR_INVALID_IMPORT_TYPE_OVERRIDE',
+      throw new InvalidArgumentError(
         `Invalid import type override: ${value}. Expected format: filepath originalModule:importTypeName:customImportPath`
       );
     }
@@ -447,9 +421,7 @@ function parseOverrideImportType(
 
     return previous;
   } else {
-    throw new CommanderError(
-      1,
-      'ERR_INVALID_IMPORT_TYPE_OVERRIDE',
+    throw new InvalidArgumentError(
       `Invalid import type override: ${value}. Expected format: filepath namespace:importTypeName:importPath`
     );
   }
@@ -482,9 +454,7 @@ function parseOperationParametersType(
 
   // If we don't have a current pattern, we can't process type/import
   if (!currentPattern) {
-    throw new CommanderError(
-      1,
-      'ERR_INVALID_OPERATION_PARAMETERS_TYPE_WRAPPER',
+    throw new InvalidArgumentError(
       `Invalid operation-parameters-type-wrapper value: ${value}. Expected pattern first, then type:TypeName and import:ImportPath`
     );
   }
@@ -493,9 +463,7 @@ function parseOperationParametersType(
   if (value.startsWith('type:')) {
     const typeName = value.slice(5);
     if (!typeName) {
-      throw new CommanderError(
-        1,
-        'ERR_INVALID_OPERATION_PARAMETERS_TYPE_WRAPPER',
+      throw new InvalidArgumentError(
         `Invalid operation-parameters-type-wrapper value: ${value}. Type name cannot be empty`
       );
     }
@@ -503,17 +471,13 @@ function parseOperationParametersType(
   } else if (value.startsWith('import:')) {
     const importPath = value.slice(7);
     if (!importPath) {
-      throw new CommanderError(
-        1,
-        'ERR_INVALID_OPERATION_PARAMETERS_TYPE_WRAPPER',
+      throw new InvalidArgumentError(
         `Invalid operation-parameters-type-wrapper value: ${value}. Import path cannot be empty`
       );
     }
     result[currentPattern].import = importPath;
   } else {
-    throw new CommanderError(
-      1,
-      'ERR_INVALID_OPERATION_PARAMETERS_TYPE_WRAPPER',
+    throw new InvalidArgumentError(
       `Invalid operation-parameters-type-wrapper value: ${value}. Expected format: type:TypeName or import:ImportPath`
     );
   }

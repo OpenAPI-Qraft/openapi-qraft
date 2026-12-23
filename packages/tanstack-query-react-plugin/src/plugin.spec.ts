@@ -1260,7 +1260,9 @@ describe('TanStack Query React Client Generation', () => {
       const { plugin } = await import('./plugin.js');
       const command = new QraftCommand(undefined, {
         defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
-      });
+      })
+        .exitOverride()
+        .configureOutput({ outputError: () => {} });
       plugin.setupCommand(command);
 
       await expect(
@@ -1288,7 +1290,9 @@ describe('TanStack Query React Client Generation', () => {
       const { plugin } = await import('./plugin.js');
       const command = new QraftCommand(undefined, {
         defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
-      });
+      })
+        .exitOverride()
+        .configureOutput({ outputError: () => {} });
       plugin.setupCommand(command);
 
       await expect(
@@ -1317,7 +1321,9 @@ describe('TanStack Query React Client Generation', () => {
       const { plugin } = await import('./plugin.js');
       const command = new QraftCommand(undefined, {
         defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
-      });
+      })
+        .exitOverride()
+        .configureOutput({ outputError: () => {} });
       plugin.setupCommand(command);
 
       await expect(
@@ -1501,7 +1507,9 @@ describe('TanStack Query React Client Generation', () => {
       const { plugin } = await import('./plugin.js');
       const command = new QraftCommand(undefined, {
         defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
-      });
+      })
+        .exitOverride()
+        .configureOutput({ outputError: () => {} });
       plugin.setupCommand(command);
 
       await command.parseAsync([
@@ -1917,7 +1925,8 @@ describe('TanStack Query React Client Generation', () => {
         },
       });
       await expect(runPluginCommand(emptyBrandArgs)).rejects.toMatchObject({
-        code: 'ERR_INVALID_BRAND_OPTION',
+        code: 'commander.invalidArgument',
+        message: expect.stringMatching(/Invalid empty 'brand' sub-option/),
       });
     });
 
@@ -2018,7 +2027,8 @@ describe('TanStack Query React Client Generation', () => {
           'optionsFn:',
         ])
       ).rejects.toMatchObject({
-        code: 'ERR_INVALID_OPTIONS_FN',
+        code: 'commander.invalidArgument',
+        message: expect.stringMatching(/Provide an options function name/),
       });
 
       await expect(
@@ -2028,7 +2038,8 @@ describe('TanStack Query React Client Generation', () => {
           'optionsFn:one,two',
         ])
       ).rejects.toMatchObject({
-        code: 'ERR_MULTIPLE_OPTIONS_FN',
+        code: 'commander.invalidArgument',
+        message: expect.stringMatching(/Provide only one optionsFn/),
       });
     });
 
@@ -2201,7 +2212,10 @@ describe('TanStack Query React Client Generation', () => {
             badBrand,
           ])
         ).rejects.toMatchObject({
-          code: 'ERR_INVALID_BRAND_OPTION',
+          code: 'commander.invalidArgument',
+          message: expect.stringMatching(
+            /Invalid (empty 'brand'|brand property)/
+          ),
         });
       }
     });
@@ -2220,7 +2234,10 @@ describe('TanStack Query React Client Generation', () => {
         await expect(
           runPluginCommand(['--create-api-client-options-fn', badName])
         ).rejects.toMatchObject({
-          code: 'ERR_INVALID_OPTIONS_FN_NAME',
+          code: 'commander.invalidArgument',
+          message: expect.stringMatching(
+            /Invalid function name .* for --create-api-client-options-fn/
+          ),
         });
       }
 
@@ -2234,7 +2251,10 @@ describe('TanStack Query React Client Generation', () => {
         await expect(
           runPluginCommand(['--create-api-client-fn', badClientName])
         ).rejects.toMatchObject({
-          code: 'ERR_INVALID_CLIENT_FN_NAME',
+          code: 'commander.invalidArgument',
+          message: expect.stringMatching(
+            /Invalid function name .* for --create-api-client-fn/
+          ),
         });
       }
     });
@@ -2392,7 +2412,8 @@ describe('TanStack Query React Client Generation', () => {
           'unknown:value',
         ])
       ).rejects.toMatchObject({
-        code: 'ERR_UNKNOWN_SUB_OPTION',
+        code: 'commander.invalidArgument',
+        message: expect.stringMatching(/Unknown sub-option 'unknown'/),
       });
 
       await expect(
@@ -2402,7 +2423,8 @@ describe('TanStack Query React Client Generation', () => {
           'filename:',
         ])
       ).rejects.toMatchObject({
-        code: 'ERR_INVALID_FILENAME',
+        code: 'commander.invalidArgument',
+        message: expect.stringMatching(/Provide a non-empty filename/),
       });
 
       await expect(
@@ -2412,7 +2434,8 @@ describe('TanStack Query React Client Generation', () => {
           'filename:a,b',
         ])
       ).rejects.toMatchObject({
-        code: 'ERR_MULTIPLE_FILENAMES',
+        code: 'commander.invalidArgument',
+        message: expect.stringMatching(/Provide only one filename/),
       });
 
       await expect(
@@ -2422,7 +2445,10 @@ describe('TanStack Query React Client Generation', () => {
           'filename:a:b',
         ])
       ).rejects.toMatchObject({
-        code: 'ERR_INVALID_SUB_OPTION_VALUE',
+        code: 'commander.invalidArgument',
+        message: expect.stringMatching(
+          /Invalid sub-option value 'filename:a:b'/
+        ),
       });
 
       await expect(
@@ -2432,7 +2458,10 @@ describe('TanStack Query React Client Generation', () => {
           'optionsFn:a:b',
         ])
       ).rejects.toMatchObject({
-        code: 'ERR_INVALID_SUB_OPTION_VALUE',
+        code: 'commander.invalidArgument',
+        message: expect.stringMatching(
+          /Invalid sub-option value 'optionsFn:a:b'/
+        ),
       });
     });
   });
@@ -2447,7 +2476,9 @@ describe('TanStack Query React Client Generation', () => {
       const { plugin } = await import('./plugin.js');
       const command = new QraftCommand(undefined, {
         defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
-      });
+      })
+        .exitOverride()
+        .configureOutput({ outputError: () => {} });
       plugin.setupCommand(command);
 
       await command.parseAsync([
@@ -2923,7 +2954,9 @@ describe('TanStack Query React Client Generation', () => {
       const { plugin } = await import('./plugin.js');
       const command = new QraftCommand(undefined, {
         defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
-      });
+      })
+        .exitOverride()
+        .configureOutput({ outputError: () => {} });
       plugin.setupCommand(command);
 
       await command.parseAsync([
