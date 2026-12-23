@@ -1,4 +1,6 @@
 import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import c from 'ansi-colors';
 import { Ora } from 'ora';
 import { GeneratorFile } from './GeneratorFile.js';
@@ -10,8 +12,30 @@ export const writeGeneratorFiles = async ({
   spinner: Ora;
   fileItems: GeneratorFile[];
 }) => {
+  validateUniqueGeneratorFilePaths(fileItems);
   await setupDirectories(spinner, fileItems);
   await writeFiles(spinner, fileItems);
+};
+
+const validateUniqueGeneratorFilePaths = (fileItems: GeneratorFile[]) => {
+  const seenPaths = new Map<string, string>();
+
+  for (const fileItem of fileItems) {
+    if ('directory' in fileItem) continue;
+
+    const resolvedPath = path.resolve(fileURLToPath(fileItem.file));
+    const pathKey =
+      process.platform === 'win32' ? resolvedPath.toLowerCase() : resolvedPath;
+    const existingPath = seenPaths.get(pathKey);
+
+    if (existingPath !== undefined) {
+      throw new Error(
+        `Duplicate generated file path '${resolvedPath}'. Multiple generated files resolve to the same output location.`
+      );
+    }
+
+    seenPaths.set(pathKey, resolvedPath);
+  }
 };
 
 const setupDirectories = async (spinner: Ora, fileItems: GeneratorFile[]) => {
