@@ -311,4 +311,50 @@ describe('getCreateAPIClientFactory', () => {
       ].join('\n')
     );
   });
+
+  it('emits const defaultCallbacks and const allCallbacks after all import declarations', () => {
+    const subsetCode = astToString(
+      getCreateAPIClientFactory({
+        servicesDirName: 'services',
+        explicitImportExtensions: '.js',
+        defaultClientCallbacks: ['useQuery'],
+        defaultClientServices: ['all'],
+        createAPIClientFnName: 'createAPIClient',
+        createAPIClientFnImportTypeOverrides: undefined,
+        contextName: undefined,
+        availableCallbacks: ['useQuery', 'useMutation'],
+      })
+    );
+
+    const lastSubsetImportIndex = subsetCode.lastIndexOf('\nimport ');
+    const defaultCallbacksIndex = subsetCode.indexOf(
+      'const defaultCallbacks = {'
+    );
+    expect(lastSubsetImportIndex).toBeGreaterThan(-1);
+    expect(defaultCallbacksIndex).toBeGreaterThan(lastSubsetImportIndex);
+    expect(subsetCode.indexOf('import { services }')).toBeLessThan(
+      defaultCallbacksIndex
+    );
+
+    const allCode = astToString(
+      getCreateAPIClientFactory({
+        servicesDirName: 'services',
+        explicitImportExtensions: '.js',
+        defaultClientCallbacks: ['all'],
+        defaultClientServices: ['all'],
+        createAPIClientFnName: 'createAPIClient',
+        createAPIClientFnImportTypeOverrides: undefined,
+        contextName: undefined,
+        availableCallbacks: ['useQuery', 'useMutation'],
+      })
+    );
+
+    const lastAllImportIndex = allCode.lastIndexOf('\nimport ');
+    const allCallbacksIndex = allCode.indexOf('const allCallbacks = {');
+    expect(lastAllImportIndex).toBeGreaterThan(-1);
+    expect(allCallbacksIndex).toBeGreaterThan(lastAllImportIndex);
+    expect(allCode.indexOf('import { services }')).toBeLessThan(
+      allCallbacksIndex
+    );
+  });
 });

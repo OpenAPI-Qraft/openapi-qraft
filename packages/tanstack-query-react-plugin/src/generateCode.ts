@@ -9,7 +9,7 @@ import { GeneratorFile } from '@qraft/plugin/lib/GeneratorFile';
 import { OutputOptions as OutputOptionsBase } from '@qraft/plugin/lib/OutputOptions';
 import c from 'ansi-colors';
 import { Ora } from 'ora';
-import { collectGeneratedCallbackNames } from './lib/filterCallbacks.js';
+import { collectGeneratedCallbackNames } from './lib/operationCallbacks.js';
 import { astToString } from './ts-factory/astToString.js';
 import { getContextFactory } from './ts-factory/getContextFactory.js';
 import { getCreateAPIClientFactory } from './ts-factory/getCreateAPIClientFactory.js';

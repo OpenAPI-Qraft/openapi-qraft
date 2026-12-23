@@ -7,8 +7,8 @@ import type { APIBasicQueryClientServices, APIDefaultQueryClientServices, APIQue
 import type { APIBasicClientServices } from "../type-overrides/create-query-client-options.js";
 import type { operationInvokeFn, cancelQueries, ensureInfiniteQueryData, ensureQueryData, fetchInfiniteQuery, fetchQuery, getInfiniteQueryData, getInfiniteQueryKey, getInfiniteQueryState, getMutationCache, getMutationKey, getQueriesData, getQueryData, getQueryKey, getQueryState, infiniteQuery, infiniteQueryFilter, infiniteQueryOptions, invalidateQueries, isFetching, isMutating, mutationFilter, mutationOptions, prefetchInfiniteQuery, prefetchQuery, query, queryFilter, queryOptions, refetchQueries, removeQueries, resetQueries, setInfiniteQueryData, setQueriesData, setQueryData, useInfiniteQuery, useIsFetching, useIsMutating, useMutation, useMutationState, useQueries, useQuery, useSuspenseInfiniteQuery, useSuspenseQueries, useSuspenseQuery } from "@openapi-qraft/react/callbacks/index";
 import { qraftAPIClient } from "@openapi-qraft/react";
-const defaultCallbacks = {} as const;
 import { services } from "./services/index";
+const defaultCallbacks = {} as const;
 export function createAPIOperationClient(options: CreateAPIQueryClientOptions, callbacks: AllCallbacks): APIDefaultQueryClientServices<Services>;
 export function createAPIOperationClient<Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(options: CreateAPIQueryClientOptions, callbacks: Callbacks): APIQueryClientServices<Services, Callbacks>;
 export function createAPIOperationClient<Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(options: CreateAPIBasicQueryClientOptions & {

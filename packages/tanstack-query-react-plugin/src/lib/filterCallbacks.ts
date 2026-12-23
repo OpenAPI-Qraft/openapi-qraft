@@ -1,7 +1,10 @@
 import type { ServiceOperation } from '@openapi-qraft/plugin/lib/open-api/OpenAPIService';
 import type { OperationGlobMethods } from '@openapi-qraft/plugin/lib/parseOperationGlobs';
+import type {
+  CallbackFilterResolver,
+  OperationCallbackSets,
+} from './operationCallbacks.js';
 import { createServicePathMatch } from '@openapi-qraft/plugin/lib/createServicePathMatch';
-import { isReadOnlyOperation } from '@openapi-qraft/plugin/lib/isReadOnlyOperation';
 import {
   parseOperationGlobs,
   supportedOperationMethods,
@@ -14,17 +17,16 @@ import {
 } from '@openapi-qraft/plugin/lib/splitOperationOptionEntry';
 import { CommanderError } from 'commander';
 import {
-  getAvailableMutationCallbackNameSet,
-  getAvailableQueryCallbackNameSet,
   getOperationCallbackNames,
   getOperationCallbackNameSet,
-  OPERATION_INVOKE_CALLBACK_NAME,
 } from '../ts-factory/getCallbackNames.js';
+import {
+  createOperationCallbackSets,
+  isCallbackSupportedByOperation,
+} from './operationCallbacks.js';
 import { MIN_IMPERATIVE_QUERY_TANSTACK_VERSION } from './resolveTanStackQueryVersion.js';
 
-export type CallbackFilterResolver = (
-  operation: ServiceOperation
-) => ReadonlySet<string> | undefined;
+export type { CallbackFilterResolver } from './operationCallbacks.js';
 
 type ClientFnCallbacksEntry = readonly [
   functionName: string,
@@ -45,15 +47,7 @@ type OperationCallbackRule = {
   includedCallbacks: ReadonlySet<string> | undefined;
 };
 
-type OperationCallbackSets = {
-  readonly query: ReadonlySet<string>;
-  readonly mutation: ReadonlySet<string>;
-};
-
 const GLOB_CHAR_REGEX = /[*?[\]{}]|[@+*?!]\(/;
-const OPERATION_INVOKE_CALLBACK_SET: ReadonlySet<string> = new Set([
-  OPERATION_INVOKE_CALLBACK_NAME,
-]);
 
 /**
  * Parses `--filter-callbacks` CLI arguments into an array of rule entries,
@@ -194,53 +188,6 @@ export function resolveFilteredCallbacks({
   });
 
   return resolver;
-}
-
-/**
- * Collects the union of callback names actually emitted across all generated operations,
- * respecting `imperativeQuery`, `queryableWriteOperations`, and `--filter-callbacks`.
- *
- * @returns Ordered readonly array of callback names present in generated service types.
- */
-export function collectGeneratedCallbackNames({
-  operations,
-  imperativeQuery,
-  queryableWriteOperations,
-  resolveIncludedCallbacks,
-}: {
-  operations: readonly ServiceOperation[];
-  imperativeQuery: boolean;
-  queryableWriteOperations: boolean;
-  resolveIncludedCallbacks: CallbackFilterResolver | undefined;
-}): readonly string[] {
-  if (operations.length === 0) {
-    return [];
-  }
-
-  const allKnownCallbacks = getOperationCallbackNames({ imperativeQuery });
-
-  const callbackSets = createOperationCallbackSets(imperativeQuery);
-  const collected = new Set<string>();
-
-  for (const operation of operations) {
-    const included = resolveIncludedCallbacks?.(operation);
-
-    for (const supportedSet of getOperationSupportedCallbackSets(
-      operation,
-      callbackSets,
-      queryableWriteOperations
-    )) {
-      for (const callbackName of supportedSet) {
-        if (included === undefined || included.has(callbackName)) {
-          collected.add(callbackName);
-        }
-      }
-    }
-  }
-
-  return allKnownCallbacks.filter((callbackName) =>
-    collected.has(callbackName)
-  );
 }
 
 function isOperationPatternToken(token: string): boolean {
@@ -668,40 +615,4 @@ function isClientCallbackAllowed({
   }
 
   return possibleSets.some((set) => set === undefined || set.has(callbackName));
-}
-
-function createOperationCallbackSets(
-  imperativeQuery: boolean
-): OperationCallbackSets {
-  return {
-    query: getAvailableQueryCallbackNameSet({ imperativeQuery }),
-    mutation: getAvailableMutationCallbackNameSet(),
-  };
-}
-
-function getOperationSupportedCallbackSets(
-  operation: ServiceOperation,
-  callbackSets: OperationCallbackSets,
-  queryableWriteOperations: boolean
-): readonly ReadonlySet<string>[] {
-  if (isReadOnlyOperation(operation)) {
-    return [OPERATION_INVOKE_CALLBACK_SET, callbackSets.query];
-  }
-
-  return queryableWriteOperations
-    ? [OPERATION_INVOKE_CALLBACK_SET, callbackSets.query, callbackSets.mutation]
-    : [OPERATION_INVOKE_CALLBACK_SET, callbackSets.mutation];
-}
-
-function isCallbackSupportedByOperation(
-  operation: ServiceOperation,
-  callbackName: string,
-  callbackSets: OperationCallbackSets,
-  queryableWriteOperations: boolean
-): boolean {
-  return getOperationSupportedCallbackSets(
-    operation,
-    callbackSets,
-    queryableWriteOperations
-  ).some((supportedSet) => supportedSet.has(callbackName));
 }
