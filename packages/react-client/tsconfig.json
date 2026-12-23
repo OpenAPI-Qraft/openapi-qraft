@@ -9,7 +9,7 @@
     "verbatimModuleSyntax": true,
     "paths": {
       "@openapi-qraft/react": ["./src/index.ts"],
-      "@openapi-qraft/react/callbacks/index": ["./src/callbacks/index.ts"],
+      "@openapi-qraft/react/callbacks/*": ["./src/callbacks/*.ts"],
       "@openapi-qraft/react/Unstable_QraftSecureRequestFn": ["./src/Unstable_QraftSecureRequestFn.ts"]
     }
   },

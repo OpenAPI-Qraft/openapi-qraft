@@ -1,7 +1,6 @@
 import type { QraftServiceOperationsToken } from '@openapi-qraft/tanstack-query-react-types';
 import type { QueryClient } from '@tanstack/react-query';
 import type * as callbacks from './callbacks/index.js';
-import type * as operationInvokeModule from './callbacks/operationInvokeFn.js';
 import type {
   OperationSchema,
   RequestFnInfo,
@@ -151,7 +150,7 @@ export function qraftAPIClient<
  */
 export function qraftAPIClient<
   Services extends UnionServiceOperationsDeclaration<Services>,
-  Callbacks extends Pick<PartialServiceMethods, UtilityOperationCallbacks>,
+  Callbacks extends PartialServiceMethods,
 >(
   services: Services,
   callbacks: Callbacks
@@ -434,7 +433,7 @@ type MutationOperationStateCallbacks =
   | MutationOperationStateHookCallbacks;
 
 type InvokeOperationCallback = Extract<
-  keyof typeof operationInvokeModule,
+  keyof ServiceMethods,
   'operationInvokeFn'
 >;
 
@@ -516,7 +515,7 @@ export type APIBasicClientServices<
 
 export type APIUtilityClientServices<
   Services extends UnionServiceOperationsDeclaration<Services>,
-  Callbacks extends Pick<PartialServiceMethods, UtilityOperationCallbacks>,
+  Callbacks extends PartialServiceMethods,
 > = ServicesFilteredByCallbacks<
   Services,
   Extract<keyof Callbacks, UtilityOperationCallbacks>

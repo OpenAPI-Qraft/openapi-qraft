@@ -2,6 +2,7 @@ import type { ServiceOperation } from '@openapi-qraft/plugin/lib/open-api/OpenAP
 import { parseConfigToArgs } from '@qraft/plugin/lib/parseConfigToArgs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  collectGeneratedCallbackNames,
   parseFilterCallbacksOption,
   resolveFilteredCallbacks,
 } from './filterCallbacks.js';
@@ -718,5 +719,86 @@ describe('resolveFilteredCallbacks', () => {
         operations: [getFilesOp],
       })
     ).toThrow(/Callback 'useMutation'/);
+  });
+
+  it('collects only callbacks emitted across generated operations', () => {
+    const perOperationResolver = resolveFilteredCallbacks({
+      filterCallbacks: [
+        'none',
+        'get /files/** => queryOptions',
+        'post /files/** => mutationOptions',
+      ],
+      imperativeQuery: true,
+      queryableWriteOperations: false,
+      clientFns: defaultClientFns,
+      operations: [getFilesOp, postFilesOp, getUsersOp],
+    });
+
+    expect(
+      collectGeneratedCallbackNames({
+        operations: [getFilesOp, postFilesOp, getUsersOp],
+        imperativeQuery: true,
+        queryableWriteOperations: false,
+        resolveIncludedCallbacks: perOperationResolver,
+      })
+    ).toEqual(['mutationOptions', 'queryOptions']);
+
+    // Read-only operations omit mutation callbacks even without --filter-callbacks
+    const readOnlyCallbacks = collectGeneratedCallbackNames({
+      operations: [getFilesOp],
+      imperativeQuery: false,
+      queryableWriteOperations: false,
+      resolveIncludedCallbacks: undefined,
+    });
+    expect(readOnlyCallbacks).toContain('operationInvokeFn');
+    expect(readOnlyCallbacks).toContain('queryOptions');
+    expect(readOnlyCallbacks).not.toContain('useMutation');
+    expect(readOnlyCallbacks).not.toContain('mutationOptions');
+    expect(readOnlyCallbacks).not.toContain('query');
+
+    // --filter-callbacks none collects empty array
+    const noneResolver = resolveFilteredCallbacks({
+      filterCallbacks: ['none'],
+      imperativeQuery: true,
+      queryableWriteOperations: false,
+      clientFns: defaultClientFns,
+      operations: [getFilesOp, postFilesOp],
+    });
+    expect(
+      collectGeneratedCallbackNames({
+        operations: [getFilesOp, postFilesOp],
+        imperativeQuery: true,
+        queryableWriteOperations: false,
+        resolveIncludedCallbacks: noneResolver,
+      })
+    ).toEqual([]);
+
+    // queryableWriteOperations includes query callbacks on write-only operations
+    const queryableWriteCallbacks = collectGeneratedCallbackNames({
+      operations: [postFilesOp],
+      imperativeQuery: true,
+      queryableWriteOperations: true,
+      resolveIncludedCallbacks: undefined,
+    });
+    expect(queryableWriteCallbacks).toContain('queryOptions');
+    expect(queryableWriteCallbacks).toContain('mutationOptions');
+
+    // Empty operation lists emit no callbacks regardless of filter resolver
+    expect(
+      collectGeneratedCallbackNames({
+        operations: [],
+        imperativeQuery: true,
+        queryableWriteOperations: false,
+        resolveIncludedCallbacks: undefined,
+      })
+    ).toEqual([]);
+    expect(
+      collectGeneratedCallbackNames({
+        operations: [],
+        imperativeQuery: true,
+        queryableWriteOperations: false,
+        resolveIncludedCallbacks: noneResolver,
+      })
+    ).toEqual([]);
   });
 });
