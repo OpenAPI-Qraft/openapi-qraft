@@ -1,7 +1,7 @@
 import type { BrandedClientOptionsReference } from './getCreateAPIClientOptionsFactory.js';
 import type { OverrideImportType } from './OverrideImportType.js';
 import ts from 'typescript';
-import { getOperationCallbackNames } from './getCallbackNames.js';
+import { orderOperationCallbackNames } from './getCallbackNames.js';
 import {
   getBrandedClientOptionsImportPath,
   getBrandedClientOptionsTypeNames,
@@ -19,7 +19,7 @@ type Options = {
     | undefined;
   contextName: string | undefined;
   optionsFn?: BrandedClientOptionsReference | undefined;
-  availableCallbacks?: readonly string[] | undefined;
+  availableCallbacks: readonly string[];
 };
 
 type ClientFactoryContext = {
@@ -1098,19 +1098,27 @@ const getCreateOperationClientFunctionFactory = ({
             factory.createIdentifier('allCallbacks'),
             undefined
           )
-        : factory.createTypeLiteralNode(
-            availableCallbacks.map((name) =>
-              factory.createPropertySignature(
-                undefined,
-                factory.createIdentifier(name),
-                undefined,
-                factory.createTypeQueryNode(
+        : availableCallbacks.length > 0
+          ? factory.createTypeLiteralNode(
+              availableCallbacks.map((name) =>
+                factory.createPropertySignature(
+                  undefined,
                   factory.createIdentifier(name),
-                  undefined
+                  undefined,
+                  factory.createTypeQueryNode(
+                    factory.createIdentifier(name),
+                    undefined
+                  )
                 )
               )
             )
-          )
+          : factory.createTypeReferenceNode(
+              factory.createIdentifier('Record'),
+              [
+                factory.createKeywordTypeNode(ts.SyntaxKind.NeverKeyword),
+                factory.createKeywordTypeNode(ts.SyntaxKind.NeverKeyword),
+              ]
+            )
     ),
     shouldImportAllServices
       ? factory.createTypeAliasDeclaration(
@@ -1139,10 +1147,13 @@ function createClientFactoryContext(options: Options): ClientFactoryContext {
   const shouldImportAllServices = Boolean(
     options.defaultClientServices?.some((name) => name === 'all')
   );
-  const clientCallbacks =
-    options.defaultClientCallbacks?.filter(
-      (name) => name !== 'all' && name !== 'none'
-    ) ?? [];
+  const clientCallbacks = [
+    ...new Set(
+      options.defaultClientCallbacks?.filter(
+        (name) => name !== 'all' && name !== 'none'
+      ) ?? []
+    ),
+  ];
   const availableCallbacks = resolveAvailableCallbacks(
     options.availableCallbacks,
     shouldImportAllCallbacks ? [] : clientCallbacks
@@ -1259,22 +1270,13 @@ function createCallbacksObjectStatement(
 }
 
 function resolveAvailableCallbacks(
-  availableCallbacks: readonly string[] | undefined,
+  availableCallbacks: readonly string[],
   requiredCallbacks: readonly string[]
 ): readonly string[] {
-  const baseCallbacks = availableCallbacks ?? getOperationCallbackNames();
-
-  if (!requiredCallbacks.length) {
-    return baseCallbacks;
-  }
-
-  const baseSet = new Set(baseCallbacks);
-  const missingRequired = requiredCallbacks.filter(
-    (name) => !baseSet.has(name)
-  );
-  return missingRequired.length
-    ? [...baseCallbacks, ...missingRequired]
-    : baseCallbacks;
+  return orderOperationCallbackNames([
+    ...availableCallbacks,
+    ...requiredCallbacks,
+  ]);
 }
 
 function nonNullable<T>(value: T | null | undefined): value is T {
