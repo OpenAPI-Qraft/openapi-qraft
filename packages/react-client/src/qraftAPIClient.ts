@@ -151,7 +151,7 @@ export function qraftAPIClient<
  */
 export function qraftAPIClient<
   Services extends UnionServiceOperationsDeclaration<Services>,
-  Callbacks extends Pick<PartialServiceMethods, UtilityOperationCallbacks>,
+  Callbacks extends PartialServiceMethods,
 >(
   services: Services,
   callbacks: Callbacks
@@ -516,7 +516,7 @@ export type APIBasicClientServices<
 
 export type APIUtilityClientServices<
   Services extends UnionServiceOperationsDeclaration<Services>,
-  Callbacks extends Pick<PartialServiceMethods, UtilityOperationCallbacks>,
+  Callbacks extends PartialServiceMethods,
 > = ServicesFilteredByCallbacks<
   Services,
   Extract<keyof Callbacks, UtilityOperationCallbacks>
