@@ -737,7 +737,10 @@ describe('openapi --filter-callbacks execution', { timeout: 30_000 }, () => {
 });
 
 describe('in-process CLI error handling', () => {
-  async function runInProcessCli(args: string[]) {
+  async function runInProcessCli(
+    args: string[],
+    parseOptions: { from: 'user' | 'node' | 'electron' } = { from: 'user' }
+  ) {
     const failures: string[] = [];
     const reporter = {
       info: vi.fn(),
@@ -750,7 +753,7 @@ describe('in-process CLI error handling', () => {
     };
     let exitCode: number | undefined;
 
-    await runQraftCli(() => main(args, { from: 'user' }), {
+    await runQraftCli(() => main(args, parseOptions), {
       reporter,
       onExitCode: (code) => {
         exitCode = code;
@@ -811,6 +814,83 @@ describe('in-process CLI error handling', () => {
     );
     expect(failures[0]).not.toContain('CommanderError:');
     expect(failures[0]).not.toMatch(/\n\s+at /);
+  });
+
+  it('handles from: electron with packaged app (defaultApp falsy)', async () => {
+    const originalDescriptor = Object.getOwnPropertyDescriptor(
+      process,
+      'defaultApp'
+    );
+    Object.defineProperty(process, 'defaultApp', {
+      value: false,
+      configurable: true,
+      writable: true,
+    });
+
+    try {
+      const { exitCode, failures } = await runInProcessCli(
+        [
+          'electron-app',
+          'openapi',
+          '--plugin',
+          'does-not-exist',
+          './schema.json',
+          '-o',
+          './out',
+        ],
+        { from: 'electron' }
+      );
+
+      expect(exitCode).toBe(1);
+      expect(failures).toHaveLength(1);
+      expect(failures[0]).toContain("Unknown plugin: 'does-not-exist'");
+    } finally {
+      if (originalDescriptor) {
+        Object.defineProperty(process, 'defaultApp', originalDescriptor);
+      } else {
+        delete (process as NodeJS.Process & { defaultApp?: boolean })
+          .defaultApp;
+      }
+    }
+  });
+
+  it('handles from: electron with unpackaged app (defaultApp truthy)', async () => {
+    const originalDescriptor = Object.getOwnPropertyDescriptor(
+      process,
+      'defaultApp'
+    );
+    Object.defineProperty(process, 'defaultApp', {
+      value: true,
+      configurable: true,
+      writable: true,
+    });
+
+    try {
+      const { exitCode, failures } = await runInProcessCli(
+        [
+          'electron',
+          'openapi',
+          'openapi',
+          '--plugin',
+          'does-not-exist',
+          './schema.json',
+          '-o',
+          './out',
+        ],
+        { from: 'electron' }
+      );
+
+      expect(exitCode).toBe(1);
+      expect(failures).toHaveLength(1);
+      expect(failures[0]).toContain("Unknown plugin: 'does-not-exist'");
+    } finally {
+      if (originalDescriptor) {
+        Object.defineProperty(process, 'defaultApp', originalDescriptor);
+      } else {
+        delete (process as NodeJS.Process & { defaultApp?: boolean })
+          .defaultApp;
+      }
+    }
   });
 });
 

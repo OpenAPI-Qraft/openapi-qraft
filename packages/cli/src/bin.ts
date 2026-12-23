@@ -144,12 +144,7 @@ function extractSubcommandArgv(
   subcommand: string,
   parseOptions?: ParseOptions
 ): string[] {
-  const prefixLength =
-    parseOptions?.from === 'user'
-      ? 0
-      : parseOptions?.from === 'electron'
-        ? 1
-        : 2;
+  const prefixLength = getArgvPrefixLength(parseOptions);
   const subcommandIndex = processArgv.indexOf(subcommand, prefixLength);
   if (subcommandIndex === -1) return processArgv;
 
@@ -161,4 +156,16 @@ function extractSubcommandArgv(
     ...processArgv.slice(0, prefixLength),
     ...processArgv.slice(subcommandIndex + 1),
   ];
+}
+
+function getArgvPrefixLength(parseOptions?: ParseOptions): number {
+  if (parseOptions?.from === 'user') return 0;
+
+  if (parseOptions?.from === 'electron') {
+    return (process as NodeJS.Process & { defaultApp?: boolean }).defaultApp
+      ? 2
+      : 1;
+  }
+
+  return 2;
 }
