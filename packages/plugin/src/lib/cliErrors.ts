@@ -2,6 +2,11 @@ import type { Command } from 'commander';
 import type { CliReporter } from './cliReporter.js';
 import c from 'ansi-colors';
 import { CommanderError } from 'commander';
+import {
+  createSpinnerReporter,
+  defaultCliSpinner,
+  getCliContext,
+} from './cliReporter.js';
 
 const renderedErrors = new WeakSet<object>();
 
@@ -55,40 +60,87 @@ export function isCliErrorAlreadyRendered(error: unknown): boolean {
 
 /**
  * Normalizes Commander's formatted error string by stripping its leading
- * `error: ` prefix and trailing whitespace so Ora can format it cleanly.
+ * lowercase `error: ` prefix and trailing whitespace so Ora can format it cleanly.
  *
  * @returns The cleaned error message.
  */
 export function formatCommanderOutputError(message: string): string {
-  return message.replace(/^error:\s*/i, '').trimEnd();
+  return message.replace(/^error:\s*/, '').trimEnd();
 }
 
 /**
  * Formats an unexpected error for terminal display without duplicating
- * `error.message` when `error.stack` already contains it.
+ * `error.message` when `error.stack` already contains it, including
+ * `AggregateError.errors` and `error.cause` chains.
  *
  * @returns A formatted string describing the unexpected error.
  */
-export function formatUnexpectedError(error: unknown): string {
+export function formatUnexpectedError(
+  error: unknown,
+  seen: Set<unknown> = new Set()
+): string {
   if (error instanceof Error) {
-    if (error.stack) {
-      return error.stack.includes(error.message)
+    if (seen.has(error)) {
+      return `[Circular ${error.name}: ${error.message}]`;
+    }
+    seen.add(error);
+
+    const base = error.stack
+      ? error.stack.includes(error.message)
         ? error.stack
-        : `${error.message}\n${error.stack}`;
+        : `${error.message}\n${error.stack}`
+      : error.message;
+
+    const parts: string[] = [base];
+
+    if (hasErrorArray(error) && error.errors.length > 0) {
+      const nested = error.errors
+        .map(
+          (nestedError, index) =>
+            `  [${index}] ${indentLines(formatUnexpectedError(nestedError, seen), '  ')}`
+        )
+        .join('\n');
+      parts.push(`Aggregate errors:\n${nested}`);
     }
 
-    return error.message;
+    if ('cause' in error && error.cause !== undefined) {
+      parts.push(
+        `Caused by:\n${indentLines(formatUnexpectedError(error.cause, seen), '  ')}`
+      );
+    }
+
+    return parts.join('\n');
   }
 
   if (typeof error === 'string') {
     return error;
   }
 
-  try {
-    return JSON.stringify(error, null, 2) ?? String(error);
-  } catch {
-    return String(error);
-  }
+  return safeStringifyValue(error);
+}
+
+/**
+ * Configures a Commander instance using the active CLI execution context (if any),
+ * falling back to `fallbackReporter` or the default spinner reporter.
+ *
+ * @returns The `CliReporter` wired to `command`.
+ */
+export function configureCommandFromCliContext(
+  command: Command,
+  fallbackReporter?: CliReporter
+): CliReporter {
+  const cliContext = getCliContext();
+  const reporter =
+    cliContext?.reporter ??
+    fallbackReporter ??
+    createSpinnerReporter(defaultCliSpinner);
+
+  configureCommandOutput(command, reporter, {
+    suppressOutputError: cliContext?.suppressOutputError,
+    exitOverride: cliContext?.exitOverride,
+  });
+
+  return reporter;
 }
 
 /**
@@ -127,5 +179,35 @@ export function configureCommandOutput(
 
       throw error;
     });
+  }
+}
+
+function hasErrorArray(error: Error): error is Error & { errors: unknown[] } {
+  return (
+    'errors' in error && Array.isArray((error as { errors?: unknown }).errors)
+  );
+}
+
+function indentLines(text: string, prefix: string): string {
+  return text
+    .split('\n')
+    .map((line) => `${prefix}${line}`)
+    .join('\n');
+}
+
+function safeStringifyValue(value: unknown): string {
+  try {
+    const serialized = JSON.stringify(value, null, 2);
+    if (serialized !== undefined) {
+      return serialized;
+    }
+  } catch {
+    // Fall through to safe string conversion for circular or non-serializable values.
+  }
+
+  try {
+    return String(value);
+  } catch {
+    return Object.prototype.toString.call(value);
   }
 }

@@ -3,19 +3,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runQraftCli, runWithCliContext } from '@qraft/plugin';
+import { runQraftCli } from '@qraft/plugin';
+import c from 'ansi-colors';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { main } from './bin.js';
 
 const binPath = fileURLToPath(new URL('../bin.mjs', import.meta.url));
-
-function stripAnsiCodes(str: string): string {
-  return str.replace(
-    // eslint-disable-next-line no-control-regex
-    /[\u001b\u009b][[()#;?]*(?:[0-9]{1,4}(?:;[0-9]{0,4})*)?[0-9A-ORZcf-nqry=><]/g,
-    ''
-  );
-}
 
 function createFixture(directory: string, operationIds: string[]) {
   const schemaPath = path.join(directory, 'schema.json');
@@ -112,25 +105,19 @@ describe.each(['direct', 'redocly'])('%s operation naming errors', (mode) => {
         info: vi.fn(),
         warn: vi.fn(),
         fail: vi.fn((msg: string) => {
-          failures.push(stripAnsiCodes(msg));
+          failures.push(c.unstyle(msg));
         }),
         succeed: vi.fn(),
         stop: vi.fn(),
       };
       let exitCode: number | undefined;
 
-      await runQraftCli(
-        () =>
-          runWithCliContext({ reporter, exitOverride: true }, () =>
-            main(args, { from: 'user' })
-          ),
-        {
-          reporter,
-          onExitCode: (code) => {
-            exitCode = code;
-          },
-        }
-      );
+      await runQraftCli(() => main(args, { from: 'user' }), {
+        reporter,
+        onExitCode: (code) => {
+          exitCode = code;
+        },
+      });
 
       const output = failures.join('\n');
 
@@ -149,11 +136,12 @@ describe.each(['direct', 'redocly'])('%s operation naming errors', (mode) => {
         'export const existing = true;'
       );
       expect(fs.readdirSync(servicesDir)).toEqual(['existing.ts']);
-    }
+    },
+    15_000
   );
 });
 
-describe('bin.mjs smoke test for operation naming errors', () => {
+describe('bin.mjs smoke tests for operation naming errors', () => {
   let directory: string;
 
   beforeEach(() => {
@@ -164,38 +152,57 @@ describe('bin.mjs smoke test for operation naming errors', () => {
     fs.rmSync(directory, { recursive: true, force: true });
   });
 
-  it('exits with code 1 and clean stderr/stdout at the Node process level', () => {
-    const { configPath, servicesDir, existingService } = createFixture(
-      directory,
-      ['getItems', 'get_items']
-    );
+  it.each(['direct', 'redocly'] as const)(
+    'exits with code 1 and clean stderr/stdout in %s mode at the Node process level',
+    (mode) => {
+      const {
+        schemaPath,
+        outputDir,
+        configPath,
+        servicesDir,
+        existingService,
+      } = createFixture(directory, ['getItems', 'get_items']);
 
-    const result = spawnSync(
-      process.execPath,
-      [binPath, 'main', '--redocly', configPath],
-      {
+      const args =
+        mode === 'redocly'
+          ? ['main', '--redocly', configPath]
+          : [
+              schemaPath,
+              '--plugin',
+              'tanstack-query-react',
+              '--plugin',
+              'openapi-typescript',
+              '-o',
+              outputDir,
+              '--clean',
+            ];
+
+      const result = spawnSync(process.execPath, [binPath, ...args], {
         cwd: directory,
         encoding: 'utf8',
         timeout: 15_000,
         env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' },
-      }
-    );
-    const output = result.stdout + result.stderr;
-    const message = 'Operation name collision in service "items"';
+      });
+      const output = result.stdout + result.stderr;
+      const message = 'Operation name collision in service "items"';
 
-    expect(result.error).toBeUndefined();
-    expect(result.status).toBe(1);
-    expect(output.split(message), output).toHaveLength(2);
-    expect(output).toContain('"main"');
-    expect(output).toContain('GET /items');
-    expect(output).toContain('POST /items');
-    expect(output).not.toContain('CommanderError:');
-    expect(output).not.toContain('The following errors occurred');
-    expect(output).not.toContain('Node.js v');
-    expect(output).not.toMatch(/\n\s+at /);
-    expect(fs.readFileSync(existingService, 'utf8')).toBe(
-      'export const existing = true;'
-    );
-    expect(fs.readdirSync(servicesDir)).toEqual(['existing.ts']);
-  }, 20_000);
+      expect(result.error).toBeUndefined();
+      expect(result.status).toBe(1);
+      expect(output.split(message), output).toHaveLength(2);
+      if (mode === 'redocly') {
+        expect(output).toContain('"main"');
+      }
+      expect(output).toContain('GET /items');
+      expect(output).toContain('POST /items');
+      expect(output).not.toContain('CommanderError:');
+      expect(output).not.toContain('The following errors occurred');
+      expect(output).not.toContain('Node.js v');
+      expect(output).not.toMatch(/\n\s+at /);
+      expect(fs.readFileSync(existingService, 'utf8')).toBe(
+        'export const existing = true;'
+      );
+      expect(fs.readdirSync(servicesDir)).toEqual(['existing.ts']);
+    },
+    20_000
+  );
 });

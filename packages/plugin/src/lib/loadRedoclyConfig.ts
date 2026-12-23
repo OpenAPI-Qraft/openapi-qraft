@@ -5,7 +5,7 @@ import {
   findConfig,
   loadConfig,
 } from '@redocly/openapi-core';
-import { CommanderError } from 'commander';
+import { QraftCliError } from './cliErrors.js';
 
 /**
  * Loads Redocly config from the default config file:
@@ -32,12 +32,11 @@ export async function loadRedoclyConfig(
       : findConfig(fileURLToPath(cwd));
 
   if (!normalizedConfigPath) {
-    throw new CommanderError(
-      1,
-      'INVALID_REDOCLY_CONFIG_PATH',
+    throw new QraftCliError(
       typeof configPath === 'string'
         ? `Could not find Redocly config file at ${configPath}`
-        : `Could not find Redocly config file in ${cwd}. Searched in: ${CONFIG_FILE_NAMES.join(', ')}`
+        : `Could not find Redocly config file in ${cwd}. Searched in: ${CONFIG_FILE_NAMES.join(', ')}`,
+      { code: 'INVALID_REDOCLY_CONFIG_PATH' }
     );
   }
 

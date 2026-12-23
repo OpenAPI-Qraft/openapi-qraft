@@ -7,11 +7,15 @@ import {
   isCliErrorAlreadyRendered,
   isExpectedCliError,
 } from './cliErrors.js';
-import { createSpinnerReporter, runWithCliContext } from './cliReporter.js';
-import { QraftCommand } from './QraftCommand.js';
+import {
+  createSpinnerReporter,
+  defaultCliSpinner,
+  runWithCliContext,
+} from './cliReporter.js';
 
 export interface RunQraftCliOptions {
   reporter?: CliReporter;
+  exitOverride?: boolean;
   onExitCode?: (exitCode: number) => void;
 }
 
@@ -27,7 +31,8 @@ export async function runQraftCli(
   options?: RunQraftCliOptions
 ): Promise<void> {
   const reporter =
-    options?.reporter ?? createSpinnerReporter(QraftCommand.spinner);
+    options?.reporter ?? createSpinnerReporter(defaultCliSpinner);
+  const exitOverride = options?.exitOverride ?? true;
   const setExitCode =
     options?.onExitCode ??
     ((exitCode: number) => {
@@ -35,7 +40,7 @@ export async function runQraftCli(
     });
 
   try {
-    await runWithCliContext({ reporter }, run);
+    await runWithCliContext({ reporter, exitOverride }, run);
   } catch (error) {
     reporter.stop();
 
@@ -52,7 +57,7 @@ export async function runQraftCli(
         }
       }
 
-      setExitCode(error.exitCode || 1);
+      setExitCode(error.exitCode > 0 ? error.exitCode : 1);
       return;
     }
 

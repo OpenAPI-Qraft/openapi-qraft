@@ -4,7 +4,6 @@ import {
   createSpinnerReporter,
   getCliContext,
   getCliReporter,
-  reportCliError,
   reportCliWarning,
   runWithCliContext,
 } from './cliReporter.js';
@@ -14,23 +13,19 @@ describe('cliReporter', () => {
     vi.restoreAllMocks();
   });
 
-  it('falls back to console.warn and console.error outside CLI context', () => {
+  it('falls back to console.warn outside CLI context', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     expect(getCliContext()).toBeUndefined();
     expect(getCliReporter()).toBeUndefined();
 
     reportCliWarning('fallback warning');
-    reportCliError('fallback error');
 
     expect(warnSpy).toHaveBeenCalledExactlyOnceWith('fallback warning');
-    expect(errorSpy).toHaveBeenCalledExactlyOnceWith('fallback error');
   });
 
-  it('routes warnings and errors to the active reporter inside CLI context', () => {
+  it('routes warnings to the active reporter inside CLI context', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const reporter = {
       info: vi.fn(),
       warn: vi.fn(),
@@ -42,13 +37,10 @@ describe('cliReporter', () => {
     runWithCliContext({ reporter }, () => {
       expect(getCliReporter()).toBe(reporter);
       reportCliWarning('scoped warning');
-      reportCliError('scoped error');
     });
 
     expect(reporter.warn).toHaveBeenCalledExactlyOnceWith('scoped warning');
-    expect(reporter.fail).toHaveBeenCalledExactlyOnceWith('scoped error');
     expect(warnSpy).not.toHaveBeenCalled();
-    expect(errorSpy).not.toHaveBeenCalled();
   });
 
   it('preserves active spinner state across warn and info calls', () => {

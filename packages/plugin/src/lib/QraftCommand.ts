@@ -3,11 +3,12 @@ import process from 'node:process';
 import { pathToFileURL, URL } from 'node:url';
 import c from 'ansi-colors';
 import { Command, Option, ParseOptions } from 'commander';
-import ora, { Ora } from 'ora';
-import { configureCommandOutput, isExpectedCliError } from './cliErrors.js';
+import { Ora } from 'ora';
+import { configureCommandFromCliContext } from './cliErrors.js';
 import {
   CliReporter,
   createSpinnerReporter,
+  defaultCliSpinner,
   getCliContext,
   runWithCliContext,
 } from './cliReporter.js';
@@ -23,7 +24,7 @@ export interface QraftCommandOptions {
 export class QraftCommand<
   TActionOptions extends QraftCommandActionOptions = QraftCommandActionOptions,
 > extends Command {
-  static spinner = ora();
+  static spinner = defaultCliSpinner;
 
   protected readonly cwd: URL;
   protected readonly spinner: Ora;
@@ -35,13 +36,10 @@ export class QraftCommand<
     super(name);
     this.cwd = pathToFileURL(`${process.cwd()}/`);
     this.spinner = options?.spinner ?? QraftCommand.spinner;
-    const cliContext = getCliContext();
-    this.reporter = cliContext?.reporter ?? createSpinnerReporter(this.spinner);
-
-    configureCommandOutput(this, this.reporter, {
-      suppressOutputError: cliContext?.suppressOutputError,
-      exitOverride: cliContext?.exitOverride,
-    });
+    this.reporter = configureCommandFromCliContext(
+      this,
+      createSpinnerReporter(this.spinner)
+    );
 
     this.option(
       '-o, --output-dir <path>',
@@ -107,15 +105,8 @@ export class QraftCommand<
 
       spinner.succeed(c.green('Qraft process completed successfully'));
     } catch (error) {
-      if (spinner.isSpinning) {
+      if (!getCliContext()?.suppressOutputError && spinner.isSpinning) {
         spinner.stop();
-      }
-
-      if (isExpectedCliError(error)) {
-        this.error(error.message, {
-          exitCode: error.exitCode || 1,
-          code: error.code,
-        });
       }
 
       throw error;

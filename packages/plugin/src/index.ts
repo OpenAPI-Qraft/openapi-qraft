@@ -1,4 +1,5 @@
 export {
+  configureCommandFromCliContext,
   configureCommandOutput,
   formatCommanderOutputError,
   formatUnexpectedError,
@@ -12,7 +13,6 @@ export {
   createSpinnerReporter,
   getCliContext,
   getCliReporter,
-  reportCliError,
   reportCliWarning,
   runWithCliContext,
 } from './lib/cliReporter.js';

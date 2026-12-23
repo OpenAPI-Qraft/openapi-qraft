@@ -1,12 +1,6 @@
 #!/usr/bin/env node
 import type { ParseOptions } from 'commander';
-import {
-  configureCommandOutput,
-  createSpinnerReporter,
-  getCliContext,
-  QraftCommand,
-  runQraftCli,
-} from '@qraft/plugin';
+import { configureCommandFromCliContext, runQraftCli } from '@qraft/plugin';
 import {
   ASYNCAPI_QRAFT_REDOC_CONFIG_KEY,
   OPENAPI_QRAFT_REDOC_CONFIG_KEY,
@@ -23,7 +17,9 @@ export function runCli(
   processArgv: string[],
   processArgvParseOptions?: ParseOptions
 ) {
-  return runQraftCli(() => main(processArgv, processArgvParseOptions));
+  return runQraftCli(() => main(processArgv, processArgvParseOptions), {
+    exitOverride: false,
+  });
 }
 
 export async function main(
@@ -31,14 +27,7 @@ export async function main(
   processArgvParseOptions?: ParseOptions
 ) {
   const program = new Command();
-  const cliContext = getCliContext();
-  const reporter =
-    cliContext?.reporter ?? createSpinnerReporter(QraftCommand.spinner);
-
-  configureCommandOutput(program, reporter, {
-    suppressOutputError: cliContext?.suppressOutputError,
-    exitOverride: cliContext?.exitOverride,
-  });
+  configureCommandFromCliContext(program);
 
   program
     .name('qraft')
@@ -155,14 +144,18 @@ function extractSubcommandArgv(
   subcommand: string,
   parseOptions?: ParseOptions
 ): string[] {
-  const subcommandIndex = processArgv.indexOf(subcommand);
+  const prefixLength =
+    parseOptions?.from === 'user'
+      ? 0
+      : parseOptions?.from === 'electron'
+        ? 1
+        : 2;
+  const subcommandIndex = processArgv.indexOf(subcommand, prefixLength);
   if (subcommandIndex === -1) return processArgv;
 
-  if (parseOptions?.from === 'user') {
+  if (prefixLength === 0) {
     return processArgv.slice(subcommandIndex + 1);
   }
-
-  const prefixLength = parseOptions?.from === 'electron' ? 1 : 2;
 
   return [
     ...processArgv.slice(0, prefixLength),

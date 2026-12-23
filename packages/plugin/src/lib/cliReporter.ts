@@ -1,5 +1,5 @@
-import type { Ora } from 'ora';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import ora, { Ora } from 'ora';
 
 export interface CliReporter {
   info(message: string): void;
@@ -14,6 +14,8 @@ export interface CliExecutionContext {
   exitOverride?: boolean;
   suppressOutputError?: boolean;
 }
+
+export const defaultCliSpinner: Ora = ora();
 
 const cliContextStorage = new AsyncLocalStorage<CliExecutionContext>();
 
@@ -62,21 +64,6 @@ export function reportCliWarning(message: string): void {
   }
 
   console.warn(message);
-}
-
-/**
- * Emits an error through the active CLI reporter when running inside a CLI
- * command, or falls back to `console.error` when invoked programmatically.
- *
- * @returns Nothing.
- */
-export function reportCliError(message: string): void {
-  const reporter = getCliReporter();
-  if (reporter) {
-    return reporter.fail(message);
-  }
-
-  console.error(message);
 }
 
 /**

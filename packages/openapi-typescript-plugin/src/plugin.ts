@@ -1,7 +1,8 @@
 import { QraftCommandPlugin } from '@openapi-qraft/plugin/lib/QraftCommandPlugin';
+import { QraftCliError } from '@qraft/plugin';
 import { formatFileHeader } from '@qraft/plugin/lib/formatFileHeader';
 import c from 'ansi-colors';
-import { CommanderError, InvalidArgumentError } from 'commander';
+import { InvalidArgumentError } from 'commander';
 import { generateSchemaTypes } from './generateSchemaTypes.js';
 import {
   createOpenapiTypesImportPath,
@@ -134,10 +135,9 @@ export const plugin: QraftCommandPlugin = {
         openapiTypesImportPath &&
         !openapiTypesImportPath?.endsWith?.('.d.ts')
       ) {
-        throw new CommanderError(
-          1,
-          'ERR_INVALID_OPENAPI_TYPES_FILE_NAME',
-          "When the '--explicit-import-extensions' option is set, either the '--openapi-types-file-name' must end with '.ts' or you must explicitly set '--openapi-types-import-path' to include '.d.ts'"
+        throw new QraftCliError(
+          "When the '--explicit-import-extensions' option is set, either the '--openapi-types-file-name' must end with '.ts' or you must explicitly set '--openapi-types-import-path' to include '.d.ts'",
+          { code: 'ERR_INVALID_OPENAPI_TYPES_FILE_NAME' }
         );
       }
 

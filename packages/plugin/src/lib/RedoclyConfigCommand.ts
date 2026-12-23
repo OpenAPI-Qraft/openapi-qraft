@@ -4,7 +4,7 @@ import { CONFIG_FILE_NAMES } from '@redocly/openapi-core';
 import c from 'ansi-colors';
 import { Command, Option, ParseOptions } from 'commander';
 import {
-  configureCommandOutput,
+  configureCommandFromCliContext,
   formatCommanderOutputError,
   formatUnexpectedError,
   isExpectedCliError,
@@ -69,14 +69,7 @@ export class RedoclyConfigCommand extends Command {
   constructor(name?: string) {
     super(name);
     this.cwd = pathToFileURL(`${process.cwd()}/`);
-    const cliContext = getCliContext();
-    const reporter =
-      cliContext?.reporter ?? createSpinnerReporter(QraftCommand.spinner);
-
-    configureCommandOutput(this, reporter, {
-      suppressOutputError: cliContext?.suppressOutputError,
-      exitOverride: cliContext?.exitOverride,
-    });
+    configureCommandFromCliContext(this);
 
     this.usage(c.green('[apis...] --redocly <config>'))
       .argument(
@@ -218,7 +211,7 @@ export class RedoclyConfigCommand extends Command {
     const reporter =
       getCliContext()?.reporter ?? createSpinnerReporter(spinner);
 
-    spinner.info('Loading Redocly configuration...');
+    reporter.info('Loading Redocly configuration...');
 
     const allResults: T[] = [];
     const allErrors: RedoclyAPIError[] = [];
@@ -232,7 +225,7 @@ export class RedoclyConfigCommand extends Command {
       const { errors, results } = await Promise.allSettled(
         apiEntries.map(
           async ([apiName, [openAPIDocument, ...apiProcessArgv]]) => {
-            spinner.info(
+            reporter.info(
               `Generating API client for ${c.magenta(apiName)} with the following parameters:\n` +
                 c.gray.italic('bin ') +
                 `${c.green.italic(openAPIDocument)} ` +
@@ -244,8 +237,6 @@ export class RedoclyConfigCommand extends Command {
                   )
                   .join(' ')
             );
-            spinner.text = '';
-            spinner.start();
 
             return await runWithCliContext(
               {
@@ -264,10 +255,17 @@ export class RedoclyConfigCommand extends Command {
         settledResults.reduce<{ errors: RedoclyAPIError[]; results: T[] }>(
           (acc, result, index) => {
             if (result.status === 'rejected') {
-              acc.errors.push({
-                apiName: apiEntries[index][0],
-                error: result.reason,
-              });
+              if (
+                !(
+                  isExpectedCliError(result.reason) &&
+                  result.reason.exitCode === 0
+                )
+              ) {
+                acc.errors.push({
+                  apiName: apiEntries[index][0],
+                  error: result.reason,
+                });
+              }
             } else {
               acc.results.push(result.value);
             }
@@ -282,16 +280,21 @@ export class RedoclyConfigCommand extends Command {
       allErrors.push(...errors);
     }
 
-    if (spinner.isSpinning) {
-      spinner.stop();
-    }
+    reporter.stop();
 
     if (allErrors.length) {
+      const exitCode = Math.max(
+        1,
+        ...allErrors.map(({ error }) =>
+          isExpectedCliError(error) && error.exitCode > 0 ? error.exitCode : 1
+        )
+      );
+
       throw new QraftCliError(
         allErrors
           .map(({ apiName, error }) => formatRedoclyAPIError(apiName, error))
           .join('\n\n'),
-        { code: 'ERR_REDOCLY_GENERATION_FAILED' }
+        { code: 'ERR_REDOCLY_GENERATION_FAILED', exitCode }
       );
     }
 
@@ -299,7 +302,7 @@ export class RedoclyConfigCommand extends Command {
       Object.keys(apis)
     );
 
-    spinner.succeed(
+    reporter.succeed(
       c.green(`API clients successfully generated for: `) +
         allApiNames.map((apiName) => `"${c.magenta(apiName)}"`).join(', ') +
         '.'

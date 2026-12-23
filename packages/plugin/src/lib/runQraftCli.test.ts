@@ -3,6 +3,7 @@ import { Command, CommanderError, InvalidArgumentError } from 'commander';
 import { describe, expect, it, vi } from 'vitest';
 import {
   configureCommandOutput,
+  formatCommanderOutputError,
   formatUnexpectedError,
   QraftCliError,
 } from './cliErrors.js';
@@ -115,14 +116,42 @@ describe('runQraftCli', () => {
     expect(output).toMatch(/\n\s+at /);
   });
 
-  it('formats non-Error unexpected values cleanly', () => {
+  it('formats non-Error, null-prototype, AggregateError, and cause chains cleanly', () => {
     expect(formatUnexpectedError('raw string error')).toBe('raw string error');
     expect(formatUnexpectedError({ reason: 'boom' })).toContain(
       '"reason": "boom"'
     );
 
+    const nullProto = Object.assign(Object.create(null), { key: 'val' });
+    expect(formatUnexpectedError(nullProto)).toContain('"key": "val"');
+
     const noStackError = new Error('no stack');
     noStackError.stack = undefined;
     expect(formatUnexpectedError(noStackError)).toBe('no stack');
+
+    const rootCause = new Error('root cause');
+    const wrapped = Object.assign(new Error('outer failure'), {
+      cause: rootCause,
+    });
+    const formattedCause = formatUnexpectedError(wrapped);
+    expect(formattedCause).toContain('outer failure');
+    expect(formattedCause).toContain('Caused by:');
+    expect(formattedCause).toContain('root cause');
+
+    const aggregate = Object.assign(new Error('multiple failures'), {
+      name: 'AggregateError',
+      errors: [new Error('first sub-error'), new Error('second sub-error')],
+    });
+    const formattedAggregate = formatUnexpectedError(aggregate);
+    expect(formattedAggregate).toContain('multiple failures');
+    expect(formattedAggregate).toContain('first sub-error');
+    expect(formattedAggregate).toContain('second sub-error');
+
+    expect(formatCommanderOutputError('error: unknown option\n')).toBe(
+      'unknown option'
+    );
+    expect(formatCommanderOutputError('Error: keep capitalized')).toBe(
+      'Error: keep capitalized'
+    );
   });
 });

@@ -4,7 +4,7 @@ import os from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { runQraftCli, runWithCliContext } from '@qraft/plugin';
+import { runQraftCli } from '@qraft/plugin';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { main } from './bin.js';
 
@@ -750,18 +750,12 @@ describe('in-process CLI error handling', () => {
     };
     let exitCode: number | undefined;
 
-    await runQraftCli(
-      () =>
-        runWithCliContext({ reporter, exitOverride: true }, () =>
-          main(args, { from: 'user' })
-        ),
-      {
-        reporter,
-        onExitCode: (code) => {
-          exitCode = code;
-        },
-      }
-    );
+    await runQraftCli(() => main(args, { from: 'user' }), {
+      reporter,
+      onExitCode: (code) => {
+        exitCode = code;
+      },
+    });
 
     return { exitCode, failures };
   }

@@ -20,7 +20,9 @@ export function runCli(
   processArgv: string[],
   processArgvParseOptions?: ParseOptions
 ) {
-  return runQraftCli(() => main(processArgv, processArgvParseOptions));
+  return runQraftCli(() => main(processArgv, processArgvParseOptions), {
+    exitOverride: false,
+  });
 }
 
 export async function main(
