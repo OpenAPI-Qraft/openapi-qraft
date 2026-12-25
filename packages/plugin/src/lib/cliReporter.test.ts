@@ -67,7 +67,7 @@ describe('cliReporter', () => {
       ]);
     });
 
-    it('animates spinner in interactive TTY without hiding cursor and unrefs timer', () => {
+    it('animates spinner in interactive TTY without hiding cursor and calls unref on the interval timer', () => {
       delete process.env.CI;
       process.env.TERM = 'xterm-256color';
       vi.useFakeTimers();
@@ -138,7 +138,10 @@ describe('cliReporter', () => {
       });
       const reporter = createTerminalReporter(stream);
 
-      const styledLongText = `${c.magenta('Generating')} ${c.cyan('very-long-service-name-that-exceeds-width')}\rsecond\nline`;
+      const styledLongText = `${[
+        `${c.magenta('Generating')} ${c.cyan('very-long-service-name-that-exceeds-width')}`,
+        'second',
+      ].join('\r')}\n${'line'}`;
       reporter.start(styledLongText);
 
       const rendered = stripVTControlCharacters(chunks[0] ?? '').replace(
