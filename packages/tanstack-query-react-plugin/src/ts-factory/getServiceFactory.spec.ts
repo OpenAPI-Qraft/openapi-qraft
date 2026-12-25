@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { resolveFilteredCallbacks } from '../lib/filterCallbacks.js';
 import { collectGeneratedCallbackNames } from '../lib/operationCallbacks.js';
 import { resolveTanStackQueryCapabilities } from '../lib/resolveTanStackQueryVersion.js';
-import { astToString } from './astToString.js';
+import { astSectionsToString, astToString } from './astToString.js';
 import { getCreateAPIClientFactory } from './getCreateAPIClientFactory.js';
 import { getServiceFactory } from './getServiceFactory.js';
 import { getServiceIndexFactory } from './getServiceIndexFactory.js';
@@ -1343,7 +1343,7 @@ export interface paths {
       ...options,
     };
 
-    const serviceSource = astToString(
+    const serviceSource = astSectionsToString(
       getServiceFactory(service, service.operations, serviceOptions, undefined)
     );
     const serviceIndexSource = astToString(
@@ -1852,7 +1852,7 @@ function generateService(
   service: OpenAPIService,
   options: Partial<ServiceFactoryOptions> = {}
 ): string {
-  return astToString(
+  return astSectionsToString(
     getServiceFactory(
       service,
       service.operations,

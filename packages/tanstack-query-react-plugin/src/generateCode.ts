@@ -10,7 +10,7 @@ import { formatFileHeader } from '@qraft/plugin/lib/formatFileHeader';
 import { GeneratorFile } from '@qraft/plugin/lib/GeneratorFile';
 import { OutputOptions as OutputOptionsBase } from '@qraft/plugin/lib/OutputOptions';
 import { collectGeneratedCallbackNames } from './lib/operationCallbacks.js';
-import { astToString } from './ts-factory/astToString.js';
+import { astSectionsToString, astToString } from './ts-factory/astToString.js';
 import { getContextFactory } from './ts-factory/getContextFactory.js';
 import { getCreateAPIClientFactory } from './ts-factory/getCreateAPIClientFactory.js';
 import { getCreateAPIClientOptionsFactory } from './ts-factory/getCreateAPIClientOptionsFactory.js';
@@ -119,7 +119,7 @@ const generateServices = async (
     reporter.step(`Generating ${name} service...`);
 
     try {
-      const code = astToString(
+      const code = astSectionsToString(
         getServiceFactory(
           {
             name,

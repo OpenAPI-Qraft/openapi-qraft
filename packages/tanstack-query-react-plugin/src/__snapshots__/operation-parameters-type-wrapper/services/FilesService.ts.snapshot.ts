@@ -8,6 +8,7 @@ import type { DeepReadonly, InvalidateQueryFilters, IsFetchingQueryFilters, IsMu
 import type { CancelOptions, DefinedInitialDataInfiniteOptions, DefinedInitialDataOptions, DefinedUseInfiniteQueryResult, DefinedUseQueryResult, InvalidateOptions, Mutation, MutationState, QueryFunction, QueryState, RefetchOptions, ResetOptions, SetDataOptions, UndefinedInitialDataInfiniteOptions, UndefinedInitialDataOptions, UnusedSkipTokenInfiniteOptions, UnusedSkipTokenOptions, Updater, UseInfiniteQueryResult, UseMutationOptions, UseMutationResult, UseQueryResult, UseSuspenseInfiniteQueryResult, UseSuspenseQueryResult } from "@tanstack/react-query";
 import type { ServiceOperationImperativeInfiniteQueryOptions, ServiceOperationImperativeQueryOptions } from "@openapi-qraft/tanstack-query-react-types/imperative-query";
 import type { ParametersWrapper } from "../../type-overrides/parameters-wrapper.js";
+
 export interface FilesService {
     /** @summary Get a files by ID */
     getFiles: {
@@ -2235,6 +2236,7 @@ export interface FilesService {
         };
     };
 }
+
 const getFilesSchema = {
     method: "get",
     url: "/files",
@@ -2245,6 +2247,7 @@ type GetFilesSchema = typeof getFilesSchema;
 export const getFiles = {
     schema: getFilesSchema
 } as QraftServiceOperation<GetFilesSchema, FilesService, "getFiles">;
+
 const postFilesSchema = {
     method: "post",
     url: "/files",
@@ -2255,6 +2258,7 @@ type PostFilesSchema = typeof postFilesSchema;
 export const postFiles = {
     schema: postFilesSchema
 } as QraftServiceOperation<PostFilesSchema, FilesService, "postFiles">;
+
 const deleteFilesSchema = {
     method: "delete",
     url: "/files"
@@ -2264,6 +2268,7 @@ type DeleteFilesSchema = typeof deleteFilesSchema;
 export const deleteFiles = {
     schema: deleteFilesSchema
 } as QraftServiceOperation<DeleteFilesSchema, FilesService, "deleteFiles">;
+
 const trashFilesSchema = {
     method: "delete",
     url: "/files/trash"
@@ -2273,6 +2278,7 @@ type TrashFilesSchema = typeof trashFilesSchema;
 export const trashFiles = {
     schema: trashFilesSchema
 } as QraftServiceOperation<TrashFilesSchema, FilesService, "trashFiles">;
+
 const getFileListSchema = {
     method: "get",
     url: "/files/list",
@@ -2286,6 +2292,7 @@ type GetFileListSchema = typeof getFileListSchema;
 export const getFileList = {
     schema: getFileListSchema
 } as QraftServiceOperation<GetFileListSchema, FilesService, "getFileList">;
+
 /** @deprecated Import individual operations directly from this module instead. Pass `--service-object-exports false` to omit this export. */
 export const filesService = {
     getFiles,
@@ -2294,9 +2301,11 @@ export const filesService = {
     trashFiles,
     getFileList
 } as const;
+
 type GetFilesParameters = ParametersWrapper<GetFilesSchema, paths["/files"]["get"], GetFilesData, GetFilesError>;
 type GetFilesData = paths["/files"]["get"]["responses"]["200"]["content"]["application/json"];
 type GetFilesError = paths["/files"]["get"]["responses"]["405"]["content"]["application/json"] | paths["/files"]["get"]["responses"]["422"]["content"]["application/json"] | paths["/files"]["get"]["responses"]["default"]["content"]["application/json"];
+
 type PostFilesParameters = {
     query?: never;
     header?: never;
@@ -2305,14 +2314,17 @@ type PostFilesParameters = {
 type PostFilesData = paths["/files"]["post"]["responses"]["200"]["content"]["application/json"];
 type PostFilesError = paths["/files"]["post"]["responses"]["default"]["content"]["application/json"];
 type PostFilesBody = NonNullable<paths["/files"]["post"]["requestBody"]>["content"]["multipart/form-data"] | FormData;
+
 type DeleteFilesParameters = paths["/files"]["delete"]["parameters"];
 type DeleteFilesData = paths["/files"]["delete"]["responses"]["200"]["content"]["application/json"] | null;
 type DeleteFilesError = paths["/files"]["delete"]["responses"]["default"]["content"]["application/json"];
 type DeleteFilesBody = undefined;
+
 type TrashFilesParameters = paths["/files/trash"]["delete"]["parameters"];
 type TrashFilesData = paths["/files/trash"]["delete"]["responses"]["200"]["content"]["application/json"] | paths["/files/trash"]["delete"]["responses"]["200"]["content"]["application/octet-stream"] | null;
 type TrashFilesError = paths["/files/trash"]["delete"]["responses"]["default"]["content"]["application/json"];
 type TrashFilesBody = undefined;
+
 type GetFileListParameters = ParametersWrapper<GetFileListSchema, paths["/files/list"]["get"], GetFileListData, GetFileListError>;
 type GetFileListData = paths["/files/list"]["get"]["responses"]["200"]["content"]["application/json"];
 type GetFileListError = paths["/files/list"]["get"]["responses"]["default"]["content"]["application/json"];

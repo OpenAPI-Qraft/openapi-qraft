@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { getServices } from '@openapi-qraft/plugin/lib/open-api/getServices';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import { astToString } from './astToString.js';
+import { astSectionsToString, astToString } from './astToString.js';
 import { getServiceFactory } from './getServiceFactory.js';
 import { getServiceIndexFactory } from './getServiceIndexFactory.js';
 
@@ -364,7 +364,7 @@ describe('getServiceIndexFactory', () => {
 
       virtualFiles.set(path.join(virtualRoot, 'openapi.ts'), openapiSource);
       for (const service of services) {
-        const serviceSource = astToString(
+        const serviceSource = astSectionsToString(
           getServiceFactory(
             service,
             service.operations,
