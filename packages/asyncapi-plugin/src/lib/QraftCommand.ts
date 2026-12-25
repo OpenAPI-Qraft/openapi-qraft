@@ -37,12 +37,7 @@ export class QraftCommand extends QraftCommandBase<AsyncAPIQraftCommandActionOpt
     const reporter = this.reporter;
 
     const input = args.redocly
-      ? await handleRedoclySchemaInput(
-          args.redocly,
-          inputs[0],
-          this.cwd,
-          (warning) => reporter.warn(warning)
-        )
+      ? await handleRedoclySchemaInput(args.redocly, inputs[0], this.cwd)
       : handleSchemaInput(inputs[0], this.cwd, 'AsyncAPI Document');
 
     reporter.update('Reading AsyncAPI Document...');
@@ -78,8 +73,7 @@ export interface AsyncAPIQraftCommandActionOptions extends QraftCommandActionOpt
 async function handleRedoclySchemaInput(
   redoclyConfigPath: string,
   inputAPIName: string,
-  cwd: URL,
-  onWarning: (warning: string) => void
+  cwd: URL
 ) {
   if (!inputAPIName) {
     throw new QraftCliError(
@@ -94,8 +88,7 @@ async function handleRedoclySchemaInput(
     redoc,
     cwd,
     ASYNCAPI_QRAFT_REDOC_CONFIG_KEY,
-    inputAPIName,
-    { onWarning }
+    inputAPIName
   )[inputAPIName];
 
   if (!api)

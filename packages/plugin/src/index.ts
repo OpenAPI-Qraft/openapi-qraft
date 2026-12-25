@@ -1,12 +1,15 @@
 export {
   configureQraftCommand,
+  formatCliError,
   formatCommanderOutputError,
   formatUnexpectedError,
   isDebugEnabled,
   isExpectedCliError,
+  isSilentCommanderError,
   QraftCliError,
 } from './lib/cliErrors.js';
 export type {
+  ExpectedCliError,
   FormatUnexpectedErrorOptions,
   QraftCliErrorOptions,
 } from './lib/cliErrors.js';

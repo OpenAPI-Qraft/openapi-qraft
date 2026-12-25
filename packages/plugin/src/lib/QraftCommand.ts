@@ -13,7 +13,6 @@ import { writeGeneratorFiles } from './writeGeneratorFiles.js';
 export interface QraftCommandOptions {
   defaultFileHeader?: string;
   reporter?: CliReporter;
-  debug?: boolean;
   isMultiApi?: boolean;
 }
 
@@ -27,7 +26,6 @@ export class QraftCommand<
   TActionOptions extends QraftCommandActionOptions = QraftCommandActionOptions,
 > extends Command {
   protected readonly cwd: URL;
-  protected readonly debug: boolean;
   protected readonly isMultiApi: boolean;
   protected registeredPluginActions: QraftCommandActionCallback<TActionOptions>[] =
     [];
@@ -39,7 +37,6 @@ export class QraftCommand<
     super(name);
     this.cwd = pathToFileURL(`${process.cwd()}/`);
     this._reporter = options?.reporter;
-    this.debug = Boolean(options?.debug);
     this.isMultiApi = Boolean(options?.isMultiApi);
     configureQraftCommand(this);
 

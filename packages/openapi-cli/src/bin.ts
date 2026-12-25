@@ -69,7 +69,7 @@ export async function main(
 
   if (redoclyConfigParseResult?.length) return;
 
-  await qraft(argv, processArgvParseOptions, { reporter, debug });
+  await qraft(argv, processArgvParseOptions, { reporter });
 }
 
 async function qraft(
@@ -77,14 +77,12 @@ async function qraft(
   processArgvParseOptions?: ParseOptions,
   cliOptions?: {
     reporter?: CliReporter;
-    debug?: boolean;
     isMultiApi?: boolean;
   }
 ): Promise<QraftCommandExecutionResult | undefined> {
   const command = new QraftCommand(undefined, {
     defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
     reporter: cliOptions?.reporter,
-    debug: cliOptions?.debug,
     isMultiApi: cliOptions?.isMultiApi,
   });
 

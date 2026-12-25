@@ -2,10 +2,10 @@ import type { CliReporter } from './cliReporter.js';
 import process from 'node:process';
 import c from 'ansi-colors';
 import {
-  formatCommanderOutputError,
-  formatUnexpectedError,
+  formatCliError,
   isDebugEnabled,
   isExpectedCliError,
+  isSilentCommanderError,
 } from './cliErrors.js';
 import { createTerminalReporter } from './cliReporter.js';
 
@@ -46,17 +46,13 @@ export async function runQraftCli(
     await run({ reporter, debug });
   } catch (error) {
     if (isExpectedCliError(error)) {
-      if (error.exitCode === 0 || error.code === 'commander.help') {
-        setExitCode(0);
+      if (isSilentCommanderError(error)) {
+        setExitCode(error.exitCode);
         return;
       }
 
-      const message = formatCommanderOutputError(error.message);
-      if (message) {
-        const rendered =
-          debug && 'cause' in error && error.cause !== undefined
-            ? `${message}\nCaused by:\n${formatUnexpectedError(error.cause, { debug: true })}`
-            : message;
+      const rendered = formatCliError(error, { debug });
+      if (rendered) {
         reporter.fail(c.red(rendered));
       }
 
@@ -64,7 +60,7 @@ export async function runQraftCli(
       return;
     }
 
-    reporter.fail(c.red(formatUnexpectedError(error, { debug })));
+    reporter.fail(c.red(formatCliError(error, { debug })));
     setExitCode(1);
   } finally {
     reporter.stop();

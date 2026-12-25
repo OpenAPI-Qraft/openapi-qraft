@@ -345,6 +345,36 @@ describe('RedoclyConfigCommand', () => {
     expect((caughtError as Error).message).toContain(
       'Generated 1 of 2 APIs (1 failed,'
     );
+
+    // Under --debug, multi-API mode renders QraftCliError.cause too
+    const debugReporter = createMockReporter();
+    await expect(
+      RedoclyConfigCommand.forEachRedoclyAPIEntry(
+        {
+          [OPENAPI_QRAFT_REDOC_CONFIG_KEY]: {
+            main: ['main', '--output-dir', './out'],
+            broken: ['broken', '--output-dir', './broken-out'],
+          },
+        },
+        {
+          [OPENAPI_QRAFT_REDOC_CONFIG_KEY]: async ([apiName]) => {
+            if (apiName === 'broken') {
+              throw new QraftCliError('Failed to read schema', {
+                code: 'ERR_INVALID_OPENAPI_SCHEMA',
+                cause: new Error('ENOENT: missing broken.yaml'),
+              });
+            }
+            return { filesWritten: 1, outputDir: './out', durationMs: 5 };
+          },
+        },
+        { reporter: debugReporter, debug: true }
+      )
+    ).rejects.toBeInstanceOf(QraftCliError);
+
+    const debugFailMsg = c.unstyle(debugReporter.fail.mock.calls[0][0]);
+    expect(debugFailMsg).toContain('Failed to read schema');
+    expect(debugFailMsg).toContain('Caused by:');
+    expect(debugFailMsg).toContain('ENOENT: missing broken.yaml');
   });
 
   test('includes apiName and respects debug flag for unexpected errors in single-API mode', async () => {

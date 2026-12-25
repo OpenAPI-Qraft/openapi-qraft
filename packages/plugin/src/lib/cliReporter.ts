@@ -140,6 +140,7 @@ export function createTerminalReporter(
       startSpinner(text);
     },
     update(text) {
+      if (activeText === undefined) return;
       activeText = text;
       if (isInteractive && timer !== undefined) {
         renderFrame();
@@ -190,9 +191,7 @@ export function createNoopReporter(): CliReporter {
  *
  * @returns A `BufferedCliReporter` collecting messages emitted by a child task.
  */
-export function createBufferedReporter(options?: {
-  onProgress?: (text: string) => void;
-}): BufferedCliReporter {
+export function createBufferedReporter(): BufferedCliReporter {
   const warnings: string[] = [];
   const infos: string[] = [];
   const successes: string[] = [];
@@ -203,12 +202,8 @@ export function createBufferedReporter(options?: {
     infos,
     successes,
     failures,
-    start(text) {
-      options?.onProgress?.(text);
-    },
-    update(text) {
-      options?.onProgress?.(text);
-    },
+    start() {},
+    update() {},
     info(text) {
       infos.push(text);
     },
@@ -230,7 +225,7 @@ function truncateToWidth(
   maxWidth: number,
   ellipsis: string
 ): string {
-  const singleLine = text.replace(/\r?\n/g, ' ');
+  const singleLine = text.replace(/[\r\n]+/g, ' ');
   const plain = stripVTControlCharacters(singleLine);
   if (plain.length <= maxWidth) {
     return singleLine;

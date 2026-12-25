@@ -12,8 +12,19 @@ export interface FormatUnexpectedErrorOptions {
   debug?: boolean;
 }
 
+export interface ExpectedCliError extends Error {
+  code: string;
+  exitCode: number;
+}
+
 const DEBUG_HINT =
   'Run with --debug or QRAFT_DEBUG=1 for the full stack trace.';
+
+const SILENT_COMMANDER_CODES = new Set([
+  'commander.help',
+  'commander.helpDisplayed',
+  'commander.version',
+]);
 
 /**
  * Expected CLI validation, configuration, or schema error that should be
@@ -33,11 +44,29 @@ export class QraftCliError extends CommanderError {
 
 /**
  * Checks whether an error is an expected CLI or Commander validation error.
+ * Uses duck-typing on `code` and `exitCode` so dual-installed copies of
+ * `commander` or `@qraft/plugin` still classify expected errors reliably.
  *
- * @returns `true` when `error` is a `CommanderError` (including `InvalidArgumentError` and `QraftCliError`).
+ * @returns `true` when `error` is an `Error` with a string `code` and numeric `exitCode`.
  */
-export function isExpectedCliError(error: unknown): error is CommanderError {
-  return error instanceof CommanderError;
+export function isExpectedCliError(error: unknown): error is ExpectedCliError {
+  return (
+    error instanceof Error &&
+    'code' in error &&
+    typeof error.code === 'string' &&
+    'exitCode' in error &&
+    typeof error.exitCode === 'number'
+  );
+}
+
+/**
+ * Checks whether an expected Commander error represents output already printed
+ * by Commander itself (help or version) that should not be rendered via `fail`.
+ *
+ * @returns `true` when `error` should only set `exitCode` without printing an error line.
+ */
+export function isSilentCommanderError(error: ExpectedCliError): boolean {
+  return error.exitCode === 0 || SILENT_COMMANDER_CODES.has(error.code);
 }
 
 /**
@@ -95,6 +124,34 @@ export function formatCommanderOutputError(message: string): string {
 }
 
 /**
+ * Formats any CLI error (expected or unexpected) through a single rendering
+ * pipeline. Expected CLI errors strip Commander's `error: ` prefix and append
+ * an indented `Caused by:` stack chain only when `debug` is enabled; unexpected
+ * errors delegate to {@link formatUnexpectedError}.
+ *
+ * @returns A formatted string ready for terminal display.
+ */
+export function formatCliError(
+  error: unknown,
+  options?: FormatUnexpectedErrorOptions
+): string {
+  if (isExpectedCliError(error)) {
+    const message = formatCommanderOutputError(error.message);
+    if (!message) {
+      return '';
+    }
+
+    if (options?.debug && 'cause' in error && error.cause !== undefined) {
+      return `${message}\nCaused by:\n${indentLines(formatUnexpectedErrorNode(error.cause, new Set(), true), '  ')}`;
+    }
+
+    return message;
+  }
+
+  return formatUnexpectedError(error, options);
+}
+
+/**
  * Formats an unexpected error for terminal display.
  *
  * Without `debug`, prints only the error message and any `Caused by:` chain,
@@ -129,33 +186,46 @@ function formatUnexpectedErrorNode(
     }
     seen.add(error);
 
-    const base = debug
-      ? error.stack
-        ? error.stack.includes(error.message)
-          ? error.stack
-          : `${error.message}\n${error.stack}`
-        : error.message
-      : error.message || error.name;
+    try {
+      const base = debug
+        ? error.stack
+          ? error.stack.includes(error.message)
+            ? error.stack
+            : `${error.message}\n${error.stack}`
+          : error.message || error.name
+        : error.message || error.name;
 
-    const parts: string[] = [base];
+      const parts: string[] = [base];
 
-    if (hasErrorArray(error) && error.errors.length > 0) {
-      const nested = error.errors
-        .map(
-          (nestedError, index) =>
-            `  [${index}] ${indentLines(formatUnexpectedErrorNode(nestedError, seen, debug), '  ')}`
-        )
-        .join('\n');
-      parts.push(`Aggregate errors:\n${nested}`);
+      if (hasErrorArray(error) && error.errors.length > 0) {
+        const nested = error.errors
+          .map((nestedError, index) => {
+            const formatted = formatUnexpectedErrorNode(
+              nestedError,
+              seen,
+              debug
+            );
+            const [firstLine, ...restLines] = formatted.split('\n');
+            const rest =
+              restLines.length > 0
+                ? `\n${restLines.map((line) => `    ${line}`).join('\n')}`
+                : '';
+            return `  [${index}] ${firstLine}${rest}`;
+          })
+          .join('\n');
+        parts.push(`Aggregate errors:\n${nested}`);
+      }
+
+      if ('cause' in error && error.cause !== undefined) {
+        parts.push(
+          `Caused by:\n${indentLines(formatUnexpectedErrorNode(error.cause, seen, debug), '  ')}`
+        );
+      }
+
+      return parts.join('\n');
+    } finally {
+      seen.delete(error);
     }
-
-    if ('cause' in error && error.cause !== undefined) {
-      parts.push(
-        `Caused by:\n${indentLines(formatUnexpectedErrorNode(error.cause, seen, debug), '  ')}`
-      );
-    }
-
-    return parts.join('\n');
   }
 
   if (typeof error === 'string') {

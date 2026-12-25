@@ -3,11 +3,17 @@ import { Command, CommanderError, InvalidArgumentError } from 'commander';
 import { describe, expect, it, vi } from 'vitest';
 import {
   configureQraftCommand,
+  formatCliError,
   formatCommanderOutputError,
   formatUnexpectedError,
   isDebugEnabled,
+  isExpectedCliError,
   QraftCliError,
 } from './cliErrors.js';
+import {
+  OPENAPI_QRAFT_REDOC_CONFIG_KEY,
+  RedoclyConfigCommand,
+} from './RedoclyConfigCommand.js';
 import { runQraftCli } from './runQraftCli.js';
 
 function createMockReporter() {
@@ -91,7 +97,7 @@ describe('runQraftCli', () => {
     expect(debugOutput).toMatch(/\n\s+at /);
   });
 
-  it('sets exitCode 0 without failing for zero-exit or commander.help CommanderError', async () => {
+  it('preserves exitCode without calling fail for silent Commander errors (help/version)', async () => {
     const reporter = createMockReporter();
     let exitCode: number | undefined;
 
@@ -125,9 +131,116 @@ describe('runQraftCli', () => {
       }
     );
 
-    expect(helpExitCode).toBe(0);
+    expect(helpExitCode).toBe(1);
     expect(helpReporter.fail).not.toHaveBeenCalled();
     expect(helpReporter.stop).toHaveBeenCalledOnce();
+  });
+
+  it('classifies duck-typed expected CLI errors across duplicate package instances', async () => {
+    const foreignCommanderError = Object.assign(
+      new Error('error: unknown option --foo'),
+      { code: 'commander.unknownOption', exitCode: 1 }
+    );
+    expect(isExpectedCliError(foreignCommanderError)).toBe(true);
+    expect(isExpectedCliError(new Error('plain error'))).toBe(false);
+
+    const reporter = createMockReporter();
+    let exitCode: number | undefined;
+    await runQraftCli(
+      async () => {
+        throw foreignCommanderError;
+      },
+      {
+        reporter,
+        env: {},
+        onExitCode: (code) => {
+          exitCode = code;
+        },
+      }
+    );
+
+    expect(exitCode).toBe(1);
+    expect(reporter.fail).toHaveBeenCalledOnce();
+    const output = c.unstyle(reporter.fail.mock.calls[0][0]);
+    expect(output).toBe('unknown option --foo');
+    expect(output).not.toContain('Run with --debug');
+  });
+
+  it('does not duplicate stack traces or causes when single-API Redocly fails under --debug', async () => {
+    const unexpectedReporter = createMockReporter();
+    let unexpectedExitCode: number | undefined;
+    await runQraftCli(
+      async ({ reporter, debug }) => {
+        await RedoclyConfigCommand.forEachRedoclyAPIEntry(
+          {
+            [OPENAPI_QRAFT_REDOC_CONFIG_KEY]: {
+              billing: ['billing', '--output-dir', './out'],
+            },
+          },
+          {
+            [OPENAPI_QRAFT_REDOC_CONFIG_KEY]: async () => {
+              throw new Error('Unexpected parser crash');
+            },
+          },
+          { reporter, debug }
+        );
+      },
+      {
+        reporter: unexpectedReporter,
+        debug: true,
+        onExitCode: (code) => {
+          unexpectedExitCode = code;
+        },
+      }
+    );
+
+    expect(unexpectedExitCode).toBe(1);
+    expect(unexpectedReporter.fail).toHaveBeenCalledOnce();
+    const unexpectedOutput = c.unstyle(
+      unexpectedReporter.fail.mock.calls[0][0]
+    );
+    expect(unexpectedOutput).toContain(
+      'Failed to generate API client for "billing":'
+    );
+    expect(unexpectedOutput.split('Unexpected parser crash')).toHaveLength(2);
+    expect(unexpectedOutput).toMatch(/\n\s+at /);
+
+    const expectedCauseReporter = createMockReporter();
+    await runQraftCli(
+      async ({ reporter, debug }) => {
+        await RedoclyConfigCommand.forEachRedoclyAPIEntry(
+          {
+            [OPENAPI_QRAFT_REDOC_CONFIG_KEY]: {
+              billing: ['billing', '--output-dir', './out'],
+            },
+          },
+          {
+            [OPENAPI_QRAFT_REDOC_CONFIG_KEY]: async () => {
+              throw new QraftCliError('Failed to read OpenAPI schema', {
+                code: 'ERR_INVALID_OPENAPI_SCHEMA',
+                cause: new Error('ENOENT: missing schema.yaml'),
+              });
+            },
+          },
+          { reporter, debug }
+        );
+      },
+      {
+        reporter: expectedCauseReporter,
+        debug: true,
+        onExitCode: () => {},
+      }
+    );
+
+    expect(expectedCauseReporter.fail).toHaveBeenCalledOnce();
+    const expectedOutput = c.unstyle(
+      expectedCauseReporter.fail.mock.calls[0][0]
+    );
+    expect(expectedOutput.split('Failed to read OpenAPI schema')).toHaveLength(
+      2
+    );
+    expect(expectedOutput.split('ENOENT: missing schema.yaml')).toHaveLength(2);
+    expect(expectedOutput).toContain('Caused by:\n  Error: ENOENT:');
   });
 
   it('always stops reporter in finally even on success', async () => {
@@ -283,16 +396,33 @@ describe('runQraftCli', () => {
     );
     expect(formattedCauseConcise).not.toMatch(/\n\s+at /);
 
+    const sharedLeaf = new Error('shared leaf error');
     const aggregate = Object.assign(new Error('multiple failures'), {
       name: 'AggregateError',
-      errors: [new Error('first sub-error'), new Error('second sub-error')],
+      errors: [sharedLeaf, sharedLeaf],
     });
     const formattedAggregate = formatUnexpectedError(aggregate, {
-      debug: true,
+      debug: false,
     });
-    expect(formattedAggregate).toContain('multiple failures');
-    expect(formattedAggregate).toContain('first sub-error');
-    expect(formattedAggregate).toContain('second sub-error');
+    expect(formattedAggregate).toContain('  [0] shared leaf error');
+    expect(formattedAggregate).toContain('  [1] shared leaf error');
+    expect(formattedAggregate).not.toContain('[Circular');
+
+    const cyclicA = new Error('cyclic A');
+    const cyclicB = new Error('cyclic B', { cause: cyclicA });
+    cyclicA.cause = cyclicB;
+    expect(formatUnexpectedError(cyclicA, { debug: false })).toContain(
+      '[Circular Error: cyclic A]'
+    );
+
+    expect(
+      formatCliError(
+        new QraftCliError('Schema error', {
+          cause: new Error('ENOENT'),
+        }),
+        { debug: true }
+      )
+    ).toContain('Schema error\nCaused by:\n  Error: ENOENT');
 
     expect(formatCommanderOutputError('error: unknown option\n')).toBe(
       'unknown option'

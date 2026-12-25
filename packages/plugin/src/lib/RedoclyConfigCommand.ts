@@ -7,9 +7,9 @@ import c from 'ansi-colors';
 import { Command, Option, ParseOptions } from 'commander';
 import {
   configureQraftCommand,
-  formatCommanderOutputError,
-  formatUnexpectedError,
+  formatCliError,
   isExpectedCliError,
+  isSilentCommanderError,
   QraftCliError,
 } from './cliErrors.js';
 import {
@@ -139,7 +139,7 @@ export class RedoclyConfigCommand extends Command {
               configKey,
               undefined,
               {
-                onSkippedApi: () => {},
+                onWarning: () => {},
               }
             );
             if (Object.keys(apisForKey).length > 0) {
@@ -358,22 +358,24 @@ async function runSingleRedoclyAPI<T>(
   } catch (error) {
     reporter.stop();
 
-    if (
-      isExpectedCliError(error) &&
-      (error.exitCode === 0 || error.code === 'commander.help')
-    ) {
-      return [];
+    if (isExpectedCliError(error)) {
+      if (error.exitCode === 0) {
+        return [];
+      }
+
+      if (isSilentCommanderError(error)) {
+        throw error;
+      }
     }
 
     const exitCode =
       isExpectedCliError(error) && error.exitCode > 0 ? error.exitCode : 1;
 
     throw new QraftCliError(
-      formatRedoclyAPIError(entry.apiName, error, debug),
+      `Failed to generate API client for "${entry.apiName}":\n${formatCliError(error, { debug })}`,
       {
         code: 'ERR_REDOCLY_GENERATION_FAILED',
         exitCode,
-        cause: error,
       }
     );
   }
@@ -450,16 +452,13 @@ async function runMultipleRedoclyAPIs<T>(
         const durationMs = Math.round(performance.now() - apiStart);
         completedCount += 1;
 
-        if (
-          isExpectedCliError(error) &&
-          (error.exitCode === 0 || error.code === 'commander.help')
-        ) {
+        if (isExpectedCliError(error) && error.exitCode === 0) {
           return;
         }
 
         allErrors.push({ apiName: entry.apiName, error });
 
-        const details = formatRedoclyErrorDetails(error, debug);
+        const details = formatCliError(error, { debug });
         const lines = [
           `${c.bold(entry.apiName)}${entry.outputDir ? ` → ${entry.outputDir}` : ''} ${c.dim(`(${durationMs}ms)`)}`,
           ...childReporter.warnings.map(
@@ -530,21 +529,6 @@ function formatDebugCommandDump(apiName: string, argv: string[]): string {
       )
       .join(' ')
   );
-}
-
-function formatRedoclyErrorDetails(error: unknown, debug: boolean): string {
-  return isExpectedCliError(error)
-    ? formatCommanderOutputError(error.message)
-    : formatUnexpectedError(error, { debug });
-}
-
-function formatRedoclyAPIError(
-  apiName: string,
-  error: unknown,
-  debug: boolean
-): string {
-  const details = formatRedoclyErrorDetails(error, debug);
-  return `Failed to generate API client for "${apiName}":\n${details}`;
 }
 
 function formatConfigKeysLabel(configKeys: readonly string[]): string {

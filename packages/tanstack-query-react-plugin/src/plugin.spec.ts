@@ -1260,9 +1260,7 @@ describe('TanStack Query React Client Generation', () => {
       const { plugin } = await import('./plugin.js');
       const command = new QraftCommand(undefined, {
         defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
-      })
-        .exitOverride()
-        .configureOutput({ outputError: () => {} });
+      });
       plugin.setupCommand(command);
 
       await expect(
@@ -1290,9 +1288,7 @@ describe('TanStack Query React Client Generation', () => {
       const { plugin } = await import('./plugin.js');
       const command = new QraftCommand(undefined, {
         defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
-      })
-        .exitOverride()
-        .configureOutput({ outputError: () => {} });
+      });
       plugin.setupCommand(command);
 
       await expect(
@@ -1321,9 +1317,7 @@ describe('TanStack Query React Client Generation', () => {
       const { plugin } = await import('./plugin.js');
       const command = new QraftCommand(undefined, {
         defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
-      })
-        .exitOverride()
-        .configureOutput({ outputError: () => {} });
+      });
       plugin.setupCommand(command);
 
       await expect(
@@ -1507,9 +1501,7 @@ describe('TanStack Query React Client Generation', () => {
       const { plugin } = await import('./plugin.js');
       const command = new QraftCommand(undefined, {
         defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
-      })
-        .exitOverride()
-        .configureOutput({ outputError: () => {} });
+      });
       plugin.setupCommand(command);
 
       await command.parseAsync([
@@ -2476,9 +2468,7 @@ describe('TanStack Query React Client Generation', () => {
       const { plugin } = await import('./plugin.js');
       const command = new QraftCommand(undefined, {
         defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
-      })
-        .exitOverride()
-        .configureOutput({ outputError: () => {} });
+      });
       plugin.setupCommand(command);
 
       await command.parseAsync([
@@ -2954,9 +2944,7 @@ describe('TanStack Query React Client Generation', () => {
       const { plugin } = await import('./plugin.js');
       const command = new QraftCommand(undefined, {
         defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
-      })
-        .exitOverride()
-        .configureOutput({ outputError: () => {} });
+      });
       plugin.setupCommand(command);
 
       await command.parseAsync([

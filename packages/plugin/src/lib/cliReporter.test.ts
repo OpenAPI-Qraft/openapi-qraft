@@ -138,7 +138,7 @@ describe('cliReporter', () => {
       });
       const reporter = createTerminalReporter(stream);
 
-      const styledLongText = `${c.magenta('Generating')} ${c.cyan('very-long-service-name-that-exceeds-width')}\nsecond line`;
+      const styledLongText = `${c.magenta('Generating')} ${c.cyan('very-long-service-name-that-exceeds-width')}\rsecond\nline`;
       reporter.start(styledLongText);
 
       const rendered = stripVTControlCharacters(chunks[0] ?? '').replace(
@@ -146,11 +146,39 @@ describe('cliReporter', () => {
         ''
       );
       expect(rendered).not.toContain('\n');
+      expect(rendered).not.toContain('\r');
       // Frame (1 char) + space (1 char) + truncated text (<= 20 chars)
       expect(rendered.length).toBeLessThanOrEqual(22);
       expect(rendered.endsWith(getCliSymbols().ellipsis)).toBe(true);
 
       reporter.stop();
+    });
+
+    it('ignores update() when spinner is inactive so later info()/warn() cannot resurrect it', () => {
+      delete process.env.CI;
+      process.env.TERM = 'xterm-256color';
+      vi.useFakeTimers();
+
+      const { stream, chunks } = createFakeStream({
+        isTTY: true,
+        columns: 80,
+      });
+      const reporter = createTerminalReporter(stream);
+
+      reporter.start('Step 1');
+      reporter.succeed('Step 1 done');
+
+      const afterSucceedCount = chunks.length;
+      reporter.update('Stale update after succeed');
+      reporter.info('Informational note');
+      vi.advanceTimersByTime(320);
+
+      const subsequentPlain = chunks
+        .slice(afterSucceedCount)
+        .map((chunk) => stripVTControlCharacters(chunk));
+      expect(subsequentPlain).toEqual([
+        `${getCliSymbols().info} Informational note\n`,
+      ]);
     });
 
     it('disables interactive spinner when CI is set or TERM=dumb', () => {
@@ -204,11 +232,8 @@ describe('cliReporter', () => {
   });
 
   describe('createBufferedReporter', () => {
-    it('buffers messages and forwards start/update to onProgress', () => {
-      const progress: string[] = [];
-      const reporter = createBufferedReporter({
-        onProgress: (text) => progress.push(text),
-      });
+    it('buffers info, warn, succeed, and fail messages without writing to stderr', () => {
+      const reporter = createBufferedReporter();
 
       reporter.start('Starting');
       reporter.update('Working');
@@ -219,7 +244,6 @@ describe('cliReporter', () => {
       reporter.fail('Fail');
       reporter.stop();
 
-      expect(progress).toEqual(['Starting', 'Working']);
       expect(reporter.infos).toEqual(['Info 1']);
       expect(reporter.warnings).toEqual(['Warn 1', 'Warn 2']);
       expect(reporter.successes).toEqual(['Ok']);

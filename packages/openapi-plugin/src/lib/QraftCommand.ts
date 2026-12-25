@@ -113,9 +113,7 @@ export class QraftCommand extends QraftCommandBase<OpenAPIQraftCommandActionOpti
         );
 
     const input = args.redocly
-      ? handleRedoclySchemaInput(redoc, inputs[0], this.cwd, (warning) =>
-          reporter.warn(warning)
-        )
+      ? handleRedoclySchemaInput(redoc, inputs[0], this.cwd)
       : handleSchemaInput(inputs[0], this.cwd, 'OpenAPI Document');
 
     reporter.update('Reading OpenAPI Document...');
@@ -264,8 +262,7 @@ export type QraftCommandActionCallback = (
 function handleRedoclySchemaInput(
   redoc: Config,
   inputAPIName: string,
-  cwd: URL,
-  onWarning: (warning: string) => void
+  cwd: URL
 ) {
   if (!inputAPIName) {
     throw new QraftCliError(
@@ -278,8 +275,7 @@ function handleRedoclySchemaInput(
     redoc,
     cwd,
     OPENAPI_QRAFT_REDOC_CONFIG_KEY,
-    inputAPIName,
-    { onWarning }
+    inputAPIName
   )[inputAPIName];
 
   if (!api)

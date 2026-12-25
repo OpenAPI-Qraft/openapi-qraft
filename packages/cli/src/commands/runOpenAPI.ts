@@ -15,7 +15,6 @@ export async function runOpenAPI(
   processArgvParseOptions?: ParseOptions,
   cliOptions?: {
     reporter?: CliReporter;
-    debug?: boolean;
     isMultiApi?: boolean;
   }
 ): Promise<QraftCommandExecutionResult | undefined> {
@@ -24,7 +23,6 @@ export async function runOpenAPI(
   const command = new QraftCommand('qraft openapi', {
     defaultFileHeader: createFileHeader('@qraft/cli'),
     reporter: cliOptions?.reporter,
-    debug: cliOptions?.debug,
     isMultiApi: cliOptions?.isMultiApi,
   });
 

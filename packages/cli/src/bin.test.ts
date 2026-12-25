@@ -768,6 +768,7 @@ describe('in-process CLI error handling', () => {
     await runQraftCli((context) => main(args, parseOptions, context), {
       reporter,
       argv: args,
+      env: {},
       onExitCode: (code) => {
         exitCode = code;
       },
@@ -932,6 +933,12 @@ describe(
       expect(result.stdout.trim().length).toBeGreaterThan(0);
     });
 
+    it('exits 1 when invoked with no subcommand', async () => {
+      const result = await executeBinResult([]);
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain('Usage: qraft');
+    });
+
     it('prints clean single-API and multi-API Redocly output formats', async () => {
       const tempDir = fs.mkdtempSync(
         join(os.tmpdir(), 'qraft-cli-redocly-output-')
@@ -1064,6 +1071,11 @@ function stripVersionLine(str: string): string {
   return str;
 }
 
+function createCleanBinEnv(): NodeJS.ProcessEnv {
+  const { QRAFT_DEBUG: _qraftDebug, ...env } = process.env;
+  return env;
+}
+
 async function executeBin(args: string[]): Promise<string> {
   const { stdout, stderr } = await execFileAsync(
     process.execPath,
@@ -1072,6 +1084,7 @@ async function executeBin(args: string[]): Promise<string> {
       cwd: packageRoot,
       encoding: 'utf-8',
       timeout: 25_000,
+      env: createCleanBinEnv(),
     }
   );
   const output = (stderr ? stderr + '\n' : '') + stdout;
@@ -1089,6 +1102,7 @@ function executeBinResult(
         cwd: packageRoot,
         encoding: 'utf-8',
         timeout: 25_000,
+        env: createCleanBinEnv(),
       },
       (error, stdout, stderr) => {
         const exitCode =

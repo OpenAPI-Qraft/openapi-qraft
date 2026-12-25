@@ -8,7 +8,6 @@ export const ASYNCAPI_QRAFT_REDOC_CONFIG_KEY = 'x-asyncapi-qraft';
 
 export interface GetRedocAPIsToQraftOptions {
   onWarning?: (message: string) => void;
-  onSkippedApi?: (apiName: string) => void;
 }
 
 /**
@@ -60,10 +59,6 @@ export function getRedocAPIsToQraft(
             `API "${itemApiName}" is missing an "${configKey}" key. See https://openapi-qraft.github.io/openapi-qraft/docs/codegen/CLI/redocly-config.`,
             { code: 'ERR_MISSING_API_CONFIG' }
           );
-        }
-
-        if (options?.onSkippedApi) {
-          return void options.onSkippedApi(itemApiName);
         }
 
         return void onWarning(
