@@ -1,5 +1,4 @@
 import type {
-  GenerationResult,
   QraftCommandActionCallback as QraftCommandActionCallbackBase,
   QraftCommandActionOptions,
   QraftCommandOptions,
@@ -30,11 +29,11 @@ import { OpenAPIService } from './open-api/OpenAPIService.js';
 import { readSchema } from './open-api/readSchema.js';
 import {
   createPredefinedParametersGlobs,
-  parseOperationPredefinedParametersOptionWithWarnings,
+  parseOperationPredefinedParametersOption,
   predefineSchemaParameters,
 } from './predefineSchemaParameters.js';
 import {
-  parseOperationNameModifierWithWarnings,
+  parseOperationNameModifier,
   processOperationNameModifierOption,
 } from './processOperationNameModifierOption.js';
 import { splitCommaSeparatedGlobs } from './splitCommaSeparatedGlobs.js';
@@ -81,24 +80,6 @@ export class QraftCommand extends QraftCommandBase<OpenAPIQraftCommandActionOpti
       .addOption(createRedoclyOption());
   }
 
-  protected override async executeAction(
-    actionArgs: unknown[],
-    task: TaskReporter
-  ): Promise<GenerationResult | undefined> {
-    const args = actionArgs.find((arg): arg is Record<string, any> =>
-      Boolean(arg && typeof arg === 'object')
-    );
-
-    if (!args) throw new Error('Arguments object not found');
-
-    if (args.version) {
-      console.info(`v${packageVersion}`);
-      return undefined;
-    }
-
-    return super.executeAction(actionArgs, task);
-  }
-
   protected override async prepareActionOptions(
     inputs: string[],
     args: Record<string, any>,
@@ -132,10 +113,9 @@ export class QraftCommand extends QraftCommandBase<OpenAPIQraftCommandActionOpti
     let operationPredefinedParameters: PredefinedParametersGlob[] | undefined;
 
     if (args.operationPredefinedParameters) {
-      const { items, warnings } =
-        parseOperationPredefinedParametersOptionWithWarnings(
-          args.operationPredefinedParameters
-        );
+      const { items, warnings } = parseOperationPredefinedParametersOption(
+        args.operationPredefinedParameters
+      );
 
       for (const warning of warnings) {
         task.warn(warning);
@@ -171,7 +151,7 @@ export class QraftCommand extends QraftCommandBase<OpenAPIQraftCommandActionOpti
     });
 
     if (args.operationNameModifier) {
-      const { items, warnings } = parseOperationNameModifierWithWarnings(
+      const { items, warnings } = parseOperationNameModifier(
         Array.isArray(args.operationNameModifier)
           ? args.operationNameModifier
           : [args.operationNameModifier]

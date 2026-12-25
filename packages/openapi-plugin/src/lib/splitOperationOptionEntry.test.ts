@@ -1,16 +1,12 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
+  formatAmbiguousLegacyColonSeparatorWarning,
   hasArrowSeparator,
   splitOnArrowSeparator,
   splitOperationOptionEntry,
-  warnAmbiguousLegacyColonSeparator,
 } from './splitOperationOptionEntry.js';
 
 describe('splitOperationOptionEntry utils', () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
   describe('hasArrowSeparator', () => {
     it('matches whitespace-padded => and trailing => separators', () => {
       expect(hasArrowSeparator('/files/** => queryOptions')).toBe(true);
@@ -141,18 +137,14 @@ describe('splitOperationOptionEntry utils', () => {
     });
   });
 
-  describe('warnAmbiguousLegacyColonSeparator', () => {
-    it('emits a warning via console.warn suggesting => syntax', () => {
-      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-
-      warnAmbiguousLegacyColonSeparator({
+  describe('formatAmbiguousLegacyColonSeparatorWarning', () => {
+    it('formats a warning string suggesting => syntax', () => {
+      const message = formatAmbiguousLegacyColonSeparatorWarning({
         optionName: '--filter-callbacks',
         rawEntry: '/v1/items:query:useQuery',
         suggestedEntry: '/v1/items:query => useQuery',
       });
 
-      expect(warnSpy).toHaveBeenCalledOnce();
-      const message = String(warnSpy.mock.calls[0]?.[0]);
       expect(message).toContain('--filter-callbacks');
       expect(message).toContain('/v1/items:query:useQuery');
       expect(message).toContain("Use ' => ' instead");

@@ -192,38 +192,21 @@ export type OperationNameModifier = {
 };
 
 /**
- * Parses the given options string into a structured format.
+ * Parses `--operation-name-modifier` entries into a structured format and
+ * collects any legacy-separator warnings.
  *
- * @param optionItems - The configuration string to parse. Eg. `/foo,/bar/** => post[A-Z][A-Za-z]+sId[A-Z][A-Za-z]+ => createOne`.
- * @returns The parsed configuration.
- * @throws {QraftCliError} When an option entry does not match `<operationPattern> => <regex> => <replacement>` (or legacy `<operationPattern>:<regex> ==> <replacement>`) or contains an invalid regular expression.
+ * @param optionItems - The configuration strings to parse. Eg. `["/foo,/bar/** => post[A-Z][A-Za-z]+sId[A-Z][A-Za-z]+ => createOne"]`.
+ * @returns Parsed modifier entries and collected warning strings.
+ * @throws {QraftCliError} When an option entry has an invalid format, path glob, or regular expression.
  *
  * @example
  * ```ts
- * const parsedConfig = parseOperationNameModifier("/foo,/bar/** => post[A-Z][A-Za-z]+sId[A-Z][A-Za-z]+ => createOne");
+ * const { items, warnings } = parseOperationNameModifier([
+ *   "/foo,/bar/** => post[A-Z][A-Za-z]+sId[A-Z][A-Za-z]+ => createOne",
+ * ]);
  * ```
  */
-export function parseOperationNameModifier(
-  ...optionItems: string[]
-): OperationNameModifier[] {
-  const { items, warnings } =
-    parseOperationNameModifierWithWarnings(optionItems);
-  for (const warning of warnings) {
-    console.warn(warning);
-  }
-  return items;
-}
-
-/**
- * Parses `--operation-name-modifier` entries and collects any legacy-separator
- * warnings so CLI callers can route them through `TaskReporter`.
- *
- * @returns Parsed modifier entries and collected warning strings.
- * @throws {QraftCliError} When an option entry has an invalid format, path glob, or regular expression.
- */
-export function parseOperationNameModifierWithWarnings(
-  optionItems: readonly string[]
-): {
+export function parseOperationNameModifier(optionItems: readonly string[]): {
   items: OperationNameModifier[];
   warnings: string[];
 } {

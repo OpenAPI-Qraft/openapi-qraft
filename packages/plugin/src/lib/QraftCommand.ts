@@ -115,12 +115,6 @@ export class QraftCommand<
     return result;
   }
 
-  async actionCallback(
-    ...actionArgs: unknown[]
-  ): Promise<GenerationResult | undefined> {
-    return this.executeAction(actionArgs, createNoopTaskReporter());
-  }
-
   protected async executeAction(
     actionArgs: unknown[],
     task: TaskReporter

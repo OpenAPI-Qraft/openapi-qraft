@@ -37,7 +37,7 @@ export const getServices = (
   {
     postfixServices = 'Service',
     serviceNameBase = 'endpoint[0]',
-    onWarning = console.warn,
+    onWarning,
   }: ServiceOutputOptions = {}
 ) => {
   const paths = openApiJson.paths;
@@ -51,7 +51,7 @@ export const getServices = (
       if (!Object.prototype.hasOwnProperty.call(paths[path], method)) continue;
 
       if (!supportedMethod(method)) {
-        onWarning(
+        onWarning?.(
           `The path "${path}" HTTP method "${method}" is not supported`
         );
         continue;

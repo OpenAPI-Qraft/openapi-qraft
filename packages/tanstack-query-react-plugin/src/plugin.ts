@@ -3,7 +3,7 @@ import type { OverrideImportType } from './ts-factory/OverrideImportType.js';
 import { fileURLToPath } from 'node:url';
 import {
   createPredefinedParametersGlobs,
-  parseOperationPredefinedParametersOptionWithWarnings,
+  parseOperationPredefinedParametersOption,
 } from '@openapi-qraft/plugin/lib/predefineSchemaParameters';
 import { QraftCommand } from '@openapi-qraft/plugin/lib/QraftCommand';
 import { QraftCommandPlugin } from '@openapi-qraft/plugin/lib/QraftCommandPlugin';
@@ -210,7 +210,7 @@ export const plugin: QraftCommandPlugin = {
             args.operationPredefinedParameters
           ) {
             const { items, warnings } =
-              parseOperationPredefinedParametersOptionWithWarnings(
+              parseOperationPredefinedParametersOption(
                 args.operationPredefinedParameters
               );
             for (const warning of warnings) {

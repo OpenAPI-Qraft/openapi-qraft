@@ -11,9 +11,9 @@ import {
 } from '@openapi-qraft/plugin/lib/parseOperationGlobs';
 import { splitCommaSeparatedGlobs } from '@openapi-qraft/plugin/lib/splitCommaSeparatedGlobs';
 import {
+  formatAmbiguousLegacyColonSeparatorWarning,
   hasArrowSeparator,
   splitOperationOptionEntry,
-  warnAmbiguousLegacyColonSeparator,
 } from '@openapi-qraft/plugin/lib/splitOperationOptionEntry';
 import { CommanderError } from 'commander';
 import {
@@ -145,12 +145,13 @@ export function resolveFilteredCallbacks({
       );
 
       if (splitResult.ambiguousLegacyColon) {
-        warnAmbiguousLegacyColonSeparator({
-          optionName: '--filter-callbacks',
-          rawEntry: entry,
-          suggestedEntry: `${operationPattern} => ${callbackPatternText}`,
-          onWarning,
-        });
+        onWarning?.(
+          formatAmbiguousLegacyColonSeparatorWarning({
+            optionName: '--filter-callbacks',
+            rawEntry: entry,
+            suggestedEntry: `${operationPattern} => ${callbackPatternText}`,
+          })
+        );
       }
 
       return {

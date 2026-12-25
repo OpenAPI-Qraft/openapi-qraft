@@ -137,9 +137,8 @@ describe('QraftCommand', () => {
       const command = new QraftCommand().action(pluginAction);
 
       await expect(
-        command.actionCallback('schema.json', {
-          outputDir: '/generated',
-          clean: true,
+        command.execute(['schema.json', '-o', '/generated', '--clean'], {
+          from: 'user',
         })
       ).rejects.toMatchObject({
         code: 'ERR_INVALID_OPERATION_NAME',
@@ -168,10 +167,16 @@ describe('QraftCommand', () => {
       const command = new QraftCommand().action(pluginAction);
 
       await expect(
-        command.actionCallback('schema.json', {
-          outputDir: '/generated',
-          operationNameModifier: '/items/search:searchItems ==> get_items',
-        })
+        command.execute(
+          [
+            'schema.json',
+            '-o',
+            '/generated',
+            '--operation-name-modifier',
+            '/items/search:searchItems ==> get_items',
+          ],
+          { from: 'user' }
+        )
       ).rejects.toMatchObject({
         code: 'ERR_INVALID_OPERATION_NAME',
         exitCode: 1,
@@ -198,10 +203,16 @@ describe('QraftCommand', () => {
       const pluginAction = vi.fn<QraftCommandActionCallback>(() => []);
       const command = new QraftCommand().action(pluginAction);
 
-      await command.actionCallback('schema.json', {
-        outputDir: '/generated',
-        operationNameModifier: '/items/search:getItems ==> searchItems',
-      });
+      await command.execute(
+        [
+          'schema.json',
+          '-o',
+          '/generated',
+          '--operation-name-modifier',
+          '/items/search:getItems ==> searchItems',
+        ],
+        { from: 'user' }
+      );
 
       expect(
         pluginAction.mock.calls[0][0].services[0].operations.map(
@@ -225,8 +236,8 @@ describe('QraftCommand', () => {
       const pluginAction = vi.fn<QraftCommandActionCallback>(() => []);
       const command = new QraftCommand().action(pluginAction);
 
-      await command.actionCallback('schema.json', {
-        outputDir: '/generated',
+      await command.execute(['schema.json', '-o', '/generated'], {
+        from: 'user',
       });
 
       expect(
@@ -247,7 +258,7 @@ describe('QraftCommand', () => {
       const command = new QraftCommand().action(pluginAction);
 
       await expect(
-        command.actionCallback('schema.json', { outputDir: '/generated' })
+        command.execute(['schema.json', '-o', '/generated'], { from: 'user' })
       ).rejects.toMatchObject({
         code: 'ERR_INVALID_OPERATION_NAME',
         exitCode: 1,
@@ -272,10 +283,16 @@ describe('QraftCommand', () => {
       const command = new QraftCommand().action(pluginAction);
 
       await expect(
-        command.actionCallback('schema.json', {
-          outputDir: '/generated',
-          operationPredefinedParameters: ['/nonexistent/** => header.x-key'],
-        })
+        command.execute(
+          [
+            'schema.json',
+            '-o',
+            '/generated',
+            '--operation-predefined-parameters',
+            '/nonexistent/** => header.x-key',
+          ],
+          { from: 'user' }
+        )
       ).rejects.toBeInstanceOf(CommanderError);
 
       expect(pluginAction).not.toHaveBeenCalled();
@@ -294,10 +311,16 @@ describe('QraftCommand', () => {
       const command = new QraftCommand().action(pluginAction);
 
       await expect(
-        command.actionCallback('schema.json', {
-          outputDir: '/generated',
-          operationNameModifier: '/nonexistent/** => ^get$ => list',
-        })
+        command.execute(
+          [
+            'schema.json',
+            '-o',
+            '/generated',
+            '--operation-name-modifier',
+            '/nonexistent/** => ^get$ => list',
+          ],
+          { from: 'user' }
+        )
       ).rejects.toMatchObject({
         code: 'ERR_INVALID_OPERATION_NAME_MODIFIER',
         exitCode: 1,
@@ -345,10 +368,16 @@ describe('QraftCommand', () => {
       const command = new QraftCommand().action(pluginAction);
 
       await expect(
-        command.actionCallback('schema.json', {
-          outputDir: '/generated',
-          operationNameModifier: '/items => [unclosed => list',
-        })
+        command.execute(
+          [
+            'schema.json',
+            '-o',
+            '/generated',
+            '--operation-name-modifier',
+            '/items => [unclosed => list',
+          ],
+          { from: 'user' }
+        )
       ).rejects.toBeInstanceOf(QraftCliError);
 
       expect(pluginAction).not.toHaveBeenCalled();
@@ -395,10 +424,16 @@ describe('QraftCommand', () => {
       const pluginAction = vi.fn<QraftCommandActionCallback>(() => []);
       const command = new QraftCommand().action(pluginAction);
 
-      await command.actionCallback('schema.json', {
-        outputDir: '/generated',
-        operationNameModifier: '/v1/items:query => ^getItems$ => findItems',
-      });
+      await command.execute(
+        [
+          'schema.json',
+          '-o',
+          '/generated',
+          '--operation-name-modifier',
+          '/v1/items:query => ^getItems$ => findItems',
+        ],
+        { from: 'user' }
+      );
 
       expect(
         pluginAction.mock.calls[0][0].services[0].operations.map(

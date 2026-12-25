@@ -115,28 +115,3 @@ export function formatAmbiguousLegacyColonSeparatorWarning({
 }): string {
   return `Ambiguous legacy ':' separator in ${optionName} '${rawEntry}'. Use ' => ' instead (e.g. '${suggestedEntry}').`;
 }
-
-/**
- * Emits a warning when a legacy `:` separator is used with an entry containing multiple colons.
- *
- * @returns Nothing.
- */
-export function warnAmbiguousLegacyColonSeparator({
-  optionName,
-  rawEntry,
-  suggestedEntry,
-  onWarning = console.warn,
-}: {
-  optionName: string;
-  rawEntry: string;
-  suggestedEntry: string;
-  onWarning?: (message: string) => void;
-}): void {
-  onWarning(
-    formatAmbiguousLegacyColonSeparatorWarning({
-      optionName,
-      rawEntry,
-      suggestedEntry,
-    })
-  );
-}

@@ -9,12 +9,12 @@ const deprecatedOptionsMap: Record<string, { replacement: string }> = {
  */
 export function handleDeprecatedOptions(
   argv: string[],
-  onWarning: (message: string) => void = console.warn
+  onWarning?: (message: string) => void
 ): string[] {
   return argv.map((arg) => {
     const deprecated = deprecatedOptionsMap[arg];
     if (deprecated) {
-      onWarning(
+      onWarning?.(
         `Option '${arg}' is deprecated and will be removed in v3.0. Please use '${deprecated.replacement}' instead.`
       );
       return deprecated.replacement;

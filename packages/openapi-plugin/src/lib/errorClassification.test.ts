@@ -1,4 +1,4 @@
-import { QraftCliError } from '@qraft/plugin';
+import { createNoopTaskReporter, QraftCliError } from '@qraft/plugin';
 import { createConfig } from '@redocly/openapi-core';
 import { describe, expect, it } from 'vitest';
 import { reduceUrlByEndpointPartIndex } from './open-api/getOperationName.js';
@@ -21,18 +21,18 @@ import { splitCommaSeparatedGlobs } from './splitCommaSeparatedGlobs.js';
 describe('CLI error classification', () => {
   it('throws QraftCliError for user input, config, and schema errors', async () => {
     expect(() =>
-      parseOperationPredefinedParametersOption(' => header.x-foo')
+      parseOperationPredefinedParametersOption([' => header.x-foo'])
     ).toThrow(QraftCliError);
 
     expect(() =>
-      parseOperationPredefinedParametersOption('/foo:bad.x-foo')
+      parseOperationPredefinedParametersOption(['/foo:bad.x-foo'])
     ).toThrow(QraftCliError);
 
     expect(() =>
-      parseOperationPredefinedParametersOption(
+      parseOperationPredefinedParametersOption([
         '/foo:header.x-a',
-        '/foo:query.x-b'
-      )
+        '/foo:query.x-b',
+      ])
     ).toThrow(QraftCliError);
 
     expect(() =>
@@ -46,11 +46,11 @@ describe('CLI error classification', () => {
       assertIsOperationObject({ $ref: '#/components/operations/foo' })
     ).toThrow(QraftCliError);
 
-    expect(() => parseOperationNameModifier('/foo')).toThrow(QraftCliError);
+    expect(() => parseOperationNameModifier(['/foo'])).toThrow(QraftCliError);
 
     let regexError: unknown;
     try {
-      parseOperationNameModifier('/** => [invalid => out');
+      parseOperationNameModifier(['/** => [invalid => out']);
     } catch (error) {
       regexError = error;
     }
@@ -134,10 +134,16 @@ describe('CLI error classification', () => {
     expect(invalidGlobInputError).toBeInstanceOf(Error);
     expect(invalidGlobInputError).not.toBeInstanceOf(QraftCliError);
 
-    const command = new QraftCommand();
+    class TestQraftCommand extends QraftCommand {
+      callExecuteAction(actionArgs: unknown[]) {
+        return this.executeAction(actionArgs, createNoopTaskReporter());
+      }
+    }
+
+    const command = new TestQraftCommand();
     let missingArgsError: unknown;
     try {
-      await command.actionCallback('only-a-string');
+      await command.callExecuteAction(['only-a-string']);
     } catch (error) {
       missingArgsError = error;
     }

@@ -90,36 +90,21 @@ export function predefineSchemaParameters(
 }
 
 /**
- * Parses the given configuration string into a structured format.
+ * Parses `--operation-predefined-parameters` entries into a structured format
+ * and collects any legacy-separator warnings.
  *
- * @param optionItems - The configuration string to parse. Eg. `/foo,/bar/** => header.x-monite-version,query.x-api-key`.
- * @returns The parsed configuration.
- * @throws {QraftCliError} When an entry has an empty operation pattern, duplicate path, or an invalid parameter location prefix.
+ * @param optionItems - The configuration strings to parse. Eg. `["/foo,/bar/** => header.x-monite-version,query.x-api-key"]`.
+ * @returns Parsed entries and collected warning strings.
+ * @throws {QraftCliError} When an entry has an invalid format, duplicate path, or invalid option type.
  *
  * @example
  * ```ts
- * const parsedConfig = parseOperationPredefinedParametersOption("/foo,/bar/** => header.x-monite-version,query.x-api-key");
+ * const { items, warnings } = parseOperationPredefinedParametersOption([
+ *   "/foo,/bar/** => header.x-monite-version,query.x-api-key",
+ * ]);
  * ```
  */
 export function parseOperationPredefinedParametersOption(
-  ...optionItems: string[]
-): ParsedPredefinedParametersOption[] {
-  const { items, warnings } =
-    parseOperationPredefinedParametersOptionWithWarnings(optionItems);
-  for (const warning of warnings) {
-    console.warn(warning);
-  }
-  return items;
-}
-
-/**
- * Parses `--operation-predefined-parameters` entries and collects any
- * legacy-separator warnings so CLI callers can route them through `TaskReporter`.
- *
- * @returns Parsed entries and collected warning strings.
- * @throws {QraftCliError} When an entry has an invalid format, duplicate path, or invalid option type.
- */
-export function parseOperationPredefinedParametersOptionWithWarnings(
   optionItems: readonly string[]
 ): {
   items: ParsedPredefinedParametersOption[];

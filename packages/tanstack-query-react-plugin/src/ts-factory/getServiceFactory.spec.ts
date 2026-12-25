@@ -134,10 +134,12 @@ describe('service operation variable names', () => {
   });
 
   it('allocates safe names after operation name modifiers', () => {
-    const { services, errors } = processOperationNameModifierOption(
-      parseOperationNameModifier('/items/listItems:^listItems$ ==> delete'),
-      [createService(['listItems'])]
-    );
+    const { items: modifiers } = parseOperationNameModifier([
+      '/items/listItems:^listItems$ ==> delete',
+    ]);
+    const { services, errors } = processOperationNameModifierOption(modifiers, [
+      createService(['listItems']),
+    ]);
 
     expect(errors).toEqual([]);
     const source = generateService(services[0]);

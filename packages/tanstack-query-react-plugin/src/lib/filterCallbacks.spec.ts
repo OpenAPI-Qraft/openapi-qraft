@@ -446,7 +446,8 @@ describe('resolveFilteredCallbacks', () => {
   });
 
   it('supports => syntax with colon paths without warnings, legacy single-colon without warnings, and legacy multi-colon with => suggestion warning', () => {
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warnings: string[] = [];
+    const onWarning = (message: string) => warnings.push(message);
     const getItemsQueryOp = createMockOperation('get', '/v1/items:query');
     const postItemsQueryOp = createMockOperation('post', '/v1/items:query');
 
@@ -466,6 +467,7 @@ describe('resolveFilteredCallbacks', () => {
         postArchiveUserOp,
         getFilesOp,
       ],
+      onWarning,
     });
 
     expect(arrowResolver?.(getItemsQueryOp)).toEqual(new Set(['useQuery']));
@@ -476,7 +478,7 @@ describe('resolveFilteredCallbacks', () => {
       new Set(['queryOptions'])
     );
     expect(arrowResolver?.(getFilesOp)).toEqual(new Set(['queryOptions']));
-    expect(warnSpy).not.toHaveBeenCalled();
+    expect(warnings).toEqual([]);
 
     const legacyMultiColonResolver = resolveFilteredCallbacks({
       filterCallbacks: [
@@ -487,6 +489,7 @@ describe('resolveFilteredCallbacks', () => {
       queryableWriteOperations: false,
       clientFns: defaultClientFns,
       operations: [getItemsQueryOp, postArchiveUserOp],
+      onWarning,
     });
 
     expect(legacyMultiColonResolver?.(getItemsQueryOp)).toEqual(
@@ -495,14 +498,10 @@ describe('resolveFilteredCallbacks', () => {
     expect(legacyMultiColonResolver?.(postArchiveUserOp)).toEqual(
       new Set(['mutationOptions'])
     );
-    expect(warnSpy).toHaveBeenCalledTimes(2);
-    expect(String(warnSpy.mock.calls[0]?.[0])).toContain('--filter-callbacks');
-    expect(String(warnSpy.mock.calls[0]?.[0])).toContain(
-      '/v1/items:query => useQuery'
-    );
-    expect(String(warnSpy.mock.calls[1]?.[0])).toContain(
-      '/users/{id}:archive => mutationOptions'
-    );
+    expect(warnings).toHaveLength(2);
+    expect(warnings[0]).toContain('--filter-callbacks');
+    expect(warnings[0]).toContain('/v1/items:query => useQuery');
+    expect(warnings[1]).toContain('/users/{id}:archive => mutationOptions');
   });
 
   it('leaves unmatched operations unfiltered ("all") when no global fallback is given', () => {
