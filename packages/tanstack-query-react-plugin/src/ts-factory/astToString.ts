@@ -11,26 +11,11 @@ export function astToString(
   ast: ts.Node | ts.Node[] | ts.TypeElement | ts.TypeElement[],
   options?: AstToStringOptions
 ): string {
-  const sourceFile = ts.createSourceFile(
-    options?.fileName ?? 'openapi-ts.ts',
-    options?.sourceText ?? '',
-    ts.ScriptTarget.ESNext,
-    false,
-    ts.ScriptKind.TS
+  return printNodes(
+    createAstPrinter(options?.formatOptions),
+    Array.isArray(ast) ? ast : [ast],
+    options
   );
-
-  // @ts-expect-error it’s OK to overwrite statements once
-  sourceFile.statements = ts.factory.createNodeArray(
-    Array.isArray(ast) ? ast : [ast]
-  );
-
-  const printer = ts.createPrinter({
-    newLine: ts.NewLineKind.LineFeed,
-    removeComments: false,
-    ...options?.formatOptions,
-  });
-
-  return printer.printFile(sourceFile);
 }
 
 /**
@@ -40,38 +25,50 @@ export function astToString(
  */
 export function astSectionsToString(
   sections: readonly (readonly ts.Node[])[],
-  options?: AstToStringOptions
+  options?: Omit<AstToStringOptions, 'sourceText'>
 ): string {
   const nonEmptySections = sections.filter((section) => section.length > 0);
   if (nonEmptySections.length === 0) {
     return '';
   }
 
-  const printer = ts.createPrinter({
-    newLine: ts.NewLineKind.LineFeed,
-    removeComments: false,
-    ...options?.formatOptions,
-  });
-
-  const eol =
-    options?.formatOptions?.newLine === ts.NewLineKind.CarriageReturnLineFeed
-      ? '\r\n'
-      : '\n';
+  const newLine = options?.formatOptions?.newLine ?? ts.NewLineKind.LineFeed;
+  const printer = createAstPrinter({ ...options?.formatOptions, newLine });
+  const eol = newLine === ts.NewLineKind.CarriageReturnLineFeed ? '\r\n' : '\n';
 
   return nonEmptySections
-    .map((section) => {
-      const sourceFile = ts.createSourceFile(
-        options?.fileName ?? 'openapi-ts.ts',
-        options?.sourceText ?? '',
-        ts.ScriptTarget.ESNext,
-        false,
-        ts.ScriptKind.TS
-      );
-
-      // @ts-expect-error it’s OK to overwrite statements once
-      sourceFile.statements = ts.factory.createNodeArray(section);
-
-      return printer.printFile(sourceFile);
-    })
+    .map((section) =>
+      printNodes(printer, section, { fileName: options?.fileName })
+    )
+    .filter((printed) => printed.length > 0)
     .join(eol);
+}
+
+function createAstPrinter(formatOptions?: ts.PrinterOptions): ts.Printer {
+  const newLine = formatOptions?.newLine ?? ts.NewLineKind.LineFeed;
+
+  return ts.createPrinter({
+    removeComments: false,
+    ...formatOptions,
+    newLine,
+  });
+}
+
+function printNodes(
+  printer: ts.Printer,
+  nodes: readonly ts.Node[],
+  options?: Pick<AstToStringOptions, 'fileName' | 'sourceText'>
+): string {
+  const sourceFile = ts.createSourceFile(
+    options?.fileName ?? 'openapi-ts.ts',
+    options?.sourceText ?? '',
+    ts.ScriptTarget.ESNext,
+    false,
+    ts.ScriptKind.TS
+  );
+
+  // @ts-expect-error it’s OK to overwrite statements once
+  sourceFile.statements = ts.factory.createNodeArray(nodes);
+
+  return printer.printFile(sourceFile);
 }

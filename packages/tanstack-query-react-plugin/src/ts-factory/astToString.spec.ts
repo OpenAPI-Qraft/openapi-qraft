@@ -98,4 +98,28 @@ describe('astSectionsToString', () => {
       '/** First comment */\nconst a = 1;\n\nconst b = 2;\n'
     );
   });
+
+  it('drops sections whose nodes emit no output', () => {
+    const notEmitted = factory.createNotEmittedStatement(
+      factory.createEmptyStatement()
+    );
+    const a = createConstStatement('a', 1);
+    const b = createConstStatement('b', 2);
+
+    expect(astSectionsToString([[notEmitted]])).toBe('');
+    expect(
+      astSectionsToString([[notEmitted], [a], [notEmitted], [b], [notEmitted]])
+    ).toBe('const a = 1;\n\nconst b = 2;\n');
+  });
+
+  it('falls back to LF when formatOptions.newLine is explicitly undefined', () => {
+    const a = createConstStatement('a', 1);
+    const b = createConstStatement('b', 2);
+
+    expect(
+      astSectionsToString([[a], [b]], {
+        formatOptions: { newLine: undefined },
+      })
+    ).toBe('const a = 1;\n\nconst b = 2;\n');
+  });
 });
