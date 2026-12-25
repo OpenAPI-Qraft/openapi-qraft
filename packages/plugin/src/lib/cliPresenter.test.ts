@@ -4,7 +4,6 @@ import { CommanderError } from 'commander';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QraftCliError } from './cliErrors.js';
 import {
-  createNoopPluginReporter,
   createNoopPresenter,
   createNoopTaskReporter,
   createTerminalPresenter,
@@ -246,14 +245,30 @@ describe('cliPresenter', () => {
       ]);
     });
 
-    it('disables interactive spinner when CI is set or TERM=dumb', async () => {
-      process.env.CI = 'true';
+    it('disables interactive spinner when CI is true/1 or TERM=dumb, and allows CI=false/0', async () => {
       process.env.TERM = 'xterm-256color';
-      const ciStream = createFakeStream({ isTTY: true, columns: 80 });
-      const ciPresenter = createTerminalPresenter({ stream: ciStream.stream });
-      await ciPresenter.phase('Working...', async () => {});
-      ciPresenter.stop();
-      expect(ciStream.chunks).toEqual([]);
+
+      for (const ciValue of ['true', '1', 'TRUE']) {
+        process.env.CI = ciValue;
+        const ciStream = createFakeStream({ isTTY: true, columns: 80 });
+        const ciPresenter = createTerminalPresenter({
+          stream: ciStream.stream,
+        });
+        await ciPresenter.phase('Working...', async () => {});
+        ciPresenter.stop();
+        expect(ciStream.chunks).toEqual([]);
+      }
+
+      for (const ciValue of ['false', '0', '']) {
+        process.env.CI = ciValue;
+        const nonCiStream = createFakeStream({ isTTY: true, columns: 80 });
+        const nonCiPresenter = createTerminalPresenter({
+          stream: nonCiStream.stream,
+        });
+        await nonCiPresenter.phase('Working...', async () => {});
+        nonCiPresenter.stop();
+        expect(nonCiStream.chunks.length).toBeGreaterThan(0);
+      }
 
       delete process.env.CI;
       process.env.TERM = 'dumb';
@@ -386,14 +401,7 @@ describe('cliPresenter', () => {
   });
 
   describe('noop helpers', () => {
-    it('implements noop plugin reporter, task reporter, and presenter without throwing', async () => {
-      const pluginReporter = createNoopPluginReporter();
-      expect(() => {
-        pluginReporter.step('a');
-        pluginReporter.info('b');
-        pluginReporter.warn('c');
-      }).not.toThrow();
-
+    it('implements noop task reporter and presenter without throwing', async () => {
       const taskReporter = createNoopTaskReporter();
       expect(() => {
         taskReporter.begin('title');

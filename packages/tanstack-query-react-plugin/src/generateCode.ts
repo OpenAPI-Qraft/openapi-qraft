@@ -5,7 +5,7 @@ import type { OverrideImportType } from './ts-factory/OverrideImportType.js';
 import { URL } from 'node:url';
 import { OpenAPIService } from '@openapi-qraft/plugin/lib/open-api/OpenAPIService';
 import { PredefinedParametersGlob } from '@openapi-qraft/plugin/lib/predefineSchemaParameters';
-import { QraftCliError } from '@qraft/plugin';
+import { isExpectedCliError, QraftCliError } from '@qraft/plugin';
 import { formatFileHeader } from '@qraft/plugin/lib/formatFileHeader';
 import { GeneratorFile } from '@qraft/plugin/lib/GeneratorFile';
 import { OutputOptions as OutputOptionsBase } from '@qraft/plugin/lib/OutputOptions';
@@ -137,7 +137,7 @@ const generateServices = async (
         code: formatFileHeader(output.fileHeader) + code,
       });
     } catch (error) {
-      if (error instanceof QraftCliError) throw error;
+      if (isExpectedCliError(error)) throw error;
       throw new Error(`Error occurred during "${name}" service generation`, {
         cause: error,
       });
@@ -175,7 +175,7 @@ const generateServiceIndex = async (
       code: formatFileHeader(output.fileHeader) + code,
     });
   } catch (error) {
-    if (error instanceof QraftCliError) throw error;
+    if (isExpectedCliError(error)) throw error;
     throw new Error('Error occurred during services index generation', {
       cause: error,
     });
@@ -251,7 +251,7 @@ const generateCreateAPIClientOptions = async (
       });
     }
   } catch (error) {
-    if (error instanceof QraftCliError) throw error;
+    if (isExpectedCliError(error)) throw error;
     throw new Error('Error occurred during API client options generation', {
       cause: error,
     });
@@ -315,7 +315,7 @@ const generateOperationClient = async (
       });
     }
   } catch (error) {
-    if (error instanceof QraftCliError) throw error;
+    if (isExpectedCliError(error)) throw error;
     throw new Error('Error occurred during operation client generation', {
       cause: error,
     });
@@ -383,7 +383,7 @@ const generateContext = async (
       });
     }
   } catch (error) {
-    if (error instanceof QraftCliError) throw error;
+    if (isExpectedCliError(error)) throw error;
     throw new Error('Error occurred during context generation', {
       cause: error,
     });
@@ -419,7 +419,7 @@ const generateCreatePredefinedParametersRequestFn = async (
       code: formatFileHeader(output.fileHeader) + code,
     });
   } catch (error) {
-    if (error instanceof QraftCliError) throw error;
+    if (isExpectedCliError(error)) throw error;
     throw new Error(
       'Error occurred during "createPredefinedParametersRequestFn" generation',
       { cause: error }
@@ -453,7 +453,7 @@ const generateIndex = async (
       code: formatFileHeader(output.fileHeader) + code,
     });
   } catch (error) {
-    if (error instanceof QraftCliError) throw error;
+    if (isExpectedCliError(error)) throw error;
     throw new Error('Error occurred during index generation', {
       cause: error,
     });

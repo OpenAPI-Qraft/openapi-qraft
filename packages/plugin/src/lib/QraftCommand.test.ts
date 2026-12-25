@@ -1,9 +1,14 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { Option } from 'commander';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { QraftCommand, splitOptionFlags } from './QraftCommand.js';
+import {
+  normalizeOutputDirPath,
+  QraftCommand,
+  splitOptionFlags,
+} from './QraftCommand.js';
 
 describe('QraftCommand', () => {
   const tempDirs: string[] = [];
@@ -301,6 +306,37 @@ describe('QraftCommand', () => {
       });
 
       expect(task.begin).not.toHaveBeenCalled();
+    });
+
+    it('returns undefined without calling task.begin when no plugins are registered', async () => {
+      const task = {
+        begin: vi.fn(),
+        step: vi.fn(),
+        info: vi.fn(),
+        warn: vi.fn(),
+        pluginDone: vi.fn(),
+      };
+
+      const command = new QraftCommand();
+      const result = await command.execute(
+        ['-o', './out'],
+        { from: 'user' },
+        task
+      );
+
+      expect(result).toBeUndefined();
+      expect(task.begin).not.toHaveBeenCalled();
+      expect(task.pluginDone).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('normalizeOutputDirPath', () => {
+    it('resolves "." and empty string to cwd rather than filesystem root', () => {
+      const expectedCwdUrl = pathToFileURL(`${process.cwd()}${path.sep}`).href;
+
+      expect(normalizeOutputDirPath('.').href).toBe(expectedCwdUrl);
+      expect(normalizeOutputDirPath('').href).toBe(expectedCwdUrl);
+      expect(normalizeOutputDirPath('').href).not.toBe('file:///');
     });
   });
 });

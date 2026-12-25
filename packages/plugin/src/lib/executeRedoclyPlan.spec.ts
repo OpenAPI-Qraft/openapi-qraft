@@ -8,7 +8,7 @@ import {
   createTerminalPresenter,
 } from './cliPresenter.js';
 import { executeRedoclyPlan } from './executeRedoclyPlan.js';
-import { OPENAPI_QRAFT_REDOC_CONFIG_KEY } from './resolveRedoclyPlan.js';
+import { OPENAPI_QRAFT_REDOC_CONFIG_KEY } from './getRedocAPIsToQraft.js';
 
 function createCapturedPresenter(debug = false) {
   const chunks: string[] = [];
@@ -215,7 +215,8 @@ describe('executeRedoclyPlan', () => {
             throw new CommanderError(0, 'commander.helpDisplayed', '(help)');
           },
         },
-        createNoopPresenter()
+        createNoopPresenter(),
+        { debug: false }
       )
     ).resolves.toEqual([]);
 
@@ -228,7 +229,8 @@ describe('executeRedoclyPlan', () => {
             throw nonZeroHelp;
           },
         },
-        createNoopPresenter()
+        createNoopPresenter(),
+        { debug: false }
       )
     ).rejects.toBe(nonZeroHelp);
   });

@@ -193,7 +193,10 @@ export const plugin: QraftCommandPlugin = {
             ? applyRootSecurityToServices({ services, schema })
             : services;
 
-          const resolveIncludedCallbacks = resolveFilteredCallbacks({
+          const {
+            resolveIncludedCallbacks,
+            warnings: filterCallbacksWarnings,
+          } = resolveFilteredCallbacks({
             filterCallbacks: args.filterCallbacks,
             imperativeQuery: capabilities.imperativeQuery,
             queryableWriteOperations: Boolean(args.queryableWriteOperations),
@@ -201,8 +204,10 @@ export const plugin: QraftCommandPlugin = {
             operations: resolvedServices.flatMap(
               (service) => service.operations
             ),
-            onWarning: (warning) => reporter.warn(warning),
           });
+          for (const warning of filterCallbacksWarnings) {
+            reporter.warn(warning);
+          }
 
           let resolvedPredefinedParameters = operationPredefinedParameters;
           if (

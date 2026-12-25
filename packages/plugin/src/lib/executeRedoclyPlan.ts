@@ -22,7 +22,7 @@ export type RedoclyAPIRunner = (
 export type RedoclyAPIRunners = Partial<Record<string, RedoclyAPIRunner>>;
 
 export interface ExecuteRedoclyPlanOptions {
-  debug?: boolean;
+  debug: boolean;
 }
 
 /**
@@ -36,9 +36,9 @@ export async function executeRedoclyPlan(
   plan: RedoclyExecutionPlan,
   runners: RedoclyAPIRunners,
   presenter: CliPresenter,
-  options?: ExecuteRedoclyPlanOptions
+  options: ExecuteRedoclyPlanOptions
 ): Promise<Array<GenerationResult | undefined>> {
-  const debug = Boolean(options?.debug);
+  const { debug } = options;
 
   if (plan.skippedApiNames.length > 0) {
     presenter.info(
@@ -114,7 +114,9 @@ export async function executeRedoclyPlan(
         isExpectedCliError(error) && error.exitCode > 0 ? error.exitCode : 1
       )
     );
-    const succeededCount = scheduledEntries.length - errors.length;
+    const succeededCount = results.filter(
+      (result) => result !== undefined
+    ).length;
 
     throw new QraftCliError(
       `Generated ${succeededCount} of ${scheduledEntries.length} APIs (${errors.length} failed, ${durationMs}ms)`,

@@ -115,7 +115,9 @@ export function createTerminalPresenter(
   const stream = options?.stream ?? process.stderr;
   const debug = Boolean(options?.debug);
   const isInteractive = Boolean(
-    stream.isTTY && process.env.TERM !== 'dumb' && !process.env.CI
+    stream.isTTY &&
+    process.env.TERM !== 'dumb' &&
+    !/^(1|true)$/i.test(process.env.CI ?? '')
   );
   const symbols = getCliSymbols();
   const styledSymbols = {
@@ -276,25 +278,17 @@ export function createTerminalPresenter(
         return { results: [], errors: [], durationMs: 0 };
       }
 
-      const totalStart = performance.now();
-      let completedCount = 0;
       let generatedCount = 0;
       let totalFilesWritten = 0;
       let hasFileCounts = false;
 
-      const results: Array<GenerationResult | undefined> = items.map(
-        () => undefined
-      );
-      const errors: Array<{ apiName: string; error: unknown }> = [];
-
       startSpinner(`Generating ${totalCount} APIs (0/${totalCount})...`);
 
-      await Promise.allSettled(
-        items.map(async (item, index) => {
+      const batchResult = await runSettledBatch(items, runItem, {
+        createContext() {
           const warnings: string[] = [];
           const infos: string[] = [];
-
-          const childTask: TaskReporter = {
+          const task: TaskReporter = {
             begin() {},
             step() {},
             info(message) {
@@ -306,82 +300,65 @@ export function createTerminalPresenter(
             pluginDone() {},
           };
 
-          const itemStart = performance.now();
+          return { task, warnings, infos };
+        },
+        onSuccess(item, result, durationMs, { warnings, infos }) {
+          generatedCount += 1;
 
-          try {
-            const result = await runItem(item, childTask);
-            const durationMs = Math.round(performance.now() - itemStart);
-            completedCount += 1;
-            generatedCount += 1;
-            results[index] = result;
+          const outputDir = result?.outputDir ?? item.outputDir;
 
-            const outputDir = result?.outputDir ?? item.outputDir;
-
-            if (result) {
-              totalFilesWritten += result.filesWritten;
-              hasFileCounts = true;
-            }
-
-            const meta = result
-              ? `(${result.filesWritten} ${result.filesWritten === 1 ? 'file' : 'files'}, ${durationMs}ms)`
-              : `(${durationMs}ms)`;
-
-            const lines = [
-              `${c.bold(item.apiName)}${outputDir ? ` → ${outputDir}` : ''} ${c.dim(meta)}`,
-              ...warnings.map(
-                (warning) => `  ${c.yellow(symbols.warn)} ${warning}`
-              ),
-              ...(debug
-                ? infos.map((info) => `  ${c.blue(symbols.info)} ${info}`)
-                : []),
-            ];
-
-            writeLine(styledSymbols.succeed, lines.join('\n'), false);
-          } catch (error) {
-            const durationMs = Math.round(performance.now() - itemStart);
-            completedCount += 1;
-
-            if (isExpectedCliError(error) && isSilentCommanderError(error)) {
-              if (error.exitCode !== 0) {
-                errors.push({ apiName: item.apiName, error });
-              }
-              return;
-            }
-
-            errors.push({ apiName: item.apiName, error });
-
-            const details = formatCliError(error, { debug });
-            const lines = [
-              `${c.bold(item.apiName)}${item.outputDir ? ` → ${item.outputDir}` : ''} ${c.dim(`(${durationMs}ms)`)}`,
-              ...warnings.map(
-                (warning) => `  ${c.yellow(symbols.warn)} ${warning}`
-              ),
-              ...(debug
-                ? infos.map((info) => `  ${c.blue(symbols.info)} ${info}`)
-                : []),
-              ...(details ? indentLines(c.red(details), '  ').split('\n') : []),
-            ];
-
-            writeLine(styledSymbols.fail, lines.join('\n'), false);
-          } finally {
-            if (completedCount < totalCount) {
-              startSpinner(
-                `Generating ${totalCount} APIs (${completedCount}/${totalCount})...`
-              );
-            }
+          if (result) {
+            totalFilesWritten += result.filesWritten;
+            hasFileCounts = true;
           }
-        })
-      );
+
+          const meta = result
+            ? `(${result.filesWritten} ${result.filesWritten === 1 ? 'file' : 'files'}, ${durationMs}ms)`
+            : `(${durationMs}ms)`;
+
+          const lines = [
+            `${c.bold(item.apiName)}${outputDir ? ` → ${outputDir}` : ''} ${c.dim(meta)}`,
+            ...warnings.map(
+              (warning) => `  ${c.yellow(symbols.warn)} ${warning}`
+            ),
+            ...(debug
+              ? infos.map((info) => `  ${c.blue(symbols.info)} ${info}`)
+              : []),
+          ];
+
+          writeLine(styledSymbols.succeed, lines.join('\n'), false);
+        },
+        onError(item, error, durationMs, { warnings, infos }) {
+          const details = formatCliError(error, { debug });
+          const lines = [
+            `${c.bold(item.apiName)}${item.outputDir ? ` → ${item.outputDir}` : ''} ${c.dim(`(${durationMs}ms)`)}`,
+            ...warnings.map(
+              (warning) => `  ${c.yellow(symbols.warn)} ${warning}`
+            ),
+            ...(debug
+              ? infos.map((info) => `  ${c.blue(symbols.info)} ${info}`)
+              : []),
+            ...(details ? indentLines(c.red(details), '  ').split('\n') : []),
+          ];
+
+          writeLine(styledSymbols.fail, lines.join('\n'), false);
+        },
+        onSettled(completedCount) {
+          if (completedCount < totalCount) {
+            startSpinner(
+              `Generating ${totalCount} APIs (${completedCount}/${totalCount})...`
+            );
+          }
+        },
+      });
 
       stopSpinner();
 
-      const durationMs = Math.round(performance.now() - totalStart);
-
-      if (errors.length === 0 && generatedCount > 0) {
+      if (batchResult.errors.length === 0 && generatedCount > 0) {
         const apiWord = generatedCount === 1 ? 'API' : 'APIs';
         const summaryMeta = hasFileCounts
-          ? `${totalFilesWritten} ${totalFilesWritten === 1 ? 'file' : 'files'}, ${durationMs}ms`
-          : `${durationMs}ms`;
+          ? `${totalFilesWritten} ${totalFilesWritten === 1 ? 'file' : 'files'}, ${batchResult.durationMs}ms`
+          : `${batchResult.durationMs}ms`;
 
         writeLine(
           styledSymbols.succeed,
@@ -390,25 +367,12 @@ export function createTerminalPresenter(
         );
       }
 
-      return { results, errors, durationMs };
+      return batchResult;
     },
 
     stop() {
       stopSpinner();
     },
-  };
-}
-
-/**
- * Creates a silent `PluginReporter` that discards all progress messages.
- *
- * @returns A no-op `PluginReporter`.
- */
-export function createNoopPluginReporter(): PluginReporter {
-  return {
-    step() {},
-    info() {},
-    warn() {},
   };
 }
 
@@ -444,40 +408,90 @@ export function createNoopPresenter(): CliPresenter {
     runSingle(_meta, run) {
       return run(createNoopTaskReporter());
     },
-    async runBatch(items, runItem) {
-      if (items.length === 0) {
-        return { results: [], errors: [], durationMs: 0 };
-      }
-
-      const startedAt = performance.now();
-      const results: Array<GenerationResult | undefined> = items.map(
-        () => undefined
-      );
-      const errors: Array<{ apiName: string; error: unknown }> = [];
-
-      await Promise.allSettled(
-        items.map(async (item, index) => {
-          try {
-            results[index] = await runItem(item, createNoopTaskReporter());
-          } catch (error) {
-            if (isExpectedCliError(error) && isSilentCommanderError(error)) {
-              if (error.exitCode !== 0) {
-                errors.push({ apiName: item.apiName, error });
-              }
-              return;
-            }
-            errors.push({ apiName: item.apiName, error });
-          }
-        })
-      );
-
-      return {
-        results,
-        errors,
-        durationMs: Math.round(performance.now() - startedAt),
-      };
+    runBatch(items, runItem) {
+      return runSettledBatch(items, runItem, {
+        createContext: () => ({ task: createNoopTaskReporter() }),
+      });
     },
     stop() {},
+  };
+}
+
+async function runSettledBatch<
+  Item extends { apiName: string; outputDir?: string },
+  TContext extends { task: TaskReporter },
+>(
+  items: readonly Item[],
+  runItem: (
+    item: Item,
+    task: TaskReporter
+  ) => Promise<GenerationResult | undefined>,
+  hooks: {
+    createContext: (item: Item) => TContext;
+    onSuccess?: (
+      item: Item,
+      result: GenerationResult | undefined,
+      durationMs: number,
+      context: TContext
+    ) => void;
+    onError?: (
+      item: Item,
+      error: unknown,
+      durationMs: number,
+      context: TContext
+    ) => void;
+    onSettled?: (completedCount: number) => void;
+  }
+): Promise<{
+  results: Array<GenerationResult | undefined>;
+  errors: Array<{ apiName: string; error: unknown }>;
+  durationMs: number;
+}> {
+  if (items.length === 0) {
+    return { results: [], errors: [], durationMs: 0 };
+  }
+
+  const startedAt = performance.now();
+  let completedCount = 0;
+  const results: Array<GenerationResult | undefined> = items.map(
+    () => undefined
+  );
+  const errors: Array<{ apiName: string; error: unknown }> = [];
+
+  await Promise.allSettled(
+    items.map(async (item, index) => {
+      const context = hooks.createContext(item);
+      const itemStart = performance.now();
+
+      try {
+        const result = await runItem(item, context.task);
+        const durationMs = Math.round(performance.now() - itemStart);
+        completedCount += 1;
+        results[index] = result;
+        hooks.onSuccess?.(item, result, durationMs, context);
+      } catch (error) {
+        const durationMs = Math.round(performance.now() - itemStart);
+        completedCount += 1;
+
+        if (isExpectedCliError(error) && isSilentCommanderError(error)) {
+          if (error.exitCode !== 0) {
+            errors.push({ apiName: item.apiName, error });
+          }
+          return;
+        }
+
+        errors.push({ apiName: item.apiName, error });
+        hooks.onError?.(item, error, durationMs, context);
+      } finally {
+        hooks.onSettled?.(completedCount);
+      }
+    })
+  );
+
+  return {
+    results,
+    errors,
+    durationMs: Math.round(performance.now() - startedAt),
   };
 }
 

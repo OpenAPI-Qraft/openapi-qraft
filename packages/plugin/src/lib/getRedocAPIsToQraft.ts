@@ -6,10 +6,6 @@ import { QraftCliError } from './cliErrors.js';
 export const OPENAPI_QRAFT_REDOC_CONFIG_KEY = 'x-openapi-qraft';
 export const ASYNCAPI_QRAFT_REDOC_CONFIG_KEY = 'x-asyncapi-qraft';
 
-export interface GetRedocAPIsToQraftOptions {
-  onWarning?: (message: string) => void;
-}
-
 /**
  * Extracts Qraft-configured APIs from a loaded Redocly configuration.
  *
@@ -20,9 +16,8 @@ export interface GetRedocAPIsToQraftOptions {
 export function getRedocAPIsToQraft(
   redoc: Config,
   cwd: URL,
-  configKey: string = OPENAPI_QRAFT_REDOC_CONFIG_KEY,
-  apiName?: string,
-  options?: GetRedocAPIsToQraftOptions
+  configKey: string,
+  apiName?: string
 ) {
   const hasRedoclyApis = Object.keys(redoc?.apis ?? {}).length > 0;
   if (!hasRedoclyApis) {
@@ -42,8 +37,6 @@ export function getRedocAPIsToQraft(
     ? new URL(pathToFileURL(redoc.configFile))
     : new URL(redoc.configFile, cwd);
 
-  const onWarning = options?.onWarning;
-
   const apisToQraftEntries = Object.entries(redoc.apis)
     .map(([itemApiName, api]) => {
       if (apiName && apiName !== itemApiName) return;
@@ -61,9 +54,7 @@ export function getRedocAPIsToQraft(
           );
         }
 
-        return void onWarning?.(
-          `API ${itemApiName} is missing an \`${configKey}\` key. Skipping...`
-        );
+        return;
       }
 
       if (typeof qraftConfig !== 'object') {

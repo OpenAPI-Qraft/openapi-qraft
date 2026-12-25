@@ -12,7 +12,7 @@ import {
 } from './cliErrors.js';
 import { createTerminalPresenter } from './cliPresenter.js';
 import { executeRedoclyPlan } from './executeRedoclyPlan.js';
-import { OPENAPI_QRAFT_REDOC_CONFIG_KEY } from './resolveRedoclyPlan.js';
+import { OPENAPI_QRAFT_REDOC_CONFIG_KEY } from './getRedocAPIsToQraft.js';
 import { runQraftCli } from './runQraftCli.js';
 
 function createCapturedPresenter(debug = false) {
@@ -68,6 +68,11 @@ describe('runQraftCli', () => {
   });
 
   it('preserves cause on QraftCliError and includes cause stack only in debug mode', async () => {
+    const cliErrorWithoutCause = new QraftCliError('No cause');
+    expect(
+      Object.prototype.hasOwnProperty.call(cliErrorWithoutCause, 'cause')
+    ).toBe(false);
+
     const rootCause = new Error('ENOENT: missing file');
     const cliError = new QraftCliError('Failed to load schema', {
       code: 'ERR_INVALID_SCHEMA',

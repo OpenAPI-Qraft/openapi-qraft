@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import type {
-  CliPresenter,
   GenerationResult,
+  RunQraftCliContext,
   RunQraftCliOptions,
   TaskReporter,
 } from '@qraft/plugin';
@@ -19,18 +19,11 @@ import {
   runQraftCli,
 } from '@qraft/plugin';
 import { executeRedoclyPlan } from '@qraft/plugin/lib/executeRedoclyPlan';
-import {
-  OPENAPI_QRAFT_REDOC_CONFIG_KEY,
-  resolveRedoclyPlan,
-} from '@qraft/plugin/lib/resolveRedoclyPlan';
+import { OPENAPI_QRAFT_REDOC_CONFIG_KEY } from '@qraft/plugin/lib/getRedocAPIsToQraft';
+import { resolveRedoclyPlan } from '@qraft/plugin/lib/resolveRedoclyPlan';
 import { Option } from 'commander';
 import { builtInPlugins } from './builtInPlugins.js';
 import { handleDeprecatedOptions } from './handleDeprecatedOptions.js';
-
-export interface MainCliOptions {
-  presenter?: CliPresenter;
-  debug?: boolean;
-}
 
 export function runCli(
   processArgv: string[],
@@ -49,35 +42,44 @@ export function runCli(
 export async function main(
   processArgv: string[],
   processArgvParseOptions?: ParseOptions,
-  cliOptions?: MainCliOptions
+  cliOptions?: Partial<RunQraftCliContext>
 ) {
   const debug = cliOptions?.debug ?? isDebugEnabled(processArgv);
+  const ownsPresenter = cliOptions?.presenter === undefined;
   const presenter = cliOptions?.presenter ?? createTerminalPresenter({ debug });
-  const argv = handleDeprecatedOptions(processArgv, (message) =>
-    presenter.warn(message)
-  );
 
-  const plan = await resolveRedoclyPlan(argv, processArgvParseOptions, {
-    configKeys: [OPENAPI_QRAFT_REDOC_CONFIG_KEY],
-    presenter,
-  });
+  try {
+    const { argv, warnings } = handleDeprecatedOptions(processArgv);
+    for (const warning of warnings) {
+      presenter.warn(warning);
+    }
 
-  if (plan) {
-    await executeRedoclyPlan(
-      plan,
-      {
-        [OPENAPI_QRAFT_REDOC_CONFIG_KEY]: (apiArgv, parseOptions, task) =>
-          qraft(apiArgv, parseOptions, task),
-      },
+    const plan = await resolveRedoclyPlan(argv, processArgvParseOptions, {
+      configKeys: [OPENAPI_QRAFT_REDOC_CONFIG_KEY],
       presenter,
-      { debug }
-    );
-    return;
-  }
+    });
 
-  await presenter.runSingle({}, (task) =>
-    qraft(argv, processArgvParseOptions, task)
-  );
+    if (plan) {
+      await executeRedoclyPlan(
+        plan,
+        {
+          [OPENAPI_QRAFT_REDOC_CONFIG_KEY]: (apiArgv, parseOptions, task) =>
+            qraft(apiArgv, parseOptions, task),
+        },
+        presenter,
+        { debug }
+      );
+      return;
+    }
+
+    await presenter.runSingle({}, (task) =>
+      qraft(argv, processArgvParseOptions, task)
+    );
+  } finally {
+    if (ownsPresenter) {
+      presenter.stop();
+    }
+  }
 }
 
 async function qraft(

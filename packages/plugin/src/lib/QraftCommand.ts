@@ -94,24 +94,10 @@ export class QraftCommand<
    */
   async execute(
     argv: readonly string[],
-    parseOptions?: ParseOptions,
-    task: TaskReporter = createNoopTaskReporter()
+    parseOptions: ParseOptions | undefined,
+    task: TaskReporter
   ): Promise<GenerationResult | undefined> {
-    let result: GenerationResult | undefined;
-
-    super.action(async (...actionArgs: unknown[]) => {
-      result = await this.executeAction(actionArgs, task);
-    });
-
-    try {
-      await super.parseAsync(
-        this.normalizeBooleanFalseArgs(argv, parseOptions),
-        parseOptions
-      );
-    } finally {
-      super.action(() => {});
-    }
-
+    const { result } = await this.parseWithTask(argv, parseOptions, task);
     return result;
   }
 
@@ -312,23 +298,39 @@ export class QraftCommand<
     return super.addOption(option);
   }
 
-  parseAsync(argv?: readonly string[], options?: ParseOptions): Promise<this> {
-    if (this.registeredPluginActions.length > 0) {
-      super.action(async (...actionArgs: unknown[]) => {
-        await this.executeAction(actionArgs, createNoopTaskReporter());
-      });
+  async parseAsync(
+    argv?: readonly string[],
+    options?: ParseOptions
+  ): Promise<this> {
+    await this.parseWithTask(argv, options, createNoopTaskReporter());
+    return this;
+  }
 
-      return super
-        .parseAsync(this.normalizeBooleanFalseArgs(argv, options), options)
-        .finally(() => {
-          super.action(() => {});
-        });
+  private async parseWithTask(
+    argv: readonly string[] | undefined,
+    parseOptions: ParseOptions | undefined,
+    task: TaskReporter
+  ): Promise<{ result: GenerationResult | undefined }> {
+    const normalizedArgv = this.normalizeBooleanFalseArgs(argv, parseOptions);
+
+    if (this.registeredPluginActions.length === 0) {
+      await super.parseAsync(normalizedArgv, parseOptions);
+      return { result: undefined };
     }
 
-    return super.parseAsync(
-      this.normalizeBooleanFalseArgs(argv, options),
-      options
-    );
+    let result: GenerationResult | undefined;
+
+    super.action(async (...actionArgs: unknown[]) => {
+      result = await this.executeAction(actionArgs, task);
+    });
+
+    try {
+      await super.parseAsync(normalizedArgv, parseOptions);
+    } finally {
+      super.action(() => {});
+    }
+
+    return { result };
   }
 
   parse(argv?: readonly string[], options?: ParseOptions): this {
@@ -342,7 +344,13 @@ export class QraftCommand<
     if (!argv) return argv;
 
     const startIndex =
-      options?.from === 'user' ? 0 : options?.from === 'electron' ? 1 : 2;
+      options?.from === 'user'
+        ? 0
+        : options?.from === 'electron'
+          ? (process as NodeJS.Process & { defaultApp?: boolean }).defaultApp
+            ? 2
+            : 1
+          : 2;
     const normalized: string[] = [];
     let afterTerminator = false;
     let expectingRequiredArg = false;
@@ -412,8 +420,11 @@ export class QraftCommand<
 }
 
 export function normalizeOutputDirPath(outputDir: string): URL {
+  const resolvedOutputDir = outputDir || '.';
   return pathToFileURL(
-    outputDir.endsWith(sep) ? outputDir : `${outputDir}${sep}`
+    resolvedOutputDir.endsWith(sep)
+      ? resolvedOutputDir
+      : `${resolvedOutputDir}${sep}`
   );
 }
 

@@ -7,14 +7,14 @@ import {
   hasHelpOption,
   setupPlugins,
 } from '@qraft/cli-utils';
-import { createNoopTaskReporter, QraftCliError } from '@qraft/plugin';
+import { QraftCliError } from '@qraft/plugin';
 import { Option } from 'commander';
 import { openApiBuiltInPlugins } from '../builtInPlugins.js';
 
 export async function runOpenAPI(
   processArgv: string[],
-  processArgvParseOptions?: ParseOptions,
-  task: TaskReporter = createNoopTaskReporter()
+  processArgvParseOptions: ParseOptions | undefined,
+  task: TaskReporter
 ): Promise<GenerationResult | undefined> {
   const { QraftCommand } = await import('@openapi-qraft/plugin');
 

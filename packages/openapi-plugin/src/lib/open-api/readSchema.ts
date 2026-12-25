@@ -1,7 +1,7 @@
 import type { Readable } from 'node:stream';
 import type { Config } from '@redocly/openapi-core';
 import type { OpenAPI3 } from 'openapi-typescript';
-import { QraftCliError } from '@qraft/plugin';
+import { isExpectedCliError, QraftCliError } from '@qraft/plugin';
 import { validateAndBundle } from 'openapi-typescript/dist/lib/redoc.js';
 
 export const readSchema = async (
@@ -16,7 +16,7 @@ export const readSchema = async (
 
     return parsed as OpenAPI3;
   } catch (error) {
-    if (error instanceof QraftCliError) {
+    if (isExpectedCliError(error)) {
       throw error;
     }
 

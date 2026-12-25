@@ -5,7 +5,7 @@ import {
   findConfig,
   loadConfig,
 } from '@redocly/openapi-core';
-import { QraftCliError } from './cliErrors.js';
+import { isExpectedCliError, QraftCliError } from './cliErrors.js';
 
 /**
  * Loads Redocly config from the default config file:
@@ -51,7 +51,7 @@ export async function loadRedoclyConfig(
       configPath: normalizedConfigPath,
     });
   } catch (error) {
-    if (error instanceof QraftCliError) {
+    if (isExpectedCliError(error)) {
       throw error;
     }
 

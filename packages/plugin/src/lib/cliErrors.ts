@@ -8,7 +8,7 @@ export interface QraftCliErrorOptions {
   cause?: unknown;
 }
 
-export interface FormatUnexpectedErrorOptions {
+export interface FormatCliErrorOptions {
   debug?: boolean;
 }
 
@@ -31,7 +31,7 @@ const SILENT_COMMANDER_CODES = new Set([
  * reported cleanly without a stack trace by default.
  */
 export class QraftCliError extends CommanderError {
-  override cause?: unknown;
+  declare cause?: unknown;
 
   constructor(message: string, options?: QraftCliErrorOptions) {
     super(options?.exitCode ?? 1, options?.code ?? 'ERR_QRAFT_CLI', message);
@@ -133,7 +133,7 @@ export function formatCommanderOutputError(message: string): string {
  */
 export function formatCliError(
   error: unknown,
-  options?: FormatUnexpectedErrorOptions
+  options?: FormatCliErrorOptions
 ): string {
   if (isExpectedCliError(error)) {
     const message =
@@ -161,7 +161,7 @@ export function formatCliError(
  */
 export function formatUnexpectedError(
   error: unknown,
-  options?: FormatUnexpectedErrorOptions
+  options?: FormatCliErrorOptions
 ): string {
   const debug = Boolean(options?.debug);
   const body = formatUnexpectedErrorNode(error, new Set(), debug);

@@ -1,22 +1,16 @@
 import type {
-  CliPresenter,
   GenerationResult,
+  RunQraftCliContext,
   TaskReporter,
 } from '@qraft/plugin';
 import type { ParseOptions } from 'commander';
-import { createTerminalPresenter, isDebugEnabled } from '@qraft/plugin';
-
-export interface RunCommandCliOptions {
-  presenter?: CliPresenter;
-  debug?: boolean;
-}
 
 export async function runCommand({
   configKey,
   run,
   processArgv,
   processArgvParseOptions,
-  cliOptions,
+  cliContext,
 }: {
   configKey: string;
   run: (
@@ -25,11 +19,10 @@ export async function runCommand({
     task: TaskReporter
   ) => Promise<GenerationResult | undefined>;
   processArgv: string[];
-  processArgvParseOptions?: ParseOptions;
-  cliOptions?: RunCommandCliOptions;
+  processArgvParseOptions: ParseOptions | undefined;
+  cliContext: RunQraftCliContext;
 }): Promise<void> {
-  const debug = cliOptions?.debug ?? isDebugEnabled(processArgv);
-  const presenter = cliOptions?.presenter ?? createTerminalPresenter({ debug });
+  const { presenter, debug } = cliContext;
 
   const { resolveRedoclyPlan } =
     await import('@qraft/plugin/lib/resolveRedoclyPlan');

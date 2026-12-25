@@ -1,6 +1,6 @@
 import type { OpenAPISchemaType } from './open-api/OpenAPISchemaType.js';
 import type { QraftCommandActionCallback } from './QraftCommand.js';
-import { QraftCliError } from '@qraft/plugin';
+import { createNoopTaskReporter, QraftCliError } from '@qraft/plugin';
 import { parseConfigToArgs } from '@qraft/plugin/lib/parseConfigToArgs';
 import { writeGeneratorFiles } from '@qraft/plugin/lib/writeGeneratorFiles';
 import { CommanderError } from 'commander';
@@ -137,9 +137,11 @@ describe('QraftCommand', () => {
       const command = new QraftCommand().action(pluginAction);
 
       await expect(
-        command.execute(['schema.json', '-o', '/generated', '--clean'], {
-          from: 'user',
-        })
+        command.execute(
+          ['schema.json', '-o', '/generated', '--clean'],
+          { from: 'user' },
+          createNoopTaskReporter()
+        )
       ).rejects.toMatchObject({
         code: 'ERR_INVALID_OPERATION_NAME',
         exitCode: 1,
@@ -175,7 +177,8 @@ describe('QraftCommand', () => {
             '--operation-name-modifier',
             '/items/search:searchItems ==> get_items',
           ],
-          { from: 'user' }
+          { from: 'user' },
+          createNoopTaskReporter()
         )
       ).rejects.toMatchObject({
         code: 'ERR_INVALID_OPERATION_NAME',
@@ -211,7 +214,8 @@ describe('QraftCommand', () => {
           '--operation-name-modifier',
           '/items/search:getItems ==> searchItems',
         ],
-        { from: 'user' }
+        { from: 'user' },
+        createNoopTaskReporter()
       );
 
       expect(
@@ -236,9 +240,11 @@ describe('QraftCommand', () => {
       const pluginAction = vi.fn<QraftCommandActionCallback>(() => []);
       const command = new QraftCommand().action(pluginAction);
 
-      await command.execute(['schema.json', '-o', '/generated'], {
-        from: 'user',
-      });
+      await command.execute(
+        ['schema.json', '-o', '/generated'],
+        { from: 'user' },
+        createNoopTaskReporter()
+      );
 
       expect(
         pluginAction.mock.calls[0][0].services.flatMap(({ operations }) =>
@@ -258,7 +264,11 @@ describe('QraftCommand', () => {
       const command = new QraftCommand().action(pluginAction);
 
       await expect(
-        command.execute(['schema.json', '-o', '/generated'], { from: 'user' })
+        command.execute(
+          ['schema.json', '-o', '/generated'],
+          { from: 'user' },
+          createNoopTaskReporter()
+        )
       ).rejects.toMatchObject({
         code: 'ERR_INVALID_OPERATION_NAME',
         exitCode: 1,
@@ -291,7 +301,8 @@ describe('QraftCommand', () => {
             '--operation-predefined-parameters',
             '/nonexistent/** => header.x-key',
           ],
-          { from: 'user' }
+          { from: 'user' },
+          createNoopTaskReporter()
         )
       ).rejects.toBeInstanceOf(CommanderError);
 
@@ -319,7 +330,8 @@ describe('QraftCommand', () => {
             '--operation-name-modifier',
             '/nonexistent/** => ^get$ => list',
           ],
-          { from: 'user' }
+          { from: 'user' },
+          createNoopTaskReporter()
         )
       ).rejects.toMatchObject({
         code: 'ERR_INVALID_OPERATION_NAME_MODIFIER',
@@ -376,7 +388,8 @@ describe('QraftCommand', () => {
             '--operation-name-modifier',
             '/items => [unclosed => list',
           ],
-          { from: 'user' }
+          { from: 'user' },
+          createNoopTaskReporter()
         )
       ).rejects.toBeInstanceOf(QraftCliError);
 
@@ -432,7 +445,8 @@ describe('QraftCommand', () => {
           '--operation-name-modifier',
           '/v1/items:query => ^getItems$ => findItems',
         ],
-        { from: 'user' }
+        { from: 'user' },
+        createNoopTaskReporter()
       );
 
       expect(

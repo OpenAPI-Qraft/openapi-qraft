@@ -2,20 +2,16 @@ import type { ParseOptions } from 'commander';
 import type { CliPresenter } from './cliPresenter.js';
 import { relative } from 'node:path';
 import process from 'node:process';
-import { fileURLToPath, pathToFileURL, URL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CONFIG_FILE_NAMES } from '@redocly/openapi-core';
 import { Command, Option } from 'commander';
 import { configureQraftCommand, QraftCliError } from './cliErrors.js';
-import { createNoopPresenter } from './cliPresenter.js';
 import {
-  ASYNCAPI_QRAFT_REDOC_CONFIG_KEY,
   getRedocAPIsToQraft,
   OPENAPI_QRAFT_REDOC_CONFIG_KEY,
 } from './getRedocAPIsToQraft.js';
 import { loadRedoclyConfig } from './loadRedoclyConfig.js';
 import { parseConfigToArgs } from './parseConfigToArgs.js';
-
-export { ASYNCAPI_QRAFT_REDOC_CONFIG_KEY, OPENAPI_QRAFT_REDOC_CONFIG_KEY };
 
 export interface RedoclyAPIEntry {
   apiName: string;
@@ -36,13 +32,11 @@ export interface BuildRedoclyPlanOptions {
   redocly: string | true;
   apis?: readonly string[];
   configKeys: readonly string[];
-  cwd?: URL;
 }
 
 export interface ResolveRedoclyPlanOptions {
   configKeys: readonly string[];
-  presenter?: CliPresenter;
-  cwd?: URL;
+  presenter: CliPresenter;
 }
 
 /**
@@ -70,8 +64,6 @@ export function createRedoclyOption(): Option {
   );
 }
 
-export const redoclyOption = createRedoclyOption();
-
 /**
  * Loads and validates a Redocly configuration and produces a normalized
  * execution plan for the requested APIs and config keys.
@@ -83,8 +75,8 @@ export async function buildRedoclyPlan({
   redocly,
   apis = [],
   configKeys,
-  cwd = pathToFileURL(`${process.cwd()}/`),
 }: BuildRedoclyPlanOptions): Promise<RedoclyExecutionPlan> {
+  const cwd = pathToFileURL(`${process.cwd()}/`);
   const redoc =
     typeof redocly === 'string'
       ? await loadRedoclyConfig(redocly, cwd)
@@ -167,7 +159,7 @@ export async function buildRedoclyPlan({
       const { ['output-dir']: outputDir, ...apiQraftConfig } =
         apiQraftConfigWithOutput;
 
-      const relativeOutputDir = relative(cwdPath, outputDir);
+      const relativeOutputDir = relative(cwdPath, outputDir) || '.';
 
       entries.push({
         apiName,
@@ -217,7 +209,7 @@ export async function resolveRedoclyPlan(
   parseOptions: ParseOptions | undefined,
   options: ResolveRedoclyPlanOptions
 ): Promise<RedoclyExecutionPlan | undefined> {
-  const presenter = options.presenter ?? createNoopPresenter();
+  const { presenter, configKeys } = options;
 
   let plan: RedoclyExecutionPlan | undefined;
 
@@ -240,8 +232,7 @@ export async function resolveRedoclyPlan(
           buildRedoclyPlan({
             redocly: typeof redocly === 'string' ? redocly : true,
             apis,
-            configKeys: options.configKeys,
-            cwd: options.cwd,
+            configKeys,
           })
         );
       }

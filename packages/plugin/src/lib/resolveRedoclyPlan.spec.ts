@@ -1,14 +1,14 @@
 import '@qraft/test-utils/vitestFsMock';
+import fs from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
+import { dirname, join, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { describe, expect, test, vi } from 'vitest';
 import { QraftCliError } from './cliErrors.js';
 import { createNoopPresenter } from './cliPresenter.js';
-import {
-  buildRedoclyPlan,
-  OPENAPI_QRAFT_REDOC_CONFIG_KEY,
-  resolveRedoclyPlan,
-} from './resolveRedoclyPlan.js';
+import { OPENAPI_QRAFT_REDOC_CONFIG_KEY } from './getRedocAPIsToQraft.js';
+import { normalizeOutputDirPath } from './QraftCommand.js';
+import { buildRedoclyPlan, resolveRedoclyPlan } from './resolveRedoclyPlan.js';
 
 describe('resolveRedoclyPlan', () => {
   const redoclyConfigPath =
@@ -22,7 +22,10 @@ describe('resolveRedoclyPlan', () => {
     const plan = await resolveRedoclyPlan(
       ['./openapi.json', '-o', './out'],
       { from: 'user' },
-      { configKeys: [OPENAPI_QRAFT_REDOC_CONFIG_KEY] }
+      {
+        configKeys: [OPENAPI_QRAFT_REDOC_CONFIG_KEY],
+        presenter: createNoopPresenter(),
+      }
     );
 
     expect(plan).toBeUndefined();
@@ -114,7 +117,10 @@ describe('resolveRedoclyPlan', () => {
         redoclyConfigPath,
       ],
       undefined,
-      { configKeys: [OPENAPI_QRAFT_REDOC_CONFIG_KEY] }
+      {
+        configKeys: [OPENAPI_QRAFT_REDOC_CONFIG_KEY],
+        presenter: createNoopPresenter(),
+      }
     );
 
     expect(plan?.skippedApiNames).toEqual([]);
@@ -154,7 +160,10 @@ describe('resolveRedoclyPlan', () => {
           redoclyConfigPath,
         ],
         undefined,
-        { configKeys: [OPENAPI_QRAFT_REDOC_CONFIG_KEY] }
+        {
+          configKeys: [OPENAPI_QRAFT_REDOC_CONFIG_KEY],
+          presenter: createNoopPresenter(),
+        }
       )
     ).rejects.toMatchObject({
       code: 'ERR_API_NOT_FOUND',
@@ -170,7 +179,10 @@ describe('resolveRedoclyPlan', () => {
       resolveRedoclyPlan(
         ['not-gen', '--redocly', redoclyConfigPath],
         { from: 'user' },
-        { configKeys: [OPENAPI_QRAFT_REDOC_CONFIG_KEY] }
+        {
+          configKeys: [OPENAPI_QRAFT_REDOC_CONFIG_KEY],
+          presenter: createNoopPresenter(),
+        }
       )
     ).rejects.toMatchObject({
       code: 'ERR_MISSING_API_CONFIG',
@@ -181,7 +193,10 @@ describe('resolveRedoclyPlan', () => {
       resolveRedoclyPlan(
         ['not-gen', '--redocly', redoclyConfigPath],
         { from: 'user' },
-        { configKeys: [OPENAPI_QRAFT_REDOC_CONFIG_KEY] }
+        {
+          configKeys: [OPENAPI_QRAFT_REDOC_CONFIG_KEY],
+          presenter: createNoopPresenter(),
+        }
       )
     ).rejects.toBeInstanceOf(QraftCliError);
   });
@@ -199,12 +214,51 @@ describe('resolveRedoclyPlan', () => {
     expect(plan.entries[0].apiName).toBe('main@internal');
   });
 
+  test('resolves output-dir "." to cwd instead of filesystem root', async () => {
+    const dotConfigPath = join(process.cwd(), '.redocly-dot-output-test.yaml');
+    fs.writeFileSync(
+      dotConfigPath,
+      [
+        'apis:',
+        '  dot-api:',
+        '    root: ./schema.json',
+        '    x-openapi-qraft:',
+        '      output-dir: .',
+      ].join('\n')
+    );
+
+    try {
+      const plan = await buildRedoclyPlan({
+        redocly: dotConfigPath,
+        configKeys: [OPENAPI_QRAFT_REDOC_CONFIG_KEY],
+      });
+
+      expect(plan.entries).toHaveLength(1);
+      expect(plan.entries[0].outputDir).toBe('.');
+      expect(plan.entries[0].argv).toContain('--output-dir');
+      expect(
+        plan.entries[0].argv[plan.entries[0].argv.indexOf('--output-dir') + 1]
+      ).toBe('.');
+
+      const resolvedUrl = normalizeOutputDirPath(plan.entries[0].outputDir!);
+      expect(resolvedUrl.href).toBe(
+        pathToFileURL(`${process.cwd()}${sep}`).href
+      );
+      expect(resolvedUrl.href).not.toBe('file:///');
+    } finally {
+      fs.rmSync(dotConfigPath, { force: true });
+    }
+  });
+
   test('throws QraftCliError with ERR_MISSING_APIS when no APIs match requested config keys', async () => {
     await expect(
       resolveRedoclyPlan(
         ['--redocly', redoclyConfigPath],
         { from: 'user' },
-        { configKeys: ['x-nonexistent-qraft'] }
+        {
+          configKeys: ['x-nonexistent-qraft'],
+          presenter: createNoopPresenter(),
+        }
       )
     ).rejects.toMatchObject({
       code: 'ERR_MISSING_APIS',
