@@ -691,94 +691,49 @@ const getOperationsTypes = (
     const operationSchemaTypeName = operationSchemaNames.get(
       operation.name
     )!.typeName;
+    const typeNames = getOperationNonSchemaTypeNames(
+      operation,
+      useSeparateParameters
+    );
     const wrapperConfig = shouldUseParametersWrapper(
       operation,
       options.operationParametersTypeWrapper
     );
 
-    const createParametersType = () => {
-      if (wrapperConfig) {
-        return createParametersWrapperTypeFactory(
-          operation,
-          wrapperConfig.type,
-          operationSchemaTypeName
-        );
-      }
-      return createOperationParametersFactory(operation, false);
-    };
-
-    const createQueryParametersType = () => {
-      if (wrapperConfig) {
-        return createParametersWrapperTypeFactory(
-          operation,
-          wrapperConfig.type,
-          operationSchemaTypeName
-        );
-      }
-      return createOperationParametersFactory(operation, true);
-    };
-
     const nodes = [
-      ...(useSeparateParameters
-        ? [
-            factory.createTypeAliasDeclaration(
-              undefined,
-              factory.createIdentifier(
-                getOperationParametersTypeName(
-                  operation,
-                  useSeparateParameters,
-                  'query'
-                )
-              ),
-              undefined,
-              createQueryParametersType()
-            ),
-            factory.createTypeAliasDeclaration(
-              undefined,
-              factory.createIdentifier(
-                getOperationParametersTypeName(
-                  operation,
-                  useSeparateParameters,
-                  'mutation'
-                )
-              ),
-              undefined,
-              createParametersType()
-            ),
-          ]
-        : [
-            factory.createTypeAliasDeclaration(
-              undefined,
-              factory.createIdentifier(
-                getOperationParametersTypeName(
-                  operation,
-                  useSeparateParameters,
-                  isReadOnlyOperation(operation) ? 'query' : 'mutation'
-                )
-              ),
-              undefined,
-              createParametersType()
-            ),
-          ]),
+      ...typeNames.parameters.map(({ name, withRequestBody }) =>
+        factory.createTypeAliasDeclaration(
+          undefined,
+          factory.createIdentifier(name),
+          undefined,
+          wrapperConfig
+            ? createParametersWrapperTypeFactory(
+                operation,
+                wrapperConfig.type,
+                operationSchemaTypeName
+              )
+            : createOperationParametersFactory(operation, withRequestBody)
+        )
+      ),
       factory.createTypeAliasDeclaration(
         undefined,
-        factory.createIdentifier(getOperationDataTypeName(operation)),
+        factory.createIdentifier(typeNames.data),
         undefined,
         getOperationResponseFactory(operation, 'success')
       ),
       factory.createTypeAliasDeclaration(
         undefined,
-        factory.createIdentifier(getOperationErrorTypeName(operation)),
+        factory.createIdentifier(typeNames.error),
         undefined,
         getOperationResponseFactory(operation, 'errors')
       ),
     ];
 
-    if (!isReadOnlyOperation(operation) || operation.requestBody) {
+    if (typeNames.body) {
       nodes.push(
         factory.createTypeAliasDeclaration(
           undefined,
-          factory.createIdentifier(getOperationBodyTypeName(operation)),
+          factory.createIdentifier(typeNames.body),
           undefined,
           getOperationBodyFactory(operation)
         )
@@ -791,6 +746,58 @@ const getOperationsTypes = (
   return { nodes, imports: importsMap };
 };
 
+type OperationNonSchemaTypeNames = {
+  parameters: { name: string; withRequestBody: boolean }[];
+  data: string;
+  error: string;
+  body?: string;
+};
+
+function getOperationNonSchemaTypeNames(
+  operation: ServiceOperation,
+  useSeparateParameters: boolean
+): OperationNonSchemaTypeNames {
+  const parameters = useSeparateParameters
+    ? [
+        {
+          name: getOperationParametersTypeName(
+            operation,
+            useSeparateParameters,
+            'query'
+          ),
+          withRequestBody: true,
+        },
+        {
+          name: getOperationParametersTypeName(
+            operation,
+            useSeparateParameters,
+            'mutation'
+          ),
+          withRequestBody: false,
+        },
+      ]
+    : [
+        {
+          name: getOperationParametersTypeName(
+            operation,
+            useSeparateParameters,
+            isReadOnlyOperation(operation) ? 'query' : 'mutation'
+          ),
+          withRequestBody: false,
+        },
+      ];
+
+  return {
+    parameters,
+    data: getOperationDataTypeName(operation),
+    error: getOperationErrorTypeName(operation),
+    body:
+      !isReadOnlyOperation(operation) || operation.requestBody
+        ? getOperationBodyTypeName(operation)
+        : undefined,
+  };
+}
+
 function getReservedOperationTypeNames(
   operations: ServiceOperation[],
   operationCallbackConfigs: ReadonlyMap<
@@ -800,36 +807,17 @@ function getReservedOperationTypeNames(
 ): string[] {
   return operations.flatMap((operation) => {
     const { useSeparateParameters } = operationCallbackConfigs.get(operation)!;
-    const typeNames = [
-      ...(useSeparateParameters
-        ? [
-            getOperationParametersTypeName(
-              operation,
-              useSeparateParameters,
-              'query'
-            ),
-            getOperationParametersTypeName(
-              operation,
-              useSeparateParameters,
-              'mutation'
-            ),
-          ]
-        : [
-            getOperationParametersTypeName(
-              operation,
-              useSeparateParameters,
-              isReadOnlyOperation(operation) ? 'query' : 'mutation'
-            ),
-          ]),
-      getOperationDataTypeName(operation),
-      getOperationErrorTypeName(operation),
+    const typeNames = getOperationNonSchemaTypeNames(
+      operation,
+      useSeparateParameters
+    );
+
+    return [
+      ...typeNames.parameters.map(({ name }) => name),
+      typeNames.data,
+      typeNames.error,
+      ...(typeNames.body ? [typeNames.body] : []),
     ];
-
-    if (!isReadOnlyOperation(operation) || operation.requestBody) {
-      typeNames.push(getOperationBodyTypeName(operation));
-    }
-
-    return typeNames;
   });
 }
 

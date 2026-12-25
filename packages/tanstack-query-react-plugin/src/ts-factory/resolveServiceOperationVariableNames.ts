@@ -40,25 +40,9 @@ export const resolveServiceOperationVariableNames = (
   operations: ServiceOperation[],
   options: ResolveServiceOperationVariableNamesOptions = {}
 ): Map<string, string> => {
-  const moduleTypeImports = getModuleTypeImports(operations, {
-    queryableWriteOperations: Boolean(options.queryableWriteOperations),
-    imperativeQuery: options.imperativeQuery,
-  });
-  const parameterWrapperImports = getOperationParametersWrapperImports(
-    operations,
-    options.operationParametersTypeWrapper
-  );
-
   return getOperationVariableNames(
     operations.map((operation) => operation.name),
-    [
-      service.variableName,
-      service.typeName,
-      'paths',
-      'QraftServiceOperation',
-      ...Object.values(moduleTypeImports).flat(),
-      ...Object.values(parameterWrapperImports).flat(),
-    ]
+    getServiceReservedBindingNames(service, operations, options)
   );
 };
 
@@ -83,23 +67,9 @@ export function resolveServiceOperationSchemaNames(
     reservedTypeNames?: Iterable<string>;
   } = {}
 ): Map<string, ServiceOperationSchemaNames> {
-  const moduleTypeImports = getModuleTypeImports(operations, {
-    queryableWriteOperations: Boolean(options.queryableWriteOperations),
-    imperativeQuery: options.imperativeQuery,
-  });
-  const parameterWrapperImports = getOperationParametersWrapperImports(
-    operations,
-    options.operationParametersTypeWrapper
-  );
-
   const sharedReservedNames = [
     ...reservedBindingNames,
-    service.variableName,
-    service.typeName,
-    'paths',
-    'QraftServiceOperation',
-    ...Object.values(moduleTypeImports).flat(),
-    ...Object.values(parameterWrapperImports).flat(),
+    ...getServiceReservedBindingNames(service, operations, options),
     ...operationVariableNames.values(),
   ];
 
@@ -129,6 +99,30 @@ export function resolveServiceOperationSchemaNames(
   }
 
   return result;
+}
+
+function getServiceReservedBindingNames(
+  service: { typeName: string; variableName: string },
+  operations: ServiceOperation[],
+  options: ResolveServiceOperationVariableNamesOptions = {}
+): string[] {
+  const moduleTypeImports = getModuleTypeImports(operations, {
+    queryableWriteOperations: Boolean(options.queryableWriteOperations),
+    imperativeQuery: options.imperativeQuery,
+  });
+  const parameterWrapperImports = getOperationParametersWrapperImports(
+    operations,
+    options.operationParametersTypeWrapper
+  );
+
+  return [
+    service.variableName,
+    service.typeName,
+    'paths',
+    'QraftServiceOperation',
+    ...Object.values(moduleTypeImports).flat(),
+    ...Object.values(parameterWrapperImports).flat(),
+  ];
 }
 
 function toSafeSchemaIdentifier(
