@@ -41,9 +41,9 @@ export interface OperationSchema {
    * Media type of the request body
    * @example application/json
    */
-  readonly mediaType?: string[];
+  readonly mediaType?: readonly string[];
 
-  readonly security?: string[];
+  readonly security?: readonly string[];
 }
 
 export interface RequestFnInfo extends Omit<

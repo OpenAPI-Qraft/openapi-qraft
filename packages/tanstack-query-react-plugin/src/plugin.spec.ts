@@ -3089,7 +3089,7 @@ describe('TanStack Query React Client Generation', () => {
       expect(filesService).toContain('schema: GetFilesSchema;');
       expect(filesService).toContain('types: {');
       expect(filesService).toContain(
-        'import type { QraftServiceOperationsToken } from "@openapi-qraft/tanstack-query-react-types";'
+        'import type { QraftServiceOperation } from "@openapi-qraft/tanstack-query-react-types";'
       );
       expect(filesService).not.toContain('queryOptions<');
       expect(filesService).not.toContain('useQuery<');

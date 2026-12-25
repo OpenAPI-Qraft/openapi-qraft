@@ -11,23 +11,7 @@ export type Services = {
     approvalPolicies: ApprovalPoliciesService;
     files: FilesService;
 };
-export const services: {
-    entities: {
-        readonly postEntitiesIdDocuments: typeof entities_postEntitiesIdDocuments;
-    };
-    approvalPolicies: {
-        readonly getApprovalPoliciesId: typeof approvalPolicies_getApprovalPoliciesId;
-        readonly deleteApprovalPoliciesId: typeof approvalPolicies_deleteApprovalPoliciesId;
-        readonly patchApprovalPoliciesId: typeof approvalPolicies_patchApprovalPoliciesId;
-    };
-    files: {
-        readonly getFiles: typeof files_getFiles;
-        readonly postFiles: typeof files_postFiles;
-        readonly deleteFiles: typeof files_deleteFiles;
-        readonly trashFiles: typeof files_trashFiles;
-        readonly getFileList: typeof files_getFileList;
-    };
-} = {
+export const services = {
     entities: {
         postEntitiesIdDocuments: entities_postEntitiesIdDocuments
     },
@@ -43,4 +27,4 @@ export const services: {
         trashFiles: files_trashFiles,
         getFileList: files_getFileList
     }
-};
+} as const;

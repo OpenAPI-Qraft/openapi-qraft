@@ -4,7 +4,7 @@
  */
 
 import type { paths } from "../../openapi.d.ts";
-import type { DeepReadonly, MutationVariables, OperationError, ServiceOperationMutationKey, ServiceOperationMutationOptionsInput, ServiceOperationQueryKey, ServiceOperationUseQueryDefinedOptions, ServiceOperationUseQueryUndefinedOptions, QraftServiceOperationsToken } from "@openapi-qraft/tanstack-query-react-types";
+import type { DeepReadonly, MutationVariables, OperationError, ServiceOperationMutationKey, ServiceOperationMutationOptionsInput, ServiceOperationQueryKey, ServiceOperationUseQueryDefinedOptions, ServiceOperationUseQueryUndefinedOptions, QraftServiceOperation } from "@openapi-qraft/tanstack-query-react-types";
 import type { DefinedUseQueryResult, UseMutationOptions, UseQueryResult } from "@tanstack/react-query";
 export interface ApprovalPoliciesService {
     /**
@@ -272,86 +272,59 @@ export interface ApprovalPoliciesService {
         };
     };
 }
+const getApprovalPoliciesIdSchema = {
+    method: "get",
+    url: "/approval_policies/{approval_policy_id}",
+    security: ["partnerToken"]
+} as const;
+type GetApprovalPoliciesIdSchema = typeof getApprovalPoliciesIdSchema;
 /**
  * @summary Get an approval policy by ID
  * @description Retrieve a specific approval policy.
  */
 export const getApprovalPoliciesId = {
-    schema: {
-        method: "get",
-        url: "/approval_policies/{approval_policy_id}",
-        security: ["partnerToken"]
-    }
-} as {
-    schema: GetApprovalPoliciesIdSchema;
-    [QraftServiceOperationsToken]: ApprovalPoliciesService["getApprovalPoliciesId"];
-};
+    schema: getApprovalPoliciesIdSchema
+} as QraftServiceOperation<GetApprovalPoliciesIdSchema, ApprovalPoliciesService, "getApprovalPoliciesId">;
+const deleteApprovalPoliciesIdSchema = {
+    method: "delete",
+    url: "/approval_policies/{approval_policy_id}",
+    security: ["HTTPBearer"]
+} as const;
+type DeleteApprovalPoliciesIdSchema = typeof deleteApprovalPoliciesIdSchema;
 /**
  * @summary Delete an approval policy
  * @description Delete an existing approval policy.
  */
 export const deleteApprovalPoliciesId = {
-    schema: {
-        method: "delete",
-        url: "/approval_policies/{approval_policy_id}",
-        security: ["HTTPBearer"]
-    }
-} as {
-    schema: DeleteApprovalPoliciesIdSchema;
-    [QraftServiceOperationsToken]: ApprovalPoliciesService["deleteApprovalPoliciesId"];
-};
+    schema: deleteApprovalPoliciesIdSchema
+} as QraftServiceOperation<DeleteApprovalPoliciesIdSchema, ApprovalPoliciesService, "deleteApprovalPoliciesId">;
+const patchApprovalPoliciesIdSchema = {
+    method: "patch",
+    url: "/approval_policies/{approval_policy_id}",
+    mediaType: ["application/json"],
+    security: ["HTTPBearer"]
+} as const;
+type PatchApprovalPoliciesIdSchema = typeof patchApprovalPoliciesIdSchema;
 /**
  * @summary Update an approval policy
  * @description Update an existing approval policy.
  */
 export const patchApprovalPoliciesId = {
-    schema: {
-        method: "patch",
-        url: "/approval_policies/{approval_policy_id}",
-        mediaType: ["application/json"],
-        security: ["HTTPBearer"]
-    }
-} as {
-    schema: PatchApprovalPoliciesIdSchema;
-    [QraftServiceOperationsToken]: ApprovalPoliciesService["patchApprovalPoliciesId"];
-};
+    schema: patchApprovalPoliciesIdSchema
+} as QraftServiceOperation<PatchApprovalPoliciesIdSchema, ApprovalPoliciesService, "patchApprovalPoliciesId">;
 /** @deprecated Import individual operations directly from this module instead. Pass `--service-object-exports false` to omit this export. */
 export const approvalPoliciesService = {
     getApprovalPoliciesId,
     deleteApprovalPoliciesId,
     patchApprovalPoliciesId
 } as const;
-type GetApprovalPoliciesIdSchema = {
-    method: "get";
-    url: "/approval_policies/{approval_policy_id}";
-    security: [
-        "partnerToken"
-    ];
-};
 type GetApprovalPoliciesIdParameters = paths["/approval_policies/{approval_policy_id}"]["get"]["parameters"];
 type GetApprovalPoliciesIdData = paths["/approval_policies/{approval_policy_id}"]["get"]["responses"]["200"]["content"]["application/json"];
 type GetApprovalPoliciesIdError = paths["/approval_policies/{approval_policy_id}"]["get"]["responses"]["401"]["content"]["application/json"] | paths["/approval_policies/{approval_policy_id}"]["get"]["responses"]["422"]["content"]["application/json"] | paths["/approval_policies/{approval_policy_id}"]["get"]["responses"]["default"]["content"]["application/json"];
-type DeleteApprovalPoliciesIdSchema = {
-    method: "delete";
-    url: "/approval_policies/{approval_policy_id}";
-    security: [
-        "HTTPBearer"
-    ];
-};
 type DeleteApprovalPoliciesIdParameters = paths["/approval_policies/{approval_policy_id}"]["delete"]["parameters"];
 type DeleteApprovalPoliciesIdData = paths["/approval_policies/{approval_policy_id}"]["delete"]["responses"]["200"]["content"]["application/json"];
 type DeleteApprovalPoliciesIdError = paths["/approval_policies/{approval_policy_id}"]["delete"]["responses"]["401"]["content"]["application/json"] | paths["/approval_policies/{approval_policy_id}"]["delete"]["responses"]["422"]["content"]["application/json"] | paths["/approval_policies/{approval_policy_id}"]["delete"]["responses"]["default"]["content"]["application/json"];
 type DeleteApprovalPoliciesIdBody = undefined;
-type PatchApprovalPoliciesIdSchema = {
-    method: "patch";
-    url: "/approval_policies/{approval_policy_id}";
-    mediaType: [
-        "application/json"
-    ];
-    security: [
-        "HTTPBearer"
-    ];
-};
 type PatchApprovalPoliciesIdParameters = paths["/approval_policies/{approval_policy_id}"]["patch"]["parameters"];
 type PatchApprovalPoliciesIdData = paths["/approval_policies/{approval_policy_id}"]["patch"]["responses"]["200"]["content"]["application/json"];
 type PatchApprovalPoliciesIdError = paths["/approval_policies/{approval_policy_id}"]["patch"]["responses"]["401"]["content"]["application/json"] | paths["/approval_policies/{approval_policy_id}"]["patch"]["responses"]["422"]["content"]["application/json"] | paths["/approval_policies/{approval_policy_id}"]["patch"]["responses"]["default"]["content"]["application/json"];

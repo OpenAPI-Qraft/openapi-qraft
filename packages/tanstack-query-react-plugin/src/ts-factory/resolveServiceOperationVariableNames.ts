@@ -2,9 +2,13 @@ import type { ServiceOperation } from '@openapi-qraft/plugin/lib/open-api/OpenAP
 import { createServicePathMatch } from '@openapi-qraft/plugin/lib/createServicePathMatch';
 import { parseOperationGlobs } from '@openapi-qraft/plugin/lib/parseOperationGlobs';
 import { splitCommaSeparatedGlobs } from '@openapi-qraft/plugin/lib/splitCommaSeparatedGlobs';
+import camelCase from 'camelcase';
 import ts from 'typescript';
 import { getOperationCallbackKind } from '../lib/operationCallbacks.js';
-import { getOperationVariableNames } from './getOperationVariableNames.js';
+import {
+  getOperationVariableNames,
+  reservedBindingNames,
+} from './getOperationVariableNames.js';
 import {
   createServicesMutationOperationNodes,
   createServicesQueryOperationNodes,
@@ -51,12 +55,120 @@ export const resolveServiceOperationVariableNames = (
       service.variableName,
       service.typeName,
       'paths',
-      'QraftServiceOperationsToken',
+      'QraftServiceOperation',
       ...Object.values(moduleTypeImports).flat(),
       ...Object.values(parameterWrapperImports).flat(),
     ]
   );
 };
+
+export type ServiceOperationSchemaNames = {
+  variableName: string;
+  typeName: string;
+};
+
+/**
+ * Resolves guaranteed-unique local schema variable names (`<op>Schema`) and
+ * non-exported schema type alias names (`<Op>Schema`) for every operation in a service,
+ * avoiding collisions with reserved keywords, service exports, imported identifiers,
+ * exported operation variable names, other operation type aliases, and other operations.
+ *
+ * @returns Map from operation name to resolved schema variable and type alias names.
+ */
+export function resolveServiceOperationSchemaNames(
+  service: { typeName: string; variableName: string },
+  operations: ServiceOperation[],
+  operationVariableNames: ReadonlyMap<string, string>,
+  options: ResolveServiceOperationVariableNamesOptions & {
+    reservedTypeNames?: Iterable<string>;
+  } = {}
+): Map<string, ServiceOperationSchemaNames> {
+  const moduleTypeImports = getModuleTypeImports(operations, {
+    queryableWriteOperations: Boolean(options.queryableWriteOperations),
+    imperativeQuery: options.imperativeQuery,
+  });
+  const parameterWrapperImports = getOperationParametersWrapperImports(
+    operations,
+    options.operationParametersTypeWrapper
+  );
+
+  const sharedReservedNames = [
+    ...reservedBindingNames,
+    service.variableName,
+    service.typeName,
+    'paths',
+    'QraftServiceOperation',
+    ...Object.values(moduleTypeImports).flat(),
+    ...Object.values(parameterWrapperImports).flat(),
+    ...operationVariableNames.values(),
+  ];
+
+  const baseVariableNames = operations.map((operation) =>
+    toSafeSchemaIdentifier(operation.name, { pascalCase: false })
+  );
+  const baseTypeNames = operations.map((operation) =>
+    toSafeSchemaIdentifier(operation.name, { pascalCase: true })
+  );
+
+  const resolvedVariableNames = allocateUniqueIdentifiers(
+    baseVariableNames,
+    sharedReservedNames
+  );
+  const resolvedTypeNames = allocateUniqueIdentifiers(baseTypeNames, [
+    ...sharedReservedNames,
+    ...(options.reservedTypeNames ?? []),
+  ]);
+
+  const result = new Map<string, ServiceOperationSchemaNames>();
+
+  for (let i = 0; i < operations.length; i++) {
+    result.set(operations[i].name, {
+      variableName: resolvedVariableNames[i],
+      typeName: resolvedTypeNames[i],
+    });
+  }
+
+  return result;
+}
+
+function toSafeSchemaIdentifier(
+  operationName: string,
+  options: { pascalCase: boolean }
+): string {
+  const raw = camelCase(`${operationName}-Schema`, {
+    pascalCase: options.pascalCase,
+  });
+  const sanitized = raw.replace(/[^a-zA-Z0-9_$]/g, '');
+  const fallback = options.pascalCase ? 'OperationSchema' : 'operationSchema';
+
+  if (!sanitized || sanitized === 'Schema' || sanitized === 'schema') {
+    return fallback;
+  }
+
+  return /^[0-9]/.test(sanitized) ? `_${sanitized}` : sanitized;
+}
+
+function allocateUniqueIdentifiers(
+  baseNames: string[],
+  reservedNames: Iterable<string>
+): string[] {
+  const allBaseNames = new Set(baseNames);
+  const usedNames = new Set(reservedNames);
+
+  return baseNames.map((baseName) => {
+    let candidate = baseName;
+
+    if (usedNames.has(candidate)) {
+      let suffix = 2;
+      do {
+        candidate = `${baseName}${suffix++}`;
+      } while (usedNames.has(candidate) || allBaseNames.has(candidate));
+    }
+
+    usedNames.add(candidate);
+    return candidate;
+  });
+}
 
 /**
  * @private
