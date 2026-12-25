@@ -1,7 +1,6 @@
 import { QraftCommandPlugin } from '@openapi-qraft/plugin/lib/QraftCommandPlugin';
 import { QraftCliError } from '@qraft/plugin';
 import { formatFileHeader } from '@qraft/plugin/lib/formatFileHeader';
-import c from 'ansi-colors';
 import { InvalidArgumentError } from 'commander';
 import { generateSchemaTypes } from './generateSchemaTypes.js';
 import {
@@ -63,27 +62,24 @@ export const plugin: QraftCommandPlugin = {
         '--explicit-component-exports',
         'Enabling this option will export API components as separate type aliases, alongside `components` interface'
       )
-      .action(async ({ output, args, reporter, schema }, resolve) => {
-        const startedAt = performance.now();
-        reporter.update('Generating OpenAPI Document Types...');
+      .action(
+        'openapi-typescript',
+        async ({ output, args, reporter, schema }) => {
+          reporter.step('Generating OpenAPI Document Types...');
 
-        const code = await generateSchemaTypes(schema, {
-          args,
-          silent: true,
-        });
+          const code = await generateSchemaTypes(schema, {
+            args,
+            silent: true,
+          });
 
-        const durationMs = Math.round(performance.now() - startedAt);
-        reporter.succeed(
-          `${c.bold('openapi-typescript')} ${c.dim(`(1 file, ${durationMs}ms)`)}`
-        );
-
-        resolve([
-          {
-            file: new URL(args.openapiTypesFileName, output.dir),
-            code: formatFileHeader(args.fileHeader) + code,
-          },
-        ]);
-      });
+          return [
+            {
+              file: new URL(args.openapiTypesFileName, output.dir),
+              code: formatFileHeader(args.fileHeader) + code,
+            },
+          ];
+        }
+      );
   },
   postSetupCommand(command, plugins) {
     if (!plugins.includes('tanstack-query-react')) return;

@@ -14,16 +14,21 @@ export type {
   QraftCliErrorOptions,
 } from './lib/cliErrors.js';
 export {
-  createBufferedReporter,
-  createNoopReporter,
-  createTerminalReporter,
+  createNoopPluginReporter,
+  createNoopPresenter,
+  createNoopTaskReporter,
+  createTerminalPresenter,
   getCliSymbols,
-} from './lib/cliReporter.js';
+} from './lib/cliPresenter.js';
 export type {
-  BufferedCliReporter,
-  CliReporter,
+  CliPresenter,
   CliSymbols,
-} from './lib/cliReporter.js';
+  GenerationResult,
+  PluginDoneEvent,
+  PluginReporter,
+  TaskReporter,
+  TerminalPresenterOptions,
+} from './lib/cliPresenter.js';
 export {
   normalizeOutputDirPath,
   QraftCommand,
@@ -38,7 +43,7 @@ export type {
 export type {
   QraftCommandActionCallback,
   QraftCommandActionOptions,
-  QraftCommandExecutionResult,
   QraftCommandOptions,
+  RegisteredPluginAction,
 } from './lib/QraftCommand.js';
 export type { QraftCommandPlugin } from './lib/QraftCommandPlugin.js';

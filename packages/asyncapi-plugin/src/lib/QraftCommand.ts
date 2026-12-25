@@ -1,20 +1,23 @@
 // eslint-disable-next-line import-x/no-extraneous-dependencies
 import type { AsyncAPIDocumentInterface } from '@asyncapi/parser';
+import type {
+  QraftCommandActionOptions,
+  QraftCommandOptions,
+  TaskReporter,
+} from '@qraft/plugin';
 import { URL } from 'node:url';
 import {
   handleSchemaInput,
   normalizeOutputDirPath,
   QraftCliError,
-  QraftCommandActionOptions,
   QraftCommand as QraftCommandBase,
-  QraftCommandOptions,
 } from '@qraft/plugin';
 import {
   ASYNCAPI_QRAFT_REDOC_CONFIG_KEY,
   getRedocAPIsToQraft,
 } from '@qraft/plugin/lib/getRedocAPIsToQraft';
 import { loadRedoclyConfig } from '@qraft/plugin/lib/loadRedoclyConfig';
-import { createRedoclyOption } from '@qraft/plugin/lib/RedoclyConfigCommand';
+import { createRedoclyOption } from '@qraft/plugin/lib/resolveRedoclyPlan';
 import { packageVersion } from '../packageVersion.js';
 
 export class QraftCommand extends QraftCommandBase<AsyncAPIQraftCommandActionOptions> {
@@ -32,15 +35,14 @@ export class QraftCommand extends QraftCommandBase<AsyncAPIQraftCommandActionOpt
 
   protected override async prepareActionOptions(
     inputs: string[],
-    args: Record<string, any>
+    args: Record<string, any>,
+    task: TaskReporter
   ): Promise<AsyncAPIQraftCommandActionOptions> {
-    const reporter = this.reporter;
-
     const input = args.redocly
       ? await handleRedoclySchemaInput(args.redocly, inputs[0], this.cwd)
       : handleSchemaInput(inputs[0], this.cwd, 'AsyncAPI Document');
 
-    reporter.update('Reading AsyncAPI Document...');
+    task.step('Reading AsyncAPI Document...');
 
     const { readSchema } = await import('./readSchema.js');
     const { document, rawSchema } = await readSchema(input);
@@ -50,7 +52,7 @@ export class QraftCommand extends QraftCommandBase<AsyncAPIQraftCommandActionOpt
     return {
       inputs,
       args,
-      reporter,
+      reporter: task,
       document,
       rawSchema,
       output: {

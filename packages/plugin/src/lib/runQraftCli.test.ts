@@ -1,4 +1,4 @@
-import c from 'ansi-colors';
+import { stripVTControlCharacters } from 'node:util';
 import { Command, CommanderError, InvalidArgumentError } from 'commander';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -10,27 +10,38 @@ import {
   isExpectedCliError,
   QraftCliError,
 } from './cliErrors.js';
-import {
-  OPENAPI_QRAFT_REDOC_CONFIG_KEY,
-  RedoclyConfigCommand,
-} from './RedoclyConfigCommand.js';
+import { createTerminalPresenter } from './cliPresenter.js';
+import { executeRedoclyPlan } from './executeRedoclyPlan.js';
+import { OPENAPI_QRAFT_REDOC_CONFIG_KEY } from './resolveRedoclyPlan.js';
 import { runQraftCli } from './runQraftCli.js';
 
-function createMockReporter() {
+function createCapturedPresenter(debug = false) {
+  const chunks: string[] = [];
+  const stream = {
+    isTTY: false,
+    write: vi.fn((chunk: string) => {
+      chunks.push(chunk);
+      return true;
+    }),
+  } as unknown as NodeJS.WriteStream;
+
+  const presenter = createTerminalPresenter({ stream, debug });
+  const errorSpy = vi.spyOn(presenter, 'error');
+  const stopSpy = vi.spyOn(presenter, 'stop');
+
   return {
-    start: vi.fn(),
-    update: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    fail: vi.fn(),
-    succeed: vi.fn(),
-    stop: vi.fn(),
+    presenter,
+    errorSpy,
+    stopSpy,
+    chunks,
+    plainOutput: () => stripVTControlCharacters(chunks.join('')),
   };
 }
 
 describe('runQraftCli', () => {
   it('renders QraftCliError cleanly without a stack trace and sets exitCode 1', async () => {
-    const reporter = createMockReporter();
+    const { presenter, errorSpy, stopSpy, plainOutput } =
+      createCapturedPresenter(false);
     let exitCode: number | undefined;
 
     await runQraftCli(
@@ -40,7 +51,7 @@ describe('runQraftCli', () => {
         });
       },
       {
-        reporter,
+        presenter,
         onExitCode: (code) => {
           exitCode = code;
         },
@@ -48,12 +59,12 @@ describe('runQraftCli', () => {
     );
 
     expect(exitCode).toBe(1);
-    expect(reporter.stop).toHaveBeenCalledOnce();
-    expect(reporter.fail).toHaveBeenCalledOnce();
-    const message = reporter.fail.mock.calls[0][0];
-    expect(message).toContain('Missing required plugin');
-    expect(message).not.toContain('QraftCliError');
-    expect(message).not.toMatch(/\n\s+at /);
+    expect(stopSpy).toHaveBeenCalledOnce();
+    expect(errorSpy).toHaveBeenCalledOnce();
+    const output = plainOutput();
+    expect(output).toContain('Missing required plugin');
+    expect(output).not.toContain('QraftCliError');
+    expect(output).not.toMatch(/\n\s+at /);
   });
 
   it('preserves cause on QraftCliError and includes cause stack only in debug mode', async () => {
@@ -64,41 +75,41 @@ describe('runQraftCli', () => {
     });
     expect(cliError.cause).toBe(rootCause);
 
-    const normalReporter = createMockReporter();
+    const normal = createCapturedPresenter(false);
     await runQraftCli(
       async () => {
         throw cliError;
       },
       {
-        reporter: normalReporter,
+        presenter: normal.presenter,
         debug: false,
         onExitCode: () => {},
       }
     );
-    const normalOutput = c.unstyle(normalReporter.fail.mock.calls[0][0]);
-    expect(normalOutput).toBe('Failed to load schema');
+    const normalOutput = normal.plainOutput().trim();
+    expect(normalOutput).toContain('Failed to load schema');
     expect(normalOutput).not.toContain('Caused by:');
 
-    const debugReporter = createMockReporter();
+    const debug = createCapturedPresenter(true);
     await runQraftCli(
       async () => {
         throw cliError;
       },
       {
-        reporter: debugReporter,
+        presenter: debug.presenter,
         debug: true,
         onExitCode: () => {},
       }
     );
-    const debugOutput = c.unstyle(debugReporter.fail.mock.calls[0][0]);
+    const debugOutput = debug.plainOutput();
     expect(debugOutput).toContain('Failed to load schema');
     expect(debugOutput).toContain('Caused by:');
     expect(debugOutput).toContain('ENOENT: missing file');
     expect(debugOutput).toMatch(/\n\s+at /);
   });
 
-  it('preserves exitCode without calling fail for silent Commander errors (help/version)', async () => {
-    const reporter = createMockReporter();
+  it('preserves exitCode without calling presenter.error for silent Commander errors (help/version)', async () => {
+    const helpDisplayed = createCapturedPresenter(false);
     let exitCode: number | undefined;
 
     await runQraftCli(
@@ -106,7 +117,7 @@ describe('runQraftCli', () => {
         throw new CommanderError(0, 'commander.helpDisplayed', '(outputHelp)');
       },
       {
-        reporter,
+        presenter: helpDisplayed.presenter,
         onExitCode: (code) => {
           exitCode = code;
         },
@@ -114,17 +125,18 @@ describe('runQraftCli', () => {
     );
 
     expect(exitCode).toBe(0);
-    expect(reporter.fail).not.toHaveBeenCalled();
-    expect(reporter.stop).toHaveBeenCalledOnce();
+    expect(helpDisplayed.errorSpy).not.toHaveBeenCalled();
+    expect(helpDisplayed.stopSpy).toHaveBeenCalledOnce();
+    expect(helpDisplayed.plainOutput()).toBe('');
 
-    const helpReporter = createMockReporter();
+    const helpNonZero = createCapturedPresenter(false);
     let helpExitCode: number | undefined;
     await runQraftCli(
       async () => {
         throw new CommanderError(1, 'commander.help', '(outputHelp)');
       },
       {
-        reporter: helpReporter,
+        presenter: helpNonZero.presenter,
         onExitCode: (code) => {
           helpExitCode = code;
         },
@@ -132,8 +144,9 @@ describe('runQraftCli', () => {
     );
 
     expect(helpExitCode).toBe(1);
-    expect(helpReporter.fail).not.toHaveBeenCalled();
-    expect(helpReporter.stop).toHaveBeenCalledOnce();
+    expect(helpNonZero.errorSpy).not.toHaveBeenCalled();
+    expect(helpNonZero.stopSpy).toHaveBeenCalledOnce();
+    expect(helpNonZero.plainOutput()).toBe('');
   });
 
   it('classifies duck-typed expected CLI errors across duplicate package instances', async () => {
@@ -144,14 +157,14 @@ describe('runQraftCli', () => {
     expect(isExpectedCliError(foreignCommanderError)).toBe(true);
     expect(isExpectedCliError(new Error('plain error'))).toBe(false);
 
-    const reporter = createMockReporter();
+    const captured = createCapturedPresenter(false);
     let exitCode: number | undefined;
     await runQraftCli(
       async () => {
         throw foreignCommanderError;
       },
       {
-        reporter,
+        presenter: captured.presenter,
         env: {},
         onExitCode: (code) => {
           exitCode = code;
@@ -160,33 +173,46 @@ describe('runQraftCli', () => {
     );
 
     expect(exitCode).toBe(1);
-    expect(reporter.fail).toHaveBeenCalledOnce();
-    const output = c.unstyle(reporter.fail.mock.calls[0][0]);
-    expect(output).toBe('unknown option --foo');
+    expect(captured.errorSpy).toHaveBeenCalledOnce();
+    const output = captured.plainOutput();
+    expect(output).toContain('unknown option --foo');
+    expect(output).not.toContain('error: unknown option');
     expect(output).not.toContain('Run with --debug');
   });
 
   it('does not duplicate stack traces or causes when single-API Redocly fails under --debug', async () => {
-    const unexpectedReporter = createMockReporter();
+    const singlePlan = {
+      configFile: '/repo/redocly.yaml',
+      relativeConfigPath: 'redocly.yaml',
+      skippedApiNames: [],
+      configKeysLabel: '"x-openapi-qraft"',
+      entries: [
+        {
+          apiName: 'billing',
+          configKey: OPENAPI_QRAFT_REDOC_CONFIG_KEY,
+          argv: ['billing', '--output-dir', './out'],
+          outputDir: './out',
+        },
+      ],
+    };
+
+    const unexpected = createCapturedPresenter(true);
     let unexpectedExitCode: number | undefined;
     await runQraftCli(
-      async ({ reporter, debug }) => {
-        await RedoclyConfigCommand.forEachRedoclyAPIEntry(
-          {
-            [OPENAPI_QRAFT_REDOC_CONFIG_KEY]: {
-              billing: ['billing', '--output-dir', './out'],
-            },
-          },
+      async ({ presenter, debug }) => {
+        await executeRedoclyPlan(
+          singlePlan,
           {
             [OPENAPI_QRAFT_REDOC_CONFIG_KEY]: async () => {
               throw new Error('Unexpected parser crash');
             },
           },
-          { reporter, debug }
+          presenter,
+          { debug }
         );
       },
       {
-        reporter: unexpectedReporter,
+        presenter: unexpected.presenter,
         debug: true,
         onExitCode: (code) => {
           unexpectedExitCode = code;
@@ -195,25 +221,19 @@ describe('runQraftCli', () => {
     );
 
     expect(unexpectedExitCode).toBe(1);
-    expect(unexpectedReporter.fail).toHaveBeenCalledOnce();
-    const unexpectedOutput = c.unstyle(
-      unexpectedReporter.fail.mock.calls[0][0]
-    );
+    expect(unexpected.errorSpy).toHaveBeenCalledOnce();
+    const unexpectedOutput = unexpected.plainOutput();
     expect(unexpectedOutput).toContain(
       'Failed to generate API client for "billing":'
     );
     expect(unexpectedOutput.split('Unexpected parser crash')).toHaveLength(2);
     expect(unexpectedOutput).toMatch(/\n\s+at /);
 
-    const expectedCauseReporter = createMockReporter();
+    const expectedCause = createCapturedPresenter(true);
     await runQraftCli(
-      async ({ reporter, debug }) => {
-        await RedoclyConfigCommand.forEachRedoclyAPIEntry(
-          {
-            [OPENAPI_QRAFT_REDOC_CONFIG_KEY]: {
-              billing: ['billing', '--output-dir', './out'],
-            },
-          },
+      async ({ presenter, debug }) => {
+        await executeRedoclyPlan(
+          singlePlan,
           {
             [OPENAPI_QRAFT_REDOC_CONFIG_KEY]: async () => {
               throw new QraftCliError('Failed to read OpenAPI schema', {
@@ -222,20 +242,19 @@ describe('runQraftCli', () => {
               });
             },
           },
-          { reporter, debug }
+          presenter,
+          { debug }
         );
       },
       {
-        reporter: expectedCauseReporter,
+        presenter: expectedCause.presenter,
         debug: true,
         onExitCode: () => {},
       }
     );
 
-    expect(expectedCauseReporter.fail).toHaveBeenCalledOnce();
-    const expectedOutput = c.unstyle(
-      expectedCauseReporter.fail.mock.calls[0][0]
-    );
+    expect(expectedCause.errorSpy).toHaveBeenCalledOnce();
+    const expectedOutput = expectedCause.plainOutput();
     expect(expectedOutput.split('Failed to read OpenAPI schema')).toHaveLength(
       2
     );
@@ -243,24 +262,79 @@ describe('runQraftCli', () => {
     expect(expectedOutput).toContain('Caused by:\n  Error: ENOENT:');
   });
 
-  it('always stops reporter in finally even on success', async () => {
-    const reporter = createMockReporter();
+  it('prints multi-API Redocly failure summary exactly once without duplicate lines', async () => {
+    const multiPlan = {
+      configFile: '/repo/redocly.yaml',
+      relativeConfigPath: 'redocly.yaml',
+      skippedApiNames: [],
+      configKeysLabel: '"x-openapi-qraft"',
+      entries: [
+        {
+          apiName: 'main',
+          configKey: OPENAPI_QRAFT_REDOC_CONFIG_KEY,
+          argv: ['main', '--output-dir', './out'],
+          outputDir: './out',
+        },
+        {
+          apiName: 'broken',
+          configKey: OPENAPI_QRAFT_REDOC_CONFIG_KEY,
+          argv: ['broken', '--output-dir', './broken'],
+          outputDir: './broken',
+        },
+      ],
+    };
 
+    const captured = createCapturedPresenter(false);
+    let exitCode: number | undefined;
     await runQraftCli(
-      async ({ reporter: activeReporter }) => {
-        activeReporter.start('Working...');
+      async ({ presenter, debug }) => {
+        await executeRedoclyPlan(
+          multiPlan,
+          {
+            [OPENAPI_QRAFT_REDOC_CONFIG_KEY]: async ([apiName]) => {
+              if (apiName === 'broken') {
+                throw new QraftCliError('Broken schema');
+              }
+              return { filesWritten: 2, outputDir: './out', durationMs: 4 };
+            },
+          },
+          presenter,
+          { debug }
+        );
       },
       {
-        reporter,
+        presenter: captured.presenter,
+        debug: false,
+        onExitCode: (code) => {
+          exitCode = code;
+        },
+      }
+    );
+
+    expect(exitCode).toBe(1);
+    const output = captured.plainOutput();
+    expect(output.split('Generated 1 of 2 APIs (1 failed,')).toHaveLength(2);
+    expect(output.split('Broken schema')).toHaveLength(2);
+  });
+
+  it('always stops presenter in finally even on success', async () => {
+    const captured = createCapturedPresenter(false);
+
+    await runQraftCli(
+      async ({ presenter }) => {
+        await presenter.phase('Working...', async () => {});
+      },
+      {
+        presenter: captured.presenter,
         onExitCode: () => {},
       }
     );
 
-    expect(reporter.stop).toHaveBeenCalledOnce();
+    expect(captured.stopSpy).toHaveBeenCalledOnce();
   });
 
   it('acts as single error output owner with configureQraftCommand (no double-printing)', async () => {
-    const reporter = createMockReporter();
+    const captured = createCapturedPresenter(false);
     let exitCode: number | undefined;
 
     await runQraftCli(
@@ -272,7 +346,7 @@ describe('runQraftCli', () => {
         await command.parseAsync(['--file', 'bad.js'], { from: 'user' });
       },
       {
-        reporter,
+        presenter: captured.presenter,
         onExitCode: (code) => {
           exitCode = code;
         },
@@ -280,12 +354,12 @@ describe('runQraftCli', () => {
     );
 
     expect(exitCode).toBe(1);
-    expect(reporter.fail).toHaveBeenCalledOnce();
-    expect(reporter.fail.mock.calls[0][0]).toContain('Must end with .ts');
+    expect(captured.errorSpy).toHaveBeenCalledOnce();
+    expect(captured.plainOutput()).toContain('Must end with .ts');
   });
 
   it('formats unexpected errors without stack trace by default and appends --debug hint', async () => {
-    const reporter = createMockReporter();
+    const captured = createCapturedPresenter(false);
     let exitCode: number | undefined;
 
     await runQraftCli(
@@ -294,7 +368,7 @@ describe('runQraftCli', () => {
         throw new Error('Unexpected disk failure', { cause });
       },
       {
-        reporter,
+        presenter: captured.presenter,
         env: {},
         argv: ['node', 'qraft', 'schema.json'],
         onExitCode: (code) => {
@@ -304,8 +378,8 @@ describe('runQraftCli', () => {
     );
 
     expect(exitCode).toBe(1);
-    expect(reporter.fail).toHaveBeenCalledOnce();
-    const output = c.unstyle(reporter.fail.mock.calls[0][0]);
+    expect(captured.errorSpy).toHaveBeenCalledOnce();
+    const output = captured.plainOutput();
     expect(output).toContain('Unexpected disk failure');
     expect(output).toContain('Caused by:');
     expect(output).toContain('EACCES: permission denied');
@@ -321,7 +395,7 @@ describe('runQraftCli', () => {
       { argv: ['node', 'qraft', 'schema.json'], env: { QRAFT_DEBUG: '1' } },
       { argv: ['node', 'qraft', 'schema.json'], env: { QRAFT_DEBUG: 'true' } },
     ]) {
-      const reporter = createMockReporter();
+      const captured = createCapturedPresenter(true);
       let exitCode: number | undefined;
 
       await runQraftCli(
@@ -331,7 +405,7 @@ describe('runQraftCli', () => {
         },
         {
           ...runOptions,
-          reporter,
+          presenter: captured.presenter,
           onExitCode: (code) => {
             exitCode = code;
           },
@@ -339,8 +413,8 @@ describe('runQraftCli', () => {
       );
 
       expect(exitCode).toBe(1);
-      expect(reporter.fail).toHaveBeenCalledOnce();
-      const output = c.unstyle(reporter.fail.mock.calls[0][0]);
+      expect(captured.errorSpy).toHaveBeenCalledOnce();
+      const output = captured.plainOutput();
       expect(output.split('Unexpected disk failure')).toHaveLength(2);
       expect(output).toMatch(/\n\s+at /);
       expect(output).not.toContain('Run with --debug');

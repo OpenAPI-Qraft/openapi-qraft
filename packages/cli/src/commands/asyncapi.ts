@@ -1,31 +1,43 @@
-import type { CliReporter } from '@qraft/plugin';
+import type { CliPresenter } from '@qraft/plugin';
 import type { ParseOptions } from 'commander';
+import { createTerminalPresenter, isDebugEnabled } from '@qraft/plugin';
 import { runAsyncAPI } from './runAsyncAPI.js';
 
 export async function qraftAsyncapi(
   processArgv: string[],
   processArgvParseOptions?: ParseOptions,
   cliOptions?: {
-    reporter?: CliReporter;
+    presenter?: CliPresenter;
     debug?: boolean;
   }
 ) {
-  const { RedoclyConfigCommand, ASYNCAPI_QRAFT_REDOC_CONFIG_KEY } =
-    await import('@qraft/plugin/lib/RedoclyConfigCommand');
+  const debug = cliOptions?.debug ?? isDebugEnabled(processArgv);
+  const presenter = cliOptions?.presenter ?? createTerminalPresenter({ debug });
 
-  const redoclyConfigParseResult = await new RedoclyConfigCommand(
-    undefined,
-    cliOptions
-  ).parseConfig(
-    {
-      [ASYNCAPI_QRAFT_REDOC_CONFIG_KEY]: (argv, parseOptions, context) =>
-        runAsyncAPI(argv, parseOptions, context),
-    },
-    processArgv,
-    processArgvParseOptions
+  const { ASYNCAPI_QRAFT_REDOC_CONFIG_KEY, resolveRedoclyPlan } =
+    await import('@qraft/plugin/lib/resolveRedoclyPlan');
+
+  const plan = await resolveRedoclyPlan(processArgv, processArgvParseOptions, {
+    configKeys: [ASYNCAPI_QRAFT_REDOC_CONFIG_KEY],
+    presenter,
+  });
+
+  if (plan) {
+    const { executeRedoclyPlan } =
+      await import('@qraft/plugin/lib/executeRedoclyPlan');
+    await executeRedoclyPlan(
+      plan,
+      {
+        [ASYNCAPI_QRAFT_REDOC_CONFIG_KEY]: (argv, parseOptions, task) =>
+          runAsyncAPI(argv, parseOptions, task),
+      },
+      presenter,
+      { debug }
+    );
+    return;
+  }
+
+  await presenter.runSingle({}, (task) =>
+    runAsyncAPI(processArgv, processArgvParseOptions, task)
   );
-
-  if (redoclyConfigParseResult?.length) return;
-
-  await runAsyncAPI(processArgv, processArgvParseOptions, cliOptions);
 }

@@ -21,13 +21,9 @@ describe('writeGeneratorFiles', () => {
 
     const outDirUrl = pathToFileURL(`${tempDir}${path.sep}`);
     const reporter = {
-      start: vi.fn(),
-      update: vi.fn(),
+      step: vi.fn(),
       info: vi.fn(),
       warn: vi.fn(),
-      succeed: vi.fn(),
-      fail: vi.fn(),
-      stop: vi.fn(),
     };
 
     const count = await writeGeneratorFiles({
@@ -40,8 +36,7 @@ describe('writeGeneratorFiles', () => {
     });
 
     expect(count).toBe(2);
-    expect(reporter.start).toHaveBeenCalledWith('Writing files...');
-    expect(reporter.fail).not.toHaveBeenCalled();
+    expect(reporter.step).toHaveBeenCalledWith('Writing files...');
     expect(fs.readFileSync(path.join(tempDir, 'a.ts'), 'utf-8')).toBe(
       'export const a = 1;\n'
     );
@@ -50,20 +45,16 @@ describe('writeGeneratorFiles', () => {
     );
   });
 
-  it('wraps write failures with cause without calling reporter.fail', async () => {
+  it('wraps write failures with cause', async () => {
     const rootCause = Object.assign(new Error('EACCES: denied'), {
       code: 'EACCES',
     });
     vi.spyOn(fs.promises, 'writeFile').mockRejectedValue(rootCause);
 
     const reporter = {
-      start: vi.fn(),
-      update: vi.fn(),
+      step: vi.fn(),
       info: vi.fn(),
       warn: vi.fn(),
-      succeed: vi.fn(),
-      fail: vi.fn(),
-      stop: vi.fn(),
     };
 
     let caught: unknown;
@@ -84,6 +75,5 @@ describe('writeGeneratorFiles', () => {
     expect(caught).toBeInstanceOf(Error);
     expect((caught as Error).message).toContain('file writing');
     expect((caught as Error).cause).toBe(rootCause);
-    expect(reporter.fail).not.toHaveBeenCalled();
   });
 });

@@ -7,8 +7,8 @@ import {
 } from '@openapi-qraft/plugin/lib/predefineSchemaParameters';
 import { QraftCommand } from '@openapi-qraft/plugin/lib/QraftCommand';
 import { QraftCommandPlugin } from '@openapi-qraft/plugin/lib/QraftCommandPlugin';
-import c from 'ansi-colors';
-import { CommanderError, InvalidArgumentError, Option } from 'commander';
+import { QraftCliError } from '@qraft/plugin';
+import { InvalidArgumentError, Option } from 'commander';
 import { generateCode } from './generateCode.js';
 import { applyRootSecurityToServices } from './lib/applyRootSecurityToServices.js';
 import {
@@ -121,18 +121,15 @@ export const plugin: QraftCommandPlugin = {
           .default('all')
       )
       .action(
-        async (
-          {
-            reporter,
-            output,
-            args,
-            services,
-            schema,
-            operationPredefinedParameters,
-          },
-          resolve
-        ) => {
-          const startedAt = performance.now();
+        'tanstack-query-react',
+        async ({
+          reporter,
+          output,
+          args,
+          services,
+          schema,
+          operationPredefinedParameters,
+        }) => {
           const resolvedTanStackQueryVersion = resolveTanStackQueryVersion({
             explicitVersion: args.tanstackQueryVersion,
             outputDir: fileURLToPath(output.dir),
@@ -150,10 +147,9 @@ export const plugin: QraftCommandPlugin = {
             args.tanstackQueryDeprecations === true &&
             capabilities.deprecatedMethods.size === 0
           ) {
-            throw new CommanderError(
-              1,
-              'ERR_UNSUPPORTED_TANSTACK_QUERY_DEPRECATIONS',
-              `--tanstack-query-deprecations cannot be enabled for @tanstack/react-query ${resolvedTanStackQueryVersion.raw ?? '< 5.108.1'} because there are no deprecated methods for this version.`
+            throw new QraftCliError(
+              `--tanstack-query-deprecations cannot be enabled for @tanstack/react-query ${resolvedTanStackQueryVersion.raw ?? '< 5.108.1'} because there are no deprecated methods for this version.`,
+              { code: 'ERR_UNSUPPORTED_TANSTACK_QUERY_DEPRECATIONS' }
             );
           }
 
@@ -186,10 +182,9 @@ export const plugin: QraftCommandPlugin = {
             );
 
             if (unsupportedCallback) {
-              throw new CommanderError(
-                1,
-                'ERR_UNSUPPORTED_CALLBACK',
-                `Callback '${unsupportedCallback}' in --create-api-client-fn '${functionName}' requires @tanstack/react-query >= ${MIN_IMPERATIVE_QUERY_TANSTACK_VERSION} (target resolved as ${resolvedTanStackQueryVersion.raw ?? `< ${MIN_IMPERATIVE_QUERY_TANSTACK_VERSION}`}).`
+              throw new QraftCliError(
+                `Callback '${unsupportedCallback}' in --create-api-client-fn '${functionName}' requires @tanstack/react-query >= ${MIN_IMPERATIVE_QUERY_TANSTACK_VERSION} (target resolved as ${resolvedTanStackQueryVersion.raw ?? `< ${MIN_IMPERATIVE_QUERY_TANSTACK_VERSION}`}).`,
+                { code: 'ERR_UNSUPPORTED_CALLBACK' }
               );
             }
           }
@@ -227,7 +222,7 @@ export const plugin: QraftCommandPlugin = {
             );
           }
 
-          const files = await generateCode({
+          return await generateCode({
             reporter,
             services: resolvedServices,
             serviceOptions: {
@@ -259,14 +254,6 @@ export const plugin: QraftCommandPlugin = {
               createApiClientOptionsFn: normalizedCreateApiClientOptionsFn,
             },
           });
-
-          const fileCount = files.filter((item) => 'file' in item).length;
-          const durationMs = Math.round(performance.now() - startedAt);
-          reporter.succeed(
-            `${c.bold('tanstack-query-react')} ${c.dim(`(${fileCount} ${fileCount === 1 ? 'file' : 'files'}, ${durationMs}ms)`)}`
-          );
-
-          resolve(files);
         }
       );
   },

@@ -1,4 +1,5 @@
-import type { CliReporter, QraftCommandExecutionResult } from '@qraft/plugin';
+import type { GenerationResult, TaskReporter } from '@qraft/plugin';
+import type { ParseOptions } from 'commander';
 import {
   addCommandUsageWithPlugins,
   createFileHeader,
@@ -6,24 +7,19 @@ import {
   hasHelpOption,
   setupPlugins,
 } from '@qraft/cli-utils';
-import { QraftCliError } from '@qraft/plugin';
-import { Option, ParseOptions } from 'commander';
+import { createNoopTaskReporter, QraftCliError } from '@qraft/plugin';
+import { Option } from 'commander';
 import { openApiBuiltInPlugins } from '../builtInPlugins.js';
 
 export async function runOpenAPI(
   processArgv: string[],
   processArgvParseOptions?: ParseOptions,
-  cliOptions?: {
-    reporter?: CliReporter;
-    isMultiApi?: boolean;
-  }
-): Promise<QraftCommandExecutionResult | undefined> {
+  task: TaskReporter = createNoopTaskReporter()
+): Promise<GenerationResult | undefined> {
   const { QraftCommand } = await import('@openapi-qraft/plugin');
 
   const command = new QraftCommand('qraft openapi', {
     defaultFileHeader: createFileHeader('@qraft/cli'),
-    reporter: cliOptions?.reporter,
-    isMultiApi: cliOptions?.isMultiApi,
   });
 
   const { argv, plugins } = extractArgvPluginOptions(processArgv);
@@ -57,7 +53,5 @@ export async function runOpenAPI(
     }
   }
 
-  await command.parseAsync(argv, processArgvParseOptions);
-
-  return command.lastResult;
+  return command.execute(argv, processArgvParseOptions, task);
 }

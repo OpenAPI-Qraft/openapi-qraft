@@ -4,7 +4,7 @@ import os from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { runQraftCli } from '@qraft/plugin';
+import { createTerminalPresenter, runQraftCli } from '@qraft/plugin';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { main } from './bin.js';
 
@@ -752,21 +752,18 @@ describe('in-process CLI error handling', () => {
     parseOptions: { from: 'user' | 'node' | 'electron' } = { from: 'user' }
   ) {
     const failures: string[] = [];
-    const reporter = {
-      start: vi.fn(),
-      update: vi.fn(),
-      info: vi.fn(),
-      warn: vi.fn(),
-      fail: vi.fn((message: string) => {
-        failures.push(stripAnsiCodes(message));
+    const stream = {
+      isTTY: false,
+      write: vi.fn((chunk: string) => {
+        failures.push(stripAnsiCodes(chunk));
+        return true;
       }),
-      succeed: vi.fn(),
-      stop: vi.fn(),
-    };
+    } as unknown as NodeJS.WriteStream;
+    const presenter = createTerminalPresenter({ stream, debug: false });
     let exitCode: number | undefined;
 
     await runQraftCli((context) => main(args, parseOptions, context), {
-      reporter,
+      presenter,
       argv: args,
       env: {},
       onExitCode: (code) => {

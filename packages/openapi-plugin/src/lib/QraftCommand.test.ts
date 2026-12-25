@@ -1,6 +1,6 @@
 import type { OpenAPISchemaType } from './open-api/OpenAPISchemaType.js';
 import type { QraftCommandActionCallback } from './QraftCommand.js';
-import { createNoopReporter, QraftCliError } from '@qraft/plugin';
+import { QraftCliError } from '@qraft/plugin';
 import { parseConfigToArgs } from '@qraft/plugin/lib/parseConfigToArgs';
 import { writeGeneratorFiles } from '@qraft/plugin/lib/writeGeneratorFiles';
 import { CommanderError } from 'commander';
@@ -133,12 +133,8 @@ describe('QraftCommand', () => {
           },
         })
       );
-      const pluginAction = vi.fn<QraftCommandActionCallback>(
-        async (_options, resolve) => resolve([])
-      );
-      const command = new QraftCommand(undefined, {
-        reporter: createNoopReporter(),
-      }).action(pluginAction);
+      const pluginAction = vi.fn<QraftCommandActionCallback>(() => []);
+      const command = new QraftCommand().action(pluginAction);
 
       await expect(
         command.actionCallback('schema.json', {
@@ -168,12 +164,8 @@ describe('QraftCommand', () => {
           },
         })
       );
-      const pluginAction = vi.fn<QraftCommandActionCallback>(
-        async (_options, resolve) => resolve([])
-      );
-      const command = new QraftCommand(undefined, {
-        reporter: createNoopReporter(),
-      }).action(pluginAction);
+      const pluginAction = vi.fn<QraftCommandActionCallback>(() => []);
+      const command = new QraftCommand().action(pluginAction);
 
       await expect(
         command.actionCallback('schema.json', {
@@ -203,12 +195,8 @@ describe('QraftCommand', () => {
           },
         })
       );
-      const pluginAction = vi.fn<QraftCommandActionCallback>(
-        async (_options, resolve) => resolve([])
-      );
-      const command = new QraftCommand(undefined, {
-        reporter: createNoopReporter(),
-      }).action(pluginAction);
+      const pluginAction = vi.fn<QraftCommandActionCallback>(() => []);
+      const command = new QraftCommand().action(pluginAction);
 
       await command.actionCallback('schema.json', {
         outputDir: '/generated',
@@ -234,12 +222,8 @@ describe('QraftCommand', () => {
           },
         })
       );
-      const pluginAction = vi.fn<QraftCommandActionCallback>(
-        async (_options, resolve) => resolve([])
-      );
-      const command = new QraftCommand(undefined, {
-        reporter: createNoopReporter(),
-      }).action(pluginAction);
+      const pluginAction = vi.fn<QraftCommandActionCallback>(() => []);
+      const command = new QraftCommand().action(pluginAction);
 
       await command.actionCallback('schema.json', {
         outputDir: '/generated',
@@ -259,12 +243,8 @@ describe('QraftCommand', () => {
           '/items': { get: { operationId: '123', responses: { default: {} } } },
         })
       );
-      const pluginAction = vi.fn<QraftCommandActionCallback>(
-        async (_options, resolve) => resolve([])
-      );
-      const command = new QraftCommand(undefined, {
-        reporter: createNoopReporter(),
-      }).action(pluginAction);
+      const pluginAction = vi.fn<QraftCommandActionCallback>(() => []);
+      const command = new QraftCommand().action(pluginAction);
 
       await expect(
         command.actionCallback('schema.json', { outputDir: '/generated' })
@@ -288,12 +268,8 @@ describe('QraftCommand', () => {
           },
         })
       );
-      const pluginAction = vi.fn<QraftCommandActionCallback>(
-        async (_options, resolve) => resolve([])
-      );
-      const command = new QraftCommand(undefined, {
-        reporter: createNoopReporter(),
-      }).action(pluginAction);
+      const pluginAction = vi.fn<QraftCommandActionCallback>(() => []);
+      const command = new QraftCommand().action(pluginAction);
 
       await expect(
         command.actionCallback('schema.json', {
@@ -314,12 +290,8 @@ describe('QraftCommand', () => {
           },
         })
       );
-      const pluginAction = vi.fn<QraftCommandActionCallback>(
-        async (_options, resolve) => resolve([])
-      );
-      const command = new QraftCommand(undefined, {
-        reporter: createNoopReporter(),
-      }).action(pluginAction);
+      const pluginAction = vi.fn<QraftCommandActionCallback>(() => []);
+      const command = new QraftCommand().action(pluginAction);
 
       await expect(
         command.actionCallback('schema.json', {
@@ -338,27 +310,25 @@ describe('QraftCommand', () => {
     it('preserves unexpected schema errors without logging them as naming errors', async () => {
       const error = new Error('Unexpected schema failure');
       vi.mocked(readSchema).mockRejectedValue(error);
-      const reporter = {
-        start: vi.fn(),
-        update: vi.fn(),
+      const task = {
+        begin: vi.fn(),
+        step: vi.fn(),
         info: vi.fn(),
         warn: vi.fn(),
-        succeed: vi.fn(),
-        fail: vi.fn(),
-        stop: vi.fn(),
+        pluginDone: vi.fn(),
       };
-      const pluginAction = vi.fn<QraftCommandActionCallback>(
-        async (_options, resolve) => resolve([])
-      );
-      const command = new QraftCommand(undefined, { reporter }).action(
-        pluginAction
-      );
+      const pluginAction = vi.fn<QraftCommandActionCallback>(() => []);
+      const command = new QraftCommand().action(pluginAction);
 
       await expect(
-        command.actionCallback('schema.json', { outputDir: '/generated' })
+        command.execute(
+          ['schema.json', '-o', '/generated'],
+          { from: 'user' },
+          task
+        )
       ).rejects.toBe(error);
 
-      expect(reporter.fail).not.toHaveBeenCalled();
+      expect(task.pluginDone).not.toHaveBeenCalled();
       expect(pluginAction).not.toHaveBeenCalled();
       expect(writeGeneratorFiles).not.toHaveBeenCalled();
     });
@@ -371,12 +341,8 @@ describe('QraftCommand', () => {
           },
         })
       );
-      const pluginAction = vi.fn<QraftCommandActionCallback>(
-        async (_options, resolve) => resolve([])
-      );
-      const command = new QraftCommand(undefined, {
-        reporter: createNoopReporter(),
-      }).action(pluginAction);
+      const pluginAction = vi.fn<QraftCommandActionCallback>(() => []);
+      const command = new QraftCommand().action(pluginAction);
 
       await expect(
         command.actionCallback('schema.json', {
@@ -388,7 +354,7 @@ describe('QraftCommand', () => {
       expect(pluginAction).not.toHaveBeenCalled();
     });
 
-    it('routes unsupported HTTP method warnings through injected reporter', async () => {
+    it('routes unsupported HTTP method warnings through injected task reporter', async () => {
       vi.mocked(readSchema).mockResolvedValue(
         createSchema({
           '/items': {
@@ -397,25 +363,23 @@ describe('QraftCommand', () => {
           },
         })
       );
-      const reporter = {
-        start: vi.fn(),
-        update: vi.fn(),
+      const task = {
+        begin: vi.fn(),
+        step: vi.fn(),
         info: vi.fn(),
         warn: vi.fn(),
-        succeed: vi.fn(),
-        fail: vi.fn(),
-        stop: vi.fn(),
+        pluginDone: vi.fn(),
       };
-      const pluginAction = vi.fn<QraftCommandActionCallback>(
-        async (_options, resolve) => resolve([])
-      );
-      const command = new QraftCommand(undefined, { reporter }).action(
-        pluginAction
+      const pluginAction = vi.fn<QraftCommandActionCallback>(() => []);
+      const command = new QraftCommand().action(pluginAction);
+
+      await command.execute(
+        ['schema.json', '-o', '/generated'],
+        { from: 'user' },
+        task
       );
 
-      await command.actionCallback('schema.json', { outputDir: '/generated' });
-
-      expect(reporter.warn).toHaveBeenCalledWith(
+      expect(task.warn).toHaveBeenCalledWith(
         'The path "/items" HTTP method "query" is not supported'
       );
     });
@@ -428,12 +392,8 @@ describe('QraftCommand', () => {
           },
         })
       );
-      const pluginAction = vi.fn<QraftCommandActionCallback>(
-        async (_options, resolve) => resolve([])
-      );
-      const command = new QraftCommand(undefined, {
-        reporter: createNoopReporter(),
-      }).action(pluginAction);
+      const pluginAction = vi.fn<QraftCommandActionCallback>(() => []);
+      const command = new QraftCommand().action(pluginAction);
 
       await command.actionCallback('schema.json', {
         outputDir: '/generated',
@@ -450,14 +410,12 @@ describe('QraftCommand', () => {
 
     it('integrates Redocly YAML mappings for operation-predefined-parameters and operation-name-modifier on colon paths without warnings', async () => {
       const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      const reporter = {
-        start: vi.fn(),
-        update: vi.fn(),
+      const task = {
+        begin: vi.fn(),
+        step: vi.fn(),
         info: vi.fn(),
         warn: vi.fn(),
-        succeed: vi.fn(),
-        fail: vi.fn(),
-        stop: vi.fn(),
+        pluginDone: vi.fn(),
       };
 
       vi.mocked(readSchema).mockResolvedValue(
@@ -491,12 +449,8 @@ describe('QraftCommand', () => {
         })
       );
 
-      const pluginAction = vi.fn<QraftCommandActionCallback>(
-        async (_options, resolve) => resolve([])
-      );
-      const command = new QraftCommand(undefined, { reporter }).action(
-        pluginAction
-      );
+      const pluginAction = vi.fn<QraftCommandActionCallback>(() => []);
+      const command = new QraftCommand().action(pluginAction);
 
       const yamlArgs = parseConfigToArgs({
         'operation-predefined-parameters': {
@@ -511,16 +465,14 @@ describe('QraftCommand', () => {
         },
       });
 
-      await command.parseAsync([
-        'node',
-        'qraft',
-        'schema.json',
-        '-o',
-        '/generated',
-        ...yamlArgs,
-      ]);
+      await command.execute(
+        ['node', 'qraft', 'schema.json', '-o', '/generated', ...yamlArgs],
+        undefined,
+        task
+      );
 
       expect(warnSpy).not.toHaveBeenCalled();
+      expect(task.warn).not.toHaveBeenCalled();
 
       const actionOptions = pluginAction.mock.calls[0][0];
       expect(actionOptions.operationPredefinedParameters).toEqual([

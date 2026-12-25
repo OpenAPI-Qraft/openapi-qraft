@@ -1,4 +1,4 @@
-import type { CliReporter } from '@qraft/plugin';
+import type { PluginReporter } from '@qraft/plugin';
 import type { CreateAPIClientOptionsFnEntry } from './lib/createApiClientOptionsFn.js';
 import type { BrandedClientOptionsReference } from './ts-factory/getCreateAPIClientOptionsFactory.js';
 import type { OverrideImportType } from './ts-factory/OverrideImportType.js';
@@ -9,7 +9,6 @@ import { QraftCliError } from '@qraft/plugin';
 import { formatFileHeader } from '@qraft/plugin/lib/formatFileHeader';
 import { GeneratorFile } from '@qraft/plugin/lib/GeneratorFile';
 import { OutputOptions as OutputOptionsBase } from '@qraft/plugin/lib/OutputOptions';
-import c from 'ansi-colors';
 import { collectGeneratedCallbackNames } from './lib/operationCallbacks.js';
 import { astToString } from './ts-factory/astToString.js';
 import { getContextFactory } from './ts-factory/getContextFactory.js';
@@ -45,7 +44,7 @@ export const generateCode = async ({
   output,
   overrideImportType,
 }: {
-  reporter: CliReporter;
+  reporter: PluginReporter;
   services: OpenAPIService[];
   serviceOptions: ServiceFactoryOptions;
   output: OutputOptions;
@@ -97,7 +96,7 @@ const composeServicesDirPath = (
 };
 
 const generateServices = async (
-  reporter: CliReporter,
+  reporter: PluginReporter,
   services: OpenAPIService[],
   serviceImports: ServiceFactoryOptions,
   output: OutputOptions,
@@ -105,7 +104,7 @@ const generateServices = async (
 ) => {
   const servicesDir = composeServicesDirPath(output);
 
-  reporter.update('Generating services...');
+  reporter.step('Generating services...');
 
   const serviceFiles: GeneratorFile[] = [
     {
@@ -117,7 +116,7 @@ const generateServices = async (
   for (const service of services) {
     const { operations, name, typeName, variableName, fileBaseName } = service;
 
-    reporter.update(`Generating ${c.magenta(name)} service...`);
+    reporter.step(`Generating ${name} service...`);
 
     try {
       const code = astToString(
@@ -149,12 +148,12 @@ const generateServices = async (
 };
 
 const generateServiceIndex = async (
-  reporter: CliReporter,
+  reporter: PluginReporter,
   services: OpenAPIService[],
   serviceOptions: ServiceFactoryOptions,
   output: OutputOptions
 ) => {
-  reporter.update('Generating services index...');
+  reporter.step('Generating services index...');
 
   const serviceIndexFiles: GeneratorFile[] = [
     {
@@ -222,7 +221,7 @@ const resolveOptionsFnReference = (
 };
 
 const generateCreateAPIClientOptions = async (
-  reporter: CliReporter,
+  reporter: PluginReporter,
   output: OutputOptions,
   overrideImportType: OverrideImportType | undefined
 ) => {
@@ -233,7 +232,7 @@ const generateCreateAPIClientOptions = async (
     return optionsFiles;
   }
 
-  reporter.update('Generating API client options...');
+  reporter.step('Generating API client options...');
 
   try {
     for (const [functionName, options] of optionsFnEntries) {
@@ -262,14 +261,14 @@ const generateCreateAPIClientOptions = async (
 };
 
 const generateOperationClient = async (
-  reporter: CliReporter,
+  reporter: PluginReporter,
   services: OpenAPIService[],
   serviceOptions: ServiceFactoryOptions,
   output: OutputOptions,
   overrideImportType: OverrideImportType | undefined,
   optionsFnLookup: ReadonlyMap<string, BrandedClientOptionsReference>
 ) => {
-  reporter.update('Generating operation client...');
+  reporter.step('Generating operation client...');
 
   const operationClientFiles: GeneratorFile[] = [];
   const availableCallbacks = collectGeneratedCallbackNames({
@@ -326,7 +325,7 @@ const generateOperationClient = async (
 };
 
 const generateContext = async (
-  reporter: CliReporter,
+  reporter: PluginReporter,
   output: OutputOptions,
   optionsFnLookup: ReadonlyMap<string, BrandedClientOptionsReference>
 ) => {
@@ -366,7 +365,7 @@ const generateContext = async (
     return contextFiles;
   }
 
-  reporter.update('Generating context...');
+  reporter.step('Generating context...');
 
   try {
     for (const [contextName, optionsFn] of contextOptionsByName) {
@@ -394,12 +393,12 @@ const generateContext = async (
 };
 
 const generateCreatePredefinedParametersRequestFn = async (
-  reporter: CliReporter,
+  reporter: PluginReporter,
   serviceImports: ServiceFactoryOptions,
   output: OutputOptions,
   overrideImportType: OverrideImportType | undefined
 ) => {
-  reporter.update('Generating "createPredefinedParametersRequestFn"...');
+  reporter.step('Generating "createPredefinedParametersRequestFn"...');
 
   const clientFiles: GeneratorFile[] = [];
 
@@ -431,11 +430,11 @@ const generateCreatePredefinedParametersRequestFn = async (
 };
 
 const generateIndex = async (
-  reporter: CliReporter,
+  reporter: PluginReporter,
   serviceImports: ServiceFactoryOptions,
   output: OutputOptions
 ) => {
-  reporter.update('Generating index...');
+  reporter.step('Generating index...');
 
   const indexFiles: GeneratorFile[] = [];
 

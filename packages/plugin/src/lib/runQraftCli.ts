@@ -1,21 +1,19 @@
-import type { CliReporter } from './cliReporter.js';
+import type { CliPresenter } from './cliPresenter.js';
 import process from 'node:process';
-import c from 'ansi-colors';
 import {
-  formatCliError,
   isDebugEnabled,
   isExpectedCliError,
   isSilentCommanderError,
 } from './cliErrors.js';
-import { createTerminalReporter } from './cliReporter.js';
+import { createTerminalPresenter } from './cliPresenter.js';
 
 export interface RunQraftCliContext {
-  reporter: CliReporter;
+  presenter: CliPresenter;
   debug: boolean;
 }
 
 export interface RunQraftCliOptions {
-  reporter?: CliReporter;
+  presenter?: CliPresenter;
   argv?: readonly string[];
   env?: NodeJS.ProcessEnv;
   debug?: boolean;
@@ -24,7 +22,7 @@ export interface RunQraftCliOptions {
 
 /**
  * Runs a Qraft CLI entrypoint as the single owner of CLI error rendering and
- * exit codes, ensuring active reporters are always stopped on exit.
+ * exit codes, ensuring active presenters are always stopped on exit.
  *
  * @returns A promise that resolves once CLI execution and error reporting complete.
  */
@@ -32,10 +30,10 @@ export async function runQraftCli(
   run: (context: RunQraftCliContext) => Promise<void>,
   options?: RunQraftCliOptions
 ): Promise<void> {
-  const reporter = options?.reporter ?? createTerminalReporter();
   const debug =
     options?.debug ??
     isDebugEnabled(options?.argv, options?.env ?? process.env);
+  const presenter = options?.presenter ?? createTerminalPresenter({ debug });
   const setExitCode =
     options?.onExitCode ??
     ((exitCode: number) => {
@@ -43,7 +41,7 @@ export async function runQraftCli(
     });
 
   try {
-    await run({ reporter, debug });
+    await run({ presenter, debug });
   } catch (error) {
     if (isExpectedCliError(error)) {
       if (isSilentCommanderError(error)) {
@@ -51,18 +49,14 @@ export async function runQraftCli(
         return;
       }
 
-      const rendered = formatCliError(error, { debug });
-      if (rendered) {
-        reporter.fail(c.red(rendered));
-      }
-
+      presenter.error(error);
       setExitCode(error.exitCode > 0 ? error.exitCode : 1);
       return;
     }
 
-    reporter.fail(c.red(formatCliError(error, { debug })));
+    presenter.error(error);
     setExitCode(1);
   } finally {
-    reporter.stop();
+    presenter.stop();
   }
 }

@@ -216,7 +216,7 @@ export function parseOperationNameModifier(
 
 /**
  * Parses `--operation-name-modifier` entries and collects any legacy-separator
- * warnings so CLI callers can route them through `CliReporter`.
+ * warnings so CLI callers can route them through `TaskReporter`.
  *
  * @returns Parsed modifier entries and collected warning strings.
  * @throws {QraftCliError} When an option entry has an invalid format, path glob, or regular expression.

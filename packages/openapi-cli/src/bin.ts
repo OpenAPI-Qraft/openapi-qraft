@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 import type {
-  CliReporter,
-  QraftCommandExecutionResult,
+  CliPresenter,
+  GenerationResult,
   RunQraftCliOptions,
+  TaskReporter,
 } from '@qraft/plugin';
 import type { ParseOptions } from 'commander';
 import { QraftCommand } from '@openapi-qraft/plugin';
@@ -13,20 +14,22 @@ import {
   setupPlugins,
 } from '@qraft/cli-utils';
 import {
-  createTerminalReporter,
+  createNoopTaskReporter,
+  createTerminalPresenter,
   isDebugEnabled,
   runQraftCli,
 } from '@qraft/plugin';
+import { executeRedoclyPlan } from '@qraft/plugin/lib/executeRedoclyPlan';
 import {
   OPENAPI_QRAFT_REDOC_CONFIG_KEY,
-  RedoclyConfigCommand,
-} from '@qraft/plugin/lib/RedoclyConfigCommand';
+  resolveRedoclyPlan,
+} from '@qraft/plugin/lib/resolveRedoclyPlan';
 import { Option } from 'commander';
 import { builtInPlugins } from './builtInPlugins.js';
 import { handleDeprecatedOptions } from './handleDeprecatedOptions.js';
 
 export interface MainCliOptions {
-  reporter?: CliReporter;
+  presenter?: CliPresenter;
   debug?: boolean;
 }
 
@@ -49,41 +52,42 @@ export async function main(
   processArgvParseOptions?: ParseOptions,
   cliOptions?: MainCliOptions
 ) {
-  const reporter = cliOptions?.reporter ?? createTerminalReporter();
   const debug = cliOptions?.debug ?? isDebugEnabled(processArgv);
+  const presenter = cliOptions?.presenter ?? createTerminalPresenter({ debug });
   const argv = handleDeprecatedOptions(processArgv, (message) =>
-    reporter.warn(message)
+    presenter.warn(message)
   );
 
-  const redoclyConfigParseResult = await new RedoclyConfigCommand(undefined, {
-    reporter,
-    debug,
-  }).parseConfig(
-    {
-      [OPENAPI_QRAFT_REDOC_CONFIG_KEY]: (apiArgv, parseOptions, context) =>
-        qraft(apiArgv, parseOptions, context),
-    },
-    argv,
-    processArgvParseOptions
+  const plan = await resolveRedoclyPlan(argv, processArgvParseOptions, {
+    configKeys: [OPENAPI_QRAFT_REDOC_CONFIG_KEY],
+    presenter,
+  });
+
+  if (plan) {
+    await executeRedoclyPlan(
+      plan,
+      {
+        [OPENAPI_QRAFT_REDOC_CONFIG_KEY]: (apiArgv, parseOptions, task) =>
+          qraft(apiArgv, parseOptions, task),
+      },
+      presenter,
+      { debug }
+    );
+    return;
+  }
+
+  await presenter.runSingle({}, (task) =>
+    qraft(argv, processArgvParseOptions, task)
   );
-
-  if (redoclyConfigParseResult?.length) return;
-
-  await qraft(argv, processArgvParseOptions, { reporter });
 }
 
 async function qraft(
   processArgv: string[],
   processArgvParseOptions?: ParseOptions,
-  cliOptions?: {
-    reporter?: CliReporter;
-    isMultiApi?: boolean;
-  }
-): Promise<QraftCommandExecutionResult | undefined> {
+  task: TaskReporter = createNoopTaskReporter()
+): Promise<GenerationResult | undefined> {
   const command = new QraftCommand(undefined, {
     defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
-    reporter: cliOptions?.reporter,
-    isMultiApi: cliOptions?.isMultiApi,
   });
 
   const { argv, plugins } = extractArgvPluginOptions(processArgv);
@@ -119,7 +123,5 @@ async function qraft(
     );
   }
 
-  await command.parseAsync(argv, processArgvParseOptions);
-
-  return command.lastResult;
+  return command.execute(argv, processArgvParseOptions, task);
 }

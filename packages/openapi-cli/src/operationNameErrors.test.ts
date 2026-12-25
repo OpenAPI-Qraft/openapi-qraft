@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runQraftCli } from '@qraft/plugin';
+import { createTerminalPresenter, runQraftCli } from '@qraft/plugin';
 import c from 'ansi-colors';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { main } from './bin.js';
@@ -100,32 +100,31 @@ describe.each(['direct', 'redocly'])('%s operation naming errors', (mode) => {
               '--clean',
             ];
 
-      const failures: string[] = [];
-      const reporter = {
-        start: vi.fn(),
-        update: vi.fn(),
-        info: vi.fn(),
-        warn: vi.fn(),
-        fail: vi.fn((msg: string) => {
-          failures.push(c.unstyle(msg));
+      const chunks: string[] = [];
+      const stream = {
+        isTTY: false,
+        write: vi.fn((chunk: string) => {
+          chunks.push(c.unstyle(chunk));
+          return true;
         }),
-        succeed: vi.fn(),
-        stop: vi.fn(),
-      };
+      } as unknown as NodeJS.WriteStream;
+      const presenter = createTerminalPresenter({ stream, debug: false });
+      const errorSpy = vi.spyOn(presenter, 'error');
       let exitCode: number | undefined;
 
       await runQraftCli((context) => main(args, { from: 'user' }, context), {
-        reporter,
+        presenter,
         argv: args,
+        env: {},
         onExitCode: (code) => {
           exitCode = code;
         },
       });
 
-      const output = failures.join('\n');
+      const output = chunks.join('');
 
       expect(exitCode).toBe(1);
-      expect(failures).toHaveLength(1);
+      expect(errorSpy).toHaveBeenCalledOnce();
       expect(output.split(message), output).toHaveLength(2);
       for (const endpoint of endpoints) expect(output).toContain(endpoint);
       if (mode === 'redocly') {
@@ -180,11 +179,12 @@ describe('bin.mjs smoke tests for operation naming errors', () => {
               '--clean',
             ];
 
+      const { QRAFT_DEBUG: _qraftDebug, ...cleanEnv } = process.env;
       const result = spawnSync(process.execPath, [binPath, ...args], {
         cwd: directory,
         encoding: 'utf8',
         timeout: 15_000,
-        env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' },
+        env: { ...cleanEnv, FORCE_COLOR: '0', NO_COLOR: '1' },
       });
       const output = result.stdout + result.stderr;
       const message = 'Operation name collision in service "items"';

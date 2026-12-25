@@ -1,7 +1,6 @@
 import { QraftCommand } from '@qraft/asyncapi-plugin';
 import { formatFileHeader } from '@qraft/plugin/lib/formatFileHeader';
 import { QraftCommandPlugin } from '@qraft/plugin/lib/QraftCommandPlugin';
-import c from 'ansi-colors';
 import { InvalidArgumentError } from 'commander';
 import { generateSchemaTypes } from './generateSchemaTypes.js';
 
@@ -42,9 +41,9 @@ export const plugin: QraftCommandPlugin<QraftCommand> = {
       .option('--alphabetize', 'Sort object keys alphabetically')
       .option('--exclude-deprecated', 'Exclude deprecated fields from types')
       .action(
-        async ({ output, args, reporter, document, rawSchema }, resolve) => {
-          const startedAt = performance.now();
-          reporter.update('Generating AsyncAPI Document Types...');
+        'asyncapi-typescript',
+        async ({ output, args, reporter, document, rawSchema }) => {
+          reporter.step('Generating AsyncAPI Document Types...');
 
           const code = generateSchemaTypes(
             { document, rawSchema },
@@ -54,17 +53,12 @@ export const plugin: QraftCommandPlugin<QraftCommand> = {
             }
           );
 
-          const durationMs = Math.round(performance.now() - startedAt);
-          reporter.succeed(
-            `${c.bold('asyncapi-typescript')} ${c.dim(`(1 file, ${durationMs}ms)`)}`
-          );
-
-          resolve([
+          return [
             {
               file: new URL(args.asyncapiTypesFileName, output.dir),
               code: formatFileHeader(args.fileHeader) + code,
             },
-          ]);
+          ];
         }
       );
   },

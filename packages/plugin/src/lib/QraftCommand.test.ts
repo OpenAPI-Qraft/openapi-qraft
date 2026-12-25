@@ -1,9 +1,19 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { Option } from 'commander';
-import { describe, expect, it, vi } from 'vitest';
-import { createNoopReporter } from './cliReporter.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QraftCommand, splitOptionFlags } from './QraftCommand.js';
 
 describe('QraftCommand', () => {
+  const tempDirs: string[] = [];
+
+  afterEach(() => {
+    for (const dir of tempDirs.splice(0)) {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('merges options with similar flags and input', () => {
     const command = new QraftCommand();
 
@@ -203,46 +213,94 @@ describe('QraftCommand', () => {
     });
   });
 
-  describe('reporter integration and --debug option', () => {
-    it('supports --debug flag and uses injected reporter', () => {
-      const command = new QraftCommand(undefined, {
-        reporter: createNoopReporter(),
-      });
+  describe('execute(...) and TaskReporter lifecycle', () => {
+    it('supports --debug flag', () => {
+      const command = new QraftCommand();
 
       command.parse(['--debug'], { from: 'user' });
       expect(command.opts().debug).toBe(true);
     });
 
-    it('emits version banner and summary via injected reporter in single-API mode', async () => {
-      const reporter = {
-        start: vi.fn(),
-        update: vi.fn(),
+    it('calls task.begin, writes returned GeneratorFiles, and reports pluginDone AFTER files are written', async () => {
+      const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qraft-cmd-exec-'));
+      tempDirs.push(tempDir);
+
+      const events: string[] = [];
+      const task = {
+        begin: vi.fn((title: string) => events.push(`begin:${title}`)),
+        step: vi.fn((msg: string) => events.push(`step:${msg}`)),
+        info: vi.fn((msg: string) => events.push(`info:${msg}`)),
+        warn: vi.fn((msg: string) => events.push(`warn:${msg}`)),
+        pluginDone: vi.fn(
+          ({ name, filesCount }: { name: string; filesCount: number }) => {
+            const existsOnDisk = fs.existsSync(
+              path.join(tempDir, `${name}.ts`)
+            );
+            events.push(`done:${name}:${filesCount}:written=${existsOnDisk}`);
+          }
+        ),
+      };
+
+      const command = new QraftCommand()
+        .action('first-plugin', async ({ output, reporter }) => {
+          reporter.info('First plugin info');
+          return [
+            {
+              file: new URL('first-plugin.ts', output.dir),
+              code: 'export const first = 1;\n',
+            },
+          ];
+        })
+        .action('second-plugin', ({ output }) => [
+          {
+            file: new URL('second-plugin.ts', output.dir),
+            code: 'export const second = 2;\n',
+          },
+        ]);
+
+      const result = await command.execute(
+        ['-o', tempDir],
+        { from: 'user' },
+        task
+      );
+
+      expect(result).toMatchObject({
+        filesWritten: 2,
+      });
+      expect(task.begin).toHaveBeenCalledWith('Qraft');
+      expect(task.pluginDone).toHaveBeenCalledTimes(2);
+      expect(events).toEqual([
+        'begin:Qraft',
+        'step:Generating code...',
+        'info:First plugin info',
+        'step:Writing files...',
+        'done:first-plugin:1:written=true',
+        'step:Generating code...',
+        'step:Writing files...',
+        'done:second-plugin:1:written=true',
+      ]);
+    });
+
+    it('does not call task.begin when --help is passed', async () => {
+      const task = {
+        begin: vi.fn(),
+        step: vi.fn(),
         info: vi.fn(),
         warn: vi.fn(),
-        succeed: vi.fn(),
-        fail: vi.fn(),
-        stop: vi.fn(),
+        pluginDone: vi.fn(),
       };
-      const command = new QraftCommand(undefined, { reporter });
 
-      await command.actionCallback('main', {
-        outputDir: process.cwd(),
-        redocly: './redocly.yaml',
+      const command = new QraftCommand();
+      command.configureOutput({ writeOut: () => {}, writeErr: () => {} });
+
+      await expect(
+        command.execute(['--help'], { from: 'user' }, task)
+      ).rejects.toMatchObject({
+        code: 'commander.helpDisplayed',
+        exitCode: 0,
       });
 
-      expect(reporter.info).toHaveBeenCalledOnce();
-      expect(reporter.info.mock.calls[0][0]).toContain('Qraft');
-      expect(reporter.info.mock.calls[0][0]).toContain(
-        '(./redocly.yaml → main)'
-      );
-      expect(reporter.succeed).toHaveBeenCalledOnce();
-      expect(reporter.succeed.mock.calls[0][0]).toContain(
-        'Generated 0 files in .'
-      );
-      expect(command.lastResult).toMatchObject({
-        filesWritten: 0,
-        outputDir: '.',
-      });
+      expect(task.begin).not.toHaveBeenCalled();
     });
   });
 });

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-import type { CliReporter, RunQraftCliOptions } from '@qraft/plugin';
+import type { CliPresenter, RunQraftCliOptions } from '@qraft/plugin';
 import type { ParseOptions } from 'commander';
 import {
   configureQraftCommand,
-  createTerminalReporter,
+  createTerminalPresenter,
   isDebugEnabled,
   runQraftCli,
 } from '@qraft/plugin';
@@ -11,16 +11,13 @@ import {
   ASYNCAPI_QRAFT_REDOC_CONFIG_KEY,
   OPENAPI_QRAFT_REDOC_CONFIG_KEY,
 } from '@qraft/plugin/lib/getRedocAPIsToQraft';
-import {
-  createRedoclyOption,
-  RedoclyConfigCommand,
-} from '@qraft/plugin/lib/RedoclyConfigCommand';
+import { createRedoclyOption } from '@qraft/plugin/lib/resolveRedoclyPlan';
 import c from 'ansi-colors';
 import { Command } from 'commander';
 import { packageVersion } from './packageVersion.js';
 
 export interface MainCliOptions {
-  reporter?: CliReporter;
+  presenter?: CliPresenter;
   debug?: boolean;
 }
 
@@ -43,8 +40,8 @@ export async function main(
   processArgvParseOptions?: ParseOptions,
   cliOptions?: MainCliOptions
 ) {
-  const reporter = cliOptions?.reporter ?? createTerminalReporter();
   const debug = cliOptions?.debug ?? isDebugEnabled(processArgv);
+  const presenter = cliOptions?.presenter ?? createTerminalPresenter({ debug });
   const program = new Command();
   configureQraftCommand(program);
 
@@ -71,7 +68,7 @@ export async function main(
       );
       const { qraftOpenapi } = await import('./commands/openapi.js');
       await qraftOpenapi(subcommandArgv, processArgvParseOptions, {
-        reporter,
+        presenter,
         debug,
       });
     })
@@ -90,7 +87,7 @@ export async function main(
       );
       const { qraftAsyncapi } = await import('./commands/asyncapi.js');
       await qraftAsyncapi(subcommandArgv, processArgvParseOptions, {
-        reporter,
+        presenter,
         debug,
       });
     })
@@ -115,30 +112,48 @@ export async function main(
         );
         const redoclyArgv = buildRedoclyArgv(apis, options.redocly);
 
-        await new RedoclyConfigCommand(undefined, {
-          reporter,
-          debug: effectiveDebug,
-        }).parseConfig(
+        const { resolveRedoclyPlan } =
+          await import('@qraft/plugin/lib/resolveRedoclyPlan');
+
+        const plan = await resolveRedoclyPlan(
+          redoclyArgv,
+          { from: 'user' },
+          {
+            configKeys: [
+              OPENAPI_QRAFT_REDOC_CONFIG_KEY,
+              ASYNCAPI_QRAFT_REDOC_CONFIG_KEY,
+            ],
+            presenter,
+          }
+        );
+
+        if (!plan) return;
+
+        const { executeRedoclyPlan } =
+          await import('@qraft/plugin/lib/executeRedoclyPlan');
+
+        await executeRedoclyPlan(
+          plan,
           {
             [OPENAPI_QRAFT_REDOC_CONFIG_KEY]: async (
               argv,
               parseOptions,
-              context
+              task
             ) => {
               const { runOpenAPI } = await import('./commands/runOpenAPI.js');
-              return runOpenAPI(argv, parseOptions, context);
+              return runOpenAPI(argv, parseOptions, task);
             },
             [ASYNCAPI_QRAFT_REDOC_CONFIG_KEY]: async (
               argv,
               parseOptions,
-              context
+              task
             ) => {
               const { runAsyncAPI } = await import('./commands/runAsyncAPI.js');
-              return runAsyncAPI(argv, parseOptions, context);
+              return runAsyncAPI(argv, parseOptions, task);
             },
           },
-          redoclyArgv,
-          { from: 'user' }
+          presenter,
+          { debug: effectiveDebug }
         );
       }
     );

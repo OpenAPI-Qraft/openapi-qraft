@@ -1,4 +1,4 @@
-import type { CliReporter } from './cliReporter.js';
+import type { PluginReporter } from './cliPresenter.js';
 import type { GeneratorFile } from './GeneratorFile.js';
 import fs from 'node:fs';
 
@@ -12,10 +12,10 @@ export async function writeGeneratorFiles({
   reporter,
   fileItems,
 }: {
-  reporter: CliReporter;
+  reporter: PluginReporter;
   fileItems: GeneratorFile[];
 }): Promise<number> {
-  reporter.start('Writing files...');
+  reporter.step('Writing files...');
   await setupDirectories(fileItems);
   return await writeFiles(fileItems);
 }

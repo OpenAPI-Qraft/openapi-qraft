@@ -114,7 +114,7 @@ export function parseOperationPredefinedParametersOption(
 
 /**
  * Parses `--operation-predefined-parameters` entries and collects any
- * legacy-separator warnings so CLI callers can route them through `CliReporter`.
+ * legacy-separator warnings so CLI callers can route them through `TaskReporter`.
  *
  * @returns Parsed entries and collected warning strings.
  * @throws {QraftCliError} When an entry has an invalid format, duplicate path, or invalid option type.

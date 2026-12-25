@@ -1,12 +1,17 @@
+import type {
+  GenerationResult,
+  QraftCommandActionCallback as QraftCommandActionCallbackBase,
+  QraftCommandActionOptions,
+  QraftCommandOptions,
+  TaskReporter,
+} from '@qraft/plugin';
 import type { PredefinedParametersGlob } from './predefineSchemaParameters.js';
 import { URL } from 'node:url';
 import {
   handleSchemaInput,
   normalizeOutputDirPath,
   QraftCliError,
-  QraftCommandActionOptions,
   QraftCommand as QraftCommandBase,
-  QraftCommandOptions,
   splitOptionFlags,
 } from '@qraft/plugin';
 import {
@@ -14,9 +19,8 @@ import {
   OPENAPI_QRAFT_REDOC_CONFIG_KEY,
 } from '@qraft/plugin/lib/getRedocAPIsToQraft';
 import { loadRedoclyConfig } from '@qraft/plugin/lib/loadRedoclyConfig';
-import { createRedoclyOption } from '@qraft/plugin/lib/RedoclyConfigCommand';
+import { createRedoclyOption } from '@qraft/plugin/lib/resolveRedoclyPlan';
 import { Config, createConfig, getMergedConfig } from '@redocly/openapi-core';
-import c from 'ansi-colors';
 import { Option } from 'commander';
 import { packageVersion } from '../packageVersion.js';
 import { filterDocumentPaths } from './filterDocumentPaths.js';
@@ -77,27 +81,29 @@ export class QraftCommand extends QraftCommandBase<OpenAPIQraftCommandActionOpti
       .addOption(createRedoclyOption());
   }
 
-  async actionCallback(...actionArgs: any[]): Promise<void> {
-    const args = actionArgs.find(
-      (arg) => arg && typeof arg === 'object'
-    ) as Record<string, any>;
+  protected override async executeAction(
+    actionArgs: unknown[],
+    task: TaskReporter
+  ): Promise<GenerationResult | undefined> {
+    const args = actionArgs.find((arg): arg is Record<string, any> =>
+      Boolean(arg && typeof arg === 'object')
+    );
 
     if (!args) throw new Error('Arguments object not found');
 
     if (args.version) {
       console.info(`v${packageVersion}`);
-      return;
+      return undefined;
     }
 
-    return super.actionCallback(...actionArgs);
+    return super.executeAction(actionArgs, task);
   }
 
   protected override async prepareActionOptions(
     inputs: string[],
-    args: Record<string, any>
+    args: Record<string, any>,
+    task: TaskReporter
   ): Promise<OpenAPIQraftCommandActionOptions> {
-    const reporter = this.reporter;
-
     const redoc = args.redocly
       ? getMergedConfig(
           await loadRedoclyConfig(args.redocly, this.cwd),
@@ -116,7 +122,7 @@ export class QraftCommand extends QraftCommandBase<OpenAPIQraftCommandActionOpti
       ? handleRedoclySchemaInput(redoc, inputs[0], this.cwd)
       : handleSchemaInput(inputs[0], this.cwd, 'OpenAPI Document');
 
-    reporter.update('Reading OpenAPI Document...');
+    task.step('Reading OpenAPI Document...');
 
     let schema = filterDocumentPaths(
       await readSchema(input, redoc),
@@ -132,7 +138,7 @@ export class QraftCommand extends QraftCommandBase<OpenAPIQraftCommandActionOpti
         );
 
       for (const warning of warnings) {
-        reporter.warn(warning);
+        task.warn(warning);
       }
 
       operationPredefinedParameters = createPredefinedParametersGlobs(
@@ -157,11 +163,11 @@ export class QraftCommand extends QraftCommandBase<OpenAPIQraftCommandActionOpti
       schema = predefineSchemaParameters(schema, operationPredefinedParameters);
     }
 
-    reporter.update('Retrieving OpenAPI Services...');
+    task.step('Retrieving OpenAPI Services...');
     let services = getServices(schema as OpenAPISchemaType, {
       postfixServices: args.postfixServices,
       serviceNameBase: args.serviceNameBase,
-      onWarning: (warning) => reporter.warn(warning),
+      onWarning: (warning) => task.warn(warning),
     });
 
     if (args.operationNameModifier) {
@@ -172,7 +178,7 @@ export class QraftCommand extends QraftCommandBase<OpenAPIQraftCommandActionOpti
       );
 
       for (const warning of warnings) {
-        reporter.warn(warning);
+        task.warn(warning);
       }
 
       const {
@@ -184,27 +190,21 @@ export class QraftCommand extends QraftCommandBase<OpenAPIQraftCommandActionOpti
         const errorMessages = operationNameModifierErrors.map((error) => {
           if (error.type === 'conflictingOperationNameModifier') {
             return [
-              c.red.bold(
-                `Error occurred during operation name modifier setup: '${error.serviceName}.${error.originalOperationName}' to '${error.replacedOperationName}'`
-              ),
-              c.yellow(
-                error.modifiers
-                  .map(
-                    ({
-                      pathGlobs,
-                      operationNameModifierRegex,
-                      operationNameModifierReplace,
-                    }) =>
-                      `Conflicting operation name modifier: '${pathGlobs}': '${operationNameModifierRegex}' => '${operationNameModifierReplace}'`
-                  )
-                  .join('\n')
-              ),
+              `Error occurred during operation name modifier setup: '${error.serviceName}.${error.originalOperationName}' to '${error.replacedOperationName}'`,
+              error.modifiers
+                .map(
+                  ({
+                    pathGlobs,
+                    operationNameModifierRegex,
+                    operationNameModifierReplace,
+                  }) =>
+                    `Conflicting operation name modifier: '${pathGlobs}': '${operationNameModifierRegex}' => '${operationNameModifierReplace}'`
+                )
+                .join('\n'),
             ].join('\n');
           }
 
-          return c.yellow.bold(
-            `Unused operation name modifier: '${error.modifier.pathGlobs}': '${error.modifier.operationNameModifierRegex}' => '${error.modifier.operationNameModifierReplace}'`
-          );
+          return `Unused operation name modifier: '${error.modifier.pathGlobs}': '${error.modifier.operationNameModifierRegex}' => '${error.modifier.operationNameModifierReplace}'`;
         });
 
         throw new QraftCliError(errorMessages.join('\n'), {
@@ -230,7 +230,7 @@ export class QraftCommand extends QraftCommandBase<OpenAPIQraftCommandActionOpti
     return {
       inputs,
       args,
-      reporter,
+      reporter: task,
       services,
       schema: schema as OpenAPISchemaType,
       operationPredefinedParameters,
@@ -252,12 +252,8 @@ export interface OpenAPIQraftCommandActionOptions extends QraftCommandActionOpti
   operationPredefinedParameters?: PredefinedParametersGlob[];
 }
 
-export type QraftCommandActionCallback = (
-  options: OpenAPIQraftCommandActionOptions,
-  resolve: (
-    files: import('@qraft/plugin/lib/GeneratorFile').GeneratorFile[]
-  ) => void
-) => Promise<void>;
+export type QraftCommandActionCallback =
+  QraftCommandActionCallbackBase<OpenAPIQraftCommandActionOptions>;
 
 function handleRedoclySchemaInput(
   redoc: Config,

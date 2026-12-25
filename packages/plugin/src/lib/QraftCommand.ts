@@ -1,43 +1,39 @@
-import type { CliReporter } from './cliReporter.js';
+import type {
+  GenerationResult,
+  PluginReporter,
+  TaskReporter,
+} from './cliPresenter.js';
 import type { GeneratorFile } from './GeneratorFile.js';
 import type { OutputOptions } from './OutputOptions.js';
 import { relative, sep } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, pathToFileURL, URL } from 'node:url';
-import c from 'ansi-colors';
 import { Command, Option, ParseOptions } from 'commander';
 import { configureQraftCommand } from './cliErrors.js';
-import { createTerminalReporter } from './cliReporter.js';
+import { createNoopTaskReporter } from './cliPresenter.js';
 import { writeGeneratorFiles } from './writeGeneratorFiles.js';
 
 export interface QraftCommandOptions {
   defaultFileHeader?: string;
-  reporter?: CliReporter;
-  isMultiApi?: boolean;
 }
 
-export interface QraftCommandExecutionResult {
-  filesWritten: number;
-  outputDir: string;
-  durationMs: number;
+export interface RegisteredPluginAction<
+  TActionOptions extends QraftCommandActionOptions = QraftCommandActionOptions,
+> {
+  name: string;
+  callback: QraftCommandActionCallback<TActionOptions>;
 }
 
 export class QraftCommand<
   TActionOptions extends QraftCommandActionOptions = QraftCommandActionOptions,
 > extends Command {
   protected readonly cwd: URL;
-  protected readonly isMultiApi: boolean;
-  protected registeredPluginActions: QraftCommandActionCallback<TActionOptions>[] =
+  protected registeredPluginActions: RegisteredPluginAction<TActionOptions>[] =
     [];
-
-  private _reporter: CliReporter | undefined;
-  private _lastResult: QraftCommandExecutionResult | undefined;
 
   constructor(name?: string, options?: QraftCommandOptions) {
     super(name);
     this.cwd = pathToFileURL(`${process.cwd()}/`);
-    this._reporter = options?.reporter;
-    this.isMultiApi = Boolean(options?.isMultiApi);
     configureQraftCommand(this);
 
     this.option(
@@ -62,115 +58,157 @@ export class QraftCommand<
       );
   }
 
-  protected get reporter(): CliReporter {
-    this._reporter ??= createTerminalReporter();
-    return this._reporter;
+  action(
+    name: string,
+    callback: QraftCommandActionCallback<TActionOptions>
+  ): this;
+  action(callback: QraftCommandActionCallback<TActionOptions>): this;
+  /** @internal */
+  action(fn: (this: this, ...args: any[]) => void | Promise<void>): this;
+  action(
+    nameOrCallback:
+      | string
+      | QraftCommandActionCallback<TActionOptions>
+      | ((this: this, ...args: any[]) => void | Promise<void>),
+    maybeCallback?: QraftCommandActionCallback<TActionOptions>
+  ): this {
+    if (typeof nameOrCallback === 'string') {
+      if (!maybeCallback) {
+        throw new Error('Action callback is required');
+      }
+      this.registerPluginAction(nameOrCallback, maybeCallback);
+    } else {
+      this.registerPluginAction(
+        'plugin',
+        nameOrCallback as QraftCommandActionCallback<TActionOptions>
+      );
+    }
+    return this;
   }
 
-  get lastResult(): QraftCommandExecutionResult | undefined {
-    return this._lastResult;
+  /**
+   * Parses `argv`, executes all registered plugins with the provided `task`
+   * reporter, writes generated files to disk, and returns the generation summary.
+   *
+   * @returns The generation summary, or `undefined` when no generation ran.
+   */
+  async execute(
+    argv: readonly string[],
+    parseOptions?: ParseOptions,
+    task: TaskReporter = createNoopTaskReporter()
+  ): Promise<GenerationResult | undefined> {
+    let result: GenerationResult | undefined;
+
+    super.action(async (...actionArgs: unknown[]) => {
+      result = await this.executeAction(actionArgs, task);
+    });
+
+    try {
+      await super.parseAsync(
+        this.normalizeBooleanFalseArgs(argv, parseOptions),
+        parseOptions
+      );
+    } finally {
+      super.action(() => {});
+    }
+
+    return result;
   }
 
-  action(callback: QraftCommandActionCallback<TActionOptions>): this {
-    this.registerPluginAction(callback);
-    return super.action(this.actionCallback.bind(this));
+  async actionCallback(
+    ...actionArgs: unknown[]
+  ): Promise<GenerationResult | undefined> {
+    return this.executeAction(actionArgs, createNoopTaskReporter());
   }
 
-  async actionCallback(...actionArgs: any[]): Promise<void> {
+  protected async executeAction(
+    actionArgs: unknown[],
+    task: TaskReporter
+  ): Promise<GenerationResult | undefined> {
     const inputs = actionArgs.filter(
-      (arg) => typeof arg === 'string'
-    ) as string[];
-    const args = actionArgs.find(
-      (arg) => arg && typeof arg === 'object'
-    ) as Record<string, any>;
+      (arg): arg is string => typeof arg === 'string'
+    );
+    const args = actionArgs.find((arg): arg is Record<string, any> =>
+      Boolean(arg && typeof arg === 'object')
+    );
 
     if (!args) throw new Error('Arguments object not found');
 
-    const reporter = this.reporter;
     const commandStart = performance.now();
 
-    if (!this.isMultiApi) {
-      this.logVersion(inputs, args);
+    task.begin(this.getVersionTitle());
+
+    const actionOptions = await this.prepareActionOptions(inputs, args, task);
+    let totalFilesWritten = 0;
+
+    for (let i = 0; i < this.registeredPluginActions.length; i += 1) {
+      const { name, callback } = this.registeredPluginActions[i];
+      const pluginStart = performance.now();
+
+      task.step('Generating code...');
+
+      const fileItems = await callback(actionOptions);
+
+      const itemsToWrite =
+        i === 0
+          ? [
+              { directory: actionOptions.output.dir, clean: false },
+              ...fileItems,
+            ]
+          : fileItems;
+
+      const writtenCount = await writeGeneratorFiles({
+        fileItems: itemsToWrite,
+        reporter: task,
+      });
+
+      totalFilesWritten += writtenCount;
+      task.pluginDone({
+        name,
+        filesCount: writtenCount,
+        durationMs: Math.round(performance.now() - pluginStart),
+      });
     }
 
-    reporter.start('Initializing...');
+    const durationMs = Math.round(performance.now() - commandStart);
+    const relPath =
+      relative(
+        fileURLToPath(this.cwd),
+        fileURLToPath(actionOptions.output.dir)
+      ) || '.';
 
-    try {
-      const actionOptions = await this.prepareActionOptions(inputs, args);
-      let totalFilesWritten = 0;
-
-      for (const pluginAction of this.registeredPluginActions) {
-        reporter.start('Generating code...');
-
-        const fileItems = await new Promise<GeneratorFile[]>(
-          (resolve, reject) => {
-            pluginAction(actionOptions, resolve).catch(reject);
-          }
-        );
-
-        const itemsToWrite =
-          this.registeredPluginActions.indexOf(pluginAction) === 0
-            ? [
-                { directory: actionOptions.output.dir, clean: false },
-                ...fileItems,
-              ]
-            : fileItems;
-
-        totalFilesWritten += await writeGeneratorFiles({
-          fileItems: itemsToWrite,
-          reporter,
-        });
-      }
-
-      const durationMs = Math.round(performance.now() - commandStart);
-      const relPath =
-        relative(
-          fileURLToPath(this.cwd),
-          fileURLToPath(actionOptions.output.dir)
-        ) || '.';
-
-      this._lastResult = {
-        filesWritten: totalFilesWritten,
-        outputDir: relPath,
-        durationMs,
-      };
-
-      if (!this.isMultiApi) {
-        reporter.succeed(
-          c.green(
-            `Generated ${totalFilesWritten} ${totalFilesWritten === 1 ? 'file' : 'files'} in ${relPath}`
-          ) + ` ${c.dim(`(${durationMs}ms)`)}`
-        );
-      } else {
-        reporter.stop();
-      }
-    } catch (error) {
-      reporter.stop();
-      throw error;
-    }
+    return {
+      filesWritten: totalFilesWritten,
+      outputDir: relPath,
+      durationMs,
+    };
   }
 
   protected async prepareActionOptions(
     inputs: string[],
-    args: Record<string, any>
+    args: Record<string, any>,
+    task: TaskReporter
   ): Promise<TActionOptions> {
     const outputDir = normalizeOutputDirPath(args.outputDir);
 
-    return {
+    const baseOptions: QraftCommandActionOptions = {
       inputs,
       args,
-      reporter: this.reporter,
+      reporter: task,
       output: {
         dir: outputDir,
         clean: args.clean,
       },
-    } as TActionOptions;
+    };
+
+    return baseOptions as TActionOptions;
   }
 
   protected registerPluginAction(
+    name: string,
     callback: QraftCommandActionCallback<TActionOptions>
   ) {
-    this.registeredPluginActions.push(callback);
+    this.registeredPluginActions.push({ name, callback });
   }
 
   option(
@@ -281,6 +319,18 @@ export class QraftCommand<
   }
 
   parseAsync(argv?: readonly string[], options?: ParseOptions): Promise<this> {
+    if (this.registeredPluginActions.length > 0) {
+      super.action(async (...actionArgs: unknown[]) => {
+        await this.executeAction(actionArgs, createNoopTaskReporter());
+      });
+
+      return super
+        .parseAsync(this.normalizeBooleanFalseArgs(argv, options), options)
+        .finally(() => {
+          super.action(() => {});
+        });
+    }
+
     return super.parseAsync(
       this.normalizeBooleanFalseArgs(argv, options),
       options
@@ -362,18 +412,6 @@ export class QraftCommand<
     return 'Qraft';
   }
 
-  protected logVersion(inputs?: string[], args?: Record<string, any>) {
-    const title = this.getVersionTitle();
-    if (typeof args?.redocly === 'string' && inputs?.[0]) {
-      this.reporter.info(
-        `${c.bold(title)} ${c.dim(`(${args.redocly} → ${inputs[0]})`)}`
-      );
-      return;
-    }
-
-    this.reporter.info(c.bold(title));
-  }
-
   protected findSimilarOption(option: { flags: string; mandatory: boolean }) {
     return findSimilarOption(option, this.options);
   }
@@ -388,16 +426,13 @@ export function normalizeOutputDirPath(outputDir: string): URL {
 export interface QraftCommandActionOptions {
   inputs: string[];
   args: Record<string, any>;
-  reporter: CliReporter;
+  reporter: PluginReporter;
   output: OutputOptions;
 }
 
 export type QraftCommandActionCallback<
   TActionOptions extends QraftCommandActionOptions = QraftCommandActionOptions,
-> = (
-  options: TActionOptions,
-  resolve: (files: GeneratorFile[]) => void
-) => Promise<void>;
+> = (options: TActionOptions) => Promise<GeneratorFile[]> | GeneratorFile[];
 
 function findSimilarOption(
   {
