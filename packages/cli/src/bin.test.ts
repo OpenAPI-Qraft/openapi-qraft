@@ -1041,6 +1041,17 @@ describe(
       expect(missingConfigResult.stderr).toContain('ignored-api');
       expect(missingConfigResult.stderr).toContain('x-openapi-qraft');
       expect(missingConfigResult.stderr).not.toMatch(/\n\s+at /);
+
+      // `qraft redocly` without explicit --redocly flag discovers default redocly.yaml in cwd
+      const defaultRedoclyResult = await executeBinResultInDir(
+        ['redocly', 'api-one'],
+        tempDir
+      );
+      expect(defaultRedoclyResult.exitCode).toBe(0);
+      expect(defaultRedoclyResult.stderr).toMatch(
+        /OpenAPI Qraft .+ \(redocly\.yaml → api-one\)/
+      );
+      expect(fs.existsSync(join(apiOneDir, 'schema.ts'))).toBe(true);
     });
   }
 );
@@ -1051,21 +1062,6 @@ function stripAnsiCodes(str: string): string {
     /[\u001b\u009b][[()#;?]*(?:[0-9]{1,4}(?:;[0-9]{0,4})*)?[0-9A-ORZcf-nqry=><]/g,
     ''
   );
-}
-
-function stripVersionLine(str: string): string {
-  const lines = str.split('\n');
-  if (
-    lines.length > 0 &&
-    /ℹ\s*✨\s*(OpenAPI|AsyncAPI)\s+Qraft\s+[\d.]+/.test(lines[0])
-  ) {
-    const remaining = lines.slice(1);
-    if (remaining.length > 0 && remaining[0].trim() === '') {
-      return remaining.slice(1).join('\n');
-    }
-    return remaining.join('\n');
-  }
-  return str;
 }
 
 function createCleanBinEnv(): NodeJS.ProcessEnv {
@@ -1085,18 +1081,25 @@ async function executeBin(args: string[]): Promise<string> {
     }
   );
   const output = (stderr ? stderr + '\n' : '') + stdout;
-  return stripVersionLine(stripAnsiCodes(output.trimEnd()));
+  return stripAnsiCodes(output.trimEnd());
 }
 
 function executeBinResult(
   args: string[]
+): Promise<{ exitCode: number | null; stdout: string; stderr: string }> {
+  return executeBinResultInDir(args, packageRoot);
+}
+
+function executeBinResultInDir(
+  args: string[],
+  cwd: string
 ): Promise<{ exitCode: number | null; stdout: string; stderr: string }> {
   return new Promise((resolve) => {
     execFile(
       process.execPath,
       [binPath, ...args],
       {
-        cwd: packageRoot,
+        cwd,
         encoding: 'utf-8',
         timeout: 25_000,
         env: createCleanBinEnv(),

@@ -3,8 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { stripVTControlCharacters } from 'node:util';
 import { createTerminalPresenter, runQraftCli } from '@qraft/plugin';
-import c from 'ansi-colors';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { main } from './bin.js';
 
@@ -104,7 +104,7 @@ describe.each(['direct', 'redocly'])('%s operation naming errors', (mode) => {
       const stream = {
         isTTY: false,
         write: vi.fn((chunk: string) => {
-          chunks.push(c.unstyle(chunk));
+          chunks.push(stripVTControlCharacters(chunk));
           return true;
         }),
       } as unknown as NodeJS.WriteStream;

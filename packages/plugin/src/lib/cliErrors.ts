@@ -136,10 +136,8 @@ export function formatCliError(
   options?: FormatUnexpectedErrorOptions
 ): string {
   if (isExpectedCliError(error)) {
-    const message = formatCommanderOutputError(error.message);
-    if (!message) {
-      return '';
-    }
+    const message =
+      formatCommanderOutputError(error.message) || error.code || error.name;
 
     if (options?.debug && 'cause' in error && error.cause !== undefined) {
       return `${message}\nCaused by:\n${indentLines(formatUnexpectedErrorNode(error.cause, new Set(), true), '  ')}`;

@@ -1,7 +1,11 @@
 import process from 'node:process';
 import { stripVTControlCharacters } from 'node:util';
 import c from 'ansi-colors';
-import { formatCliError, isExpectedCliError } from './cliErrors.js';
+import {
+  formatCliError,
+  isExpectedCliError,
+  isSilentCommanderError,
+} from './cliErrors.js';
 
 export interface GenerationResult {
   filesWritten: number;
@@ -32,17 +36,16 @@ export interface CliPresenter {
   error(error: unknown): void;
 
   phase<T>(label: string, run: () => Promise<T>): Promise<T>;
-  skippedApis(apiNames: readonly string[], configKeysLabel: string): void;
 
   runSingle(
     meta: { subtitle?: string },
     run: (task: TaskReporter) => Promise<GenerationResult | undefined>
   ): Promise<GenerationResult | undefined>;
 
-  runBatch<TItem extends { apiName: string; outputDir?: string }>(
-    items: readonly TItem[],
+  runBatch<Item extends { apiName: string; outputDir?: string }>(
+    items: readonly Item[],
     runItem: (
-      item: TItem,
+      item: Item,
       task: TaskReporter
     ) => Promise<GenerationResult | undefined>
   ): Promise<{
@@ -212,28 +215,6 @@ export function createTerminalPresenter(
       }
     },
 
-    skippedApis(apiNames, configKeysLabel) {
-      if (apiNames.length === 0) return;
-
-      const count = apiNames.length;
-      const apiWord = count === 1 ? 'API' : 'APIs';
-
-      if (debug) {
-        writeLine(
-          styledSymbols.info,
-          `Skipped ${count} ${apiWord} without ${configKeysLabel}: ${apiNames.join(', ')}`,
-          true
-        );
-        return;
-      }
-
-      writeLine(
-        styledSymbols.info,
-        `Skipped ${count} ${apiWord} without ${configKeysLabel} (use --debug to list)`,
-        true
-      );
-    },
-
     async runSingle(meta, run) {
       let active = true;
 
@@ -297,6 +278,7 @@ export function createTerminalPresenter(
 
       const totalStart = performance.now();
       let completedCount = 0;
+      let generatedCount = 0;
       let totalFilesWritten = 0;
       let hasFileCounts = false;
 
@@ -330,6 +312,7 @@ export function createTerminalPresenter(
             const result = await runItem(item, childTask);
             const durationMs = Math.round(performance.now() - itemStart);
             completedCount += 1;
+            generatedCount += 1;
             results[index] = result;
 
             const outputDir = result?.outputDir ?? item.outputDir;
@@ -358,7 +341,10 @@ export function createTerminalPresenter(
             const durationMs = Math.round(performance.now() - itemStart);
             completedCount += 1;
 
-            if (isExpectedCliError(error) && error.exitCode === 0) {
+            if (isExpectedCliError(error) && isSilentCommanderError(error)) {
+              if (error.exitCode !== 0) {
+                errors.push({ apiName: item.apiName, error });
+              }
               return;
             }
 
@@ -391,14 +377,15 @@ export function createTerminalPresenter(
 
       const durationMs = Math.round(performance.now() - totalStart);
 
-      if (errors.length === 0) {
+      if (errors.length === 0 && generatedCount > 0) {
+        const apiWord = generatedCount === 1 ? 'API' : 'APIs';
         const summaryMeta = hasFileCounts
           ? `${totalFilesWritten} ${totalFilesWritten === 1 ? 'file' : 'files'}, ${durationMs}ms`
           : `${durationMs}ms`;
 
         writeLine(
           styledSymbols.succeed,
-          `${c.green(`Generated ${totalCount} APIs`)} ${c.dim(`(${summaryMeta})`)}`,
+          `${c.green(`Generated ${generatedCount} ${apiWord}`)} ${c.dim(`(${summaryMeta})`)}`,
           false
         );
       }
@@ -454,7 +441,6 @@ export function createNoopPresenter(): CliPresenter {
     phase(_label, run) {
       return run();
     },
-    skippedApis() {},
     runSingle(_meta, run) {
       return run(createNoopTaskReporter());
     },
@@ -474,7 +460,10 @@ export function createNoopPresenter(): CliPresenter {
           try {
             results[index] = await runItem(item, createNoopTaskReporter());
           } catch (error) {
-            if (isExpectedCliError(error) && error.exitCode === 0) {
+            if (isExpectedCliError(error) && isSilentCommanderError(error)) {
+              if (error.exitCode !== 0) {
+                errors.push({ apiName: item.apiName, error });
+              }
               return;
             }
             errors.push({ apiName: item.apiName, error });

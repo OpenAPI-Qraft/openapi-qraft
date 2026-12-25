@@ -29,8 +29,8 @@ export function runCli(
   return runQraftCli(
     (context) => main(processArgv, processArgvParseOptions, context),
     {
-      argv: processArgv,
       ...cliOptions,
+      argv: cliOptions?.argv ?? processArgv,
     }
   );
 }
@@ -105,29 +105,28 @@ export async function main(
     .action(
       async (
         apis: string[],
-        options: { redocly: string | boolean; debug?: boolean }
+        options: { redocly?: string | boolean; debug?: boolean }
       ) => {
         const effectiveDebug = Boolean(
           debug || options.debug || program.opts().debug
         );
-        const redoclyArgv = buildRedoclyArgv(apis, options.redocly);
 
-        const { resolveRedoclyPlan } =
+        const { buildRedoclyPlan } =
           await import('@qraft/plugin/lib/resolveRedoclyPlan');
 
-        const plan = await resolveRedoclyPlan(
-          redoclyArgv,
-          { from: 'user' },
-          {
-            configKeys: [
-              OPENAPI_QRAFT_REDOC_CONFIG_KEY,
-              ASYNCAPI_QRAFT_REDOC_CONFIG_KEY,
-            ],
-            presenter,
-          }
+        const plan = await presenter.phase(
+          'Loading Redocly configuration...',
+          () =>
+            buildRedoclyPlan({
+              redocly:
+                typeof options.redocly === 'string' ? options.redocly : true,
+              apis,
+              configKeys: [
+                OPENAPI_QRAFT_REDOC_CONFIG_KEY,
+                ASYNCAPI_QRAFT_REDOC_CONFIG_KEY,
+              ],
+            })
         );
-
-        if (!plan) return;
 
         const { executeRedoclyPlan } =
           await import('@qraft/plugin/lib/executeRedoclyPlan');
@@ -183,21 +182,6 @@ ${c.bold('Examples:')}
   );
 
   await program.parseAsync(processArgv, processArgvParseOptions);
-}
-
-function buildRedoclyArgv(
-  apis: string[],
-  redoclyConfig: string | boolean
-): string[] {
-  const argv: string[] = [...apis];
-
-  if (typeof redoclyConfig === 'string') {
-    argv.push('--redocly', redoclyConfig);
-  } else if (redoclyConfig) {
-    argv.push('--redocly');
-  }
-
-  return argv;
 }
 
 function extractSubcommandArgv(

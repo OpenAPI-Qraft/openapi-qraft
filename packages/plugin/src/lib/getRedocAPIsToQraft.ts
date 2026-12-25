@@ -42,7 +42,7 @@ export function getRedocAPIsToQraft(
     ? new URL(pathToFileURL(redoc.configFile))
     : new URL(redoc.configFile, cwd);
 
-  const onWarning = options?.onWarning ?? console.warn;
+  const onWarning = options?.onWarning;
 
   const apisToQraftEntries = Object.entries(redoc.apis)
     .map(([itemApiName, api]) => {
@@ -61,7 +61,7 @@ export function getRedocAPIsToQraft(
           );
         }
 
-        return void onWarning(
+        return void onWarning?.(
           `API ${itemApiName} is missing an \`${configKey}\` key. Skipping...`
         );
       }

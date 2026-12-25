@@ -14,7 +14,6 @@ import {
   setupPlugins,
 } from '@qraft/cli-utils';
 import {
-  createNoopTaskReporter,
   createTerminalPresenter,
   isDebugEnabled,
   runQraftCli,
@@ -41,8 +40,8 @@ export function runCli(
   return runQraftCli(
     (context) => main(processArgv, processArgvParseOptions, context),
     {
-      argv: processArgv,
       ...cliOptions,
+      argv: cliOptions?.argv ?? processArgv,
     }
   );
 }
@@ -83,8 +82,8 @@ export async function main(
 
 async function qraft(
   processArgv: string[],
-  processArgvParseOptions?: ParseOptions,
-  task: TaskReporter = createNoopTaskReporter()
+  processArgvParseOptions: ParseOptions | undefined,
+  task: TaskReporter
 ): Promise<GenerationResult | undefined> {
   const command = new QraftCommand(undefined, {
     defaultFileHeader: createFileHeader('@openapi-qraft/cli'),

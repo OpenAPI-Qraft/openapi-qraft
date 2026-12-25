@@ -91,6 +91,26 @@ describe('executeRedoclyPlan', () => {
       'Skipped 1 API without "x-openapi-qraft": not-gen'
     );
     expect(debugOutput).toContain('bin main --output-dir ./out');
+
+    const plural = createCapturedPresenter(false);
+    await executeRedoclyPlan(
+      createPlan({
+        skippedApiNames: ['api-a', 'api-b'],
+        configKeysLabel: '"x-openapi-qraft" or "x-asyncapi-qraft"',
+      }),
+      {
+        [OPENAPI_QRAFT_REDOC_CONFIG_KEY]: async () => ({
+          filesWritten: 1,
+          outputDir: './out',
+          durationMs: 5,
+        }),
+      },
+      plural.presenter,
+      { debug: false }
+    );
+    expect(plural.plainOutput()).toContain(
+      'Skipped 2 APIs without "x-openapi-qraft" or "x-asyncapi-qraft" (use --debug to list)'
+    );
   });
 
   test('passes subtitle and task reporter in single-API mode', async () => {

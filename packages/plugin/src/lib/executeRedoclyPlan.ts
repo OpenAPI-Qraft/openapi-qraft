@@ -41,7 +41,13 @@ export async function executeRedoclyPlan(
   const debug = Boolean(options?.debug);
 
   if (plan.skippedApiNames.length > 0) {
-    presenter.skippedApis(plan.skippedApiNames, plan.configKeysLabel);
+    presenter.info(
+      formatSkippedApisMessage(
+        plan.skippedApiNames,
+        plan.configKeysLabel,
+        debug
+      )
+    );
   }
 
   const scheduledEntries = plan.entries.flatMap((entry) => {
@@ -117,6 +123,21 @@ export async function executeRedoclyPlan(
   }
 
   return results;
+}
+
+function formatSkippedApisMessage(
+  apiNames: readonly string[],
+  configKeysLabel: string,
+  debug: boolean
+): string {
+  const count = apiNames.length;
+  const apiWord = count === 1 ? 'API' : 'APIs';
+
+  if (debug) {
+    return `Skipped ${count} ${apiWord} without ${configKeysLabel}: ${apiNames.join(', ')}`;
+  }
+
+  return `Skipped ${count} ${apiWord} without ${configKeysLabel} (use --debug to list)`;
 }
 
 function formatDebugCommandDump(

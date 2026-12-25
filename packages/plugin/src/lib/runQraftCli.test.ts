@@ -317,6 +317,38 @@ describe('runQraftCli', () => {
     expect(output.split('Broken schema')).toHaveLength(2);
   });
 
+  it('sets exitCode before calling presenter.error so rendering errors cannot leave exitCode unset', async () => {
+    const events: string[] = [];
+    const captured = createCapturedPresenter(false);
+    vi.spyOn(captured.presenter, 'error').mockImplementation(() => {
+      events.push('error');
+      throw new Error('EPIPE');
+    });
+
+    await expect(
+      runQraftCli(
+        async () => {
+          throw new QraftCliError('Broken input', { exitCode: 2 });
+        },
+        {
+          presenter: captured.presenter,
+          onExitCode: (code) => {
+            events.push(`exit:${code}`);
+          },
+        }
+      )
+    ).rejects.toThrow('EPIPE');
+
+    expect(events).toEqual(['exit:2', 'error']);
+    expect(captured.stopSpy).toHaveBeenCalledOnce();
+  });
+
+  it('falls back to error.code when an expected CLI error has an empty message', () => {
+    expect(
+      formatCliError(new QraftCliError('', { code: 'ERR_EMPTY_MSG' }))
+    ).toBe('ERR_EMPTY_MSG');
+  });
+
   it('always stops presenter in finally even on success', async () => {
     const captured = createCapturedPresenter(false);
 

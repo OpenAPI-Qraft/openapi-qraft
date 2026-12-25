@@ -5,6 +5,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { QraftCliError } from './cliErrors.js';
 import { createNoopPresenter } from './cliPresenter.js';
 import {
+  buildRedoclyPlan,
   OPENAPI_QRAFT_REDOC_CONFIG_KEY,
   resolveRedoclyPlan,
 } from './resolveRedoclyPlan.js';
@@ -183,6 +184,19 @@ describe('resolveRedoclyPlan', () => {
         { configKeys: [OPENAPI_QRAFT_REDOC_CONFIG_KEY] }
       )
     ).rejects.toBeInstanceOf(QraftCliError);
+  });
+
+  test('buildRedoclyPlan loads and builds plan directly without Commander', async () => {
+    const plan = await buildRedoclyPlan({
+      redocly: redoclyConfigPath,
+      apis: ['main@internal'],
+      configKeys: [OPENAPI_QRAFT_REDOC_CONFIG_KEY],
+    });
+
+    expect(plan.skippedApiNames).toEqual([]);
+    expect(plan.relativeConfigPath).toBe('../test-fixtures/redocly.yaml');
+    expect(plan.entries).toHaveLength(1);
+    expect(plan.entries[0].apiName).toBe('main@internal');
   });
 
   test('throws QraftCliError with ERR_MISSING_APIS when no APIs match requested config keys', async () => {

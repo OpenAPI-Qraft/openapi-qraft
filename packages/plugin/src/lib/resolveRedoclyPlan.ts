@@ -32,6 +32,13 @@ export interface RedoclyExecutionPlan {
   entries: RedoclyAPIEntry[];
 }
 
+export interface BuildRedoclyPlanOptions {
+  redocly: string | true;
+  apis?: readonly string[];
+  configKeys: readonly string[];
+  cwd?: URL;
+}
+
 export interface ResolveRedoclyPlanOptions {
   configKeys: readonly string[];
   presenter?: CliPresenter;
@@ -66,9 +73,141 @@ export function createRedoclyOption(): Option {
 export const redoclyOption = createRedoclyOption();
 
 /**
+ * Loads and validates a Redocly configuration and produces a normalized
+ * execution plan for the requested APIs and config keys.
+ *
+ * @returns A validated `RedoclyExecutionPlan` containing at least one entry.
+ * @throws {QraftCliError} When the Redocly config is missing, invalid, or lacks requested APIs.
+ */
+export async function buildRedoclyPlan({
+  redocly,
+  apis = [],
+  configKeys,
+  cwd = pathToFileURL(`${process.cwd()}/`),
+}: BuildRedoclyPlanOptions): Promise<RedoclyExecutionPlan> {
+  const redoc =
+    typeof redocly === 'string'
+      ? await loadRedoclyConfig(redocly, cwd)
+      : await loadRedoclyConfig(true, cwd);
+
+  const redocConfigFile = redoc.configFile;
+  if (!redocConfigFile) {
+    throw new QraftCliError(
+      'No "configFile" found in the Redocly configuration. Please specify the correct path to the Redocly configuration file.',
+      { code: 'ERR_MISSING_CONFIG_FILE' }
+    );
+  }
+
+  type RawApisMap = ReturnType<typeof getRedocAPIsToQraft>;
+  const allRawApisByConfigKey: Record<string, RawApisMap> = {};
+
+  for (const configKey of configKeys) {
+    const apisForKey = getRedocAPIsToQraft(redoc, cwd, configKey);
+    if (Object.keys(apisForKey).length > 0) {
+      allRawApisByConfigKey[configKey] = apisForKey;
+    }
+  }
+
+  const configKeysLabel = formatConfigKeysLabel(configKeys);
+  const definedApiNames = new Set(Object.keys(redoc.apis ?? {}));
+  const configuredApiNames = new Set(
+    Object.values(allRawApisByConfigKey).flatMap((apisMap) =>
+      Object.keys(apisMap)
+    )
+  );
+
+  let skippedApiNames: string[] = [];
+
+  if (apis.length > 0) {
+    const notFoundAPIs = apis.filter(
+      (inputAPIName) => !definedApiNames.has(inputAPIName)
+    );
+
+    if (notFoundAPIs.length > 0) {
+      throw new QraftCliError(
+        `The specified API${notFoundAPIs.length > 1 ? 's' : ''} ${notFoundAPIs.join(', ')} ${notFoundAPIs.length > 1 ? 'were' : 'was'} not found in the Redocly configuration.`,
+        { code: 'ERR_API_NOT_FOUND' }
+      );
+    }
+
+    const unconfiguredAPIs = apis.filter(
+      (inputAPIName) => !configuredApiNames.has(inputAPIName)
+    );
+
+    if (unconfiguredAPIs.length > 0) {
+      throw new QraftCliError(
+        `The specified API${unconfiguredAPIs.length > 1 ? 's' : ''} ${unconfiguredAPIs.join(', ')} ${unconfiguredAPIs.length > 1 ? 'are' : 'is'} missing ${configKeysLabel} configuration in the Redocly file.`,
+        { code: 'ERR_MISSING_API_CONFIG' }
+      );
+    }
+  } else {
+    skippedApiNames = [...definedApiNames].filter(
+      (name) => !configuredApiNames.has(name)
+    );
+  }
+
+  const cwdPath = fileURLToPath(cwd);
+  const relativeConfigPath = relative(cwdPath, redocConfigFile);
+  const entries: RedoclyAPIEntry[] = [];
+
+  for (const [configKey, apisForKey] of Object.entries(allRawApisByConfigKey)) {
+    const filteredEntries = Object.entries(apisForKey).filter(
+      ([apiName]) => apis.length === 0 || apis.includes(apiName)
+    );
+
+    for (const [apiName, api] of filteredEntries) {
+      const globalQraftConfig =
+        configKey in redoc.rawConfig
+          ? (redoc.rawConfig as Record<string, unknown>)[configKey]
+          : undefined;
+
+      const apiQraftConfigWithOutput = (
+        api as unknown as Record<string, unknown>
+      )[configKey] as { ['output-dir']: string };
+      const { ['output-dir']: outputDir, ...apiQraftConfig } =
+        apiQraftConfigWithOutput;
+
+      const relativeOutputDir = relative(cwdPath, outputDir);
+
+      entries.push({
+        apiName,
+        configKey,
+        outputDir: relativeOutputDir,
+        argv: [
+          apiName,
+          ...parseConfigToArgs({
+            redocly: relativeConfigPath,
+            'output-dir': relativeOutputDir,
+            ...(globalQraftConfig && typeof globalQraftConfig === 'object'
+              ? globalQraftConfig
+              : undefined),
+            ...apiQraftConfig,
+          }),
+        ],
+      });
+    }
+  }
+
+  if (entries.length === 0) {
+    throw new QraftCliError(
+      `No APIs with ${configKeysLabel} configuration found in the Redocly configuration.`,
+      { code: 'ERR_MISSING_APIS' }
+    );
+  }
+
+  return {
+    configFile: redocConfigFile,
+    relativeConfigPath,
+    skippedApiNames,
+    configKeysLabel,
+    entries,
+  };
+}
+
+/**
  * Parses `[apis...] --redocly [config]` (and `--redocly-help`) from `argv`.
  * Returns `undefined` when `--redocly` was not specified; otherwise loads and
- * validates the Redocly configuration and produces a normalized execution plan.
+ * validates the Redocly configuration inside `presenter.phase(...)`.
  *
  * @returns A `RedoclyExecutionPlan` when `--redocly` is active, or `undefined` otherwise.
  * @throws {QraftCliError} When the Redocly config is missing, invalid, or lacks requested APIs.
@@ -78,9 +217,7 @@ export async function resolveRedoclyPlan(
   parseOptions: ParseOptions | undefined,
   options: ResolveRedoclyPlanOptions
 ): Promise<RedoclyExecutionPlan | undefined> {
-  const cwd = options.cwd ?? pathToFileURL(`${process.cwd()}/`);
   const presenter = options.presenter ?? createNoopPresenter();
-  const configKeys = options.configKeys;
 
   let plan: RedoclyExecutionPlan | undefined;
 
@@ -99,136 +236,13 @@ export async function resolveRedoclyPlan(
         const redocly = args.redocly;
         if (!redocly) return;
 
-        plan = await presenter.phase(
-          'Loading Redocly configuration...',
-          async () => {
-            const redoc =
-              typeof redocly === 'string'
-                ? await loadRedoclyConfig(redocly, cwd)
-                : await loadRedoclyConfig(true, cwd);
-
-            const redocConfigFile = redoc.configFile;
-            if (!redocConfigFile) {
-              throw new QraftCliError(
-                'No "configFile" found in the Redocly configuration. Please specify the correct path to the Redocly configuration file.',
-                { code: 'ERR_MISSING_CONFIG_FILE' }
-              );
-            }
-
-            type RawApisMap = ReturnType<typeof getRedocAPIsToQraft>;
-            const allRawApisByConfigKey: Record<string, RawApisMap> = {};
-
-            for (const configKey of configKeys) {
-              const apisForKey = getRedocAPIsToQraft(
-                redoc,
-                cwd,
-                configKey,
-                undefined,
-                { onWarning: () => {} }
-              );
-              if (Object.keys(apisForKey).length > 0) {
-                allRawApisByConfigKey[configKey] = apisForKey;
-              }
-            }
-
-            const configKeysLabel = formatConfigKeysLabel(configKeys);
-            const definedApiNames = new Set(Object.keys(redoc.apis ?? {}));
-            const configuredApiNames = new Set(
-              Object.values(allRawApisByConfigKey).flatMap((apisMap) =>
-                Object.keys(apisMap)
-              )
-            );
-
-            let skippedApiNames: string[] = [];
-
-            if (apis.length > 0) {
-              const notFoundAPIs = apis.filter(
-                (inputAPIName) => !definedApiNames.has(inputAPIName)
-              );
-
-              if (notFoundAPIs.length > 0) {
-                throw new QraftCliError(
-                  `The specified API${notFoundAPIs.length > 1 ? 's' : ''} ${notFoundAPIs.join(', ')} ${notFoundAPIs.length > 1 ? 'were' : 'was'} not found in the Redocly configuration.`,
-                  { code: 'ERR_API_NOT_FOUND' }
-                );
-              }
-
-              const unconfiguredAPIs = apis.filter(
-                (inputAPIName) => !configuredApiNames.has(inputAPIName)
-              );
-
-              if (unconfiguredAPIs.length > 0) {
-                throw new QraftCliError(
-                  `The specified API${unconfiguredAPIs.length > 1 ? 's' : ''} ${unconfiguredAPIs.join(', ')} ${unconfiguredAPIs.length > 1 ? 'are' : 'is'} missing ${configKeysLabel} configuration in the Redocly file.`,
-                  { code: 'ERR_MISSING_API_CONFIG' }
-                );
-              }
-            } else {
-              skippedApiNames = [...definedApiNames].filter(
-                (name) => !configuredApiNames.has(name)
-              );
-            }
-
-            const cwdPath = fileURLToPath(cwd);
-            const relativeConfigPath = relative(cwdPath, redocConfigFile);
-            const entries: RedoclyAPIEntry[] = [];
-
-            for (const [configKey, apisForKey] of Object.entries(
-              allRawApisByConfigKey
-            )) {
-              const filteredEntries = Object.entries(apisForKey).filter(
-                ([apiName]) => apis.length === 0 || apis.includes(apiName)
-              );
-
-              for (const [apiName, api] of filteredEntries) {
-                const globalQraftConfig =
-                  configKey in redoc.rawConfig
-                    ? (redoc.rawConfig as Record<string, unknown>)[configKey]
-                    : undefined;
-
-                const apiQraftConfigWithOutput = (
-                  api as unknown as Record<string, unknown>
-                )[configKey] as { ['output-dir']: string };
-                const { ['output-dir']: outputDir, ...apiQraftConfig } =
-                  apiQraftConfigWithOutput;
-
-                const relativeOutputDir = relative(cwdPath, outputDir);
-
-                entries.push({
-                  apiName,
-                  configKey,
-                  outputDir: relativeOutputDir,
-                  argv: [
-                    apiName,
-                    ...parseConfigToArgs({
-                      redocly: relativeConfigPath,
-                      'output-dir': relativeOutputDir,
-                      ...(globalQraftConfig &&
-                      typeof globalQraftConfig === 'object'
-                        ? globalQraftConfig
-                        : undefined),
-                      ...apiQraftConfig,
-                    }),
-                  ],
-                });
-              }
-            }
-
-            if (entries.length === 0) {
-              throw new QraftCliError(
-                `No APIs with ${configKeysLabel} configuration found in the Redocly configuration.`,
-                { code: 'ERR_MISSING_APIS' }
-              );
-            }
-
-            return {
-              configFile: redocConfigFile,
-              relativeConfigPath,
-              skippedApiNames,
-              configKeysLabel,
-              entries,
-            };
-          }
+        plan = await presenter.phase('Loading Redocly configuration...', () =>
+          buildRedoclyPlan({
+            redocly: typeof redocly === 'string' ? redocly : true,
+            apis,
+            configKeys: options.configKeys,
+            cwd: options.cwd,
+          })
         );
       }
     );

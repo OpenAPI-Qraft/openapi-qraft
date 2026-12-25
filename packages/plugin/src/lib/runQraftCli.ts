@@ -49,13 +49,13 @@ export async function runQraftCli(
         return;
       }
 
-      presenter.error(error);
       setExitCode(error.exitCode > 0 ? error.exitCode : 1);
+      presenter.error(error);
       return;
     }
 
-    presenter.error(error);
     setExitCode(1);
+    presenter.error(error);
   } finally {
     presenter.stop();
   }

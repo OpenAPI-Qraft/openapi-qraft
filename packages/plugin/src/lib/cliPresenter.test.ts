@@ -266,32 +266,6 @@ describe('cliPresenter', () => {
       expect(dumbStream.chunks).toEqual([]);
     });
 
-    it('formats skippedApis in collapsed mode by default and expanded mode under debug', () => {
-      const normalStream = createFakeStream({ isTTY: false });
-      const normalPresenter = createTerminalPresenter({
-        stream: normalStream.stream,
-        debug: false,
-      });
-      normalPresenter.skippedApis([], '"x-openapi-qraft"');
-      normalPresenter.skippedApis(['ignored-api'], '"x-openapi-qraft"');
-      expect(normalStream.plainOutput()).toBe(
-        `${getCliSymbols().info} Skipped 1 API without "x-openapi-qraft" (use --debug to list)\n`
-      );
-
-      const debugStream = createFakeStream({ isTTY: false });
-      const debugPresenter = createTerminalPresenter({
-        stream: debugStream.stream,
-        debug: true,
-      });
-      debugPresenter.skippedApis(
-        ['api-a', 'api-b'],
-        '"x-openapi-qraft" or "x-asyncapi-qraft"'
-      );
-      expect(debugStream.plainOutput()).toBe(
-        `${getCliSymbols().info} Skipped 2 APIs without "x-openapi-qraft" or "x-asyncapi-qraft": api-a, api-b\n`
-      );
-    });
-
     it('renders runBatch atomically with nested warnings, debug info, error details, and summary', async () => {
       const successStream = createFakeStream({ isTTY: false });
       const successPresenter = createTerminalPresenter({
@@ -367,8 +341,31 @@ describe('cliPresenter', () => {
       expect(failOutput).toContain('Failed to read schema');
       expect(failOutput).toContain('Caused by:');
       expect(failOutput).toContain('ENOENT: missing broken.yaml');
+      // Non-zero silent commander.help is recorded in errors without rendering "(help)"
+      expect(failOutput).not.toContain('(help)');
       // runBatch does not duplicate the batch failure summary (thrown by caller)
       expect(failOutput).not.toContain('Generated 4 APIs');
+
+      // Silent exitCode === 0 items are not counted in Generated N APIs summary
+      const silentStream = createFakeStream({ isTTY: false });
+      const silentPresenter = createTerminalPresenter({
+        stream: silentStream.stream,
+      });
+      await silentPresenter.runBatch(
+        [
+          { apiName: 'real-api', outputDir: './real' },
+          { apiName: 'help-api', outputDir: './help' },
+        ],
+        async (item) => {
+          if (item.apiName === 'help-api') {
+            throw new CommanderError(0, 'commander.helpDisplayed', '(help)');
+          }
+          return { filesWritten: 2, outputDir: './real', durationMs: 4 };
+        }
+      );
+      expect(silentStream.plainOutput()).toMatch(
+        /Generated 1 API \(2 files, \d+ms\)/
+      );
     });
 
     it('provides ASCII fallback symbols and frames for win32', () => {
@@ -410,7 +407,6 @@ describe('cliPresenter', () => {
       presenter.info('i');
       presenter.warn('w');
       presenter.error(new Error('e'));
-      presenter.skippedApis(['a'], '"x-openapi-qraft"');
       presenter.stop();
 
       await expect(presenter.phase('p', async () => 42)).resolves.toBe(42);

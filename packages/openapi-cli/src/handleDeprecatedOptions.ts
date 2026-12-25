@@ -1,5 +1,3 @@
-import c from 'ansi-colors';
-
 const deprecatedOptionsMap: Record<string, { replacement: string }> = {
   '-rm': { replacement: '-c' },
 };
@@ -17,9 +15,7 @@ export function handleDeprecatedOptions(
     const deprecated = deprecatedOptionsMap[arg];
     if (deprecated) {
       onWarning(
-        c.yellow(
-          `Option '${arg}' is deprecated and will be removed in v3.0. Please use '${deprecated.replacement}' instead.`
-        )
+        `Option '${arg}' is deprecated and will be removed in v3.0. Please use '${deprecated.replacement}' instead.`
       );
       return deprecated.replacement;
     }
