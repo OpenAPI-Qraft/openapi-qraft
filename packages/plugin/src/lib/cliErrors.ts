@@ -1,28 +1,33 @@
 import type { Command } from 'commander';
-import type { CliReporter } from './cliReporter.js';
-import c from 'ansi-colors';
+import process from 'node:process';
 import { CommanderError } from 'commander';
-import {
-  createSpinnerReporter,
-  defaultCliSpinner,
-  getCliContext,
-} from './cliReporter.js';
-
-const renderedErrors = new WeakSet<object>();
 
 export interface QraftCliErrorOptions {
   code?: string;
   exitCode?: number;
+  cause?: unknown;
 }
 
+export interface FormatUnexpectedErrorOptions {
+  debug?: boolean;
+}
+
+const DEBUG_HINT =
+  'Run with --debug or QRAFT_DEBUG=1 for the full stack trace.';
+
 /**
- * Expected CLI validation or usage error that should be reported cleanly
- * without a stack trace.
+ * Expected CLI validation, configuration, or schema error that should be
+ * reported cleanly without a stack trace by default.
  */
 export class QraftCliError extends CommanderError {
+  override cause?: unknown;
+
   constructor(message: string, options?: QraftCliErrorOptions) {
     super(options?.exitCode ?? 1, options?.code ?? 'ERR_QRAFT_CLI', message);
     this.name = 'QraftCliError';
+    if (options && 'cause' in options && options.cause !== undefined) {
+      this.cause = options.cause;
+    }
   }
 }
 
@@ -36,31 +41,52 @@ export function isExpectedCliError(error: unknown): error is CommanderError {
 }
 
 /**
- * Marks an error as already rendered to the terminal so outer CLI error
- * boundaries do not print it a second time.
+ * Checks whether CLI debug mode is enabled via `--debug` (before `--` in `argv`)
+ * or via `QRAFT_DEBUG=1` / `QRAFT_DEBUG=true` in the environment.
  *
- * @returns Nothing.
+ * @returns `true` when verbose debug output and full stack traces should be enabled.
  */
-export function markCliErrorAsRendered(error: unknown): void {
-  if (error && typeof error === 'object') {
-    renderedErrors.add(error);
+export function isDebugEnabled(
+  argv?: readonly string[],
+  env: NodeJS.ProcessEnv = process.env
+): boolean {
+  const envDebug = env.QRAFT_DEBUG?.trim().toLowerCase();
+  if (envDebug === '1' || envDebug === 'true') {
+    return true;
   }
+
+  if (!argv) {
+    return false;
+  }
+
+  for (const arg of argv) {
+    if (arg === '--') {
+      break;
+    }
+
+    if (arg === '--debug') {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 /**
- * Checks whether an error was already rendered by Commander's `outputError`.
+ * Configures a Commander instance so `runQraftCli` is the single owner of
+ * error rendering and exit codes.
  *
- * @returns `true` if `error` was previously marked as rendered.
+ * @returns The configured Commander instance.
  */
-export function isCliErrorAlreadyRendered(error: unknown): boolean {
-  return Boolean(
-    error && typeof error === 'object' && renderedErrors.has(error)
-  );
+export function configureQraftCommand<T extends Command>(command: T): T {
+  return command.exitOverride().configureOutput({
+    outputError: () => {},
+  });
 }
 
 /**
  * Normalizes Commander's formatted error string by stripping its leading
- * lowercase `error: ` prefix and trailing whitespace so Ora can format it cleanly.
+ * lowercase `error: ` prefix and trailing whitespace.
  *
  * @returns The cleaned error message.
  */
@@ -69,15 +95,33 @@ export function formatCommanderOutputError(message: string): string {
 }
 
 /**
- * Formats an unexpected error for terminal display without duplicating
- * `error.message` when `error.stack` already contains it, including
- * `AggregateError.errors` and `error.cause` chains.
+ * Formats an unexpected error for terminal display.
+ *
+ * Without `debug`, prints only the error message and any `Caused by:` chain,
+ * followed by a hint to re-run with `--debug` or `QRAFT_DEBUG=1`.
+ * With `debug: true`, prints the full stack trace (including cause chains and
+ * `AggregateError.errors`) without duplicating `error.message`.
  *
  * @returns A formatted string describing the unexpected error.
  */
 export function formatUnexpectedError(
   error: unknown,
-  seen: Set<unknown> = new Set()
+  options?: FormatUnexpectedErrorOptions
+): string {
+  const debug = Boolean(options?.debug);
+  const body = formatUnexpectedErrorNode(error, new Set(), debug);
+
+  if (debug) {
+    return body;
+  }
+
+  return `${body}\n${DEBUG_HINT}`;
+}
+
+function formatUnexpectedErrorNode(
+  error: unknown,
+  seen: Set<unknown>,
+  debug: boolean
 ): string {
   if (error instanceof Error) {
     if (seen.has(error)) {
@@ -85,11 +129,13 @@ export function formatUnexpectedError(
     }
     seen.add(error);
 
-    const base = error.stack
-      ? error.stack.includes(error.message)
-        ? error.stack
-        : `${error.message}\n${error.stack}`
-      : error.message;
+    const base = debug
+      ? error.stack
+        ? error.stack.includes(error.message)
+          ? error.stack
+          : `${error.message}\n${error.stack}`
+        : error.message
+      : error.message || error.name;
 
     const parts: string[] = [base];
 
@@ -97,7 +143,7 @@ export function formatUnexpectedError(
       const nested = error.errors
         .map(
           (nestedError, index) =>
-            `  [${index}] ${indentLines(formatUnexpectedError(nestedError, seen), '  ')}`
+            `  [${index}] ${indentLines(formatUnexpectedErrorNode(nestedError, seen, debug), '  ')}`
         )
         .join('\n');
       parts.push(`Aggregate errors:\n${nested}`);
@@ -105,7 +151,7 @@ export function formatUnexpectedError(
 
     if ('cause' in error && error.cause !== undefined) {
       parts.push(
-        `Caused by:\n${indentLines(formatUnexpectedError(error.cause, seen), '  ')}`
+        `Caused by:\n${indentLines(formatUnexpectedErrorNode(error.cause, seen, debug), '  ')}`
       );
     }
 
@@ -117,69 +163,6 @@ export function formatUnexpectedError(
   }
 
   return safeStringifyValue(error);
-}
-
-/**
- * Configures a Commander instance using the active CLI execution context (if any),
- * falling back to `fallbackReporter` or the default spinner reporter.
- *
- * @returns The `CliReporter` wired to `command`.
- */
-export function configureCommandFromCliContext(
-  command: Command,
-  fallbackReporter?: CliReporter
-): CliReporter {
-  const cliContext = getCliContext();
-  const reporter =
-    cliContext?.reporter ??
-    fallbackReporter ??
-    createSpinnerReporter(defaultCliSpinner);
-
-  configureCommandOutput(command, reporter, {
-    suppressOutputError: cliContext?.suppressOutputError,
-    exitOverride: cliContext?.exitOverride,
-  });
-
-  return reporter;
-}
-
-/**
- * Configures a Commander instance to render CLI errors through the provided
- * `CliReporter` and optionally enables `exitOverride()` for child invocations
- * or in-process tests.
- *
- * @returns Nothing.
- */
-export function configureCommandOutput(
-  command: Command,
-  reporter: CliReporter,
-  options?: {
-    suppressOutputError?: boolean;
-    exitOverride?: boolean;
-  }
-): void {
-  const suppressOutputError = Boolean(options?.suppressOutputError);
-
-  command.configureOutput({
-    outputError: suppressOutputError
-      ? () => {}
-      : (str) => {
-          const formatted = formatCommanderOutputError(str);
-          if (formatted) {
-            reporter.fail(c.red(formatted));
-          }
-        },
-  });
-
-  if (options?.exitOverride) {
-    command.exitOverride((error) => {
-      if (!suppressOutputError && error.exitCode !== 0) {
-        markCliErrorAsRendered(error);
-      }
-
-      throw error;
-    });
-  }
 }
 
 function hasErrorArray(error: Error): error is Error & { errors: unknown[] } {

@@ -10,6 +10,9 @@ import { QraftCliError } from './cliErrors.js';
 /**
  * Loads Redocly config from the default config file:
  * 'redocly.yaml', 'redocly.yml', '.redocly.yaml', '.redocly.yml'
+ *
+ * @returns The loaded Redocly `Config`.
+ * @throws {QraftCliError} When the Redocly config file cannot be found or loaded.
  */
 export async function loadRedoclyConfig(
   configPath: null | undefined | true,
@@ -17,6 +20,9 @@ export async function loadRedoclyConfig(
 ): Promise<Config>;
 /**
  * Loads Redocly config from the specified path or from the default config file.
+ *
+ * @returns The loaded Redocly `Config`.
+ * @throws {QraftCliError} When the Redocly config file cannot be found or loaded.
  */
 export async function loadRedoclyConfig(
   configPath: string,
@@ -34,13 +40,24 @@ export async function loadRedoclyConfig(
   if (!normalizedConfigPath) {
     throw new QraftCliError(
       typeof configPath === 'string'
-        ? `Could not find Redocly config file at ${configPath}`
+        ? `Could not find Redocly config file at ${configPath} (check --redocly)`
         : `Could not find Redocly config file in ${cwd}. Searched in: ${CONFIG_FILE_NAMES.join(', ')}`,
       { code: 'INVALID_REDOCLY_CONFIG_PATH' }
     );
   }
 
-  return await loadConfig({
-    configPath: normalizedConfigPath,
-  });
+  try {
+    return await loadConfig({
+      configPath: normalizedConfigPath,
+    });
+  } catch (error) {
+    if (error instanceof QraftCliError) {
+      throw error;
+    }
+
+    throw new QraftCliError(
+      `Failed to load Redocly config file "${normalizedConfigPath}" (check --redocly): ${error instanceof Error ? error.message : String(error)}`,
+      { code: 'INVALID_REDOCLY_CONFIG', cause: error }
+    );
+  }
 }

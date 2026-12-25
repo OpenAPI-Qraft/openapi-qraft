@@ -15,10 +15,7 @@ import {
 } from '@qraft/plugin/lib/getRedocAPIsToQraft';
 import { loadRedoclyConfig } from '@qraft/plugin/lib/loadRedoclyConfig';
 import { createRedoclyOption } from '@qraft/plugin/lib/RedoclyConfigCommand';
-import c from 'ansi-colors';
-import { Ora } from 'ora';
 import { packageVersion } from '../packageVersion.js';
-import { readSchema } from './readSchema.js';
 
 export class QraftCommand extends QraftCommandBase<AsyncAPIQraftCommandActionOptions> {
   constructor(name?: string, options?: QraftCommandOptions) {
@@ -37,19 +34,20 @@ export class QraftCommand extends QraftCommandBase<AsyncAPIQraftCommandActionOpt
     inputs: string[],
     args: Record<string, any>
   ): Promise<AsyncAPIQraftCommandActionOptions> {
-    const spinner = this.spinner;
+    const reporter = this.reporter;
 
     const input = args.redocly
       ? await handleRedoclySchemaInput(
           args.redocly,
           inputs[0],
           this.cwd,
-          spinner
+          (warning) => reporter.warn(warning)
         )
-      : handleSchemaInput(inputs[0], this.cwd, spinner, 'AsyncAPI Document');
+      : handleSchemaInput(inputs[0], this.cwd, 'AsyncAPI Document');
 
-    spinner.text = 'Reading AsyncAPI Document...';
+    reporter.update('Reading AsyncAPI Document...');
 
+    const { readSchema } = await import('./readSchema.js');
     const { document, rawSchema } = await readSchema(input);
 
     const outputDir = normalizeOutputDirPath(args.outputDir);
@@ -57,7 +55,7 @@ export class QraftCommand extends QraftCommandBase<AsyncAPIQraftCommandActionOpt
     return {
       inputs,
       args,
-      spinner,
+      reporter,
       document,
       rawSchema,
       output: {
@@ -67,8 +65,8 @@ export class QraftCommand extends QraftCommandBase<AsyncAPIQraftCommandActionOpt
     };
   }
 
-  protected override logVersion() {
-    this.spinner.info(`✨ ${c.bold(`AsyncAPI Qraft ${packageVersion}`)}`);
+  protected override getVersionTitle(): string {
+    return `AsyncAPI Qraft ${packageVersion}`;
   }
 }
 
@@ -81,7 +79,7 @@ async function handleRedoclySchemaInput(
   redoclyConfigPath: string,
   inputAPIName: string,
   cwd: URL,
-  spinner: Ora
+  onWarning: (warning: string) => void
 ) {
   if (!inputAPIName) {
     throw new QraftCliError(
@@ -95,9 +93,9 @@ async function handleRedoclySchemaInput(
   const api = getRedocAPIsToQraft(
     redoc,
     cwd,
-    spinner,
     ASYNCAPI_QRAFT_REDOC_CONFIG_KEY,
-    inputAPIName
+    inputAPIName,
+    { onWarning }
   )[inputAPIName];
 
   if (!api)

@@ -40,7 +40,6 @@
     "camelcase": "^8.0.0",
     "commander": "^14.0.3",
     "openapi-typescript": "^7.13.0",
-    "ora": "^9.3.0",
     "picomatch": "^4.0.4"
   },
   "devDependencies": {

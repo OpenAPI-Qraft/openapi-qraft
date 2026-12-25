@@ -18,7 +18,6 @@ import { createRedoclyOption } from '@qraft/plugin/lib/RedoclyConfigCommand';
 import { Config, createConfig, getMergedConfig } from '@redocly/openapi-core';
 import c from 'ansi-colors';
 import { Option } from 'commander';
-import { Ora } from 'ora';
 import { packageVersion } from '../packageVersion.js';
 import { filterDocumentPaths } from './filterDocumentPaths.js';
 import { getServices } from './open-api/getServices.js';
@@ -27,11 +26,11 @@ import { OpenAPIService } from './open-api/OpenAPIService.js';
 import { readSchema } from './open-api/readSchema.js';
 import {
   createPredefinedParametersGlobs,
-  parseOperationPredefinedParametersOption,
+  parseOperationPredefinedParametersOptionWithWarnings,
   predefineSchemaParameters,
 } from './predefineSchemaParameters.js';
 import {
-  parseOperationNameModifier,
+  parseOperationNameModifierWithWarnings,
   processOperationNameModifierOption,
 } from './processOperationNameModifierOption.js';
 import { splitCommaSeparatedGlobs } from './splitCommaSeparatedGlobs.js';
@@ -97,7 +96,7 @@ export class QraftCommand extends QraftCommandBase<OpenAPIQraftCommandActionOpti
     inputs: string[],
     args: Record<string, any>
   ): Promise<OpenAPIQraftCommandActionOptions> {
-    const spinner = this.spinner;
+    const reporter = this.reporter;
 
     const redoc = args.redocly
       ? getMergedConfig(
@@ -114,10 +113,12 @@ export class QraftCommand extends QraftCommandBase<OpenAPIQraftCommandActionOpti
         );
 
     const input = args.redocly
-      ? handleRedoclySchemaInput(redoc, inputs[0], this.cwd, spinner)
-      : handleSchemaInput(inputs[0], this.cwd, spinner, 'OpenAPI Document');
+      ? handleRedoclySchemaInput(redoc, inputs[0], this.cwd, (warning) =>
+          reporter.warn(warning)
+        )
+      : handleSchemaInput(inputs[0], this.cwd, 'OpenAPI Document');
 
-    spinner.text = 'Reading OpenAPI Document...';
+    reporter.update('Reading OpenAPI Document...');
 
     let schema = filterDocumentPaths(
       await readSchema(input, redoc),
@@ -127,11 +128,18 @@ export class QraftCommand extends QraftCommandBase<OpenAPIQraftCommandActionOpti
     let operationPredefinedParameters: PredefinedParametersGlob[] | undefined;
 
     if (args.operationPredefinedParameters) {
+      const { items, warnings } =
+        parseOperationPredefinedParametersOptionWithWarnings(
+          args.operationPredefinedParameters
+        );
+
+      for (const warning of warnings) {
+        reporter.warn(warning);
+      }
+
       operationPredefinedParameters = createPredefinedParametersGlobs(
         schema,
-        parseOperationPredefinedParametersOption(
-          ...args.operationPredefinedParameters
-        )
+        items
       );
 
       const predefinedParametersErrors = operationPredefinedParameters.flatMap(
@@ -151,24 +159,28 @@ export class QraftCommand extends QraftCommandBase<OpenAPIQraftCommandActionOpti
       schema = predefineSchemaParameters(schema, operationPredefinedParameters);
     }
 
-    spinner.text = 'Retrieving OpenAPI Services...';
+    reporter.update('Retrieving OpenAPI Services...');
     let services = getServices(schema as OpenAPISchemaType, {
       postfixServices: args.postfixServices,
       serviceNameBase: args.serviceNameBase,
+      onWarning: (warning) => reporter.warn(warning),
     });
 
     if (args.operationNameModifier) {
+      const { items, warnings } = parseOperationNameModifierWithWarnings(
+        Array.isArray(args.operationNameModifier)
+          ? args.operationNameModifier
+          : [args.operationNameModifier]
+      );
+
+      for (const warning of warnings) {
+        reporter.warn(warning);
+      }
+
       const {
         services: modifiedServicesOperationNames,
         errors: operationNameModifierErrors,
-      } = processOperationNameModifierOption(
-        parseOperationNameModifier(
-          ...(Array.isArray(args.operationNameModifier)
-            ? args.operationNameModifier
-            : [args.operationNameModifier])
-        ),
-        services
-      );
+      } = processOperationNameModifierOption(items, services);
 
       if (operationNameModifierErrors.length) {
         const errorMessages = operationNameModifierErrors.map((error) => {
@@ -220,7 +232,7 @@ export class QraftCommand extends QraftCommandBase<OpenAPIQraftCommandActionOpti
     return {
       inputs,
       args,
-      spinner,
+      reporter,
       services,
       schema: schema as OpenAPISchemaType,
       operationPredefinedParameters,
@@ -231,8 +243,8 @@ export class QraftCommand extends QraftCommandBase<OpenAPIQraftCommandActionOpti
     };
   }
 
-  protected override logVersion() {
-    this.spinner.info(`✨ ${c.bold(`OpenAPI Qraft ${packageVersion}`)}`);
+  protected override getVersionTitle(): string {
+    return `OpenAPI Qraft ${packageVersion}`;
   }
 }
 
@@ -253,7 +265,7 @@ function handleRedoclySchemaInput(
   redoc: Config,
   inputAPIName: string,
   cwd: URL,
-  spinner: Ora
+  onWarning: (warning: string) => void
 ) {
   if (!inputAPIName) {
     throw new QraftCliError(
@@ -265,9 +277,9 @@ function handleRedoclySchemaInput(
   const api = getRedocAPIsToQraft(
     redoc,
     cwd,
-    spinner,
     OPENAPI_QRAFT_REDOC_CONFIG_KEY,
-    inputAPIName
+    inputAPIName,
+    { onWarning }
   )[inputAPIName];
 
   if (!api)

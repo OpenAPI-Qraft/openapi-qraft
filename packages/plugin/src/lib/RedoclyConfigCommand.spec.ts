@@ -1,7 +1,21 @@
 import '@qraft/test-utils/vitestFsMock';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
-import { describe, expect, test } from 'vitest';
+import c from 'ansi-colors';
+import { describe, expect, test, vi } from 'vitest';
+import { createNoopReporter } from './cliReporter.js';
+
+function createMockReporter() {
+  return {
+    start: vi.fn(),
+    update: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+    succeed: vi.fn(),
+    fail: vi.fn(),
+    stop: vi.fn(),
+  };
+}
 
 describe('RedoclyConfigCommand', () => {
   const redoclyConfigPath =
@@ -15,7 +29,9 @@ describe('RedoclyConfigCommand', () => {
     const { RedoclyConfigCommand, OPENAPI_QRAFT_REDOC_CONFIG_KEY } =
       await import('./RedoclyConfigCommand.js');
 
-    const command = new RedoclyConfigCommand();
+    const command = new RedoclyConfigCommand(undefined, {
+      reporter: createNoopReporter(),
+    });
 
     await expect(
       command.parseConfig(
@@ -89,7 +105,9 @@ describe('RedoclyConfigCommand', () => {
     const { RedoclyConfigCommand, OPENAPI_QRAFT_REDOC_CONFIG_KEY } =
       await import('./RedoclyConfigCommand.js');
 
-    const command = new RedoclyConfigCommand();
+    const command = new RedoclyConfigCommand(undefined, {
+      reporter: createNoopReporter(),
+    });
 
     await expect(
       command.parseConfig(
@@ -135,7 +153,9 @@ describe('RedoclyConfigCommand', () => {
     const { RedoclyConfigCommand, OPENAPI_QRAFT_REDOC_CONFIG_KEY } =
       await import('./RedoclyConfigCommand.js');
 
-    const command = new RedoclyConfigCommand();
+    const command = new RedoclyConfigCommand(undefined, {
+      reporter: createNoopReporter(),
+    });
 
     await expect(
       command.parseConfig(
@@ -159,11 +179,127 @@ describe('RedoclyConfigCommand', () => {
     );
   });
 
-  test('includes apiName and omits stack traces for expected CLI errors in forEachRedoclyAPIEntry', async () => {
+  test('throws QraftCliError immediately when an explicit API lacks x-openapi-qraft', async () => {
     const { RedoclyConfigCommand, OPENAPI_QRAFT_REDOC_CONFIG_KEY } =
       await import('./RedoclyConfigCommand.js');
     const { QraftCliError } = await import('./cliErrors.js');
 
+    const command = new RedoclyConfigCommand(undefined, {
+      reporter: createNoopReporter(),
+    });
+
+    await expect(
+      command.parseConfig(
+        {
+          [OPENAPI_QRAFT_REDOC_CONFIG_KEY]: () => 'ok',
+        },
+        ['not-gen', '--redocly', redoclyConfigPath],
+        { from: 'user' }
+      )
+    ).rejects.toMatchObject({
+      code: 'ERR_MISSING_API_CONFIG',
+      exitCode: 1,
+    });
+
+    await expect(
+      new RedoclyConfigCommand(undefined, {
+        reporter: createNoopReporter(),
+      }).parseConfig(
+        {
+          [OPENAPI_QRAFT_REDOC_CONFIG_KEY]: () => 'ok',
+        },
+        ['not-gen', '--redocly', redoclyConfigPath],
+        { from: 'user' }
+      )
+    ).rejects.toBeInstanceOf(QraftCliError);
+  });
+
+  test('collapses skipped APIs without --debug and lists them with --debug', async () => {
+    const { RedoclyConfigCommand, OPENAPI_QRAFT_REDOC_CONFIG_KEY } =
+      await import('./RedoclyConfigCommand.js');
+
+    const normalReporter = createMockReporter();
+    await new RedoclyConfigCommand(undefined, {
+      reporter: normalReporter,
+    }).parseConfig(
+      {
+        [OPENAPI_QRAFT_REDOC_CONFIG_KEY]: () => 'ok',
+      },
+      ['--redocly', redoclyConfigPath],
+      { from: 'user' }
+    );
+
+    const normalInfos = normalReporter.info.mock.calls.map(([msg]) =>
+      c.unstyle(String(msg))
+    );
+    expect(normalInfos).toEqual([
+      'Skipped 1 API without "x-openapi-qraft" (use --debug to list)',
+    ]);
+    expect(normalInfos.join('\n')).not.toContain('Loading Redocly');
+    expect(normalInfos.join('\n')).not.toContain('bin ');
+
+    const debugReporter = createMockReporter();
+    await new RedoclyConfigCommand(undefined, {
+      reporter: debugReporter,
+      debug: true,
+    }).parseConfig(
+      {
+        [OPENAPI_QRAFT_REDOC_CONFIG_KEY]: () => 'ok',
+      },
+      ['--redocly', redoclyConfigPath],
+      { from: 'user' }
+    );
+
+    const debugInfos = debugReporter.info.mock.calls.map(([msg]) =>
+      c.unstyle(String(msg))
+    );
+    expect(debugInfos).toContain(
+      'Skipped 1 API without "x-openapi-qraft": not-gen'
+    );
+  });
+
+  test('shows verbose bin command dump ONLY when --debug is enabled', async () => {
+    const { RedoclyConfigCommand, OPENAPI_QRAFT_REDOC_CONFIG_KEY } =
+      await import('./RedoclyConfigCommand.js');
+
+    const normalReporter = createMockReporter();
+    await RedoclyConfigCommand.forEachRedoclyAPIEntry(
+      {
+        [OPENAPI_QRAFT_REDOC_CONFIG_KEY]: {
+          main: ['main', '--output-dir', './out'],
+        },
+      },
+      {
+        [OPENAPI_QRAFT_REDOC_CONFIG_KEY]: async () => 'ok',
+      },
+      { reporter: normalReporter, debug: false }
+    );
+    expect(normalReporter.info).not.toHaveBeenCalled();
+
+    const debugReporter = createMockReporter();
+    await RedoclyConfigCommand.forEachRedoclyAPIEntry(
+      {
+        [OPENAPI_QRAFT_REDOC_CONFIG_KEY]: {
+          main: ['main', '--output-dir', './out'],
+        },
+      },
+      {
+        [OPENAPI_QRAFT_REDOC_CONFIG_KEY]: async () => 'ok',
+      },
+      { reporter: debugReporter, debug: true }
+    );
+    expect(debugReporter.info).toHaveBeenCalledOnce();
+    expect(c.unstyle(debugReporter.info.mock.calls[0][0])).toContain(
+      'bin main --output-dir ./out'
+    );
+  });
+
+  test('buffers multi-API output atomically with parent progress, nested warnings, and final summary', async () => {
+    const { RedoclyConfigCommand, OPENAPI_QRAFT_REDOC_CONFIG_KEY } =
+      await import('./RedoclyConfigCommand.js');
+    const { QraftCliError } = await import('./cliErrors.js');
+
+    const reporter = createMockReporter();
     let caughtError: unknown;
     try {
       await RedoclyConfigCommand.forEachRedoclyAPIEntry(
@@ -174,33 +310,49 @@ describe('RedoclyConfigCommand', () => {
           },
         },
         {
-          [OPENAPI_QRAFT_REDOC_CONFIG_KEY]: async ([apiName]) => {
-            if (apiName === 'admin') {
-              throw new QraftCliError('Invalid --filter-callbacks value');
+          [OPENAPI_QRAFT_REDOC_CONFIG_KEY]: async (
+            [apiName],
+            _parseOptions,
+            context
+          ) => {
+            expect(context?.isMultiApi).toBe(true);
+            if (apiName === 'main') {
+              context?.reporter.warn('Legacy syntax used');
+              return { filesWritten: 5, outputDir: './out', durationMs: 12 };
             }
-            return apiName;
+            throw new QraftCliError('Invalid --filter-callbacks value');
           },
-        }
+        },
+        { reporter, debug: false }
       );
     } catch (error) {
       caughtError = error;
     }
 
+    expect(reporter.start).toHaveBeenCalledWith('Generating 2 APIs (0/2)...');
+    expect(reporter.succeed).toHaveBeenCalledOnce();
+    const succeedMsg = c.unstyle(reporter.succeed.mock.calls[0][0]);
+    expect(succeedMsg).toContain('main → ./out (5 files,');
+    expect(succeedMsg).toContain('Legacy syntax used');
+
+    expect(reporter.fail).toHaveBeenCalledOnce();
+    const failMsg = c.unstyle(reporter.fail.mock.calls[0][0]);
+    expect(failMsg).toContain('admin → ./admin-out');
+    expect(failMsg).toContain('Invalid --filter-callbacks value');
+    expect(failMsg).not.toMatch(/\n\s+at /);
+
     expect(caughtError).toBeInstanceOf(QraftCliError);
-    const message = (caughtError as Error).message;
-    expect(message).toContain('Failed to generate API client for "admin":');
-    expect(message).toContain('Invalid --filter-callbacks value');
-    expect(message).not.toContain('The following errors occurred');
-    expect(message).not.toContain('CommanderError:');
-    expect(message).not.toMatch(/\n\s+at /);
+    expect((caughtError as Error).message).toContain(
+      'Generated 1 of 2 APIs (1 failed,'
+    );
   });
 
-  test('includes apiName and avoids duplicating error.message for unexpected errors', async () => {
+  test('includes apiName and respects debug flag for unexpected errors in single-API mode', async () => {
     const { RedoclyConfigCommand, OPENAPI_QRAFT_REDOC_CONFIG_KEY } =
       await import('./RedoclyConfigCommand.js');
     const { QraftCliError } = await import('./cliErrors.js');
 
-    let caughtError: unknown;
+    let nonDebugError: unknown;
     try {
       await RedoclyConfigCommand.forEachRedoclyAPIEntry(
         {
@@ -212,41 +364,47 @@ describe('RedoclyConfigCommand', () => {
           [OPENAPI_QRAFT_REDOC_CONFIG_KEY]: async () => {
             throw new Error('Unexpected parser crash');
           },
-        }
+        },
+        { reporter: createNoopReporter(), debug: false }
       );
     } catch (error) {
-      caughtError = error;
+      nonDebugError = error;
     }
 
-    expect(caughtError).toBeInstanceOf(QraftCliError);
-    const message = (caughtError as Error).message;
-    expect(message).toContain('Failed to generate API client for "billing":');
-    expect(message.split('Unexpected parser crash')).toHaveLength(2);
-    expect(message).toMatch(/\n\s+at /);
-  });
-
-  test('runs child callbacks with exitOverride and suppressed outputError context', async () => {
-    const { RedoclyConfigCommand, OPENAPI_QRAFT_REDOC_CONFIG_KEY } =
-      await import('./RedoclyConfigCommand.js');
-    const { getCliContext } = await import('./cliReporter.js');
-
-    let observedContext: ReturnType<typeof getCliContext>;
-
-    await RedoclyConfigCommand.forEachRedoclyAPIEntry(
-      {
-        [OPENAPI_QRAFT_REDOC_CONFIG_KEY]: {
-          main: ['main', '--output-dir', './out'],
-        },
-      },
-      {
-        [OPENAPI_QRAFT_REDOC_CONFIG_KEY]: async () => {
-          observedContext = getCliContext();
-          return 'ok';
-        },
-      }
+    expect(nonDebugError).toBeInstanceOf(QraftCliError);
+    const nonDebugMsg = (nonDebugError as Error).message;
+    expect(nonDebugMsg).toContain(
+      'Failed to generate API client for "billing":'
     );
+    expect(nonDebugMsg).toContain('Unexpected parser crash');
+    expect(nonDebugMsg).toContain(
+      'Run with --debug or QRAFT_DEBUG=1 for the full stack trace.'
+    );
+    expect(nonDebugMsg).not.toMatch(/\n\s+at /);
 
-    expect(observedContext?.exitOverride).toBe(true);
-    expect(observedContext?.suppressOutputError).toBe(true);
+    let debugError: unknown;
+    try {
+      await RedoclyConfigCommand.forEachRedoclyAPIEntry(
+        {
+          [OPENAPI_QRAFT_REDOC_CONFIG_KEY]: {
+            billing: ['billing', '--output-dir', './out'],
+          },
+        },
+        {
+          [OPENAPI_QRAFT_REDOC_CONFIG_KEY]: async () => {
+            throw new Error('Unexpected parser crash');
+          },
+        },
+        { reporter: createNoopReporter(), debug: true }
+      );
+    } catch (error) {
+      debugError = error;
+    }
+
+    expect(debugError).toBeInstanceOf(QraftCliError);
+    const debugMsg = (debugError as Error).message;
+    expect(debugMsg).toContain('Failed to generate API client for "billing":');
+    expect(debugMsg.split('Unexpected parser crash')).toHaveLength(2);
+    expect(debugMsg).toMatch(/\n\s+at /);
   });
 });

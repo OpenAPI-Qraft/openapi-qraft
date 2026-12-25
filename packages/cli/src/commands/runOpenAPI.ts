@@ -1,3 +1,4 @@
+import type { CliReporter, QraftCommandExecutionResult } from '@qraft/plugin';
 import {
   addCommandUsageWithPlugins,
   createFileHeader,
@@ -11,12 +12,20 @@ import { openApiBuiltInPlugins } from '../builtInPlugins.js';
 
 export async function runOpenAPI(
   processArgv: string[],
-  processArgvParseOptions?: ParseOptions
-) {
+  processArgvParseOptions?: ParseOptions,
+  cliOptions?: {
+    reporter?: CliReporter;
+    debug?: boolean;
+    isMultiApi?: boolean;
+  }
+): Promise<QraftCommandExecutionResult | undefined> {
   const { QraftCommand } = await import('@openapi-qraft/plugin');
 
   const command = new QraftCommand('qraft openapi', {
     defaultFileHeader: createFileHeader('@qraft/cli'),
+    reporter: cliOptions?.reporter,
+    debug: cliOptions?.debug,
+    isMultiApi: cliOptions?.isMultiApi,
   });
 
   const { argv, plugins } = extractArgvPluginOptions(processArgv);
@@ -51,4 +60,6 @@ export async function runOpenAPI(
   }
 
   await command.parseAsync(argv, processArgvParseOptions);
+
+  return command.lastResult;
 }

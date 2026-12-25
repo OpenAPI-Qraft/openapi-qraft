@@ -1,45 +1,47 @@
-import { sep } from 'node:path';
+import type { CliReporter } from './cliReporter.js';
+import type { GeneratorFile } from './GeneratorFile.js';
+import type { OutputOptions } from './OutputOptions.js';
+import { relative, sep } from 'node:path';
 import process from 'node:process';
-import { pathToFileURL, URL } from 'node:url';
+import { fileURLToPath, pathToFileURL, URL } from 'node:url';
 import c from 'ansi-colors';
 import { Command, Option, ParseOptions } from 'commander';
-import { Ora } from 'ora';
-import { configureCommandFromCliContext } from './cliErrors.js';
-import {
-  CliReporter,
-  createSpinnerReporter,
-  defaultCliSpinner,
-  getCliContext,
-  runWithCliContext,
-} from './cliReporter.js';
-import { GeneratorFile } from './GeneratorFile.js';
-import { OutputOptions } from './OutputOptions.js';
+import { configureQraftCommand } from './cliErrors.js';
+import { createTerminalReporter } from './cliReporter.js';
 import { writeGeneratorFiles } from './writeGeneratorFiles.js';
 
 export interface QraftCommandOptions {
   defaultFileHeader?: string;
-  spinner?: Ora;
+  reporter?: CliReporter;
+  debug?: boolean;
+  isMultiApi?: boolean;
+}
+
+export interface QraftCommandExecutionResult {
+  filesWritten: number;
+  outputDir: string;
+  durationMs: number;
 }
 
 export class QraftCommand<
   TActionOptions extends QraftCommandActionOptions = QraftCommandActionOptions,
 > extends Command {
-  static spinner = defaultCliSpinner;
-
   protected readonly cwd: URL;
-  protected readonly spinner: Ora;
-  protected readonly reporter: CliReporter;
+  protected readonly debug: boolean;
+  protected readonly isMultiApi: boolean;
   protected registeredPluginActions: QraftCommandActionCallback<TActionOptions>[] =
     [];
+
+  private _reporter: CliReporter | undefined;
+  private _lastResult: QraftCommandExecutionResult | undefined;
 
   constructor(name?: string, options?: QraftCommandOptions) {
     super(name);
     this.cwd = pathToFileURL(`${process.cwd()}/`);
-    this.spinner = options?.spinner ?? QraftCommand.spinner;
-    this.reporter = configureCommandFromCliContext(
-      this,
-      createSpinnerReporter(this.spinner)
-    );
+    this._reporter = options?.reporter;
+    this.debug = Boolean(options?.debug);
+    this.isMultiApi = Boolean(options?.isMultiApi);
+    configureQraftCommand(this);
 
     this.option(
       '-o, --output-dir <path>',
@@ -56,7 +58,20 @@ export class QraftCommand<
           '--file-header <string>',
           'Header to be added to the generated file (eg: /* eslint-disable */)'
         ).default(options?.defaultFileHeader ?? '')
+      )
+      .option(
+        '--debug',
+        'Show verbose output and full stack traces for errors'
       );
+  }
+
+  protected get reporter(): CliReporter {
+    this._reporter ??= createTerminalReporter();
+    return this._reporter;
+  }
+
+  get lastResult(): QraftCommandExecutionResult | undefined {
+    return this._lastResult;
   }
 
   action(callback: QraftCommandActionCallback<TActionOptions>): this {
@@ -74,41 +89,66 @@ export class QraftCommand<
 
     if (!args) throw new Error('Arguments object not found');
 
-    const spinner = this.spinner;
+    const reporter = this.reporter;
+    const commandStart = performance.now();
 
-    spinner.start('Initializing process...');
+    if (!this.isMultiApi) {
+      this.logVersion(inputs, args);
+    }
+
+    reporter.start('Initializing...');
 
     try {
       const actionOptions = await this.prepareActionOptions(inputs, args);
-
-      spinner.text = 'Generating code...';
+      let totalFilesWritten = 0;
 
       for (const pluginAction of this.registeredPluginActions) {
+        reporter.start('Generating code...');
+
         const fileItems = await new Promise<GeneratorFile[]>(
           (resolve, reject) => {
             pluginAction(actionOptions, resolve).catch(reject);
           }
         );
 
-        if (this.registeredPluginActions.indexOf(pluginAction) === 0) {
-          await writeGeneratorFiles({
-            fileItems: [
-              { directory: actionOptions.output.dir, clean: false },
-              ...fileItems,
-            ],
-            spinner,
-          });
-        } else {
-          await writeGeneratorFiles({ fileItems, spinner });
-        }
+        const itemsToWrite =
+          this.registeredPluginActions.indexOf(pluginAction) === 0
+            ? [
+                { directory: actionOptions.output.dir, clean: false },
+                ...fileItems,
+              ]
+            : fileItems;
+
+        totalFilesWritten += await writeGeneratorFiles({
+          fileItems: itemsToWrite,
+          reporter,
+        });
       }
 
-      spinner.succeed(c.green('Qraft process completed successfully'));
+      const durationMs = Math.round(performance.now() - commandStart);
+      const relPath =
+        relative(
+          fileURLToPath(this.cwd),
+          fileURLToPath(actionOptions.output.dir)
+        ) || '.';
+
+      this._lastResult = {
+        filesWritten: totalFilesWritten,
+        outputDir: relPath,
+        durationMs,
+      };
+
+      if (!this.isMultiApi) {
+        reporter.succeed(
+          c.green(
+            `Generated ${totalFilesWritten} ${totalFilesWritten === 1 ? 'file' : 'files'} in ${relPath}`
+          ) + ` ${c.dim(`(${durationMs}ms)`)}`
+        );
+      } else {
+        reporter.stop();
+      }
     } catch (error) {
-      if (!getCliContext()?.suppressOutputError && spinner.isSpinning) {
-        spinner.stop();
-      }
-
+      reporter.stop();
       throw error;
     }
   }
@@ -122,7 +162,7 @@ export class QraftCommand<
     return {
       inputs,
       args,
-      spinner: this.spinner,
+      reporter: this.reporter,
       output: {
         dir: outputDir,
         clean: args.clean,
@@ -244,31 +284,14 @@ export class QraftCommand<
   }
 
   parseAsync(argv?: readonly string[], options?: ParseOptions): Promise<this> {
-    const run = () => {
-      if (options?.from !== 'user') this.logVersion();
-      return super.parseAsync(
-        this.normalizeBooleanFalseArgs(argv, options),
-        options
-      );
-    };
-
-    return getCliContext()
-      ? run()
-      : runWithCliContext({ reporter: this.reporter }, run);
+    return super.parseAsync(
+      this.normalizeBooleanFalseArgs(argv, options),
+      options
+    );
   }
 
   parse(argv?: readonly string[], options?: ParseOptions): this {
-    const run = () => {
-      if (options?.from !== 'user') this.logVersion();
-      return super.parse(
-        this.normalizeBooleanFalseArgs(argv, options),
-        options
-      );
-    };
-
-    return getCliContext()
-      ? run()
-      : runWithCliContext({ reporter: this.reporter }, run);
+    return super.parse(this.normalizeBooleanFalseArgs(argv, options), options);
   }
 
   protected normalizeBooleanFalseArgs(
@@ -338,8 +361,20 @@ export class QraftCommand<
     return normalized;
   }
 
-  protected logVersion() {
-    this.spinner.info(`✨ ${c.bold('Qraft')}`);
+  protected getVersionTitle(): string {
+    return 'Qraft';
+  }
+
+  protected logVersion(inputs?: string[], args?: Record<string, any>) {
+    const title = this.getVersionTitle();
+    if (typeof args?.redocly === 'string' && inputs?.[0]) {
+      this.reporter.info(
+        `${c.bold(title)} ${c.dim(`(${args.redocly} → ${inputs[0]})`)}`
+      );
+      return;
+    }
+
+    this.reporter.info(c.bold(title));
   }
 
   protected findSimilarOption(option: { flags: string; mandatory: boolean }) {
@@ -356,7 +391,7 @@ export function normalizeOutputDirPath(outputDir: string): URL {
 export interface QraftCommandActionOptions {
   inputs: string[];
   args: Record<string, any>;
-  spinner: Ora;
+  reporter: CliReporter;
   output: OutputOptions;
 }
 

@@ -3,10 +3,11 @@ import type { OverrideImportType } from './ts-factory/OverrideImportType.js';
 import { fileURLToPath } from 'node:url';
 import {
   createPredefinedParametersGlobs,
-  parseOperationPredefinedParametersOption,
+  parseOperationPredefinedParametersOptionWithWarnings,
 } from '@openapi-qraft/plugin/lib/predefineSchemaParameters';
 import { QraftCommand } from '@openapi-qraft/plugin/lib/QraftCommand';
 import { QraftCommandPlugin } from '@openapi-qraft/plugin/lib/QraftCommandPlugin';
+import c from 'ansi-colors';
 import { CommanderError, InvalidArgumentError, Option } from 'commander';
 import { generateCode } from './generateCode.js';
 import { applyRootSecurityToServices } from './lib/applyRootSecurityToServices.js';
@@ -122,7 +123,7 @@ export const plugin: QraftCommandPlugin = {
       .action(
         async (
           {
-            spinner,
+            reporter,
             output,
             args,
             services,
@@ -131,6 +132,7 @@ export const plugin: QraftCommandPlugin = {
           },
           resolve
         ) => {
+          const startedAt = performance.now();
           const resolvedTanStackQueryVersion = resolveTanStackQueryVersion({
             explicitVersion: args.tanstackQueryVersion,
             outputDir: fileURLToPath(output.dir),
@@ -140,7 +142,7 @@ export const plugin: QraftCommandPlugin = {
             resolvedTanStackQueryVersion.version
           );
 
-          spinner.info(
+          reporter.info(
             formatResolvedTanStackQueryVersion(resolvedTanStackQueryVersion)
           );
 
@@ -204,10 +206,29 @@ export const plugin: QraftCommandPlugin = {
             operations: resolvedServices.flatMap(
               (service) => service.operations
             ),
+            onWarning: (warning) => reporter.warn(warning),
           });
 
-          return void (await generateCode({
-            spinner,
+          let resolvedPredefinedParameters = operationPredefinedParameters;
+          if (
+            !resolvedPredefinedParameters &&
+            args.operationPredefinedParameters
+          ) {
+            const { items, warnings } =
+              parseOperationPredefinedParametersOptionWithWarnings(
+                args.operationPredefinedParameters
+              );
+            for (const warning of warnings) {
+              reporter.warn(warning);
+            }
+            resolvedPredefinedParameters = createPredefinedParametersGlobs(
+              schema,
+              items
+            );
+          }
+
+          const files = await generateCode({
+            reporter,
             services: resolvedServices,
             serviceOptions: {
               openapiTypesImportPath: args.openapiTypesImportPath,
@@ -233,20 +254,19 @@ export const plugin: QraftCommandPlugin = {
               explicitImportExtensions: args.explicitImportExtensions,
               servicesDirName: 'services',
               exportSchemaTypes: args.exportOpenapiTypes,
-              operationPredefinedParameters:
-                operationPredefinedParameters ??
-                (args.operationPredefinedParameters
-                  ? createPredefinedParametersGlobs(
-                      schema,
-                      parseOperationPredefinedParametersOption(
-                        ...args.operationPredefinedParameters
-                      )
-                    )
-                  : undefined), // This value is inherited from the `--operation-predefined-parameters` option
+              operationPredefinedParameters: resolvedPredefinedParameters,
               createApiClientFn: normalizedCreateApiClientFn,
               createApiClientOptionsFn: normalizedCreateApiClientOptionsFn,
             },
-          }).then(resolve));
+          });
+
+          const fileCount = files.filter((item) => 'file' in item).length;
+          const durationMs = Math.round(performance.now() - startedAt);
+          reporter.succeed(
+            `${c.bold('tanstack-query-react')} ${c.dim(`(${fileCount} ${fileCount === 1 ? 'file' : 'files'}, ${durationMs}ms)`)}`
+          );
+
+          resolve(files);
         }
       );
   },

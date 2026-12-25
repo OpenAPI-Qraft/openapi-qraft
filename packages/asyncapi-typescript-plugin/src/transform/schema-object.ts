@@ -3,6 +3,7 @@ import type {
   ReferenceObject,
   SchemaObject,
 } from '../types.js';
+import { QraftCliError } from '@qraft/plugin';
 import { parseRef } from '@redocly/openapi-core/lib/ref-utils.js';
 import {
   addJSDocComment,
@@ -61,8 +62,9 @@ function transformSchemaObjectWithComposition(
     return UNKNOWN;
   }
   if (Array.isArray(schemaObject) || typeof schemaObject !== 'object') {
-    throw new Error(
-      `Expected SchemaObject, received ${Array.isArray(schemaObject) ? 'Array' : typeof schemaObject} at ${options.path}`
+    throw new QraftCliError(
+      `Expected SchemaObject, received ${Array.isArray(schemaObject) ? 'Array' : typeof schemaObject} at ${options.path}`,
+      { code: 'ERR_INVALID_ASYNCAPI_SCHEMA' }
     );
   }
 
@@ -388,10 +390,11 @@ function transformSchemaObjectCore(
           (typeof v !== 'object' && typeof v !== 'boolean') ||
           Array.isArray(v)
         ) {
-          throw new Error(
+          throw new QraftCliError(
             `${options.path}: invalid property ${k}. Expected Schema Object or boolean, got ${
               Array.isArray(v) ? 'Array' : typeof v
-            }`
+            }`,
+            { code: 'ERR_INVALID_ASYNCAPI_SCHEMA' }
           );
         }
 

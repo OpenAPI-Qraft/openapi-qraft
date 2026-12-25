@@ -39,6 +39,7 @@ export type ResolveFilteredCallbacksOptions = {
   queryableWriteOperations: boolean;
   clientFns: readonly ClientFnCallbacksEntry[];
   operations: readonly ServiceOperation[];
+  onWarning?: (message: string) => void;
 };
 
 type OperationCallbackRule = {
@@ -76,6 +77,7 @@ export function resolveFilteredCallbacks({
   queryableWriteOperations,
   clientFns,
   operations,
+  onWarning,
 }: ResolveFilteredCallbacksOptions): CallbackFilterResolver | undefined {
   const rawEntries = normalizeRawEntries(filterCallbacks);
 
@@ -147,6 +149,7 @@ export function resolveFilteredCallbacks({
           optionName: '--filter-callbacks',
           rawEntry: entry,
           suggestedEntry: `${operationPattern} => ${callbackPatternText}`,
+          onWarning,
         });
       }
 

@@ -2775,7 +2775,7 @@ describe('TanStack Query React Client Generation', () => {
       test('deduplicates shared context and rejects unknown or conflicting optionsFn in direct generateCode calls', async () => {
         const { getServices } =
           await import('@openapi-qraft/plugin/lib/open-api/getServices');
-        const { default: ora } = await import('ora');
+        const { createNoopReporter } = await import('@qraft/plugin');
         const { generateCode } = await import('./generateCode.js');
 
         const testSchema: OpenAPISchemaType = {
@@ -2801,7 +2801,7 @@ describe('TanStack Query React Client Generation', () => {
         const services = getServices(testSchema);
 
         const baseParams = {
-          spinner: ora({ isSilent: true }),
+          reporter: createNoopReporter(),
           services,
           serviceOptions: {
             openapiTypesImportPath: '../../openapi.js',
@@ -3276,7 +3276,7 @@ describe('TanStack Query React Client Generation', () => {
           return {
             inputs,
             args,
-            spinner: QraftCommand.spinner,
+            reporter: this.reporter,
             services: getServices(colonSchema),
             schema: colonSchema,
             output: {

@@ -48,4 +48,16 @@ describe('handleDeprecatedOptions', () => {
     ]);
     expect(warnSpy).toHaveBeenCalledTimes(1);
   });
+
+  it('routes warnings to a custom onWarning callback instead of console.warn', () => {
+    const customWarn = vi.fn();
+    const result = handleDeprecatedOptions(
+      ['-rm', '-o', 'src/api'],
+      customWarn
+    );
+    expect(result).toEqual(['-c', '-o', 'src/api']);
+    expect(customWarn).toHaveBeenCalledTimes(1);
+    expect(customWarn.mock.calls[0][0]).toContain('-rm');
+    expect(warnSpy).not.toHaveBeenCalled();
+  });
 });

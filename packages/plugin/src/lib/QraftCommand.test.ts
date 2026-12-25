@@ -1,5 +1,6 @@
 import { Option } from 'commander';
 import { describe, expect, it, vi } from 'vitest';
+import { createNoopReporter } from './cliReporter.js';
 import { QraftCommand, splitOptionFlags } from './QraftCommand.js';
 
 describe('QraftCommand', () => {
@@ -151,21 +152,14 @@ describe('QraftCommand', () => {
 
     it('normalizes =false args via parseAsync with default node argv layout', async () => {
       const command = createCommand();
-      const spinnerSpy = vi
-        .spyOn(QraftCommand.spinner, 'info')
-        .mockImplementation(() => QraftCommand.spinner);
 
-      try {
-        await command.parseAsync([
-          'node',
-          'qraft',
-          '--service-object-exports=false',
-          '--clean=false',
-          '--explicit-import-extensions=false',
-        ]);
-      } finally {
-        spinnerSpy.mockRestore();
-      }
+      await command.parseAsync([
+        'node',
+        'qraft',
+        '--service-object-exports=false',
+        '--clean=false',
+        '--explicit-import-extensions=false',
+      ]);
 
       expect(command.opts()).toEqual({
         fileHeader: '',
@@ -206,6 +200,49 @@ describe('QraftCommand', () => {
       expect(() =>
         command.parse(['--unknown-flag=false'], { from: 'user' })
       ).toThrow(/unknown option '--unknown-flag=false'/i);
+    });
+  });
+
+  describe('reporter integration and --debug option', () => {
+    it('supports --debug flag and uses injected reporter', () => {
+      const command = new QraftCommand(undefined, {
+        reporter: createNoopReporter(),
+      });
+
+      command.parse(['--debug'], { from: 'user' });
+      expect(command.opts().debug).toBe(true);
+    });
+
+    it('emits version banner and summary via injected reporter in single-API mode', async () => {
+      const reporter = {
+        start: vi.fn(),
+        update: vi.fn(),
+        info: vi.fn(),
+        warn: vi.fn(),
+        succeed: vi.fn(),
+        fail: vi.fn(),
+        stop: vi.fn(),
+      };
+      const command = new QraftCommand(undefined, { reporter });
+
+      await command.actionCallback('main', {
+        outputDir: process.cwd(),
+        redocly: './redocly.yaml',
+      });
+
+      expect(reporter.info).toHaveBeenCalledOnce();
+      expect(reporter.info.mock.calls[0][0]).toContain('Qraft');
+      expect(reporter.info.mock.calls[0][0]).toContain(
+        '(./redocly.yaml → main)'
+      );
+      expect(reporter.succeed).toHaveBeenCalledOnce();
+      expect(reporter.succeed.mock.calls[0][0]).toContain(
+        'Generated 0 files in .'
+      );
+      expect(command.lastResult).toMatchObject({
+        filesWritten: 0,
+        outputDir: '.',
+      });
     });
   });
 });

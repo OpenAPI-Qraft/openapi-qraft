@@ -1,5 +1,4 @@
 import type { OpenAPISchemaType } from './OpenAPISchemaType.js';
-import { reportCliWarning } from '@qraft/plugin';
 import camelCase from 'camelcase';
 import { getContentMediaType } from './getContent.js';
 import { getOperationName } from './getOperationName.js';
@@ -30,6 +29,7 @@ export type ServiceOperation = ServiceOperationStable;
 export interface ServiceOutputOptions {
   postfixServices?: string; // todo::rename to `postfixService`
   serviceNameBase?: ServiceBaseName;
+  onWarning?: (message: string) => void;
 }
 
 export const getServices = (
@@ -37,6 +37,7 @@ export const getServices = (
   {
     postfixServices = 'Service',
     serviceNameBase = 'endpoint[0]',
+    onWarning = console.warn,
   }: ServiceOutputOptions = {}
 ) => {
   const paths = openApiJson.paths;
@@ -50,7 +51,7 @@ export const getServices = (
       if (!Object.prototype.hasOwnProperty.call(paths[path], method)) continue;
 
       if (!supportedMethod(method)) {
-        reportCliWarning(
+        onWarning(
           `The path "${path}" HTTP method "${method}" is not supported`
         );
         continue;

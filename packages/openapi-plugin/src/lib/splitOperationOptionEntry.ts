@@ -1,4 +1,3 @@
-import { reportCliWarning } from '@qraft/plugin';
 import c from 'ansi-colors';
 
 const ARROW_SEPARATOR_REGEX = /\s+=>(?:\s+|$)/;
@@ -102,6 +101,26 @@ export function splitOperationOptionEntry(
 }
 
 /**
+ * Formats a warning message when a legacy `:` separator is used with an entry
+ * containing multiple colons.
+ *
+ * @returns A styled warning string suggesting ` => ` syntax.
+ */
+export function formatAmbiguousLegacyColonSeparatorWarning({
+  optionName,
+  rawEntry,
+  suggestedEntry,
+}: {
+  optionName: string;
+  rawEntry: string;
+  suggestedEntry: string;
+}): string {
+  return c.yellow(
+    `Ambiguous legacy ':' separator in ${optionName} '${rawEntry}'. Use ' => ' instead (e.g. '${suggestedEntry}').`
+  );
+}
+
+/**
  * Emits a warning when a legacy `:` separator is used with an entry containing multiple colons.
  *
  * @returns Nothing.
@@ -110,14 +129,18 @@ export function warnAmbiguousLegacyColonSeparator({
   optionName,
   rawEntry,
   suggestedEntry,
+  onWarning = console.warn,
 }: {
   optionName: string;
   rawEntry: string;
   suggestedEntry: string;
+  onWarning?: (message: string) => void;
 }): void {
-  reportCliWarning(
-    c.yellow(
-      `⚠ Ambiguous legacy ':' separator in ${optionName} '${rawEntry}'. Use ' => ' instead (e.g. '${suggestedEntry}').`
-    )
+  onWarning(
+    formatAmbiguousLegacyColonSeparatorWarning({
+      optionName,
+      rawEntry,
+      suggestedEntry,
+    })
   );
 }

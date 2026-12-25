@@ -1,3 +1,4 @@
+import type { CliReporter, QraftCommandExecutionResult } from '@qraft/plugin';
 import {
   addCommandUsageWithPlugins,
   createFileHeader,
@@ -11,12 +12,20 @@ import { asyncApiBuiltInPlugins } from '../builtInPlugins.js';
 
 export async function runAsyncAPI(
   processArgv: string[],
-  processArgvParseOptions?: ParseOptions
-) {
+  processArgvParseOptions?: ParseOptions,
+  cliOptions?: {
+    reporter?: CliReporter;
+    debug?: boolean;
+    isMultiApi?: boolean;
+  }
+): Promise<QraftCommandExecutionResult | undefined> {
   const { QraftCommand } = await import('@qraft/asyncapi-plugin');
 
   const command = new QraftCommand('qraft asyncapi', {
     defaultFileHeader: createFileHeader('@qraft/cli'),
+    reporter: cliOptions?.reporter,
+    debug: cliOptions?.debug,
+    isMultiApi: cliOptions?.isMultiApi,
   });
 
   const { argv, plugins } = extractArgvPluginOptions(processArgv);
@@ -51,4 +60,6 @@ export async function runAsyncAPI(
   }
 
   await command.parseAsync(argv, processArgvParseOptions);
+
+  return command.lastResult;
 }

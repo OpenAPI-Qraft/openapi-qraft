@@ -1,16 +1,16 @@
-import type { Ora } from 'ora';
 import process from 'node:process';
 import { URL } from 'node:url';
 import { QraftCliError } from './cliErrors.js';
 
 /**
- * Validates Schema's `input` and return `Readable` stream or `URL`
- * @throws {QraftCliError} if input is invalid
+ * Validates a schema `input` and returns a `Readable` stdin stream or `URL`.
+ *
+ * @returns The stdin stream or resolved file/remote `URL`.
+ * @throws {QraftCliError} If input is missing, invalid, or uses globbing.
  */
 export function handleSchemaInput(
   input: unknown,
   cwd: URL,
-  _spinner: Ora,
   schemaName: string
 ) {
   if (!input) {

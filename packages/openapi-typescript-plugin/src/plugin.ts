@@ -63,15 +63,19 @@ export const plugin: QraftCommandPlugin = {
         '--explicit-component-exports',
         'Enabling this option will export API components as separate type aliases, alongside `components` interface'
       )
-      .action(async ({ output, args, spinner, schema }, resolve) => {
-        spinner.text = 'Generating OpenAPI Document Types...';
+      .action(async ({ output, args, reporter, schema }, resolve) => {
+        const startedAt = performance.now();
+        reporter.update('Generating OpenAPI Document Types...');
 
         const code = await generateSchemaTypes(schema, {
           args,
           silent: true,
         });
 
-        spinner.succeed(c.green('OpenAPI Document types generated'));
+        const durationMs = Math.round(performance.now() - startedAt);
+        reporter.succeed(
+          `${c.bold('openapi-typescript')} ${c.dim(`(1 file, ${durationMs}ms)`)}`
+        );
 
         resolve([
           {

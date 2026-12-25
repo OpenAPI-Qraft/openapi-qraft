@@ -1,5 +1,6 @@
 import type { OpenAPI3 } from 'openapi-typescript';
 import type { OpenAPISchemaType } from './OpenAPISchemaType.js';
+import { QraftCliError } from '@qraft/plugin';
 import { unescapePointer } from '@redocly/openapi-core';
 
 /**
@@ -19,7 +20,9 @@ export function resolveDocumentLocalRef(
     if (result && typeof result === 'object' && part in result) {
       result = result[part as keyof typeof result];
     } else {
-      throw new Error(`Reference ${ref} not found`);
+      throw new QraftCliError(`Reference ${ref} not found`, {
+        code: 'ERR_UNRESOLVED_SCHEMA_REF',
+      });
     }
   }
 

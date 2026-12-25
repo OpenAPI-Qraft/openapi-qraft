@@ -102,6 +102,8 @@ describe.each(['direct', 'redocly'])('%s operation naming errors', (mode) => {
 
       const failures: string[] = [];
       const reporter = {
+        start: vi.fn(),
+        update: vi.fn(),
         info: vi.fn(),
         warn: vi.fn(),
         fail: vi.fn((msg: string) => {
@@ -112,8 +114,9 @@ describe.each(['direct', 'redocly'])('%s operation naming errors', (mode) => {
       };
       let exitCode: number | undefined;
 
-      await runQraftCli(() => main(args, { from: 'user' }), {
+      await runQraftCli((context) => main(args, { from: 'user' }, context), {
         reporter,
+        argv: args,
         onExitCode: (code) => {
           exitCode = code;
         },

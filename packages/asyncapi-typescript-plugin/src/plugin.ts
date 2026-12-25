@@ -42,8 +42,9 @@ export const plugin: QraftCommandPlugin<QraftCommand> = {
       .option('--alphabetize', 'Sort object keys alphabetically')
       .option('--exclude-deprecated', 'Exclude deprecated fields from types')
       .action(
-        async ({ output, args, spinner, document, rawSchema }, resolve) => {
-          spinner.text = 'Generating AsyncAPI Document Types...';
+        async ({ output, args, reporter, document, rawSchema }, resolve) => {
+          const startedAt = performance.now();
+          reporter.update('Generating AsyncAPI Document Types...');
 
           const code = generateSchemaTypes(
             { document, rawSchema },
@@ -53,7 +54,10 @@ export const plugin: QraftCommandPlugin<QraftCommand> = {
             }
           );
 
-          spinner.succeed(c.green('AsyncAPI Document types generated'));
+          const durationMs = Math.round(performance.now() - startedAt);
+          reporter.succeed(
+            `${c.bold('asyncapi-typescript')} ${c.dim(`(1 file, ${durationMs}ms)`)}`
+          );
 
           resolve([
             {
