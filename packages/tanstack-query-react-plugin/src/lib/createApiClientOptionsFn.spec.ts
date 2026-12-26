@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import {
   normalizeAndValidateClientOptions,
   parseCreateApiClientOptionsFn,
+  PREDEFINED_PARAMETERS_REQUEST_FN_FILENAME,
 } from './createApiClientOptionsFn.js';
 
 describe('createApiClientOptionsFn filename validation', () => {
@@ -17,13 +18,27 @@ describe('createApiClientOptionsFn filename validation', () => {
         createApiClientFn: [
           ['createAPIClient', { filename: ['create-api-client'] }],
         ],
-        createApiClientOptionsFn: parseCreateApiClientOptionsFn(
-          `filename:${filename}`,
-          undefined
-        ),
+        createApiClientOptionsFn: [
+          ['createAPIClientOptions', { filename: [filename] }],
+        ],
       })
     ).toThrowError(expect.objectContaining({ code: 'ERR_INVALID_FILENAME' }));
+
+    expect(() =>
+      parseCreateApiClientOptionsFn(`filename:${filename}`, undefined)
+    ).toThrowError(expect.objectContaining({ code: 'ERR_INVALID_FILENAME' }));
   });
+
+  test.each(['index', 'INDEX', 'services', 'Services/CustomOptions'])(
+    'rejects reserved options filename %j at parse time',
+    (filename) => {
+      expect(() =>
+        parseCreateApiClientOptionsFn(`filename:${filename}`, undefined)
+      ).toThrowError(
+        expect.objectContaining({ code: 'ERR_RESERVED_FILENAME' })
+      );
+    }
+  );
 
   test.each(['client/client-options', 'client\\options', '.', '..'])(
     'rejects invalid client filename %j',
@@ -56,6 +71,120 @@ describe('createApiClientOptionsFn filename validation', () => {
         })
       ).toThrowError(
         expect.objectContaining({ code: 'ERR_RESERVED_FILENAME' })
+      );
+    }
+  );
+
+  test('rejects case-only collisions between client functions without optionsFn', () => {
+    expect(() =>
+      normalizeAndValidateClientOptions({
+        createApiClientFn: [
+          ['createApiClient', {}],
+          ['createAPIClient', {}],
+        ],
+      })
+    ).toThrowError(expect.objectContaining({ code: 'ERR_DUPLICATE_FILENAME' }));
+
+    expect(() =>
+      normalizeAndValidateClientOptions({
+        createApiClientFn: [
+          ['createClientA', { filename: ['Client'] }],
+          ['createClientB', { filename: ['client'] }],
+        ],
+      })
+    ).toThrowError(expect.objectContaining({ code: 'ERR_DUPLICATE_FILENAME' }));
+  });
+
+  test('rejects case-only collisions between client filename and context without optionsFn', () => {
+    expect(() =>
+      normalizeAndValidateClientOptions({
+        createApiClientFn: [
+          [
+            'createClient',
+            { filename: ['sharedContext'], context: ['SharedContext'] },
+          ],
+        ],
+      })
+    ).toThrowError(expect.objectContaining({ code: 'ERR_DUPLICATE_FILENAME' }));
+  });
+
+  test('rejects collision with predefined-parameters helper when enabled and allows it otherwise', () => {
+    expect(() =>
+      normalizeAndValidateClientOptions({
+        createApiClientFn: [
+          [
+            'createAPIClient',
+            { filename: [PREDEFINED_PARAMETERS_REQUEST_FN_FILENAME] },
+          ],
+        ],
+        hasOperationPredefinedParameters: true,
+      })
+    ).toThrowError(expect.objectContaining({ code: 'ERR_DUPLICATE_FILENAME' }));
+
+    expect(() =>
+      normalizeAndValidateClientOptions({
+        createApiClientFn: [
+          [
+            'createAPIClient',
+            { filename: ['Create-Predefined-Parameters-Request-Fn'] },
+          ],
+        ],
+        hasOperationPredefinedParameters: true,
+      })
+    ).toThrowError(expect.objectContaining({ code: 'ERR_DUPLICATE_FILENAME' }));
+
+    expect(() =>
+      normalizeAndValidateClientOptions({
+        createApiClientFn: [
+          [
+            'createAPIClient',
+            { filename: [PREDEFINED_PARAMETERS_REQUEST_FN_FILENAME] },
+          ],
+        ],
+        hasOperationPredefinedParameters: false,
+      })
+    ).not.toThrow();
+
+    expect(() =>
+      normalizeAndValidateClientOptions({
+        createApiClientFn: [
+          [
+            'createAPIClient',
+            { filename: [PREDEFINED_PARAMETERS_REQUEST_FN_FILENAME] },
+          ],
+        ],
+      })
+    ).not.toThrow();
+  });
+
+  test.each([
+    {
+      additionalFilename: 'schema',
+      source: "--openapi-types-file-name 'schema.ts'",
+      clientFilename: 'schema',
+    },
+    {
+      additionalFilename: 'openapi',
+      source: "--openapi-types-file-name 'openapi.ts'",
+      clientFilename: 'openapi',
+    },
+    {
+      additionalFilename: 'schema',
+      source: "--openapi-types-file-name 'schema.d.ts'",
+      clientFilename: 'Schema',
+    },
+  ])(
+    'rejects collision with additionalGeneratedFiles entry $additionalFilename for client filename $clientFilename',
+    ({ additionalFilename, source, clientFilename }) => {
+      expect(() =>
+        normalizeAndValidateClientOptions({
+          createApiClientFn: [
+            ['createAPIClient', { filename: [clientFilename] }],
+          ],
+          additionalGeneratedFiles: [{ filename: additionalFilename, source }],
+        })
+      ).toThrowError(
+        expect.objectContaining({ code: 'ERR_DUPLICATE_FILENAME' })
       );
     }
   );
