@@ -108,6 +108,14 @@ describe('TanStack Query React Client Generation', () => {
         './__snapshots__/no-export-openapi-types/index.ts.snapshot.ts'
       );
     });
+
+    test('services/index.ts', async () => {
+      expect(
+        fs.readFileSync('/mock-fs/services/index.ts', 'utf-8')
+      ).toMatchFileSnapshot(
+        './__snapshots__/no-export-openapi-types/services/index.ts.snapshot.ts'
+      );
+    });
   });
 
   describe('--openapi-types-import-path *.d.ts', () => {
@@ -198,6 +206,14 @@ describe('TanStack Query React Client Generation', () => {
     test('index.ts', async () => {
       expect(fs.readFileSync('/mock-fs/index.ts', 'utf-8')).toMatchFileSnapshot(
         './__snapshots__/explicit-import-extensions-d-ts-imports/index.ts.snapshot.ts'
+      );
+    });
+
+    test('services/index.ts', async () => {
+      expect(
+        fs.readFileSync('/mock-fs/services/index.ts', 'utf-8')
+      ).toMatchFileSnapshot(
+        './__snapshots__/explicit-import-extensions-d-ts-imports/services/index.ts.snapshot.ts'
       );
     });
   });
@@ -323,6 +339,14 @@ describe('TanStack Query React Client Generation', () => {
         fs.readFileSync('/mock-fs/services/ApprovalPoliciesService.ts', 'utf-8')
       ).toMatchFileSnapshot(
         './__snapshots__/override-import-type/services/ApprovalPoliciesService.ts.snapshot.ts'
+      );
+    });
+
+    test('services/index.ts', async () => {
+      expect(
+        fs.readFileSync('/mock-fs/services/index.ts', 'utf-8')
+      ).toMatchFileSnapshot(
+        './__snapshots__/override-import-type/services/index.ts.snapshot.ts'
       );
     });
   });
@@ -1490,6 +1514,9 @@ describe('TanStack Query React Client Generation', () => {
       );
       expect(createApiClient).toContain(
         'import { services } from "./services/index.js";'
+      );
+      await expect(servicesIndex).toMatchFileSnapshot(
+        './__snapshots__/service-object-exports-false/services/index.ts.snapshot.ts'
       );
     });
   });
