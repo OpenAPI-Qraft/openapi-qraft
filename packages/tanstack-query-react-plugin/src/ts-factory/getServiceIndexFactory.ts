@@ -73,44 +73,29 @@ const getServiceIndexVariableFactory = (serviceBindings: ServiceBinding[]) => {
         factory.createVariableDeclaration(
           factory.createIdentifier('services'),
           undefined,
-          factory.createTypeLiteralNode(
-            serviceBindings.map(({ service: { name }, operations }) =>
-              factory.createPropertySignature(
-                undefined,
-                createPropertyName(name),
-                undefined,
-                factory.createTypeLiteralNode(
-                  operations.map(({ operationName, alias }) =>
-                    factory.createPropertySignature(
-                      [factory.createModifier(ts.SyntaxKind.ReadonlyKeyword)],
-                      createPropertyName(operationName),
-                      undefined,
-                      factory.createTypeQueryNode(
-                        factory.createIdentifier(alias),
-                        undefined
+          undefined,
+          factory.createAsExpression(
+            factory.createObjectLiteralExpression(
+              serviceBindings.map(({ service: { name }, operations }) =>
+                factory.createPropertyAssignment(
+                  createObjectLiteralPropertyName(name),
+                  factory.createObjectLiteralExpression(
+                    operations.map(({ operationName, alias }) =>
+                      factory.createPropertyAssignment(
+                        createObjectLiteralPropertyName(operationName),
+                        factory.createIdentifier(alias)
                       )
-                    )
+                    ),
+                    operations.length > 0
                   )
                 )
-              )
-            )
-          ),
-          factory.createObjectLiteralExpression(
-            serviceBindings.map(({ service: { name }, operations }) =>
-              factory.createPropertyAssignment(
-                createObjectLiteralPropertyName(name),
-                factory.createObjectLiteralExpression(
-                  operations.map(({ operationName, alias }) =>
-                    factory.createPropertyAssignment(
-                      createObjectLiteralPropertyName(operationName),
-                      factory.createIdentifier(alias)
-                    )
-                  ),
-                  operations.length > 0
-                )
-              )
+              ),
+              true
             ),
-            true
+            factory.createTypeReferenceNode(
+              factory.createIdentifier('const'),
+              undefined
+            )
           )
         ),
       ],

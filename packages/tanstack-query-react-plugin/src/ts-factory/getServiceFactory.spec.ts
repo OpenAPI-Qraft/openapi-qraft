@@ -111,7 +111,12 @@ describe('service operation variable names', () => {
       deleteOperation3Start,
       nextExportAfterDelete3 === -1 ? undefined : nextExportAfterDelete3
     );
-    expect(deleteOperation3Block).toContain('url: "/items/delete"');
+    expect(deleteOperation3Block).toContain('schema: deleteSchema');
+    expect(deleteOperation3Block).toContain(
+      'as QraftServiceOperation<DeleteSchema, ItemsService, "delete">'
+    );
+    expect(source).toContain('const deleteSchema = {');
+    expect(source).toContain('url: "/items/delete"');
   });
 
   it('reserves operation names regardless of their position in the document', () => {
@@ -1429,7 +1434,7 @@ export interface paths {
       });
   }
 
-  it('imports QraftServiceOperationsToken in "none" mode and omits all @tanstack/react-query imports', () => {
+  it('imports QraftServiceOperation in "none" mode and omits all @tanstack/react-query imports', () => {
     const service = createMixedService();
     const { resolveIncludedCallbacks } = resolveFilteredCallbacks({
       filterCallbacks: 'none',
@@ -1453,7 +1458,7 @@ export interface paths {
       imports['@openapi-qraft/tanstack-query-react-types/imperative-query']
     ).toBeUndefined();
     expect(imports['@openapi-qraft/tanstack-query-react-types']).toEqual([
-      'QraftServiceOperationsToken',
+      'QraftServiceOperation',
     ]);
   });
 
@@ -1482,12 +1487,12 @@ export interface paths {
       expect.arrayContaining([
         'OperationError',
         'RequestFnResponse',
-        'QraftServiceOperationsToken',
+        'QraftServiceOperation',
       ])
     );
   });
 
-  it('always imports QraftServiceOperationsToken when service has incompatible callbacks only', () => {
+  it('always imports QraftServiceOperation when service has incompatible callbacks only', () => {
     const queryOnlyService = createService(['listItems']);
     const { resolveIncludedCallbacks: mutationOnlyResolver } =
       resolveFilteredCallbacks({
@@ -1505,7 +1510,7 @@ export interface paths {
       getImportedSpecifiersByModule(queryOnlySource)[
         '@openapi-qraft/tanstack-query-react-types'
       ]
-    ).toEqual(['QraftServiceOperationsToken']);
+    ).toEqual(['QraftServiceOperation']);
 
     const mutationOnlyService = createMutationOnlyService();
     const { resolveIncludedCallbacks: queryOnlyResolver } =
@@ -1524,7 +1529,7 @@ export interface paths {
       getImportedSpecifiersByModule(mutationOnlySource)[
         '@openapi-qraft/tanstack-query-react-types'
       ]
-    ).toEqual(['QraftServiceOperationsToken']);
+    ).toEqual(['QraftServiceOperation']);
   });
 
   it('prunes unused QueryParameters type aliases on queryableWriteOperations when query callbacks are filtered out', () => {
