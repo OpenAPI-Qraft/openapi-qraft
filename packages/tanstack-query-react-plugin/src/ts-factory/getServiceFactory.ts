@@ -58,7 +58,7 @@ export const getServiceFactory = (
   serviceImportTypeOverrides:
     | OverrideImportType[keyof OverrideImportType]
     | undefined
-) => {
+): ts.Node[][] => {
   const allModuleTypeImports = getModuleTypeImports(operations, options);
   const availableQueryCallbacks: ReadonlySet<string> | undefined =
     options.queryableWriteOperations && options.resolveIncludedCallbacks
@@ -109,7 +109,7 @@ export const getServiceFactory = (
     operationCallbackConfigs,
     operationSchemaNames
   );
-  const operationVariables = operations.flatMap((operation) =>
+  const operationVariableSections = operations.map((operation) =>
     getServiceOperationVariableFactory(
       service.typeName,
       operation,
@@ -123,20 +123,25 @@ export const getServiceFactory = (
       ? null
       : getServiceVariableFactory(service, operations, operationVariableNames);
 
-  const mainNodes = [
-    getServiceInterfaceFactory(
-      service,
-      operations,
-      options,
-      operationCallbackConfigs,
-      operationSchemaNames
-    ),
-    ...operationVariables,
-    ...(serviceVariable ? [serviceVariable] : []),
-    ...operationsTypesResult.nodes,
+  const mainSections: ts.Node[][] = [
+    [
+      getServiceInterfaceFactory(
+        service,
+        operations,
+        options,
+        operationCallbackConfigs,
+        operationSchemaNames
+      ),
+    ],
+    ...operationVariableSections,
+    ...(serviceVariable ? [[serviceVariable]] : []),
+    ...operationsTypesResult.sections,
   ];
 
-  const moduleTypeImports = filterUnusedTypes(allModuleTypeImports, mainNodes);
+  const moduleTypeImports = filterUnusedTypes(
+    allModuleTypeImports,
+    mainSections.flat()
+  );
 
   // Add ParametersWrapper imports
   for (const [importPath, types] of Object.entries(
@@ -173,7 +178,7 @@ export const getServiceFactory = (
     ),
   ];
 
-  return [...importNodes, ...mainNodes];
+  return [importNodes, ...mainSections];
 };
 
 const getOpenAPISchemaImportsFactory = (schemaTypesPath: string) => {
@@ -680,13 +685,13 @@ const getOperationsTypes = (
     ResolvedOperationCallbackConfig
   >,
   operationSchemaNames: ReadonlyMap<string, ServiceOperationSchemaNames>
-): { nodes: ts.Node[]; imports: Record<string, string[]> } => {
+): { sections: ts.Node[][]; imports: Record<string, string[]> } => {
   const importsMap = getOperationParametersWrapperImports(
     operations,
     options.operationParametersTypeWrapper
   );
 
-  const nodes = operations.flatMap((operation) => {
+  const sections = operations.map((operation) => {
     const { useSeparateParameters } = operationCallbackConfigs.get(operation)!;
     const operationSchemaTypeName = operationSchemaNames.get(
       operation.name
@@ -743,7 +748,7 @@ const getOperationsTypes = (
     return nodes;
   });
 
-  return { nodes, imports: importsMap };
+  return { sections, imports: importsMap };
 };
 
 type OperationNonSchemaTypeNames = {

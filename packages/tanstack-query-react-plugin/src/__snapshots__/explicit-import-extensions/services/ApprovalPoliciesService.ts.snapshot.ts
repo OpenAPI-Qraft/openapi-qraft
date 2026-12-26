@@ -7,6 +7,7 @@ import type { paths } from "../../openapi.js";
 import type { DeepReadonly, InvalidateQueryFilters, IsFetchingQueryFilters, IsMutatingMutationFilters, MutationFiltersByMutationKey, MutationFiltersByParameters, MutationVariables, OperationError, OperationInfiniteData, PartialParameters, QueryFiltersByParameters, QueryFiltersByQueryKey, QueryFnOptionsByParameters, QueryFnOptionsByQueryKey, RequestFnResponse, ServiceOperationEnsureInfiniteQueryDataOptions, ServiceOperationEnsureQueryDataOptions, ServiceOperationFetchInfiniteQueryOptions, ServiceOperationFetchQueryOptions, ServiceOperationInfiniteQueryFilterInput, ServiceOperationInfiniteQueryKey, ServiceOperationInfiniteQueryOptionsDefinedInput, ServiceOperationInfiniteQueryOptionsUndefinedInput, ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput, ServiceOperationMutationCacheBase, ServiceOperationMutationFilterResult, ServiceOperationMutationFnOptions, ServiceOperationMutationKey, ServiceOperationMutationOptionsInput, ServiceOperationQueryFilterResult, ServiceOperationQueryKey, ServiceOperationQueryOptionsDefinedInput, ServiceOperationQueryOptionsUndefinedInput, ServiceOperationQueryOptionsUnusedSkipTokenInput, ServiceOperationRegularQueryFilterInput, ServiceOperationTaggedInfiniteQueryKey, ServiceOperationTaggedQueryKey, ServiceOperationUseInfiniteQueryDefinedOptions, ServiceOperationUseInfiniteQueryUndefinedOptions, ServiceOperationUseMutationOptions, ServiceOperationUseQueryDefinedOptions, ServiceOperationUseQueryUndefinedOptions, ServiceOperationUseSuspenseInfiniteQueryOptions, ServiceOperationUseSuspenseQueryOptions, UseQueryOptionsForUseQueries, UseQueryOptionsForUseSuspenseQuery, QraftServiceOperation } from "@openapi-qraft/tanstack-query-react-types";
 import type { CancelOptions, DefinedInitialDataInfiniteOptions, DefinedInitialDataOptions, DefinedUseInfiniteQueryResult, DefinedUseQueryResult, InvalidateOptions, Mutation, MutationState, QueryFunction, QueryState, RefetchOptions, ResetOptions, SetDataOptions, UndefinedInitialDataInfiniteOptions, UndefinedInitialDataOptions, UnusedSkipTokenInfiniteOptions, UnusedSkipTokenOptions, Updater, UseInfiniteQueryResult, UseMutationOptions, UseMutationResult, UseQueryResult, UseSuspenseInfiniteQueryResult, UseSuspenseQueryResult } from "@tanstack/react-query";
 import type { ServiceOperationImperativeInfiniteQueryOptions, ServiceOperationImperativeQueryOptions } from "@openapi-qraft/tanstack-query-react-types/imperative-query";
+
 export interface ApprovalPoliciesService {
     /**
      * @summary Get an approval policy by ID
@@ -1601,6 +1602,7 @@ export interface ApprovalPoliciesService {
         };
     };
 }
+
 const getApprovalPoliciesIdSchema = {
     method: "get",
     url: "/approval_policies/{approval_policy_id}",
@@ -1614,6 +1616,7 @@ type GetApprovalPoliciesIdSchema = typeof getApprovalPoliciesIdSchema;
 export const getApprovalPoliciesId = {
     schema: getApprovalPoliciesIdSchema
 } as QraftServiceOperation<GetApprovalPoliciesIdSchema, ApprovalPoliciesService, "getApprovalPoliciesId">;
+
 const deleteApprovalPoliciesIdSchema = {
     method: "delete",
     url: "/approval_policies/{approval_policy_id}",
@@ -1627,6 +1630,7 @@ type DeleteApprovalPoliciesIdSchema = typeof deleteApprovalPoliciesIdSchema;
 export const deleteApprovalPoliciesId = {
     schema: deleteApprovalPoliciesIdSchema
 } as QraftServiceOperation<DeleteApprovalPoliciesIdSchema, ApprovalPoliciesService, "deleteApprovalPoliciesId">;
+
 const patchApprovalPoliciesIdSchema = {
     method: "patch",
     url: "/approval_policies/{approval_policy_id}",
@@ -1641,19 +1645,23 @@ type PatchApprovalPoliciesIdSchema = typeof patchApprovalPoliciesIdSchema;
 export const patchApprovalPoliciesId = {
     schema: patchApprovalPoliciesIdSchema
 } as QraftServiceOperation<PatchApprovalPoliciesIdSchema, ApprovalPoliciesService, "patchApprovalPoliciesId">;
+
 /** @deprecated Import individual operations directly from this module instead. Pass `--service-object-exports false` to omit this export. */
 export const approvalPoliciesService = {
     getApprovalPoliciesId,
     deleteApprovalPoliciesId,
     patchApprovalPoliciesId
 } as const;
+
 type GetApprovalPoliciesIdParameters = paths["/approval_policies/{approval_policy_id}"]["get"]["parameters"];
 type GetApprovalPoliciesIdData = paths["/approval_policies/{approval_policy_id}"]["get"]["responses"]["200"]["content"]["application/json"];
 type GetApprovalPoliciesIdError = paths["/approval_policies/{approval_policy_id}"]["get"]["responses"]["401"]["content"]["application/json"] | paths["/approval_policies/{approval_policy_id}"]["get"]["responses"]["422"]["content"]["application/json"] | paths["/approval_policies/{approval_policy_id}"]["get"]["responses"]["default"]["content"]["application/json"];
+
 type DeleteApprovalPoliciesIdParameters = paths["/approval_policies/{approval_policy_id}"]["delete"]["parameters"];
 type DeleteApprovalPoliciesIdData = paths["/approval_policies/{approval_policy_id}"]["delete"]["responses"]["200"]["content"]["application/json"];
 type DeleteApprovalPoliciesIdError = paths["/approval_policies/{approval_policy_id}"]["delete"]["responses"]["401"]["content"]["application/json"] | paths["/approval_policies/{approval_policy_id}"]["delete"]["responses"]["422"]["content"]["application/json"] | paths["/approval_policies/{approval_policy_id}"]["delete"]["responses"]["default"]["content"]["application/json"];
 type DeleteApprovalPoliciesIdBody = undefined;
+
 type PatchApprovalPoliciesIdParameters = paths["/approval_policies/{approval_policy_id}"]["patch"]["parameters"];
 type PatchApprovalPoliciesIdData = paths["/approval_policies/{approval_policy_id}"]["patch"]["responses"]["200"]["content"]["application/json"];
 type PatchApprovalPoliciesIdError = paths["/approval_policies/{approval_policy_id}"]["patch"]["responses"]["401"]["content"]["application/json"] | paths["/approval_policies/{approval_policy_id}"]["patch"]["responses"]["422"]["content"]["application/json"] | paths["/approval_policies/{approval_policy_id}"]["patch"]["responses"]["default"]["content"]["application/json"];
