@@ -328,6 +328,36 @@ describe('QraftCommand', () => {
       expect(task.begin).not.toHaveBeenCalled();
       expect(task.pluginDone).not.toHaveBeenCalled();
     });
+
+    it('invokes registered plugin callbacks via parse()', async () => {
+      const tempDir = fs.mkdtempSync(
+        path.join(os.tmpdir(), 'qraft-cmd-parse-')
+      );
+      tempDirs.push(tempDir);
+
+      let resolveCallback!: () => void;
+      const callbackInvoked = new Promise<void>((resolve) => {
+        resolveCallback = resolve;
+      });
+      const callback = vi.fn(({ output }) => {
+        resolveCallback();
+        return [
+          {
+            file: new URL('parsed.ts', output.dir),
+            code: 'export const parsed = true;\n',
+          },
+        ];
+      });
+
+      const command = new QraftCommand().action(callback);
+      command.parse(['-o', tempDir], { from: 'user' });
+
+      await callbackInvoked;
+      expect(callback).toHaveBeenCalledTimes(1);
+      await vi.waitFor(() => {
+        expect(fs.existsSync(path.join(tempDir, 'parsed.ts'))).toBe(true);
+      });
+    });
   });
 
   describe('normalizeOutputDirPath', () => {

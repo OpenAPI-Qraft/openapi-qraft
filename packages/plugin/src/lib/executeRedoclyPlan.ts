@@ -97,13 +97,23 @@ export async function executeRedoclyPlan(
     }
   }
 
+  const groupBarrier = createConfigKeyGroupBarrier(scheduledEntries);
+
   const { results, errors, durationMs } = await presenter.runBatch(
     scheduledEntries,
-    (item, task) => {
-      if (debug) {
-        task.info(formatDebugCommandDump(item.apiName, item.argv));
+    async (item, task) => {
+      if (groupBarrier) {
+        await groupBarrier.waitForPreviousGroup(item.configKey);
       }
-      return Promise.resolve(item.runner(item.argv, { from: 'user' }, task));
+
+      try {
+        if (debug) {
+          task.info(formatDebugCommandDump(item.apiName, item.argv));
+        }
+        return await item.runner(item.argv, { from: 'user' }, task);
+      } finally {
+        groupBarrier?.markItemComplete(item.configKey);
+      }
     }
   );
 
@@ -125,6 +135,66 @@ export async function executeRedoclyPlan(
   }
 
   return results;
+}
+
+function createConfigKeyGroupBarrier(
+  entries: ReadonlyArray<{ configKey: string }>
+) {
+  const groupByKey = new Map<
+    string,
+    {
+      index: number;
+      remaining: number;
+      done: Promise<void>;
+      resolve: () => void;
+    }
+  >();
+
+  for (const entry of entries) {
+    const existing = groupByKey.get(entry.configKey);
+    if (existing) {
+      existing.remaining += 1;
+      continue;
+    }
+
+    let resolve!: () => void;
+    const done = new Promise<void>((res) => {
+      resolve = res;
+    });
+
+    groupByKey.set(entry.configKey, {
+      index: groupByKey.size,
+      remaining: 1,
+      done,
+      resolve,
+    });
+  }
+
+  if (groupByKey.size <= 1) {
+    return undefined;
+  }
+
+  const groups = Array.from(groupByKey.values());
+
+  return {
+    async waitForPreviousGroup(configKey: string): Promise<void> {
+      const group = groupByKey.get(configKey);
+      if (!group || group.index === 0) {
+        return;
+      }
+      await groups[group.index - 1].done;
+    },
+    markItemComplete(configKey: string): void {
+      const group = groupByKey.get(configKey);
+      if (!group) {
+        return;
+      }
+      group.remaining -= 1;
+      if (group.remaining === 0) {
+        group.resolve();
+      }
+    },
+  };
 }
 
 function formatSkippedApisMessage(

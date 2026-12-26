@@ -316,4 +316,110 @@ describe('executeRedoclyPlan', () => {
     expect(debugOutput).toContain('Caused by:');
     expect(debugOutput).toContain('ENOENT: missing admin.yaml');
   });
+
+  test('executes distinct configKey groups sequentially while keeping same-group entries parallel', async () => {
+    const ASYNCAPI_KEY = 'x-asyncapi-qraft';
+    const events: string[] = [];
+
+    let resolveOpenApiFirst!: () => void;
+    let resolveOpenApiSecond!: () => void;
+    const openApiFirstDone = new Promise<void>((resolve) => {
+      resolveOpenApiFirst = resolve;
+    });
+    const openApiSecondDone = new Promise<void>((resolve) => {
+      resolveOpenApiSecond = resolve;
+    });
+    let openApiStartedCount = 0;
+    let resolveBothOpenApiStarted!: () => void;
+    const bothOpenApiStarted = new Promise<void>((resolve) => {
+      resolveBothOpenApiStarted = resolve;
+    });
+
+    const mixedPlan = createPlan({
+      configKeysLabel: '"x-openapi-qraft" or "x-asyncapi-qraft"',
+      entries: [
+        {
+          apiName: 'openapi-a',
+          configKey: OPENAPI_QRAFT_REDOC_CONFIG_KEY,
+          argv: ['openapi-a', '--output-dir', './out'],
+          outputDir: './out',
+        },
+        {
+          apiName: 'openapi-b',
+          configKey: OPENAPI_QRAFT_REDOC_CONFIG_KEY,
+          argv: ['openapi-b', '--output-dir', './out'],
+          outputDir: './out',
+        },
+        {
+          apiName: 'asyncapi-a',
+          configKey: ASYNCAPI_KEY,
+          argv: ['asyncapi-a', '--output-dir', './out'],
+          outputDir: './out',
+        },
+        {
+          apiName: 'asyncapi-b',
+          configKey: ASYNCAPI_KEY,
+          argv: ['asyncapi-b', '--output-dir', './out'],
+          outputDir: './out',
+        },
+      ],
+    });
+
+    const executionPromise = executeRedoclyPlan(
+      mixedPlan,
+      {
+        [OPENAPI_QRAFT_REDOC_CONFIG_KEY]: async ([apiName]) => {
+          events.push(`start:${apiName}`);
+          openApiStartedCount += 1;
+          if (openApiStartedCount === 2) {
+            resolveBothOpenApiStarted();
+          }
+
+          if (apiName === 'openapi-a') {
+            await openApiFirstDone;
+            events.push('fail:openapi-a');
+            throw new QraftCliError('openapi-a failed', { exitCode: 1 });
+          }
+
+          await openApiSecondDone;
+          events.push('end:openapi-b');
+          return { filesWritten: 1, outputDir: './out', durationMs: 5 };
+        },
+        [ASYNCAPI_KEY]: async ([apiName]) => {
+          events.push(`start:${apiName}`);
+          await Promise.resolve();
+          events.push(`end:${apiName}`);
+          return { filesWritten: 1, outputDir: './out', durationMs: 5 };
+        },
+      },
+      createNoopPresenter(),
+      { debug: false }
+    );
+
+    // Wait until both OpenAPI entries have started in parallel
+    await bothOpenApiStarted;
+    expect(events).toEqual(['start:openapi-a', 'start:openapi-b']);
+
+    // Finishing only the first OpenAPI entry (with error) must NOT start AsyncAPI yet
+    resolveOpenApiFirst();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(events).toEqual([
+      'start:openapi-a',
+      'start:openapi-b',
+      'fail:openapi-a',
+    ]);
+
+    // Finishing the second OpenAPI entry unblocks AsyncAPI even though openapi-a failed
+    resolveOpenApiSecond();
+    await expect(executionPromise).rejects.toMatchObject({
+      code: 'ERR_REDOCLY_GENERATION_FAILED',
+      message: expect.stringContaining('Generated 3 of 4 APIs (1 failed,'),
+    });
+
+    const openApiEndIndex = events.indexOf('end:openapi-b');
+    const asyncApiFirstStartIndex = events.indexOf('start:asyncapi-a');
+    const asyncApiSecondStartIndex = events.indexOf('start:asyncapi-b');
+    expect(asyncApiFirstStartIndex).toBeGreaterThan(openApiEndIndex);
+    expect(asyncApiSecondStartIndex).toBeGreaterThan(openApiEndIndex);
+  });
 });

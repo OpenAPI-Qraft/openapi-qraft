@@ -189,6 +189,15 @@ export class QraftCommand<
     callback: QraftCommandActionCallback<TActionOptions>
   ) {
     this.registeredPluginActions.push({ name, callback });
+    if (this.registeredPluginActions.length === 1) {
+      this.installDefaultAction();
+    }
+  }
+
+  private installDefaultAction(): void {
+    super.action(async (...actionArgs: unknown[]) => {
+      await this.executeAction(actionArgs, createNoopTaskReporter());
+    });
   }
 
   option(
@@ -327,7 +336,7 @@ export class QraftCommand<
     try {
       await super.parseAsync(normalizedArgv, parseOptions);
     } finally {
-      super.action(() => {});
+      this.installDefaultAction();
     }
 
     return { result };
