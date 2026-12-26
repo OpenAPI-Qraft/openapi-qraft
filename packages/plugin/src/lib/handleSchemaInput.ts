@@ -1,15 +1,16 @@
-import type { Ora } from 'ora';
 import process from 'node:process';
 import { URL } from 'node:url';
+import { QraftCliError } from './cliErrors.js';
 
 /**
- * Validates Schema's `input` and return `Readable` stream or `URL`
- * @throws {Error} if input is invalid
+ * Validates a schema `input` and returns a `Readable` stdin stream or `URL`.
+ *
+ * @returns The stdin stream or resolved file/remote `URL`.
+ * @throws {QraftCliError} If input is missing, invalid, or uses globbing.
  */
 export function handleSchemaInput(
   input: unknown,
   cwd: URL,
-  spinner: Ora,
   schemaName: string
 ) {
   if (!input) {
@@ -21,11 +22,10 @@ export function handleSchemaInput(
      * ```
      */
     if (process.stdin.isTTY) {
-      spinner.fail(
-        `Input file not found or stdin is empty. Please specify \`input\` argument or pipe ${schemaName} to stdin.`
+      throw new QraftCliError(
+        `Input file not found or stdin is empty. Please specify \`input\` argument or pipe ${schemaName} to stdin.`,
+        { code: 'ERR_INVALID_INPUT' }
       );
-
-      throw new Error('Invalid input.');
     }
 
     return process.stdin;
@@ -40,18 +40,18 @@ export function handleSchemaInput(
    */
 
   if (typeof input !== 'string') {
-    spinner.fail('Invalid input. Please specify a single file or URL.');
-
-    throw new Error('Invalid input.');
+    throw new QraftCliError(
+      'Invalid input. Please specify a single file or URL.',
+      { code: 'ERR_INVALID_INPUT' }
+    );
   }
 
   // throw error on glob
   if (input.includes('*')) {
-    spinner.fail(
-      'Globbing is not supported. Please specify a single file or URL.'
+    throw new QraftCliError(
+      'Globbing is not supported. Please specify a single file or URL.',
+      { code: 'ERR_INVALID_INPUT' }
     );
-
-    throw new Error('Globbing is not supported.');
   }
 
   return new URL(input, cwd);

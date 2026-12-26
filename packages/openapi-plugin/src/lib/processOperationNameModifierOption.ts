@@ -1,3 +1,4 @@
+import { QraftCliError } from '@qraft/plugin';
 import { createServicePathMatch } from './createServicePathMatch.js';
 import { getOperationIdName } from './open-api/getOperationName.js';
 import { OpenAPIService } from './open-api/OpenAPIService.js';
@@ -7,9 +8,9 @@ import {
 } from './parseOperationGlobs.js';
 import { splitCommaSeparatedGlobs } from './splitCommaSeparatedGlobs.js';
 import {
+  formatAmbiguousLegacyColonSeparatorWarning,
   hasArrowSeparator,
   splitOnArrowSeparator,
-  warnAmbiguousLegacyColonSeparator,
 } from './splitOperationOptionEntry.js';
 
 export const processOperationNameModifierOption = (
@@ -163,8 +164,15 @@ export const processOperationNameModifierOption = (
   };
 };
 
-function normalizeOperationNameModifierRegex(regex: string) {
-  return new RegExp(regex, 'g');
+function normalizeOperationNameModifierRegex(regex: string): RegExp {
+  try {
+    return new RegExp(regex, 'g');
+  } catch (error) {
+    throw new QraftCliError(
+      `Invalid regular expression '${regex}' in --operation-name-modifier: ${error instanceof Error ? error.message : String(error)}`,
+      { code: 'ERR_INVALID_OPERATION_NAME_MODIFIER', cause: error }
+    );
+  }
 }
 
 export type OperationNameModifier = {
@@ -184,21 +192,26 @@ export type OperationNameModifier = {
 };
 
 /**
- * Parses the given options string into a structured format.
+ * Parses `--operation-name-modifier` entries into a structured format and
+ * collects any legacy-separator warnings.
  *
- * @param optionItems - The configuration string to parse. Eg. `/foo,/bar/** => post[A-Z][A-Za-z]+sId[A-Z][A-Za-z]+ => createOne`.
- * @returns The parsed configuration.
- * @throws {Error} When an option entry does not match `<operationPattern> => <regex> => <replacement>` (or legacy `<operationPattern>:<regex> ==> <replacement>`).
+ * @param optionItems - The configuration strings to parse. Eg. `["/foo,/bar/** => post[A-Z][A-Za-z]+sId[A-Z][A-Za-z]+ => createOne"]`.
+ * @returns Parsed modifier entries and collected warning strings.
+ * @throws {QraftCliError} When an option entry has an invalid format, path glob, or regular expression.
  *
  * @example
  * ```ts
- * const parsedConfig = parseOperationNameModifier("/foo,/bar/** => post[A-Z][A-Za-z]+sId[A-Z][A-Za-z]+ => createOne");
+ * const { items, warnings } = parseOperationNameModifier([
+ *   "/foo,/bar/** => post[A-Z][A-Za-z]+sId[A-Z][A-Za-z]+ => createOne",
+ * ]);
  * ```
  */
-export function parseOperationNameModifier(
-  ...optionItems: string[]
-): OperationNameModifier[] {
+export function parseOperationNameModifier(optionItems: readonly string[]): {
+  items: OperationNameModifier[];
+  warnings: string[];
+} {
   const globOperationNameModifierMap: Array<OperationNameModifier> = [];
+  const warnings: string[] = [];
 
   for (const optionItem of optionItems) {
     const {
@@ -211,16 +224,21 @@ export function parseOperationNameModifier(
     const { methods, pathGlobs } = parseOperationGlobs(operationGlobsRaw);
 
     if (!splitCommaSeparatedGlobs(pathGlobs).length)
-      throw new Error(
-        `Invalid path glob: ${pathGlobs}. Must be a comma-separated list of globs.`
+      throw new QraftCliError(
+        `Invalid path glob: ${pathGlobs} in --operation-name-modifier. Must be a comma-separated list of globs.`,
+        { code: 'ERR_INVALID_OPERATION_NAME_MODIFIER' }
       );
 
+    normalizeOperationNameModifierRegex(patternRegex);
+
     if (ambiguousLegacyColon) {
-      warnAmbiguousLegacyColonSeparator({
-        optionName: '--operation-name-modifier',
-        rawEntry: optionItem,
-        suggestedEntry: `${operationGlobsRaw} => ${patternRegex} => ${patternReplace}`,
-      });
+      warnings.push(
+        formatAmbiguousLegacyColonSeparatorWarning({
+          optionName: '--operation-name-modifier',
+          rawEntry: optionItem,
+          suggestedEntry: `${operationGlobsRaw} => ${patternRegex} => ${patternReplace}`,
+        })
+      );
     }
 
     globOperationNameModifierMap.push({
@@ -231,7 +249,10 @@ export function parseOperationNameModifier(
     });
   }
 
-  return globOperationNameModifierMap;
+  return {
+    items: globOperationNameModifierMap,
+    warnings,
+  };
 }
 
 function parseOperationNameModifierEntry(optionItem: string): {
@@ -247,16 +268,18 @@ function parseOperationNameModifierEntry(optionItem: string): {
     const regexAndReplacement = splitModifierRegexAndReplacement(modifierPart);
 
     if (!operationGlobsRaw || !regexAndReplacement) {
-      throw new Error(
-        `Invalid operation name modifier: ${optionItem}. Expected '<operationPattern> => <regex> => <replacement>'.`
+      throw new QraftCliError(
+        `Invalid operation name modifier: ${optionItem} (in --operation-name-modifier). Expected '<operationPattern> => <regex> => <replacement>'.`,
+        { code: 'ERR_INVALID_OPERATION_NAME_MODIFIER' }
       );
     }
 
     const patternRegex = regexAndReplacement[0].trim();
     const patternReplace = regexAndReplacement[1].trim();
     if (!patternRegex || hasArrowSeparator(patternReplace)) {
-      throw new Error(
-        `Invalid operation name modifier: ${optionItem}. Expected '<operationPattern> => <regex> => <replacement>'.`
+      throw new QraftCliError(
+        `Invalid operation name modifier: ${optionItem} (in --operation-name-modifier). Expected '<operationPattern> => <regex> => <replacement>'.`,
+        { code: 'ERR_INVALID_OPERATION_NAME_MODIFIER' }
       );
     }
 
@@ -270,8 +293,9 @@ function parseOperationNameModifierEntry(optionItem: string): {
 
   const legacyReplaceIndex = optionItem.indexOf('==>');
   if (legacyReplaceIndex === -1) {
-    throw new Error(
-      `Invalid operation name modifier: ${optionItem}. Expected '<operationPattern> => <regex> => <replacement>'.`
+    throw new QraftCliError(
+      `Invalid operation name modifier: ${optionItem} (in --operation-name-modifier). Expected '<operationPattern> => <regex> => <replacement>'.`,
+      { code: 'ERR_INVALID_OPERATION_NAME_MODIFIER' }
     );
   }
 
@@ -283,16 +307,18 @@ function parseOperationNameModifierEntry(optionItem: string): {
   const splitColonIndex = topLevelColonIndices.at(-1);
 
   if (splitColonIndex === undefined) {
-    throw new Error(
-      `Invalid operation name modifier: ${optionItem}. Expected '<operationPattern> => <regex> => <replacement>'.`
+    throw new QraftCliError(
+      `Invalid operation name modifier: ${optionItem} (in --operation-name-modifier). Expected '<operationPattern> => <regex> => <replacement>'.`,
+      { code: 'ERR_INVALID_OPERATION_NAME_MODIFIER' }
     );
   }
 
   const operationGlobsRaw = beforeReplace.slice(0, splitColonIndex).trim();
   const patternRegex = beforeReplace.slice(splitColonIndex + 1).trim();
   if (!operationGlobsRaw || !patternRegex) {
-    throw new Error(
-      `Invalid operation name modifier: ${optionItem}. Expected '<operationPattern> => <regex> => <replacement>'.`
+    throw new QraftCliError(
+      `Invalid operation name modifier: ${optionItem} (in --operation-name-modifier). Expected '<operationPattern> => <regex> => <replacement>'.`,
+      { code: 'ERR_INVALID_OPERATION_NAME_MODIFIER' }
     );
   }
 

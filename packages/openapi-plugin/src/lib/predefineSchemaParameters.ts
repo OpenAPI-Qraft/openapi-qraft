@@ -3,6 +3,7 @@ import type {
   PathItemObject,
   ReferenceObject,
 } from 'openapi-typescript';
+import { QraftCliError } from '@qraft/plugin';
 import { OperationObject, ParameterObject } from 'openapi-typescript';
 import { createServicePathMatch } from './createServicePathMatch.js';
 import { replaceRefParametersWithComponent } from './open-api/replaceRefParametersWithComponent.js';
@@ -12,9 +13,9 @@ import {
 } from './parseOperationGlobs.js';
 import { splitCommaSeparatedGlobs } from './splitCommaSeparatedGlobs.js';
 import {
+  formatAmbiguousLegacyColonSeparatorWarning,
   hasArrowSeparator,
   splitOperationOptionEntry,
-  warnAmbiguousLegacyColonSeparator,
 } from './splitOperationOptionEntry.js';
 
 export function predefineSchemaParameters(
@@ -89,21 +90,28 @@ export function predefineSchemaParameters(
 }
 
 /**
- * Parses the given configuration string into a structured format.
+ * Parses `--operation-predefined-parameters` entries into a structured format
+ * and collects any legacy-separator warnings.
  *
- * @param optionItems - The configuration string to parse. Eg. `/foo,/bar/** => header.x-monite-version,query.x-api-key`.
- * @returns The parsed configuration.
- * @throws {Error} When an entry has an empty operation pattern or an invalid parameter location prefix.
+ * @param optionItems - The configuration strings to parse. Eg. `["/foo,/bar/** => header.x-monite-version,query.x-api-key"]`.
+ * @returns Parsed entries and collected warning strings.
+ * @throws {QraftCliError} When an entry has an invalid format, duplicate path, or invalid option type.
  *
  * @example
  * ```ts
- * const parsedConfig = parseOperationPredefinedParametersOption("/foo,/bar/** => header.x-monite-version,query.x-api-key");
+ * const { items, warnings } = parseOperationPredefinedParametersOption([
+ *   "/foo,/bar/** => header.x-monite-version,query.x-api-key",
+ * ]);
  * ```
  */
 export function parseOperationPredefinedParametersOption(
-  ...optionItems: string[]
-): ParsedPredefinedParametersOption[] {
+  optionItems: readonly string[]
+): {
+  items: ParsedPredefinedParametersOption[];
+  warnings: string[];
+} {
   const globParametersMap = new Map<string, ParsedPredefinedParametersOption>();
+  const warnings: string[] = [];
 
   for (const optionItem of optionItems) {
     const splitResult = splitOperationOptionEntry(optionItem, {
@@ -116,8 +124,9 @@ export function parseOperationPredefinedParametersOption(
       (splitResult.separator !== 'none' && !operationGlobsRaw.trim()) ||
       hasArrowSeparator(parameterGlobs)
     ) {
-      throw new Error(
-        `Invalid operation predefined parameters: '${optionItem}'. Expected '<operationPattern> => <params>'.`
+      throw new QraftCliError(
+        `Invalid operation predefined parameters: '${optionItem}' in --operation-predefined-parameters. Expected '<operationPattern> => <params>'.`,
+        { code: 'ERR_INVALID_PREDEFINED_PARAMETERS' }
       );
     }
 
@@ -132,8 +141,9 @@ export function parseOperationPredefinedParametersOption(
         const [type, key] = option.split('.').map((s) => s.trim());
 
         if (type !== 'header' && type !== 'query' && type !== 'cookie')
-          throw new Error(
-            `Invalid option type: ${type} in ${option}. Must be one of 'header', 'query', or 'cookie'`
+          throw new QraftCliError(
+            `Invalid option type: ${type} in ${option}. Must be one of 'header', 'query', or 'cookie' (check --operation-predefined-parameters)`,
+            { code: 'ERR_INVALID_PREDEFINED_PARAMETERS' }
           );
 
         if (!parameters[type].includes(key)) parameters[type].push(key);
@@ -148,17 +158,20 @@ export function parseOperationPredefinedParametersOption(
     const globKey = `${methods}${pathGlobs}`;
 
     if (globParametersMap.has(globKey)) {
-      throw new Error(
-        `Duplicate path: ${methods ? methods + ' ' : ''}${pathGlobs} in config string.`
+      throw new QraftCliError(
+        `Duplicate path: ${methods ? methods + ' ' : ''}${pathGlobs} in config string. Check --operation-predefined-parameters.`,
+        { code: 'ERR_INVALID_PREDEFINED_PARAMETERS' }
       );
     }
 
     if (splitResult.ambiguousLegacyColon) {
-      warnAmbiguousLegacyColonSeparator({
-        optionName: '--operation-predefined-parameters',
-        rawEntry: optionItem,
-        suggestedEntry: `${operationGlobsRaw.trim()} => ${parameterGlobs.trim()}`,
-      });
+      warnings.push(
+        formatAmbiguousLegacyColonSeparatorWarning({
+          optionName: '--operation-predefined-parameters',
+          rawEntry: optionItem,
+          suggestedEntry: `${operationGlobsRaw.trim()} => ${parameterGlobs.trim()}`,
+        })
+      );
     }
 
     globParametersMap.set(globKey, {
@@ -170,7 +183,10 @@ export function parseOperationPredefinedParametersOption(
     });
   }
 
-  return Array.from(globParametersMap.values());
+  return {
+    items: Array.from(globParametersMap.values()),
+    warnings,
+  };
 }
 
 export function createPredefinedParametersGlobs(
@@ -186,8 +202,9 @@ export function createPredefinedParametersGlobs(
     ({ pathGlobs, parameters, methods }) => {
       const globs = splitCommaSeparatedGlobs(pathGlobs);
       if (!globs.length)
-        throw new Error(
-          `Invalid path glob: ${pathGlobs}. Must be a comma-separated list of globs.`
+        throw new QraftCliError(
+          `Invalid path glob: ${pathGlobs} in --operation-predefined-parameters. Must be a comma-separated list of globs.`,
+          { code: 'ERR_INVALID_PREDEFINED_PARAMETERS' }
         );
 
       return {
@@ -353,8 +370,9 @@ function assertIsPathItemObject(
   pathItem: PathItemObject | ReferenceObject
 ): asserts pathItem is PathItemObject {
   if ('$ref' in pathItem) {
-    throw new Error(
-      `Expected a PathItemObject, but got a ReferenceObject: ${pathItem}`
+    throw new QraftCliError(
+      `Expected a PathItemObject, but got a ReferenceObject: ${pathItem}`,
+      { code: 'ERR_INVALID_SCHEMA' }
     );
   }
 }
@@ -363,8 +381,9 @@ export function assertIsOperationObject(
   operationItem: OperationObject | ReferenceObject
 ): asserts operationItem is OperationObject {
   if ('$ref' in operationItem) {
-    throw new Error(
-      `Expected a OperationObject, but got a ReferenceObject: ${operationItem}`
+    throw new QraftCliError(
+      `Expected a OperationObject, but got a ReferenceObject: ${operationItem}`,
+      { code: 'ERR_INVALID_SCHEMA' }
     );
   }
 }

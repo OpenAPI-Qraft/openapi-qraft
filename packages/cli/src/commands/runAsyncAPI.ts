@@ -1,3 +1,5 @@
+import type { GenerationResult, TaskReporter } from '@qraft/plugin';
+import type { ParseOptions } from 'commander';
 import {
   addCommandUsageWithPlugins,
   createFileHeader,
@@ -5,13 +7,15 @@ import {
   hasHelpOption,
   setupPlugins,
 } from '@qraft/cli-utils';
-import { Option, ParseOptions } from 'commander';
+import { QraftCliError } from '@qraft/plugin';
+import { Option } from 'commander';
 import { asyncApiBuiltInPlugins } from '../builtInPlugins.js';
 
 export async function runAsyncAPI(
   processArgv: string[],
-  processArgvParseOptions?: ParseOptions
-) {
+  processArgvParseOptions: ParseOptions | undefined,
+  task: TaskReporter
+): Promise<GenerationResult | undefined> {
   const { QraftCommand } = await import('@qraft/asyncapi-plugin');
 
   const command = new QraftCommand('qraft asyncapi', {
@@ -42,11 +46,12 @@ export async function runAsyncAPI(
     );
 
     if (!hasHelpOption(argv)) {
-      throw new Error(
-        `Plugin must be explicitly specified for asyncapi command. Available plugins: ${Object.keys(asyncApiBuiltInPlugins).join(', ')}`
+      throw new QraftCliError(
+        `Plugin must be explicitly specified for asyncapi command. Available plugins: ${Object.keys(asyncApiBuiltInPlugins).join(', ')}`,
+        { code: 'ERR_MISSING_PLUGIN' }
       );
     }
   }
 
-  await command.parseAsync(argv, processArgvParseOptions);
+  return command.execute(argv, processArgvParseOptions, task);
 }

@@ -1,8 +1,24 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { Option } from 'commander';
-import { describe, expect, it, vi } from 'vitest';
-import { QraftCommand, splitOptionFlags } from './QraftCommand.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  normalizeOutputDirPath,
+  QraftCommand,
+  splitOptionFlags,
+} from './QraftCommand.js';
 
 describe('QraftCommand', () => {
+  const tempDirs: string[] = [];
+
+  afterEach(() => {
+    for (const dir of tempDirs.splice(0)) {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('merges options with similar flags and input', () => {
     const command = new QraftCommand();
 
@@ -151,21 +167,14 @@ describe('QraftCommand', () => {
 
     it('normalizes =false args via parseAsync with default node argv layout', async () => {
       const command = createCommand();
-      const spinnerSpy = vi
-        .spyOn(QraftCommand.spinner, 'info')
-        .mockImplementation(() => QraftCommand.spinner);
 
-      try {
-        await command.parseAsync([
-          'node',
-          'qraft',
-          '--service-object-exports=false',
-          '--clean=false',
-          '--explicit-import-extensions=false',
-        ]);
-      } finally {
-        spinnerSpy.mockRestore();
-      }
+      await command.parseAsync([
+        'node',
+        'qraft',
+        '--service-object-exports=false',
+        '--clean=false',
+        '--explicit-import-extensions=false',
+      ]);
 
       expect(command.opts()).toEqual({
         fileHeader: '',
@@ -206,6 +215,158 @@ describe('QraftCommand', () => {
       expect(() =>
         command.parse(['--unknown-flag=false'], { from: 'user' })
       ).toThrow(/unknown option '--unknown-flag=false'/i);
+    });
+  });
+
+  describe('execute(...) and TaskReporter lifecycle', () => {
+    it('supports --debug flag', () => {
+      const command = new QraftCommand();
+
+      command.parse(['--debug'], { from: 'user' });
+      expect(command.opts().debug).toBe(true);
+    });
+
+    it('calls task.begin, writes returned GeneratorFiles, and reports pluginDone AFTER files are written', async () => {
+      const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qraft-cmd-exec-'));
+      tempDirs.push(tempDir);
+
+      const events: string[] = [];
+      const task = {
+        begin: vi.fn((title: string) => events.push(`begin:${title}`)),
+        step: vi.fn((msg: string) => events.push(`step:${msg}`)),
+        info: vi.fn((msg: string) => events.push(`info:${msg}`)),
+        warn: vi.fn((msg: string) => events.push(`warn:${msg}`)),
+        pluginDone: vi.fn(
+          ({ name, filesCount }: { name: string; filesCount: number }) => {
+            const existsOnDisk = fs.existsSync(
+              path.join(tempDir, `${name}.ts`)
+            );
+            events.push(`done:${name}:${filesCount}:written=${existsOnDisk}`);
+          }
+        ),
+      };
+
+      const command = new QraftCommand()
+        .action('first-plugin', async ({ output, reporter }) => {
+          reporter.info('First plugin info');
+          return [
+            {
+              file: new URL('first-plugin.ts', output.dir),
+              code: 'export const first = 1;\n',
+            },
+          ];
+        })
+        .action('second-plugin', ({ output }) => [
+          {
+            file: new URL('second-plugin.ts', output.dir),
+            code: 'export const second = 2;\n',
+          },
+        ]);
+
+      const result = await command.execute(
+        ['-o', tempDir],
+        { from: 'user' },
+        task
+      );
+
+      expect(result).toMatchObject({
+        filesWritten: 2,
+      });
+      expect(task.begin).toHaveBeenCalledWith('Qraft');
+      expect(task.pluginDone).toHaveBeenCalledTimes(2);
+      expect(events).toEqual([
+        'begin:Qraft',
+        'step:Generating code...',
+        'info:First plugin info',
+        'step:Writing files...',
+        'done:first-plugin:1:written=true',
+        'step:Generating code...',
+        'step:Writing files...',
+        'done:second-plugin:1:written=true',
+      ]);
+    });
+
+    it('does not call task.begin when --help is passed', async () => {
+      const task = {
+        begin: vi.fn(),
+        step: vi.fn(),
+        info: vi.fn(),
+        warn: vi.fn(),
+        pluginDone: vi.fn(),
+      };
+
+      const command = new QraftCommand();
+      command.configureOutput({ writeOut: () => {}, writeErr: () => {} });
+
+      await expect(
+        command.execute(['--help'], { from: 'user' }, task)
+      ).rejects.toMatchObject({
+        code: 'commander.helpDisplayed',
+        exitCode: 0,
+      });
+
+      expect(task.begin).not.toHaveBeenCalled();
+    });
+
+    it('returns undefined without calling task.begin when no plugins are registered', async () => {
+      const task = {
+        begin: vi.fn(),
+        step: vi.fn(),
+        info: vi.fn(),
+        warn: vi.fn(),
+        pluginDone: vi.fn(),
+      };
+
+      const command = new QraftCommand();
+      const result = await command.execute(
+        ['-o', './out'],
+        { from: 'user' },
+        task
+      );
+
+      expect(result).toBeUndefined();
+      expect(task.begin).not.toHaveBeenCalled();
+      expect(task.pluginDone).not.toHaveBeenCalled();
+    });
+
+    it('invokes registered plugin callbacks via parse()', async () => {
+      const tempDir = fs.mkdtempSync(
+        path.join(os.tmpdir(), 'qraft-cmd-parse-')
+      );
+      tempDirs.push(tempDir);
+
+      let resolveCallback!: () => void;
+      const callbackInvoked = new Promise<void>((resolve) => {
+        resolveCallback = resolve;
+      });
+      const callback = vi.fn(({ output }) => {
+        resolveCallback();
+        return [
+          {
+            file: new URL('parsed.ts', output.dir),
+            code: 'export const parsed = true;\n',
+          },
+        ];
+      });
+
+      const command = new QraftCommand().action(callback);
+      command.parse(['-o', tempDir], { from: 'user' });
+
+      await callbackInvoked;
+      expect(callback).toHaveBeenCalledTimes(1);
+      await vi.waitFor(() => {
+        expect(fs.existsSync(path.join(tempDir, 'parsed.ts'))).toBe(true);
+      });
+    });
+  });
+
+  describe('normalizeOutputDirPath', () => {
+    it('resolves "." and empty string to cwd rather than filesystem root', () => {
+      const expectedCwdUrl = pathToFileURL(`${process.cwd()}${path.sep}`).href;
+
+      expect(normalizeOutputDirPath('.').href).toBe(expectedCwdUrl);
+      expect(normalizeOutputDirPath('').href).toBe(expectedCwdUrl);
+      expect(normalizeOutputDirPath('').href).not.toBe('file:///');
     });
   });
 });

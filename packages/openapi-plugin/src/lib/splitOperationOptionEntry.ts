@@ -1,5 +1,3 @@
-import c from 'ansi-colors';
-
 const ARROW_SEPARATOR_REGEX = /\s+=>(?:\s+|$)/;
 
 export type SplitOperationOptionEntryOptions = {
@@ -101,11 +99,12 @@ export function splitOperationOptionEntry(
 }
 
 /**
- * Emits a warning when a legacy `:` separator is used with an entry containing multiple colons.
+ * Formats a warning message when a legacy `:` separator is used with an entry
+ * containing multiple colons.
  *
- * @returns Nothing.
+ * @returns A warning string suggesting ` => ` syntax.
  */
-export function warnAmbiguousLegacyColonSeparator({
+export function formatAmbiguousLegacyColonSeparatorWarning({
   optionName,
   rawEntry,
   suggestedEntry,
@@ -113,10 +112,6 @@ export function warnAmbiguousLegacyColonSeparator({
   optionName: string;
   rawEntry: string;
   suggestedEntry: string;
-}): void {
-  console.warn(
-    c.yellow(
-      `⚠ Ambiguous legacy ':' separator in ${optionName} '${rawEntry}'. Use ' => ' instead (e.g. '${suggestedEntry}').`
-    )
-  );
+}): string {
+  return `Ambiguous legacy ':' separator in ${optionName} '${rawEntry}'. Use ' => ' instead (e.g. '${suggestedEntry}').`;
 }

@@ -72,17 +72,18 @@ describe('operationCallbacks', () => {
   });
 
   it('collects only callbacks emitted across generated operations', () => {
-    const perOperationResolver = resolveFilteredCallbacks({
-      filterCallbacks: [
-        'none',
-        'get /files/** => queryOptions',
-        'post /files/** => mutationOptions',
-      ],
-      imperativeQuery: true,
-      queryableWriteOperations: false,
-      clientFns: defaultClientFns,
-      operations: [getFilesOp, postFilesOp, getUsersOp],
-    });
+    const { resolveIncludedCallbacks: perOperationResolver } =
+      resolveFilteredCallbacks({
+        filterCallbacks: [
+          'none',
+          'get /files/** => queryOptions',
+          'post /files/** => mutationOptions',
+        ],
+        imperativeQuery: true,
+        queryableWriteOperations: false,
+        clientFns: defaultClientFns,
+        operations: [getFilesOp, postFilesOp, getUsersOp],
+      });
 
     expect(
       collectGeneratedCallbackNames({
@@ -107,13 +108,15 @@ describe('operationCallbacks', () => {
     expect(readOnlyCallbacks).not.toContain('query');
 
     // --filter-callbacks none collects empty array
-    const noneResolver = resolveFilteredCallbacks({
-      filterCallbacks: ['none'],
-      imperativeQuery: true,
-      queryableWriteOperations: false,
-      clientFns: defaultClientFns,
-      operations: [getFilesOp, postFilesOp],
-    });
+    const { resolveIncludedCallbacks: noneResolver } = resolveFilteredCallbacks(
+      {
+        filterCallbacks: ['none'],
+        imperativeQuery: true,
+        queryableWriteOperations: false,
+        clientFns: defaultClientFns,
+        operations: [getFilesOp, postFilesOp],
+      }
+    );
     expect(
       collectGeneratedCallbackNames({
         operations: [getFilesOp, postFilesOp],

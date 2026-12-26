@@ -1,12 +1,16 @@
+import type {
+  QraftCommandActionCallback as QraftCommandActionCallbackBase,
+  QraftCommandActionOptions,
+  QraftCommandOptions,
+  TaskReporter,
+} from '@qraft/plugin';
 import type { PredefinedParametersGlob } from './predefineSchemaParameters.js';
-import process from 'node:process';
 import { URL } from 'node:url';
 import {
   handleSchemaInput,
   normalizeOutputDirPath,
-  QraftCommandActionOptions,
+  QraftCliError,
   QraftCommand as QraftCommandBase,
-  QraftCommandOptions,
   splitOptionFlags,
 } from '@qraft/plugin';
 import {
@@ -14,11 +18,9 @@ import {
   OPENAPI_QRAFT_REDOC_CONFIG_KEY,
 } from '@qraft/plugin/lib/getRedocAPIsToQraft';
 import { loadRedoclyConfig } from '@qraft/plugin/lib/loadRedoclyConfig';
-import { createRedoclyOption } from '@qraft/plugin/lib/RedoclyConfigCommand';
+import { createRedoclyOption } from '@qraft/plugin/lib/resolveRedoclyPlan';
 import { Config, createConfig, getMergedConfig } from '@redocly/openapi-core';
-import c from 'ansi-colors';
-import { CommanderError, Option } from 'commander';
-import { Ora } from 'ora';
+import { Option } from 'commander';
 import { packageVersion } from '../packageVersion.js';
 import { filterDocumentPaths } from './filterDocumentPaths.js';
 import { getServices } from './open-api/getServices.js';
@@ -78,27 +80,11 @@ export class QraftCommand extends QraftCommandBase<OpenAPIQraftCommandActionOpti
       .addOption(createRedoclyOption());
   }
 
-  async actionCallback(...actionArgs: any[]): Promise<void> {
-    const args = actionArgs.find(
-      (arg) => arg && typeof arg === 'object'
-    ) as Record<string, any>;
-
-    if (!args) throw new Error('Arguments object not found');
-
-    if (args.version) {
-      console.info(`v${packageVersion}`);
-      process.exit(0);
-    }
-
-    return super.actionCallback(...actionArgs);
-  }
-
   protected override async prepareActionOptions(
     inputs: string[],
-    args: Record<string, any>
+    args: Record<string, any>,
+    task: TaskReporter
   ): Promise<OpenAPIQraftCommandActionOptions> {
-    const spinner = QraftCommand.spinner;
-
     const redoc = args.redocly
       ? getMergedConfig(
           await loadRedoclyConfig(args.redocly, this.cwd),
@@ -114,10 +100,10 @@ export class QraftCommand extends QraftCommandBase<OpenAPIQraftCommandActionOpti
         );
 
     const input = args.redocly
-      ? handleRedoclySchemaInput(redoc, inputs[0], this.cwd, spinner)
-      : handleSchemaInput(inputs[0], this.cwd, spinner, 'OpenAPI Document');
+      ? handleRedoclySchemaInput(redoc, inputs[0], this.cwd)
+      : handleSchemaInput(inputs[0], this.cwd, 'OpenAPI Document');
 
-    spinner.text = 'Reading OpenAPI Document...';
+    task.step('Reading OpenAPI Document...');
 
     let schema = filterDocumentPaths(
       await readSchema(input, redoc),
@@ -127,11 +113,17 @@ export class QraftCommand extends QraftCommandBase<OpenAPIQraftCommandActionOpti
     let operationPredefinedParameters: PredefinedParametersGlob[] | undefined;
 
     if (args.operationPredefinedParameters) {
+      const { items, warnings } = parseOperationPredefinedParametersOption(
+        args.operationPredefinedParameters
+      );
+
+      for (const warning of warnings) {
+        task.warn(warning);
+      }
+
       operationPredefinedParameters = createPredefinedParametersGlobs(
         schema,
-        parseOperationPredefinedParametersOption(
-          ...args.operationPredefinedParameters
-        )
+        items
       );
 
       const predefinedParametersErrors = operationPredefinedParameters.flatMap(
@@ -139,69 +131,65 @@ export class QraftCommand extends QraftCommandBase<OpenAPIQraftCommandActionOpti
       );
 
       if (predefinedParametersErrors.length) {
-        predefinedParametersErrors.forEach((error) => spinner.warn(error));
-        spinner.fail(
-          'An error occurred while setting up operation predefined parameters.'
+        throw new QraftCliError(
+          [
+            'An error occurred while setting up operation predefined parameters:',
+            ...predefinedParametersErrors,
+          ].join('\n'),
+          { code: 'ERR_INVALID_PREDEFINED_PARAMETERS' }
         );
-        process.exit(1);
       }
 
       schema = predefineSchemaParameters(schema, operationPredefinedParameters);
     }
 
-    spinner.text = 'Retrieving OpenAPI Services...';
+    task.step('Retrieving OpenAPI Services...');
     let services = getServices(schema as OpenAPISchemaType, {
       postfixServices: args.postfixServices,
       serviceNameBase: args.serviceNameBase,
+      onWarning: (warning) => task.warn(warning),
     });
 
     if (args.operationNameModifier) {
+      const { items, warnings } = parseOperationNameModifier(
+        Array.isArray(args.operationNameModifier)
+          ? args.operationNameModifier
+          : [args.operationNameModifier]
+      );
+
+      for (const warning of warnings) {
+        task.warn(warning);
+      }
+
       const {
         services: modifiedServicesOperationNames,
         errors: operationNameModifierErrors,
-      } = processOperationNameModifierOption(
-        parseOperationNameModifier(
-          ...(Array.isArray(args.operationNameModifier)
-            ? args.operationNameModifier
-            : [args.operationNameModifier])
-        ),
-        services
-      );
+      } = processOperationNameModifierOption(items, services);
 
       if (operationNameModifierErrors.length) {
-        operationNameModifierErrors.forEach((error) => {
+        const errorMessages = operationNameModifierErrors.map((error) => {
           if (error.type === 'conflictingOperationNameModifier') {
-            spinner.fail(
-              [
-                c.red.bold(
-                  `Error occurred during operation name modifier setup: '${error.serviceName}.${error.originalOperationName}' to '${error.replacedOperationName}'`
-                ),
-                c.yellow(
-                  error.modifiers
-                    .map(
-                      ({
-                        pathGlobs,
-                        operationNameModifierRegex,
-                        operationNameModifierReplace,
-                      }) =>
-                        `Conflicting operation name modifier: '${pathGlobs}': '${operationNameModifierRegex}' => '${operationNameModifierReplace}'`
-                    )
-                    .join('\n')
-                ),
-              ].join('\n')
-            );
-          } else if (error.type === 'unusedOperationNameModifier') {
-            spinner.fail(
-              [
-                c.yellow.bold(
-                  `Unused operation name modifier: '${error.modifier.pathGlobs}': '${error.modifier.operationNameModifierRegex}' => '${error.modifier.operationNameModifierReplace}'`
-                ),
-              ].join('\n')
-            );
+            return [
+              `Error occurred during operation name modifier setup: '${error.serviceName}.${error.originalOperationName}' to '${error.replacedOperationName}'`,
+              error.modifiers
+                .map(
+                  ({
+                    pathGlobs,
+                    operationNameModifierRegex,
+                    operationNameModifierReplace,
+                  }) =>
+                    `Conflicting operation name modifier: '${pathGlobs}': '${operationNameModifierRegex}' => '${operationNameModifierReplace}'`
+                )
+                .join('\n'),
+            ].join('\n');
           }
+
+          return `Unused operation name modifier: '${error.modifier.pathGlobs}': '${error.modifier.operationNameModifierRegex}' => '${error.modifier.operationNameModifierReplace}'`;
         });
 
-        process.exit(1);
+        throw new QraftCliError(errorMessages.join('\n'), {
+          code: 'ERR_INVALID_OPERATION_NAME_MODIFIER',
+        });
       }
 
       services = modifiedServicesOperationNames;
@@ -212,8 +200,9 @@ export class QraftCommand extends QraftCommandBase<OpenAPIQraftCommandActionOpti
     } catch (error) {
       if (!(error instanceof ServiceOperationNameValidationError)) throw error;
 
-      spinner.fail(c.red(error.message));
-      process.exit(1);
+      throw new QraftCliError(error.message, {
+        code: 'ERR_INVALID_OPERATION_NAME',
+      });
     }
 
     const outputDir = normalizeOutputDirPath(args.outputDir);
@@ -221,7 +210,7 @@ export class QraftCommand extends QraftCommandBase<OpenAPIQraftCommandActionOpti
     return {
       inputs,
       args,
-      spinner,
+      reporter: task,
       services,
       schema: schema as OpenAPISchemaType,
       operationPredefinedParameters,
@@ -232,10 +221,8 @@ export class QraftCommand extends QraftCommandBase<OpenAPIQraftCommandActionOpti
     };
   }
 
-  protected override logVersion() {
-    QraftCommand.spinner.info(
-      `✨ ${c.bold(`OpenAPI Qraft ${packageVersion}`)}`
-    );
+  protected override getVersionTitle(): string {
+    return `OpenAPI Qraft ${packageVersion}`;
   }
 }
 
@@ -245,40 +232,32 @@ export interface OpenAPIQraftCommandActionOptions extends QraftCommandActionOpti
   operationPredefinedParameters?: PredefinedParametersGlob[];
 }
 
-export type QraftCommandActionCallback = (
-  options: OpenAPIQraftCommandActionOptions,
-  resolve: (
-    files: import('@qraft/plugin/lib/GeneratorFile').GeneratorFile[]
-  ) => void
-) => Promise<void>;
+export type QraftCommandActionCallback =
+  QraftCommandActionCallbackBase<OpenAPIQraftCommandActionOptions>;
 
 function handleRedoclySchemaInput(
   redoc: Config,
   inputAPIName: string,
-  cwd: URL,
-  spinner: Ora
+  cwd: URL
 ) {
   if (!inputAPIName) {
-    throw new CommanderError(
-      1,
-      'ERR_MISSING_API',
-      'No API specified. Please specify the API to be generated.'
+    throw new QraftCliError(
+      'No API specified. Please specify the API to be generated.',
+      { code: 'ERR_MISSING_API' }
     );
   }
 
   const api = getRedocAPIsToQraft(
     redoc,
     cwd,
-    spinner,
     OPENAPI_QRAFT_REDOC_CONFIG_KEY,
     inputAPIName
   )[inputAPIName];
 
   if (!api)
-    throw new CommanderError(
-      1,
-      'ERR_MISSING_API',
-      `API not found in Redocly API (${inputAPIName}) found in the Redocly configuration: ${inputAPIName}. Please specify the correct API.`
+    throw new QraftCliError(
+      `API not found in Redocly API (${inputAPIName}) found in the Redocly configuration: ${inputAPIName}. Please specify the correct API.`,
+      { code: 'ERR_MISSING_API' }
     );
 
   return new URL(api['root'], cwd);

@@ -154,9 +154,6 @@ declare module 'openapi-typescript/dist/lib/ts.js' {
 
 declare module 'openapi-typescript/dist/lib/utils.js' {
   import type ts from 'typescript';
-  import type c from 'ansi-colors';
-
-  export { c };
 
   export interface DiscriminatorObject {
     propertyName: string;

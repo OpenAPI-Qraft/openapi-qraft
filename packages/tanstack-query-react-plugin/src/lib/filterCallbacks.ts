@@ -11,9 +11,9 @@ import {
 } from '@openapi-qraft/plugin/lib/parseOperationGlobs';
 import { splitCommaSeparatedGlobs } from '@openapi-qraft/plugin/lib/splitCommaSeparatedGlobs';
 import {
+  formatAmbiguousLegacyColonSeparatorWarning,
   hasArrowSeparator,
   splitOperationOptionEntry,
-  warnAmbiguousLegacyColonSeparator,
 } from '@openapi-qraft/plugin/lib/splitOperationOptionEntry';
 import { CommanderError } from 'commander';
 import {
@@ -63,9 +63,11 @@ export function parseFilterCallbacksOption(
 }
 
 /**
- * Creates a per-operation callback filter resolver from `--filter-callbacks` patterns.
+ * Creates a per-operation callback filter resolver from `--filter-callbacks` patterns
+ * and collects any legacy-separator warnings.
  *
- * @returns A callback filter resolver function, or `undefined` when all callbacks should be generated for every operation.
+ * @returns An object containing `resolveIncludedCallbacks` (or `undefined` when all callbacks
+ * should be generated for every operation) and any `warnings`.
  * @throws {CommanderError} When `--filter-callbacks` contains invalid combinations,
  * unknown callback names, unsupported callbacks for the target TanStack Query version,
  * malformed operation patterns, or excludes a callback explicitly requested in `--create-api-client-fn` across all compatible operations.
@@ -76,14 +78,18 @@ export function resolveFilteredCallbacks({
   queryableWriteOperations,
   clientFns,
   operations,
-}: ResolveFilteredCallbacksOptions): CallbackFilterResolver | undefined {
+}: ResolveFilteredCallbacksOptions): {
+  resolveIncludedCallbacks: CallbackFilterResolver | undefined;
+  warnings: string[];
+} {
+  const warnings: string[] = [];
   const rawEntries = normalizeRawEntries(filterCallbacks);
 
   if (
     rawEntries.length === 0 ||
     (rawEntries.length === 1 && rawEntries[0] === 'all')
   ) {
-    return undefined;
+    return { resolveIncludedCallbacks: undefined, warnings };
   }
 
   const operationEntries: string[] = [];
@@ -103,7 +109,7 @@ export function resolveFilteredCallbacks({
       : undefined;
 
   if (operationEntries.length === 0 && defaultIncludedCallbacks === undefined) {
-    return undefined;
+    return { resolveIncludedCallbacks: undefined, warnings };
   }
 
   const operationRules: OperationCallbackRule[] = operationEntries.map(
@@ -143,11 +149,13 @@ export function resolveFilteredCallbacks({
       );
 
       if (splitResult.ambiguousLegacyColon) {
-        warnAmbiguousLegacyColonSeparator({
-          optionName: '--filter-callbacks',
-          rawEntry: entry,
-          suggestedEntry: `${operationPattern} => ${callbackPatternText}`,
-        });
+        warnings.push(
+          formatAmbiguousLegacyColonSeparatorWarning({
+            optionName: '--filter-callbacks',
+            rawEntry: entry,
+            suggestedEntry: `${operationPattern} => ${callbackPatternText}`,
+          })
+        );
       }
 
       return {
@@ -187,7 +195,7 @@ export function resolveFilteredCallbacks({
     queryableWriteOperations,
   });
 
-  return resolver;
+  return { resolveIncludedCallbacks: resolver, warnings };
 }
 
 function isOperationPatternToken(token: string): boolean {

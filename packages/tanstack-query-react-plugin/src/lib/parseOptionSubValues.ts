@@ -1,4 +1,4 @@
-import { CommanderError } from 'commander';
+import { InvalidArgumentError } from 'commander';
 
 type OptionSubValue = [key: string, value: Record<string, string[]>];
 
@@ -30,11 +30,7 @@ export function parseOptionSubValues<T extends Array<OptionSubValue>>(
 
       return previous as T;
     } else {
-      throw new CommanderError(
-        1,
-        'ERR_INVALID_SUB_OPTION_VALUE',
-        `Invalid sub-option value: ${value}`
-      );
+      throw new InvalidArgumentError(`Invalid sub-option value: ${value}`);
     }
   }
 

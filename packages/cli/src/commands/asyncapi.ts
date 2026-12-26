@@ -1,20 +1,19 @@
+import type { RunQraftCliContext } from '@qraft/plugin';
 import type { ParseOptions } from 'commander';
+import { ASYNCAPI_QRAFT_REDOC_CONFIG_KEY } from '@qraft/plugin/lib/getRedocAPIsToQraft';
 import { runAsyncAPI } from './runAsyncAPI.js';
+import { runCommand } from './runCommand.js';
 
 export async function qraftAsyncapi(
   processArgv: string[],
-  processArgvParseOptions?: ParseOptions
+  processArgvParseOptions: ParseOptions | undefined,
+  cliContext: RunQraftCliContext
 ) {
-  const { RedoclyConfigCommand, ASYNCAPI_QRAFT_REDOC_CONFIG_KEY } =
-    await import('@qraft/plugin/lib/RedoclyConfigCommand');
-
-  const redoclyConfigParseResult = await new RedoclyConfigCommand().parseConfig(
-    { [ASYNCAPI_QRAFT_REDOC_CONFIG_KEY]: runAsyncAPI },
+  await runCommand({
+    configKey: ASYNCAPI_QRAFT_REDOC_CONFIG_KEY,
+    run: runAsyncAPI,
     processArgv,
-    processArgvParseOptions
-  );
-
-  if (redoclyConfigParseResult?.length) return;
-
-  await runAsyncAPI(processArgv, processArgvParseOptions);
+    processArgvParseOptions,
+    cliContext,
+  });
 }

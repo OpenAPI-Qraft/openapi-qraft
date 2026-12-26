@@ -1,7 +1,7 @@
 import { QraftCommandPlugin } from '@openapi-qraft/plugin/lib/QraftCommandPlugin';
+import { QraftCliError } from '@qraft/plugin';
 import { formatFileHeader } from '@qraft/plugin/lib/formatFileHeader';
-import c from 'ansi-colors';
-import { CommanderError } from 'commander';
+import { InvalidArgumentError } from 'commander';
 import { generateSchemaTypes } from './generateSchemaTypes.js';
 import {
   createOpenapiTypesImportPath,
@@ -62,23 +62,24 @@ export const plugin: QraftCommandPlugin = {
         '--explicit-component-exports',
         'Enabling this option will export API components as separate type aliases, alongside `components` interface'
       )
-      .action(async ({ output, args, spinner, schema }, resolve) => {
-        spinner.text = 'Generating OpenAPI Document Types...';
+      .action(
+        'openapi-typescript',
+        async ({ output, args, reporter, schema }) => {
+          reporter.step('Generating OpenAPI Document Types...');
 
-        const code = await generateSchemaTypes(schema, {
-          args,
-          silent: true,
-        });
+          const code = await generateSchemaTypes(schema, {
+            args,
+            silent: true,
+          });
 
-        spinner.succeed(c.green('OpenAPI Document types generated'));
-
-        resolve([
-          {
-            file: new URL(args.openapiTypesFileName, output.dir),
-            code: formatFileHeader(args.fileHeader) + code,
-          },
-        ]);
-      });
+          return [
+            {
+              file: new URL(args.openapiTypesFileName, output.dir),
+              code: formatFileHeader(args.fileHeader) + code,
+            },
+          ];
+        }
+      );
   },
   postSetupCommand(command, plugins) {
     if (!plugins.includes('tanstack-query-react')) return;
@@ -134,10 +135,9 @@ export const plugin: QraftCommandPlugin = {
         openapiTypesImportPath &&
         !openapiTypesImportPath?.endsWith?.('.d.ts')
       ) {
-        throw new CommanderError(
-          1,
-          'ERR_INVALID_OPENAPI_TYPES_FILE_NAME',
-          "When the '--explicit-import-extensions' option is set, either the '--openapi-types-file-name' must end with '.ts' or you must explicitly set '--openapi-types-import-path' to include '.d.ts'"
+        throw new QraftCliError(
+          "When the '--explicit-import-extensions' option is set, either the '--openapi-types-file-name' must end with '.ts' or you must explicitly set '--openapi-types-import-path' to include '.d.ts'",
+          { code: 'ERR_INVALID_OPENAPI_TYPES_FILE_NAME' }
         );
       }
 
@@ -151,25 +151,19 @@ export const plugin: QraftCommandPlugin = {
 
 export function openapiTypesFileNameOptionParser(value: string) {
   if (!isValidTypeScriptFileName(value)) {
-    throw new CommanderError(
-      1,
-      'ERR_INVALID_SCHEMA_FILE_NAME',
+    throw new InvalidArgumentError(
       'OpenAPI Schema types file name must end with ".ts" or ".d.ts"'
     );
   }
 
   if (value.includes('/') || value.includes('\\')) {
-    throw new CommanderError(
-      1,
-      'ERR_INVALID_SCHEMA_FILE_NAME',
+    throw new InvalidArgumentError(
       'OpenAPI Schema types file name must not include path'
     );
   }
 
   if (value.startsWith('.')) {
-    throw new CommanderError(
-      1,
-      'ERR_INVALID_SCHEMA_FILE_NAME',
+    throw new InvalidArgumentError(
       'OpenAPI Schema types file name must not start with "."'
     );
   }

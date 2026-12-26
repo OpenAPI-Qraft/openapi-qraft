@@ -134,10 +134,12 @@ describe('service operation variable names', () => {
   });
 
   it('allocates safe names after operation name modifiers', () => {
-    const { services, errors } = processOperationNameModifierOption(
-      parseOperationNameModifier('/items/listItems:^listItems$ ==> delete'),
-      [createService(['listItems'])]
-    );
+    const { items: modifiers } = parseOperationNameModifier([
+      '/items/listItems:^listItems$ ==> delete',
+    ]);
+    const { services, errors } = processOperationNameModifierOption(modifiers, [
+      createService(['listItems']),
+    ]);
 
     expect(errors).toEqual([]);
     const source = generateService(services[0]);
@@ -1429,7 +1431,7 @@ export interface paths {
 
   it('imports QraftServiceOperationsToken in "none" mode and omits all @tanstack/react-query imports', () => {
     const service = createMixedService();
-    const resolveIncludedCallbacks = resolveFilteredCallbacks({
+    const { resolveIncludedCallbacks } = resolveFilteredCallbacks({
       filterCallbacks: 'none',
       imperativeQuery: true,
       queryableWriteOperations: false,
@@ -1457,7 +1459,7 @@ export interface paths {
 
   it('keeps call signatures and required types for operationInvokeFn-only filtering', () => {
     const service = createMixedService();
-    const resolveIncludedCallbacks = resolveFilteredCallbacks({
+    const { resolveIncludedCallbacks } = resolveFilteredCallbacks({
       filterCallbacks: 'operationInvokeFn',
       imperativeQuery: true,
       queryableWriteOperations: false,
@@ -1487,13 +1489,14 @@ export interface paths {
 
   it('always imports QraftServiceOperationsToken when service has incompatible callbacks only', () => {
     const queryOnlyService = createService(['listItems']);
-    const mutationOnlyResolver = resolveFilteredCallbacks({
-      filterCallbacks: 'mutationOptions',
-      imperativeQuery: true,
-      queryableWriteOperations: false,
-      clientFns: [['createAPIClient', { callbacks: ['all'] }]],
-      operations: queryOnlyService.operations,
-    });
+    const { resolveIncludedCallbacks: mutationOnlyResolver } =
+      resolveFilteredCallbacks({
+        filterCallbacks: 'mutationOptions',
+        imperativeQuery: true,
+        queryableWriteOperations: false,
+        clientFns: [['createAPIClient', { callbacks: ['all'] }]],
+        operations: queryOnlyService.operations,
+      });
     const queryOnlySource = generateService(queryOnlyService, {
       imperativeQuery: true,
       resolveIncludedCallbacks: mutationOnlyResolver,
@@ -1505,13 +1508,14 @@ export interface paths {
     ).toEqual(['QraftServiceOperationsToken']);
 
     const mutationOnlyService = createMutationOnlyService();
-    const queryOnlyResolver = resolveFilteredCallbacks({
-      filterCallbacks: 'queryOptions',
-      imperativeQuery: true,
-      queryableWriteOperations: false,
-      clientFns: [['createAPIClient', { callbacks: ['all'] }]],
-      operations: mutationOnlyService.operations,
-    });
+    const { resolveIncludedCallbacks: queryOnlyResolver } =
+      resolveFilteredCallbacks({
+        filterCallbacks: 'queryOptions',
+        imperativeQuery: true,
+        queryableWriteOperations: false,
+        clientFns: [['createAPIClient', { callbacks: ['all'] }]],
+        operations: mutationOnlyService.operations,
+      });
     const mutationOnlySource = generateService(mutationOnlyService, {
       imperativeQuery: true,
       resolveIncludedCallbacks: queryOnlyResolver,
@@ -1535,7 +1539,7 @@ export interface paths {
         queryableWriteOperations: true,
         clientFns: [['createAPIClient', { callbacks: ['all'] }]],
         operations: service.operations,
-      }),
+      }).resolveIncludedCallbacks,
     });
     expect(mutationOnlySource).not.toContain('CreateItemQueryParameters');
     expect(mutationOnlySource).toContain('type CreateItemParameters =');
@@ -1549,7 +1553,7 @@ export interface paths {
         queryableWriteOperations: true,
         clientFns: [['createAPIClient', { callbacks: ['all'] }]],
         operations: service.operations,
-      }),
+      }).resolveIncludedCallbacks,
     });
     expect(invokeOnlySource).not.toContain('CreateItemQueryParameters');
 
@@ -1562,7 +1566,7 @@ export interface paths {
         queryableWriteOperations: true,
         clientFns: [['createAPIClient', { callbacks: ['all'] }]],
         operations: service.operations,
-      }),
+      }).resolveIncludedCallbacks,
     });
     expect(withQueryOptionsSource).toContain('CreateItemQueryParameters');
     expect(withQueryOptionsSource).toContain('CreateItemMutationParameters');
@@ -1570,7 +1574,7 @@ export interface paths {
 
   it('omits imperative-query imports when imperativeQuery is false with callback filtering', () => {
     const service = createMixedService();
-    const resolveIncludedCallbacks = resolveFilteredCallbacks({
+    const { resolveIncludedCallbacks } = resolveFilteredCallbacks({
       filterCallbacks: '*,!use*',
       imperativeQuery: false,
       queryableWriteOperations: false,
@@ -1635,7 +1639,7 @@ export interface paths {
       const imperativeQuery = testCase.imperativeQuery ?? true;
       const queryableWriteOperations =
         testCase.queryableWriteOperations ?? false;
-      const resolveIncludedCallbacks = resolveFilteredCallbacks({
+      const { resolveIncludedCallbacks } = resolveFilteredCallbacks({
         filterCallbacks: testCase.filterCallbacks,
         imperativeQuery,
         queryableWriteOperations,
@@ -1694,7 +1698,7 @@ export interface paths {
     'matches collectGeneratedCallbackNames with emitted service operation callbacks ($name)',
     ({ filterCallbacks, imperativeQuery, queryableWriteOperations }) => {
       const service = createMixedService();
-      const resolveIncludedCallbacks = resolveFilteredCallbacks({
+      const { resolveIncludedCallbacks } = resolveFilteredCallbacks({
         filterCallbacks,
         imperativeQuery,
         queryableWriteOperations,
@@ -1736,7 +1740,7 @@ export interface paths {
     'compiles generated create-api-client files cleanly with strict TypeScript and noUnusedLocals ($name)',
     ({ filterCallbacks, imperativeQuery, clientCallbacksList }) => {
       const service = createMixedService();
-      const resolveIncludedCallbacks = resolveFilteredCallbacks({
+      const { resolveIncludedCallbacks } = resolveFilteredCallbacks({
         filterCallbacks,
         imperativeQuery,
         queryableWriteOperations: false,

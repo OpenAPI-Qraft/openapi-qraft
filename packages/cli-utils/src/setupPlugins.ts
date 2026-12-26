@@ -1,5 +1,6 @@
 import type { QraftCommand } from '@qraft/plugin';
 import type { QraftCommandPlugin } from '@qraft/plugin/lib/QraftCommandPlugin';
+import { QraftCliError } from '@qraft/plugin';
 
 export type BuiltInPlugins<T extends string = string> = Record<
   T,
@@ -27,8 +28,11 @@ export async function setupPlugins<T extends string>({
   const pluginList: QraftCommandPlugin<QraftCommand<any>>[] = [];
 
   for (const pluginName of plugins) {
-    if (!(pluginName in builtInPlugins))
-      throw new Error(`Unknown plugin: '${pluginName}'`);
+    if (!(pluginName in builtInPlugins)) {
+      throw new QraftCliError(`Unknown plugin: '${pluginName}'`, {
+        code: 'ERR_UNKNOWN_PLUGIN',
+      });
+    }
 
     pluginList.push(
       (await builtInPlugins[pluginName as keyof typeof builtInPlugins]())

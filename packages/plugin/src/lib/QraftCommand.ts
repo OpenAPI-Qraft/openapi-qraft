@@ -1,29 +1,40 @@
-import { sep } from 'node:path';
+import type {
+  GenerationResult,
+  PluginReporter,
+  TaskReporter,
+} from './cliPresenter.js';
+import type { GeneratorFile } from './GeneratorFile.js';
+import type { OutputOptions } from './OutputOptions.js';
+import { relative, sep } from 'node:path';
 import process from 'node:process';
-import { pathToFileURL, URL } from 'node:url';
-import c from 'ansi-colors';
+import { fileURLToPath, pathToFileURL, URL } from 'node:url';
 import { Command, Option, ParseOptions } from 'commander';
-import ora, { Ora } from 'ora';
-import { GeneratorFile } from './GeneratorFile.js';
-import { OutputOptions } from './OutputOptions.js';
+import { configureQraftCommand } from './cliErrors.js';
+import { createNoopTaskReporter } from './cliPresenter.js';
 import { writeGeneratorFiles } from './writeGeneratorFiles.js';
 
 export interface QraftCommandOptions {
   defaultFileHeader?: string;
 }
 
+export interface RegisteredPluginAction<
+  TActionOptions extends QraftCommandActionOptions = QraftCommandActionOptions,
+> {
+  name: string;
+  callback: QraftCommandActionCallback<TActionOptions>;
+}
+
 export class QraftCommand<
   TActionOptions extends QraftCommandActionOptions = QraftCommandActionOptions,
 > extends Command {
-  static spinner = ora();
-
   protected readonly cwd: URL;
-  protected registeredPluginActions: QraftCommandActionCallback<TActionOptions>[] =
+  protected registeredPluginActions: RegisteredPluginAction<TActionOptions>[] =
     [];
 
   constructor(name?: string, options?: QraftCommandOptions) {
     super(name);
     this.cwd = pathToFileURL(`${process.cwd()}/`);
+    configureQraftCommand(this);
 
     this.option(
       '-o, --output-dir <path>',
@@ -40,88 +51,153 @@ export class QraftCommand<
           '--file-header <string>',
           'Header to be added to the generated file (eg: /* eslint-disable */)'
         ).default(options?.defaultFileHeader ?? '')
+      )
+      .option(
+        '--debug',
+        'Show verbose output and full stack traces for errors'
       );
   }
 
-  action(callback: QraftCommandActionCallback<TActionOptions>): this {
-    this.registerPluginAction(callback);
-    return super.action(this.actionCallback.bind(this));
+  action(
+    name: string,
+    callback: QraftCommandActionCallback<TActionOptions>
+  ): this;
+  action(callback: QraftCommandActionCallback<TActionOptions>): this;
+  /** @internal */
+  action(fn: (this: this, ...args: any[]) => void | Promise<void>): this;
+  action(
+    nameOrCallback:
+      | string
+      | QraftCommandActionCallback<TActionOptions>
+      | ((this: this, ...args: any[]) => void | Promise<void>),
+    maybeCallback?: QraftCommandActionCallback<TActionOptions>
+  ): this {
+    if (typeof nameOrCallback === 'string') {
+      if (!maybeCallback) {
+        throw new Error('Action callback is required');
+      }
+      this.registerPluginAction(nameOrCallback, maybeCallback);
+    } else {
+      this.registerPluginAction(
+        'plugin',
+        nameOrCallback as QraftCommandActionCallback<TActionOptions>
+      );
+    }
+    return this;
   }
 
-  async actionCallback(...actionArgs: any[]): Promise<void> {
+  /**
+   * Parses `argv`, executes all registered plugins with the provided `task`
+   * reporter, writes generated files to disk, and returns the generation summary.
+   *
+   * @returns The generation summary, or `undefined` when no generation ran.
+   */
+  async execute(
+    argv: readonly string[],
+    parseOptions: ParseOptions | undefined,
+    task: TaskReporter
+  ): Promise<GenerationResult | undefined> {
+    const { result } = await this.parseWithTask(argv, parseOptions, task);
+    return result;
+  }
+
+  protected async executeAction(
+    actionArgs: unknown[],
+    task: TaskReporter
+  ): Promise<GenerationResult | undefined> {
     const inputs = actionArgs.filter(
-      (arg) => typeof arg === 'string'
-    ) as string[];
-    const args = actionArgs.find(
-      (arg) => arg && typeof arg === 'object'
-    ) as Record<string, any>;
+      (arg): arg is string => typeof arg === 'string'
+    );
+    const args = actionArgs.find((arg): arg is Record<string, any> =>
+      Boolean(arg && typeof arg === 'object')
+    );
 
     if (!args) throw new Error('Arguments object not found');
 
-    const spinner = QraftCommand.spinner;
+    const commandStart = performance.now();
 
-    spinner.start('Initializing process...');
+    task.begin(this.getVersionTitle());
 
-    const actionOptions = await this.prepareActionOptions(inputs, args);
+    const actionOptions = await this.prepareActionOptions(inputs, args, task);
+    let totalFilesWritten = 0;
 
-    spinner.text = 'Generating code...';
+    for (let i = 0; i < this.registeredPluginActions.length; i += 1) {
+      const { name, callback } = this.registeredPluginActions[i];
+      const pluginStart = performance.now();
 
-    for (const pluginAction of this.registeredPluginActions) {
-      const fileItems = await new Promise<GeneratorFile[]>(
-        (resolve, reject) => {
-          pluginAction(actionOptions, resolve).catch(reject);
-        }
-      );
+      task.step('Generating code...');
 
-      try {
-        if (this.registeredPluginActions.indexOf(pluginAction) === 0) {
-          await writeGeneratorFiles({
-            fileItems: [
+      const fileItems = await callback(actionOptions);
+
+      const itemsToWrite =
+        i === 0
+          ? [
               { directory: actionOptions.output.dir, clean: false },
               ...fileItems,
-            ],
-            spinner,
-          });
-        } else {
-          await writeGeneratorFiles({ fileItems, spinner });
-        }
-      } catch (error) {
-        spinner.fail(
-          c.red('An error occurred during the code generation process.')
-        );
+            ]
+          : fileItems;
 
-        if (error instanceof Error) {
-          console.error(c.red(error.message), c.red(error.stack ?? ''));
-        }
+      const writtenCount = await writeGeneratorFiles({
+        fileItems: itemsToWrite,
+        reporter: task,
+      });
 
-        throw error;
-      }
+      totalFilesWritten += writtenCount;
+      task.pluginDone({
+        name,
+        filesCount: writtenCount,
+        durationMs: Math.round(performance.now() - pluginStart),
+      });
     }
 
-    spinner.succeed(c.green('Qraft process completed successfully'));
+    const durationMs = Math.round(performance.now() - commandStart);
+    const relPath =
+      relative(
+        fileURLToPath(this.cwd),
+        fileURLToPath(actionOptions.output.dir)
+      ) || '.';
+
+    return {
+      filesWritten: totalFilesWritten,
+      outputDir: relPath,
+      durationMs,
+    };
   }
 
   protected async prepareActionOptions(
     inputs: string[],
-    args: Record<string, any>
+    args: Record<string, any>,
+    task: TaskReporter
   ): Promise<TActionOptions> {
     const outputDir = normalizeOutputDirPath(args.outputDir);
 
-    return {
+    const baseOptions: QraftCommandActionOptions = {
       inputs,
       args,
-      spinner: QraftCommand.spinner,
+      reporter: task,
       output: {
         dir: outputDir,
         clean: args.clean,
       },
-    } as TActionOptions;
+    };
+
+    return baseOptions as TActionOptions;
   }
 
   protected registerPluginAction(
+    name: string,
     callback: QraftCommandActionCallback<TActionOptions>
   ) {
-    this.registeredPluginActions.push(callback);
+    this.registeredPluginActions.push({ name, callback });
+    if (this.registeredPluginActions.length === 1) {
+      this.installDefaultAction();
+    }
+  }
+
+  private installDefaultAction(): void {
+    super.action(async (...actionArgs: unknown[]) => {
+      await this.executeAction(actionArgs, createNoopTaskReporter());
+    });
   }
 
   option(
@@ -231,16 +307,42 @@ export class QraftCommand<
     return super.addOption(option);
   }
 
-  parseAsync(argv?: readonly string[], options?: ParseOptions): Promise<this> {
-    if (options?.from !== 'user') this.logVersion();
-    return super.parseAsync(
-      this.normalizeBooleanFalseArgs(argv, options),
-      options
-    );
+  async parseAsync(
+    argv?: readonly string[],
+    options?: ParseOptions
+  ): Promise<this> {
+    await this.parseWithTask(argv, options, createNoopTaskReporter());
+    return this;
+  }
+
+  private async parseWithTask(
+    argv: readonly string[] | undefined,
+    parseOptions: ParseOptions | undefined,
+    task: TaskReporter
+  ): Promise<{ result: GenerationResult | undefined }> {
+    const normalizedArgv = this.normalizeBooleanFalseArgs(argv, parseOptions);
+
+    if (this.registeredPluginActions.length === 0) {
+      await super.parseAsync(normalizedArgv, parseOptions);
+      return { result: undefined };
+    }
+
+    let result: GenerationResult | undefined;
+
+    super.action(async (...actionArgs: unknown[]) => {
+      result = await this.executeAction(actionArgs, task);
+    });
+
+    try {
+      await super.parseAsync(normalizedArgv, parseOptions);
+    } finally {
+      this.installDefaultAction();
+    }
+
+    return { result };
   }
 
   parse(argv?: readonly string[], options?: ParseOptions): this {
-    if (options?.from !== 'user') this.logVersion();
     return super.parse(this.normalizeBooleanFalseArgs(argv, options), options);
   }
 
@@ -251,7 +353,13 @@ export class QraftCommand<
     if (!argv) return argv;
 
     const startIndex =
-      options?.from === 'user' ? 0 : options?.from === 'electron' ? 1 : 2;
+      options?.from === 'user'
+        ? 0
+        : options?.from === 'electron'
+          ? (process as NodeJS.Process & { defaultApp?: boolean }).defaultApp
+            ? 2
+            : 1
+          : 2;
     const normalized: string[] = [];
     let afterTerminator = false;
     let expectingRequiredArg = false;
@@ -311,46 +419,34 @@ export class QraftCommand<
     return normalized;
   }
 
-  protected logVersion() {
-    QraftCommand.spinner.info(`✨ ${c.bold('Qraft')}`);
+  protected getVersionTitle(): string {
+    return 'Qraft';
   }
 
   protected findSimilarOption(option: { flags: string; mandatory: boolean }) {
-    try {
-      return findSimilarOption(option, this.options);
-    } catch (error) {
-      console.error(
-        c.red(
-          error instanceof Error
-            ? error.message
-            : 'An error occurred during command option setup'
-        )
-      );
-
-      throw error;
-    }
+    return findSimilarOption(option, this.options);
   }
 }
 
 export function normalizeOutputDirPath(outputDir: string): URL {
+  const resolvedOutputDir = outputDir || '.';
   return pathToFileURL(
-    outputDir.endsWith(sep) ? outputDir : `${outputDir}${sep}`
+    resolvedOutputDir.endsWith(sep)
+      ? resolvedOutputDir
+      : `${resolvedOutputDir}${sep}`
   );
 }
 
 export interface QraftCommandActionOptions {
   inputs: string[];
   args: Record<string, any>;
-  spinner: Ora;
+  reporter: PluginReporter;
   output: OutputOptions;
 }
 
 export type QraftCommandActionCallback<
   TActionOptions extends QraftCommandActionOptions = QraftCommandActionOptions,
-> = (
-  options: TActionOptions,
-  resolve: (files: GeneratorFile[]) => void
-) => Promise<void>;
+> = (options: TActionOptions) => Promise<GeneratorFile[]> | GeneratorFile[];
 
 function findSimilarOption(
   {

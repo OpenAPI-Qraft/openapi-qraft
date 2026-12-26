@@ -2,7 +2,7 @@
   "compilerOptions": {
     "target": "ESNext",
     "module": "NodeNext",
-    "lib": ["ES2019", "ESNext.Array", "ES2022.Array"],
+    "lib": ["ES2019", "ESNext.Array", "ES2022.Array", "ES2022.Error"],
     "moduleResolution": "NodeNext",
     "sourceMap": true,
     "esModuleInterop": true,
