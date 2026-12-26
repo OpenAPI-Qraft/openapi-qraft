@@ -13,6 +13,7 @@ export const getIndexFactory = ({
   openapiTypesImportPath,
   servicesDirName,
   explicitImportExtensions,
+  exportServiceObject,
 }: {
   createApiClientFn: Array<
     [functionName: string, value: CreateAPIClientFnOptions]
@@ -20,7 +21,9 @@ export const getIndexFactory = ({
   createApiClientOptionsFn?: CreateAPIClientOptionsFnEntry[] | undefined;
   servicesDirName: string;
   explicitImportExtensions: '.js' | '.ts' | undefined;
-} & Partial<Pick<ServiceFactoryOptions, 'openapiTypesImportPath'>>) => {
+} & Partial<
+  Pick<ServiceFactoryOptions, 'openapiTypesImportPath' | 'exportServiceObject'>
+>) => {
   const factory = ts.factory;
   const importExtension = explicitImportExtensions ?? '';
   const contextNames = [
@@ -69,21 +72,25 @@ export const getIndexFactory = ({
       ),
       undefined
     ),
-    factory.createExportDeclaration(
-      undefined,
-      true,
-      factory.createNamedExports([
-        factory.createExportSpecifier(
-          false,
-          undefined,
-          factory.createIdentifier('Services')
-        ),
-      ]),
-      factory.createStringLiteral(
-        `./${servicesDirName}/index${importExtension}`
-      ),
-      undefined
-    ),
+    ...((exportServiceObject ?? 'deprecated') === 'false'
+      ? []
+      : [
+          factory.createExportDeclaration(
+            undefined,
+            true,
+            factory.createNamedExports([
+              factory.createExportSpecifier(
+                false,
+                undefined,
+                factory.createIdentifier('Services')
+              ),
+            ]),
+            factory.createStringLiteral(
+              `./${servicesDirName}/index${importExtension}`
+            ),
+            undefined
+          ),
+        ]),
     ...createApiClientFn.map(([functionName, value]) =>
       factory.createExportDeclaration(
         undefined,

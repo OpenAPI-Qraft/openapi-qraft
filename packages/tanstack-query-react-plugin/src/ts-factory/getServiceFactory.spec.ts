@@ -187,7 +187,7 @@ describe('service operation variable names', () => {
     );
 
     const sourceWithoutServiceObject = generateService(service, {
-      exportServiceObject: false,
+      exportServiceObject: 'false',
     });
     expect(sourceWithoutServiceObject).toContain('export const __proto__ =');
     expect(sourceWithoutServiceObject).toContain(
@@ -1011,23 +1011,40 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, infi
 });
 
 describe('service object exports', () => {
-  it('marks the aggregating service object export as @deprecated by default', () => {
+  it('marks the aggregating service object export as @deprecated by default and when exportServiceObject is deprecated', () => {
     const service = createService(['listItems']);
-    const source = generateService(service);
+    const defaultSource = generateService(service);
+    const deprecatedSource = generateService(service, {
+      exportServiceObject: 'deprecated',
+    });
 
-    expect(source).toContain(
-      [
-        '/** @deprecated Import individual operations directly from this module instead. Pass `--service-object-exports false` to omit this export. */',
-        'export const itemsService = {',
-      ].join('\n')
+    const expectedExport = [
+      '/** @deprecated Import individual operations directly from this module instead. Pass `--service-object-exports false` to omit this export, or `--service-object-exports true` to keep it without deprecation warnings. */',
+      'export const itemsService = {',
+    ].join('\n');
+
+    expect(defaultSource).toContain(expectedExport);
+    expect(deprecatedSource).toContain(expectedExport);
+  });
+
+  it('emits the aggregating service object export without @deprecated JSDoc when exportServiceObject is true', () => {
+    const service = createService(['listItems']);
+    const source = generateService(service, { exportServiceObject: 'true' });
+
+    expect(source).toContain('export const itemsService = {\n    listItems\n}');
+    expect(source).not.toContain(
+      '@deprecated Import individual operations directly from this module instead.'
     );
   });
 
   it('omits the aggregating service object export when exportServiceObject is false while preserving types and variable names', () => {
     const service = createService(['listItems', 'delete', 'itemsService']);
-    const source = generateService(service, { exportServiceObject: false });
+    const source = generateService(service, { exportServiceObject: 'false' });
     const servicesIndexSource = astToString(
-      getServiceIndexFactory([service], { explicitImportExtensions: undefined })
+      getServiceIndexFactory([service], {
+        explicitImportExtensions: undefined,
+        exportServiceObject: 'false',
+      })
     );
 
     expect(source).not.toContain('export const itemsService =');
@@ -1036,8 +1053,10 @@ describe('service object exports', () => {
     expect(source).toContain('export const deleteOperation =');
     expect(source).toContain('export const itemsServiceOperation =');
     expect(servicesIndexSource).toContain(
-      'import { type ItemsService, listItems as items_listItems, deleteOperation as items_delete, itemsServiceOperation as items_itemsService } from "./ItemsService";'
+      'import { listItems as items_listItems, deleteOperation as items_delete, itemsServiceOperation as items_itemsService } from "./ItemsService";'
     );
+    expect(servicesIndexSource).not.toContain('type ItemsService');
+    expect(servicesIndexSource).not.toContain('export type Services');
     expect(servicesIndexSource).toContain('listItems: items_listItems');
     expect(servicesIndexSource).toContain('delete: items_delete');
     expect(servicesIndexSource).toContain('itemsService: items_itemsService');

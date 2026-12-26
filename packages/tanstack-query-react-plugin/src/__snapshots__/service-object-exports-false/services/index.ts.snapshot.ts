@@ -3,10 +3,7 @@
  * Do not make direct changes to the file.
  */
 
-import { type FilesService, getFiles as files_getFiles, postFiles as files_postFiles, deleteFiles as files_deleteFiles, trashFiles as files_trashFiles, getFileList as files_getFileList } from "./FilesService.js";
-export type Services = {
-    files: FilesService;
-};
+import { getFiles as files_getFiles, postFiles as files_postFiles, deleteFiles as files_deleteFiles, trashFiles as files_trashFiles, getFileList as files_getFileList } from "./FilesService.js";
 export const services = {
     files: {
         getFiles: files_getFiles,

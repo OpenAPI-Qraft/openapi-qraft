@@ -116,7 +116,7 @@ export const getFileList = {
     schema: getFileListSchema
 } as QraftServiceOperation<GetFileListSchema, FilesService, "getFileList">;
 
-/** @deprecated Import individual operations directly from this module instead. Pass `--service-object-exports false` to omit this export. */
+/** @deprecated Import individual operations directly from this module instead. Pass `--service-object-exports false` to omit this export, or `--service-object-exports true` to keep it without deprecation warnings. */
 export const filesService = {
     getFiles,
     postFiles,

@@ -260,10 +260,19 @@ It is possible to use multiple plugins at the same time. For example, `--plugin 
 - **`--tanstack-query-deprecations [bool]`**: Emit `@deprecated` TSDoc tags in generated `*Service.ts` files for methods deprecated in the target `@tanstack/react-query` version (`fetchQuery`, `prefetchQuery`, `ensureQueryData`, `fetchInfiniteQuery`, `prefetchInfiniteQuery`, `ensureInfiniteQueryData` in `>= 5.108.1`). _(optional)_
   - Defaults to `true` when the target version introduces deprecations (`>= 5.108.1`), and `false` otherwise.
   - Passing `--tanstack-query-deprecations` (`true`) when the target version has no deprecations (`< 5.108.1`) throws a CLI error.
-- **`--service-object-exports [bool]`**: Control whether the deprecated aggregating `export const <name>Service = { ... } as const;` object is emitted in each generated `*Service.ts` file. _(optional, default: `true`)_
-  - Defaults to `true` for backward compatibility, emitting the aggregating object with a `@deprecated` JSDoc tag.
-  - Set `--service-object-exports false` to omit the aggregating object while preserving individual operation exports and `export interface <Name>Service`, reducing generated code/exports without relying on bundler tree-shaking heuristics.
-  - In a Redocly configuration file (`x-openapi-qraft`), set `service-object-exports: false` to omit it or `service-object-exports: true` to enable it.
+- **`--service-object-exports [mode]`**: Control whether the aggregating `export const <name>Service = { ... } as const;` objects in generated service files, `export type Services` in `services/index.ts`, and `export type { Services }` in the root `index.ts` are emitted. _(optional, default: `deprecated`)_
+  - **Modes:**
+    - `deprecated` _(default)_: emits `export const <name>Service` and `export type Services` with `@deprecated` JSDoc warnings.
+    - `true`: emits `export const <name>Service` and `export type Services` without `@deprecated` JSDoc warnings.
+    - `false` _(recommended)_: omits `export const <name>Service`, `export type Services`, and the `export type { Services }` re-export in the root `index.ts` (while keeping `export interface <Name>Service` and individual operation exports).
+  - **CLI examples:**
+    - `--service-object-exports false`
+    - `--service-object-exports true`
+    - `--service-object-exports deprecated`
+  - **Redocly config (`redocly.yaml` under `x-openapi-qraft`):**
+    - `service-object-exports: false`
+    - `service-object-exports: true`
+    - `service-object-exports: deprecated`
 - **`--filter-callbacks <patterns...>`**: Filter callback method signatures generated in service interfaces (`services/*.ts`) and prune unused type imports. _(optional, default: `all`)_
   - **Global modes:**
     - `all` _(default)_: generate all available callbacks for each operation.

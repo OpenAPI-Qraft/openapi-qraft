@@ -885,7 +885,7 @@ export const getAccountProfile = {
     schema: getAccountProfileSchema
 } as QraftServiceOperation<GetAccountProfileSchema, AccountsService, "getAccountProfile">;
 
-/** @deprecated Import individual operations directly from this module instead. Pass `--service-object-exports false` to omit this export. */
+/** @deprecated Import individual operations directly from this module instead. Pass `--service-object-exports false` to omit this export, or `--service-object-exports true` to keep it without deprecation warnings. */
 export const accountsService = {
     getAccounts,
     getAccountProfile
