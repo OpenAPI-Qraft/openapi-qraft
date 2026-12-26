@@ -1,4 +1,4 @@
-import type { CallbackFilterResolver } from '../lib/filterCallbacks.js';
+import type { CallbackFilterResolver } from '../lib/operationCallbacks.js';
 import type { OverrideImportType } from './OverrideImportType.js';
 import type { OperationParametersTypeOption } from './resolveServiceOperationVariableNames.js';
 import { isReadOnlyOperation } from '@openapi-qraft/plugin/lib/isReadOnlyOperation';
@@ -6,6 +6,7 @@ import { ServiceOperation } from '@openapi-qraft/plugin/lib/open-api/OpenAPIServ
 import camelCase from 'camelcase';
 import ts from 'typescript';
 import { createOperationCommonTSDoc } from '../lib/createOperationCommonTSDoc.js';
+import { getOperationCallbackKind } from '../lib/operationCallbacks.js';
 import { DeprecatedTanStackQueryMethod } from '../lib/resolveTanStackQueryVersion.js';
 import {
   createObjectLiteralPropertyName,
@@ -262,22 +263,7 @@ const getServiceInterfaceOperationFactory = (
   { includedCallbacks, useSeparateParameters }: ResolvedOperationCallbackConfig
 ) => {
   const operationMethodNodes = filterOperationMethodNodes(
-    getMethodSignatureNodes(
-      isReadOnlyOperation(operation)
-        ? createServicesQueryOperationNodes({
-            omitOperationQueryFnNodes: false,
-            imperativeQuery: options.imperativeQuery,
-          })
-        : options.queryableWriteOperations
-          ? [
-              ...createServicesQueryOperationNodes({
-                omitOperationQueryFnNodes: true,
-                imperativeQuery: options.imperativeQuery,
-              }),
-              ...createServicesMutationOperationNodes(),
-            ]
-          : createServicesMutationOperationNodes()
-    ),
+    getMethodSignatureNodes(getOperationNodes(operation, options)),
     includedCallbacks
   );
 
@@ -871,6 +857,34 @@ const hasIncludedQueryMethods = (
   return false;
 };
 
+const getOperationNodes = (
+  operation: ServiceOperation,
+  options: Pick<
+    ServiceFactoryOptions,
+    'queryableWriteOperations' | 'imperativeQuery'
+  >
+): ts.Node[] => {
+  switch (
+    getOperationCallbackKind(operation, options.queryableWriteOperations)
+  ) {
+    case 'read-only':
+      return createServicesQueryOperationNodes({
+        omitOperationQueryFnNodes: false,
+        imperativeQuery: options.imperativeQuery,
+      });
+    case 'queryable-write':
+      return [
+        ...createServicesQueryOperationNodes({
+          omitOperationQueryFnNodes: true,
+          imperativeQuery: options.imperativeQuery,
+        }),
+        ...createServicesMutationOperationNodes(),
+      ];
+    case 'mutation':
+      return createServicesMutationOperationNodes();
+  }
+};
+
 const isSeparateParametersOperation = (
   operation: ServiceOperation,
   includedCallbacks: ReadonlySet<string> | undefined,
@@ -878,9 +892,9 @@ const isSeparateParametersOperation = (
   availableQueryCallbacks: ReadonlySet<string> | undefined
 ) =>
   Boolean(
-    options.queryableWriteOperations &&
+    getOperationCallbackKind(operation, options.queryableWriteOperations) ===
+      'queryable-write' &&
     operation.requestBody &&
-    !isReadOnlyOperation(operation) &&
     hasIncludedQueryMethods(includedCallbacks, availableQueryCallbacks)
   );
 

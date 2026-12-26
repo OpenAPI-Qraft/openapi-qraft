@@ -9,10 +9,8 @@ import {
 } from '@openapi-qraft/plugin/lib/processOperationNameModifierOption';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import {
-  collectGeneratedCallbackNames,
-  resolveFilteredCallbacks,
-} from '../lib/filterCallbacks.js';
+import { resolveFilteredCallbacks } from '../lib/filterCallbacks.js';
+import { collectGeneratedCallbackNames } from '../lib/operationCallbacks.js';
 import { resolveTanStackQueryCapabilities } from '../lib/resolveTanStackQueryVersion.js';
 import { astToString } from './astToString.js';
 import { getCreateAPIClientFactory } from './getCreateAPIClientFactory.js';

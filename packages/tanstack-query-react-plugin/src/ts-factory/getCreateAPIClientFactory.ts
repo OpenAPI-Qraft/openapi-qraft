@@ -45,6 +45,7 @@ export const getCreateAPIClientFactory = (options: Options) => {
 
   return [
     ...getOperationClientImportsFactory(context),
+    getCallbacksObjectStatement(context),
     ...getCreateOperationClientFunctionFactory(context),
   ];
 };
@@ -215,12 +216,6 @@ const getOperationClientImportsFactory = ({
     imports.push(createCallbacksImportDeclaration(importedCallbacks, false));
   }
 
-  if (!shouldImportAllCallbacks) {
-    imports.push(
-      createCallbacksObjectStatement('defaultCallbacks', clientCallbacks)
-    );
-  }
-
   if (shouldImportAllServices) {
     imports.push(
       factory.createImportDeclaration(
@@ -244,14 +239,18 @@ const getOperationClientImportsFactory = ({
     );
   }
 
-  if (shouldImportAllCallbacks) {
-    imports.push(
-      createCallbacksObjectStatement('allCallbacks', importedCallbacks)
-    );
-  }
-
   return imports;
 };
+
+function getCallbacksObjectStatement({
+  shouldImportAllCallbacks,
+  clientCallbacks,
+  availableCallbacks,
+}: ClientFactoryContext): ts.VariableStatement {
+  return shouldImportAllCallbacks
+    ? createCallbacksObjectStatement('allCallbacks', availableCallbacks)
+    : createCallbacksObjectStatement('defaultCallbacks', clientCallbacks);
+}
 
 const getCreateOperationClientFunctionFactory = ({
   options: { createAPIClientFnName, contextName },
@@ -275,44 +274,114 @@ const getCreateOperationClientFunctionFactory = ({
   const queryClientServicesTypeName = contextName
     ? 'APIQueryClientMethodsServices'
     : 'APIQueryClientServices';
+  const callbacksReturnTypeName = shouldImportAllCallbacks
+    ? 'AllCallbacks'
+    : 'Callbacks';
+
+  const createServicesTypeParam = () =>
+    shouldImportAllServices
+      ? null
+      : factory.createTypeParameterDeclaration(
+          undefined,
+          factory.createIdentifier('Services'),
+          factory.createTypeReferenceNode(
+            factory.createIdentifier('UnionServiceOperationsDeclaration'),
+            [
+              factory.createTypeReferenceNode(
+                factory.createIdentifier('Services'),
+                undefined
+              ),
+            ]
+          ),
+          undefined
+        );
+
+  const createCallbacksTypeParam = () =>
+    shouldImportAllCallbacks
+      ? null
+      : factory.createTypeParameterDeclaration(
+          undefined,
+          factory.createIdentifier('Callbacks'),
+          factory.createTypeReferenceNode(factory.createIdentifier('Partial'), [
+            factory.createTypeReferenceNode(
+              factory.createIdentifier('AllCallbacks'),
+              undefined
+            ),
+          ]),
+          factory.createTypeReferenceNode(
+            factory.createIdentifier('DefaultCallbacks'),
+            undefined
+          )
+        );
+
+  const createServicesParam = () =>
+    shouldImportAllServices
+      ? null
+      : factory.createParameterDeclaration(
+          undefined,
+          undefined,
+          factory.createIdentifier('services'),
+          undefined,
+          factory.createTypeReferenceNode(
+            factory.createIdentifier('Services'),
+            undefined
+          ),
+          undefined
+        );
+
+  const createCallbacksParam = ({
+    typeName = 'Callbacks',
+    optional = clientCallbacks.length > 0,
+    initializer,
+  }: {
+    typeName?: 'AllCallbacks' | 'Callbacks';
+    optional?: boolean;
+    initializer?: ts.Expression;
+  } = {}) =>
+    shouldImportAllCallbacks
+      ? null
+      : factory.createParameterDeclaration(
+          undefined,
+          undefined,
+          factory.createIdentifier('callbacks'),
+          optional
+            ? factory.createToken(ts.SyntaxKind.QuestionToken)
+            : undefined,
+          factory.createTypeReferenceNode(
+            factory.createIdentifier(typeName),
+            undefined
+          ),
+          initializer
+        );
+
+  const createServiceReturnType = (
+    typeName: string,
+    callbacksTypeName?: 'AllCallbacks' | 'Callbacks'
+  ) =>
+    factory.createTypeReferenceNode(
+      factory.createIdentifier(typeName),
+      [
+        factory.createTypeReferenceNode(
+          factory.createIdentifier('Services'),
+          undefined
+        ),
+        callbacksTypeName
+          ? factory.createTypeReferenceNode(
+              factory.createIdentifier(callbacksTypeName),
+              undefined
+            )
+          : null,
+      ].filter(nonNullable)
+    );
 
   return [
     factory.createFunctionDeclaration(
       [factory.createToken(ts.SyntaxKind.ExportKeyword)],
       undefined,
       factory.createIdentifier(createAPIClientFnName),
+      [createServicesTypeParam()].filter(nonNullable),
       [
-        shouldImportAllServices
-          ? null
-          : factory.createTypeParameterDeclaration(
-              undefined,
-              factory.createIdentifier('Services'),
-              factory.createTypeReferenceNode(
-                factory.createIdentifier('UnionServiceOperationsDeclaration'),
-                [
-                  factory.createTypeReferenceNode(
-                    factory.createIdentifier('Services'),
-                    undefined
-                  ),
-                ]
-              ),
-              undefined
-            ),
-      ].filter(nonNullable),
-      [
-        shouldImportAllServices
-          ? null
-          : factory.createParameterDeclaration(
-              undefined,
-              undefined,
-              factory.createIdentifier('services'),
-              undefined,
-              factory.createTypeReferenceNode(
-                factory.createIdentifier('Services'),
-                undefined
-              ),
-              undefined
-            ),
+        createServicesParam(),
         factory.createParameterDeclaration(
           undefined,
           undefined,
@@ -324,45 +393,17 @@ const getCreateOperationClientFunctionFactory = ({
           ),
           undefined
         ),
-        shouldImportAllCallbacks
-          ? null
-          : factory.createParameterDeclaration(
-              undefined,
-              undefined,
-              factory.createIdentifier('callbacks'),
-              shouldImportAllCallbacks
-                ? factory.createToken(ts.SyntaxKind.QuestionToken)
-                : undefined,
-              factory.createTypeReferenceNode(
-                factory.createIdentifier('AllCallbacks'),
-                undefined
-              ),
-              undefined
-            ),
+        createCallbacksParam({
+          typeName: 'AllCallbacks',
+          optional: false,
+        }),
       ].filter(nonNullable),
       contextName
-        ? factory.createTypeReferenceNode(
-            factory.createIdentifier('APIQueryClientMethodsServices'),
-            [
-              factory.createTypeReferenceNode(
-                factory.createIdentifier('Services'),
-                undefined
-              ),
-              factory.createTypeReferenceNode(
-                factory.createIdentifier('AllCallbacks'),
-                undefined
-              ),
-            ]
+        ? createServiceReturnType(
+            'APIQueryClientMethodsServices',
+            'AllCallbacks'
           )
-        : factory.createTypeReferenceNode(
-            factory.createIdentifier('APIDefaultQueryClientServices'),
-            [
-              factory.createTypeReferenceNode(
-                factory.createIdentifier('Services'),
-                undefined
-              ),
-            ]
-          ),
+        : createServiceReturnType('APIDefaultQueryClientServices'),
       undefined
     ),
     shouldImportAllCallbacks
@@ -371,59 +412,11 @@ const getCreateOperationClientFunctionFactory = ({
           [factory.createToken(ts.SyntaxKind.ExportKeyword)],
           undefined,
           factory.createIdentifier(createAPIClientFnName),
+          [createServicesTypeParam(), createCallbacksTypeParam()].filter(
+            nonNullable
+          ),
           [
-            shouldImportAllServices
-              ? null
-              : factory.createTypeParameterDeclaration(
-                  undefined,
-                  factory.createIdentifier('Services'),
-                  factory.createTypeReferenceNode(
-                    factory.createIdentifier(
-                      'UnionServiceOperationsDeclaration'
-                    ),
-                    [
-                      factory.createTypeReferenceNode(
-                        factory.createIdentifier('Services'),
-                        undefined
-                      ),
-                    ]
-                  ),
-                  undefined
-                ),
-            factory.createTypeParameterDeclaration(
-              undefined,
-              factory.createIdentifier('Callbacks'),
-              factory.createTypeReferenceNode(
-                factory.createIdentifier('Partial'),
-                [
-                  factory.createTypeReferenceNode(
-                    factory.createIdentifier('AllCallbacks'),
-                    undefined
-                  ),
-                ]
-              ),
-              factory.createTypeReferenceNode(
-                factory.createIdentifier(
-                  shouldImportAllCallbacks ? 'AllCallbacks' : 'DefaultCallbacks'
-                ),
-                undefined
-              )
-            ),
-          ].filter(nonNullable),
-          [
-            shouldImportAllServices
-              ? null
-              : factory.createParameterDeclaration(
-                  undefined,
-                  undefined,
-                  factory.createIdentifier('services'),
-                  undefined,
-                  factory.createTypeReferenceNode(
-                    factory.createIdentifier('Services'),
-                    undefined
-                  ),
-                  undefined
-                ),
+            createServicesParam(),
             factory.createParameterDeclaration(
               undefined,
               undefined,
@@ -435,92 +428,20 @@ const getCreateOperationClientFunctionFactory = ({
               ),
               undefined
             ),
-            factory.createParameterDeclaration(
-              undefined,
-              undefined,
-              factory.createIdentifier('callbacks'),
-              shouldImportAllCallbacks || clientCallbacks.length
-                ? factory.createToken(ts.SyntaxKind.QuestionToken)
-                : undefined,
-              factory.createTypeReferenceNode(
-                factory.createIdentifier('Callbacks'),
-                undefined
-              ),
-              undefined
-            ),
+            createCallbacksParam(),
           ].filter(nonNullable),
-          factory.createTypeReferenceNode(
-            factory.createIdentifier(queryClientServicesTypeName),
-            [
-              factory.createTypeReferenceNode(
-                factory.createIdentifier('Services'),
-                undefined
-              ),
-              factory.createTypeReferenceNode(
-                factory.createIdentifier('Callbacks'),
-                undefined
-              ),
-            ]
-          ),
+          createServiceReturnType(queryClientServicesTypeName, 'Callbacks'),
           undefined
         ),
     factory.createFunctionDeclaration(
       [factory.createToken(ts.SyntaxKind.ExportKeyword)],
       undefined,
       factory.createIdentifier(createAPIClientFnName),
+      [createServicesTypeParam(), createCallbacksTypeParam()].filter(
+        nonNullable
+      ),
       [
-        shouldImportAllServices
-          ? null
-          : factory.createTypeParameterDeclaration(
-              undefined,
-              factory.createIdentifier('Services'),
-              factory.createTypeReferenceNode(
-                factory.createIdentifier('UnionServiceOperationsDeclaration'),
-                [
-                  factory.createTypeReferenceNode(
-                    factory.createIdentifier('Services'),
-                    undefined
-                  ),
-                ]
-              ),
-              undefined
-            ),
-        shouldImportAllCallbacks
-          ? null
-          : factory.createTypeParameterDeclaration(
-              undefined,
-              factory.createIdentifier('Callbacks'),
-              factory.createTypeReferenceNode(
-                factory.createIdentifier('Partial'),
-                [
-                  factory.createTypeReferenceNode(
-                    factory.createIdentifier('AllCallbacks'),
-                    undefined
-                  ),
-                ]
-              ),
-              factory.createTypeReferenceNode(
-                factory.createIdentifier(
-                  shouldImportAllCallbacks ? 'AllCallbacks' : 'DefaultCallbacks'
-                ),
-                undefined
-              )
-            ),
-      ].filter(nonNullable),
-      [
-        shouldImportAllServices
-          ? null
-          : factory.createParameterDeclaration(
-              undefined,
-              undefined,
-              factory.createIdentifier('services'),
-              undefined,
-              factory.createTypeReferenceNode(
-                factory.createIdentifier('Services'),
-                undefined
-              ),
-              undefined
-            ),
+        createServicesParam(),
         factory.createParameterDeclaration(
           undefined,
           undefined,
@@ -532,36 +453,11 @@ const getCreateOperationClientFunctionFactory = ({
           ]),
           undefined
         ),
-        shouldImportAllCallbacks
-          ? null
-          : factory.createParameterDeclaration(
-              undefined,
-              undefined,
-              factory.createIdentifier('callbacks'),
-              shouldImportAllCallbacks || clientCallbacks.length
-                ? factory.createToken(ts.SyntaxKind.QuestionToken)
-                : undefined,
-              factory.createTypeReferenceNode(
-                factory.createIdentifier('Callbacks'),
-                undefined
-              ),
-              undefined
-            ),
+        createCallbacksParam(),
       ].filter(nonNullable),
-      factory.createTypeReferenceNode(
-        factory.createIdentifier(basicQueryClientServicesTypeName),
-        [
-          factory.createTypeReferenceNode(
-            factory.createIdentifier('Services'),
-            undefined
-          ),
-          factory.createTypeReferenceNode(
-            factory.createIdentifier(
-              shouldImportAllCallbacks ? 'AllCallbacks' : 'Callbacks'
-            ),
-            undefined
-          ),
-        ]
+      createServiceReturnType(
+        basicQueryClientServicesTypeName,
+        callbacksReturnTypeName
       ),
       undefined
     ),
@@ -569,59 +465,11 @@ const getCreateOperationClientFunctionFactory = ({
       [factory.createToken(ts.SyntaxKind.ExportKeyword)],
       undefined,
       factory.createIdentifier(createAPIClientFnName),
+      [createServicesTypeParam(), createCallbacksTypeParam()].filter(
+        nonNullable
+      ),
       [
-        shouldImportAllServices
-          ? null
-          : factory.createTypeParameterDeclaration(
-              undefined,
-              factory.createIdentifier('Services'),
-              factory.createTypeReferenceNode(
-                factory.createIdentifier('UnionServiceOperationsDeclaration'),
-                [
-                  factory.createTypeReferenceNode(
-                    factory.createIdentifier('Services'),
-                    undefined
-                  ),
-                ]
-              ),
-              undefined
-            ),
-        shouldImportAllCallbacks
-          ? null
-          : factory.createTypeParameterDeclaration(
-              undefined,
-              factory.createIdentifier('Callbacks'),
-              factory.createTypeReferenceNode(
-                factory.createIdentifier('Partial'),
-                [
-                  factory.createTypeReferenceNode(
-                    factory.createIdentifier('AllCallbacks'),
-                    undefined
-                  ),
-                ]
-              ),
-              factory.createTypeReferenceNode(
-                factory.createIdentifier(
-                  shouldImportAllCallbacks ? 'AllCallbacks' : 'DefaultCallbacks'
-                ),
-                undefined
-              )
-            ),
-      ].filter(nonNullable),
-      [
-        shouldImportAllServices
-          ? null
-          : factory.createParameterDeclaration(
-              undefined,
-              undefined,
-              factory.createIdentifier('services'),
-              undefined,
-              factory.createTypeReferenceNode(
-                factory.createIdentifier('Services'),
-                undefined
-              ),
-              undefined
-            ),
+        createServicesParam(),
         factory.createParameterDeclaration(
           undefined,
           undefined,
@@ -632,36 +480,11 @@ const getCreateOperationClientFunctionFactory = ({
           ]),
           undefined
         ),
-        shouldImportAllCallbacks
-          ? null
-          : factory.createParameterDeclaration(
-              undefined,
-              undefined,
-              factory.createIdentifier('callbacks'),
-              shouldImportAllCallbacks || clientCallbacks.length
-                ? factory.createToken(ts.SyntaxKind.QuestionToken)
-                : undefined,
-              factory.createTypeReferenceNode(
-                factory.createIdentifier('Callbacks'),
-                undefined
-              ),
-              undefined
-            ),
+        createCallbacksParam(),
       ].filter(nonNullable),
-      factory.createTypeReferenceNode(
-        factory.createIdentifier(basicClientServicesTypeName),
-        [
-          factory.createTypeReferenceNode(
-            factory.createIdentifier('Services'),
-            undefined
-          ),
-          factory.createTypeReferenceNode(
-            factory.createIdentifier(
-              shouldImportAllCallbacks ? 'AllCallbacks' : 'Callbacks'
-            ),
-            undefined
-          ),
-        ]
+      createServiceReturnType(
+        basicClientServicesTypeName,
+        callbacksReturnTypeName
       ),
       undefined
     ),
@@ -669,93 +492,15 @@ const getCreateOperationClientFunctionFactory = ({
       [factory.createToken(ts.SyntaxKind.ExportKeyword)],
       undefined,
       factory.createIdentifier(createAPIClientFnName),
-      [
-        shouldImportAllServices
-          ? null
-          : factory.createTypeParameterDeclaration(
-              undefined,
-              factory.createIdentifier('Services'),
-              factory.createTypeReferenceNode(
-                factory.createIdentifier('UnionServiceOperationsDeclaration'),
-                [
-                  factory.createTypeReferenceNode(
-                    factory.createIdentifier('Services'),
-                    undefined
-                  ),
-                ]
-              ),
-              undefined
-            ),
-        shouldImportAllCallbacks
-          ? null
-          : factory.createTypeParameterDeclaration(
-              undefined,
-              factory.createIdentifier('Callbacks'),
-              factory.createTypeReferenceNode(
-                factory.createIdentifier('Partial'),
-                [
-                  factory.createTypeReferenceNode(
-                    factory.createIdentifier('AllCallbacks'),
-                    undefined
-                  ),
-                ]
-              ),
-              factory.createTypeReferenceNode(
-                factory.createIdentifier(
-                  shouldImportAllCallbacks ? 'AllCallbacks' : 'DefaultCallbacks'
-                ),
-                undefined
-              )
-            ),
-      ].filter(nonNullable),
-      [
-        shouldImportAllServices
-          ? null
-          : factory.createParameterDeclaration(
-              undefined,
-              undefined,
-              factory.createIdentifier('services'),
-              undefined,
-              factory.createTypeReferenceNode(
-                factory.createIdentifier('Services'),
-                undefined
-              ),
-              undefined
-            ),
-        shouldImportAllCallbacks
-          ? null
-          : factory.createParameterDeclaration(
-              undefined,
-              undefined,
-              factory.createIdentifier('callbacks'),
-              shouldImportAllCallbacks || clientCallbacks.length
-                ? factory.createToken(ts.SyntaxKind.QuestionToken)
-                : undefined,
-              factory.createTypeReferenceNode(
-                factory.createIdentifier('Callbacks'),
-                undefined
-              ),
-              undefined
-            ),
-      ].filter(nonNullable),
-      factory.createTypeReferenceNode(
-        factory.createIdentifier(
-          contextName
-            ? 'APIQueryClientHooksServices'
-            : 'APIUtilityClientServices'
-        ),
-        [
-          factory.createTypeReferenceNode(
-            factory.createIdentifier('Services'),
-            undefined
-          ),
-          factory.createTypeReferenceNode(
-            factory.createIdentifier(
-              shouldImportAllCallbacks ? 'AllCallbacks' : 'Callbacks'
-            ),
-            undefined
-          ),
-        ]
+      [createServicesTypeParam(), createCallbacksTypeParam()].filter(
+        nonNullable
+      ),
+      [createServicesParam(), createCallbacksParam()].filter(nonNullable),
+      createServiceReturnType(
+        contextName
+          ? 'APIQueryClientHooksServices'
+          : 'APIUtilityClientServices',
+        callbacksReturnTypeName
       ),
       undefined
     ),
@@ -763,59 +508,11 @@ const getCreateOperationClientFunctionFactory = ({
       [factory.createToken(ts.SyntaxKind.ExportKeyword)],
       undefined,
       factory.createIdentifier(createAPIClientFnName),
+      [createServicesTypeParam(), createCallbacksTypeParam()].filter(
+        nonNullable
+      ),
       [
-        shouldImportAllServices
-          ? null
-          : factory.createTypeParameterDeclaration(
-              undefined,
-              factory.createIdentifier('Services'),
-              factory.createTypeReferenceNode(
-                factory.createIdentifier('UnionServiceOperationsDeclaration'),
-                [
-                  factory.createTypeReferenceNode(
-                    factory.createIdentifier('Services'),
-                    undefined
-                  ),
-                ]
-              ),
-              undefined
-            ),
-        shouldImportAllCallbacks
-          ? null
-          : factory.createTypeParameterDeclaration(
-              undefined,
-              factory.createIdentifier('Callbacks'),
-              factory.createTypeReferenceNode(
-                factory.createIdentifier('Partial'),
-                [
-                  factory.createTypeReferenceNode(
-                    factory.createIdentifier('AllCallbacks'),
-                    undefined
-                  ),
-                ]
-              ),
-              factory.createTypeReferenceNode(
-                factory.createIdentifier(
-                  shouldImportAllCallbacks ? 'AllCallbacks' : 'DefaultCallbacks'
-                ),
-                undefined
-              )
-            ),
-      ].filter(nonNullable),
-      [
-        shouldImportAllServices
-          ? null
-          : factory.createParameterDeclaration(
-              undefined,
-              undefined,
-              factory.createIdentifier('services'),
-              undefined,
-              factory.createTypeReferenceNode(
-                factory.createIdentifier('Services'),
-                undefined
-              ),
-              undefined
-            ),
+        createServicesParam(),
         factory.createParameterDeclaration(
           undefined,
           undefined,
@@ -849,136 +546,53 @@ const getCreateOperationClientFunctionFactory = ({
             ].filter(nonNullable)
           )
         ),
-        shouldImportAllCallbacks
-          ? null
-          : factory.createParameterDeclaration(
-              undefined,
-              undefined,
-              factory.createIdentifier('callbacks'),
-              undefined,
-              factory.createTypeReferenceNode(
-                factory.createIdentifier('Callbacks'),
-                undefined
-              ),
-              factory.createAsExpression(
-                factory.createIdentifier(
-                  shouldImportAllCallbacks ? 'allCallbacks' : 'defaultCallbacks'
-                ),
-                factory.createTypeReferenceNode(
-                  factory.createIdentifier('Callbacks'),
-                  undefined
-                )
-              )
-            ),
+        createCallbacksParam({
+          optional: false,
+          initializer: factory.createAsExpression(
+            factory.createIdentifier('defaultCallbacks'),
+            factory.createTypeReferenceNode(
+              factory.createIdentifier('Callbacks'),
+              undefined
+            )
+          ),
+        }),
       ].filter(nonNullable),
       factory.createUnionTypeNode(
         [
           contextName
             ? null
-            : factory.createTypeReferenceNode(
-                factory.createIdentifier('APIDefaultQueryClientServices'),
-                [
-                  factory.createTypeReferenceNode(
-                    factory.createIdentifier('Services'),
-                    undefined
-                  ),
-                ]
-              ),
+            : createServiceReturnType('APIDefaultQueryClientServices'),
           contextName && !shouldImportAllCallbacks
-            ? factory.createTypeReferenceNode(
-                factory.createIdentifier(queryClientServicesTypeName),
-                [
-                  factory.createTypeReferenceNode(
-                    factory.createIdentifier('Services'),
-                    undefined
-                  ),
-                  factory.createTypeReferenceNode(
-                    factory.createIdentifier('AllCallbacks'),
-                    undefined
-                  ),
-                ]
+            ? createServiceReturnType(
+                queryClientServicesTypeName,
+                'AllCallbacks'
               )
             : null,
           shouldImportAllCallbacks && !contextName
             ? null
-            : factory.createTypeReferenceNode(
-                factory.createIdentifier(queryClientServicesTypeName),
-                [
-                  factory.createTypeReferenceNode(
-                    factory.createIdentifier('Services'),
-                    undefined
-                  ),
-                  factory.createTypeReferenceNode(
-                    factory.createIdentifier(
-                      shouldImportAllCallbacks ? 'AllCallbacks' : 'Callbacks'
-                    ),
-                    undefined
-                  ),
-                ]
+            : createServiceReturnType(
+                queryClientServicesTypeName,
+                callbacksReturnTypeName
               ),
           contextName
-            ? factory.createTypeReferenceNode(
-                factory.createIdentifier('APIQueryClientHooksServices'),
-                [
-                  factory.createTypeReferenceNode(
-                    factory.createIdentifier('Services'),
-                    undefined
-                  ),
-                  factory.createTypeReferenceNode(
-                    factory.createIdentifier(
-                      shouldImportAllCallbacks ? 'AllCallbacks' : 'Callbacks'
-                    ),
-                    undefined
-                  ),
-                ]
+            ? createServiceReturnType(
+                'APIQueryClientHooksServices',
+                callbacksReturnTypeName
               )
             : null,
-          factory.createTypeReferenceNode(
-            factory.createIdentifier(basicQueryClientServicesTypeName),
-            [
-              factory.createTypeReferenceNode(
-                factory.createIdentifier('Services'),
-                undefined
-              ),
-              factory.createTypeReferenceNode(
-                factory.createIdentifier(
-                  shouldImportAllCallbacks ? 'AllCallbacks' : 'Callbacks'
-                ),
-                undefined
-              ),
-            ]
+          createServiceReturnType(
+            basicQueryClientServicesTypeName,
+            callbacksReturnTypeName
           ),
-          factory.createTypeReferenceNode(
-            factory.createIdentifier(basicClientServicesTypeName),
-            [
-              factory.createTypeReferenceNode(
-                factory.createIdentifier('Services'),
-                undefined
-              ),
-              factory.createTypeReferenceNode(
-                factory.createIdentifier(
-                  shouldImportAllCallbacks ? 'AllCallbacks' : 'Callbacks'
-                ),
-                undefined
-              ),
-            ]
+          createServiceReturnType(
+            basicClientServicesTypeName,
+            callbacksReturnTypeName
           ),
           contextName
             ? null
-            : factory.createTypeReferenceNode(
-                factory.createIdentifier('APIUtilityClientServices'),
-                [
-                  factory.createTypeReferenceNode(
-                    factory.createIdentifier('Services'),
-                    undefined
-                  ),
-                  factory.createTypeReferenceNode(
-                    factory.createIdentifier(
-                      shouldImportAllCallbacks ? 'AllCallbacks' : 'Callbacks'
-                    ),
-                    undefined
-                  ),
-                ]
+            : createServiceReturnType(
+                'APIUtilityClientServices',
+                callbacksReturnTypeName
               ),
         ].filter(nonNullable)
       ),
@@ -1206,17 +820,13 @@ function createCallbacksImportDeclaration(
 
 function createOverloadOptionsTypeNode(
   baseTypeName: string,
-  disallowedProperties?: readonly string[]
+  disallowedProperties: readonly string[]
 ): ts.TypeNode {
   const factory = ts.factory;
   const baseTypeNode = factory.createTypeReferenceNode(
     factory.createIdentifier(baseTypeName),
     undefined
   );
-
-  if (!disallowedProperties?.length) {
-    return baseTypeNode;
-  }
 
   return factory.createIntersectionTypeNode([
     baseTypeNode,
