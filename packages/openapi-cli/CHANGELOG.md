@@ -1,5 +1,35 @@
 # @openapi-qraft/cli
 
+## 2.15.0-beta.13
+
+### Minor Changes
+
+- 8da9eab: Extend `--service-object-exports` to a 3-mode option (`deprecated | true | false`) and tighten `[bool]` CLI option validation:
+  - Change `--service-object-exports [mode]` to accept `'deprecated'` (default), `'true'`, or `'false'`:
+    - `deprecated` _(default)_: emits `export const <name>Service` and `export type Services` with `@deprecated` JSDoc warnings.
+    - `true`: emits `export const <name>Service` and `export type Services` without `@deprecated` JSDoc warnings.
+    - `false` _(recommended)_: omits `export const <name>Service`, `export type Services`, and the `export type { Services }` re-export in the root `index.ts` (while keeping `export interface <Name>Service` and individual operation exports).
+  - Tighten validation of `[bool]` CLI options so `parseBooleanOption` rejects non-boolean values instead of silently treating them as `true`.
+
+- 476bb07: Unify CLI error handling and terminal output presenter across Qraft commands and Redocly mode:
+  - Replace `ora` dependency with a unified terminal output presenter for progress, warnings, and errors.
+  - Classify user vs internal errors with `QraftCliError` and normalize exit codes.
+  - Add `--debug` and `QRAFT_DEBUG=1` stack-trace support.
+
+### Patch Changes
+
+- Updated dependencies [d3cb715]
+- Updated dependencies [43bbe62]
+- Updated dependencies [8da9eab]
+- Updated dependencies [3458c7f]
+- Updated dependencies [b2f59be]
+- Updated dependencies [476bb07]
+  - @openapi-qraft/tanstack-query-react-plugin@2.15.0-beta.13
+  - @openapi-qraft/plugin@2.15.0-beta.13
+  - @openapi-qraft/openapi-typescript-plugin@2.15.0-beta.13
+  - @qraft/cli-utils@1.0.0-beta.12
+  - @qraft/plugin@1.0.0-beta.12
+
 ## 2.15.0-beta.12
 
 ### Minor Changes
