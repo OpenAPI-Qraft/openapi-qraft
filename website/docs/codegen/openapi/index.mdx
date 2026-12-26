@@ -260,7 +260,7 @@ It is possible to use multiple plugins at the same time. For example, `--plugin 
 - **`--tanstack-query-deprecations [bool]`**: Emit `@deprecated` TSDoc tags in generated `*Service.ts` files for methods deprecated in the target `@tanstack/react-query` version (`fetchQuery`, `prefetchQuery`, `ensureQueryData`, `fetchInfiniteQuery`, `prefetchInfiniteQuery`, `ensureInfiniteQueryData` in `>= 5.108.1`). _(optional)_
   - Defaults to `true` when the target version introduces deprecations (`>= 5.108.1`), and `false` otherwise.
   - Passing `--tanstack-query-deprecations` (`true`) when the target version has no deprecations (`< 5.108.1`) throws a CLI error.
-- **`--service-object-exports [mode]`**: Control whether the aggregating `export const <name>Service = { ... } as const;` objects and `export type Services` are emitted in generated service files and re-exported from the root `index.ts`. _(optional, default: `deprecated`)_
+- **`--service-object-exports [mode]`**: Control whether the aggregating `export const <name>Service = { ... } as const;` objects in generated service files, `export type Services` in `services/index.ts`, and `export type { Services }` in the root `index.ts` are emitted. _(optional, default: `deprecated`)_
   - **Modes:**
     - `deprecated` _(default)_: emits `export const <name>Service` and `export type Services` with `@deprecated` JSDoc warnings.
     - `true`: emits `export const <name>Service` and `export type Services` without `@deprecated` JSDoc warnings.

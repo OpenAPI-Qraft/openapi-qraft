@@ -541,6 +541,11 @@ describe('getServiceIndexFactory', () => {
       );
       expect(indexDts).toBeDefined();
       expect(indexDts).toContain('QraftServiceOperation<');
+      if (exportServiceObject === 'false') {
+        expect(indexDts).not.toContain('export type Services');
+      } else {
+        expect(indexDts).toContain('export type Services = {');
+      }
       expect(indexDts).not.toContain('useQuery');
       expect(indexDts).not.toContain('useMutation');
       expect(indexDts).not.toContain('queryOptions');
