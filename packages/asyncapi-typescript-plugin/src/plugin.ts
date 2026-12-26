@@ -1,8 +1,7 @@
 import { QraftCommand } from '@qraft/asyncapi-plugin';
 import { formatFileHeader } from '@qraft/plugin/lib/formatFileHeader';
 import { QraftCommandPlugin } from '@qraft/plugin/lib/QraftCommandPlugin';
-import c from 'ansi-colors';
-import { CommanderError } from 'commander';
+import { InvalidArgumentError } from 'commander';
 import { generateSchemaTypes } from './generateSchemaTypes.js';
 
 export const plugin: QraftCommandPlugin<QraftCommand> = {
@@ -42,8 +41,9 @@ export const plugin: QraftCommandPlugin<QraftCommand> = {
       .option('--alphabetize', 'Sort object keys alphabetically')
       .option('--exclude-deprecated', 'Exclude deprecated fields from types')
       .action(
-        async ({ output, args, spinner, document, rawSchema }, resolve) => {
-          spinner.text = 'Generating AsyncAPI Document Types...';
+        'asyncapi-typescript',
+        async ({ output, args, reporter, document, rawSchema }) => {
+          reporter.step('Generating AsyncAPI Document Types...');
 
           const code = generateSchemaTypes(
             { document, rawSchema },
@@ -53,14 +53,12 @@ export const plugin: QraftCommandPlugin<QraftCommand> = {
             }
           );
 
-          spinner.succeed(c.green('AsyncAPI Document types generated'));
-
-          resolve([
+          return [
             {
               file: new URL(args.asyncapiTypesFileName, output.dir),
               code: formatFileHeader(args.fileHeader) + code,
             },
-          ]);
+          ];
         }
       );
   },
@@ -68,25 +66,19 @@ export const plugin: QraftCommandPlugin<QraftCommand> = {
 
 export function asyncapiTypesFileNameOptionParser(value: string) {
   if (!isValidTypeScriptFileName(value)) {
-    throw new CommanderError(
-      1,
-      'ERR_INVALID_SCHEMA_FILE_NAME',
+    throw new InvalidArgumentError(
       'AsyncAPI Schema types file name must end with ".ts" or ".d.ts"'
     );
   }
 
   if (value.includes('/') || value.includes('\\')) {
-    throw new CommanderError(
-      1,
-      'ERR_INVALID_SCHEMA_FILE_NAME',
+    throw new InvalidArgumentError(
       'AsyncAPI Schema types file name must not include path'
     );
   }
 
   if (value.startsWith('.')) {
-    throw new CommanderError(
-      1,
-      'ERR_INVALID_SCHEMA_FILE_NAME',
+    throw new InvalidArgumentError(
       'AsyncAPI Schema types file name must not start with "."'
     );
   }

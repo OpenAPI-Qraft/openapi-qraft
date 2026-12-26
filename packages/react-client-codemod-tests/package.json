@@ -30,14 +30,14 @@
     "@types/node": "^22.19.17",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
-    "eslint": "^10.2.0",
+    "eslint": "^10.17.0",
     "jscodeshift": "^17.3.0",
     "jsdom": "^29.0.2",
     "msw": "^2.13.2",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
     "typescript": "^5.9.3",
-    "vitest": "^4.1.4"
+    "vitest": "^4.1.12"
   },
   "repository": {
     "type": "git",

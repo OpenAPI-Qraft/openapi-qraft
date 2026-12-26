@@ -1,6 +1,6 @@
 import openAPIQraftConfig from '@openapi-qraft/eslint-config/eslint.vanilla.config';
 import pluginQraftQuery from '@openapi-qraft/eslint-plugin-query';
-import reactCompiler from 'eslint-plugin-react-compiler';
+import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 
 export default [
@@ -30,5 +30,11 @@ export default [
       ],
     },
   },
-  reactCompiler.configs.recommended,
+  reactHooks.configs.flat.recommended,
+  {
+    files: ['src/tests/*.types-test.ts'],
+    rules: {
+      'react-hooks/rules-of-hooks': 'off',
+    },
+  },
 ];

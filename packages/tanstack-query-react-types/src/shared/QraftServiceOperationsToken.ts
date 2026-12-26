@@ -6,3 +6,20 @@
  */
 export declare const QraftServiceOperationsToken: unique symbol;
 export type QraftServiceOperationsToken = typeof QraftServiceOperationsToken;
+
+/**
+ * Represents a generated service operation descriptor, pairing its runtime
+ * operation schema with its type-level operation definition on `TService`.
+ *
+ * @remarks
+ * Defined as an `interface` (rather than a `type` alias) so TypeScript preserves
+ * the reference in emitted `.d.ts` files instead of inline-expanding `TService[TOperationName]`.
+ */
+export interface QraftServiceOperation<
+  TSchema,
+  TService,
+  TOperationName extends keyof TService,
+> {
+  schema: TSchema;
+  [QraftServiceOperationsToken]: TService[TOperationName];
+}

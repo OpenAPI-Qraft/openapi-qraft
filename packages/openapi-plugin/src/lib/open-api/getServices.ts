@@ -29,6 +29,7 @@ export type ServiceOperation = ServiceOperationStable;
 export interface ServiceOutputOptions {
   postfixServices?: string; // todo::rename to `postfixService`
   serviceNameBase?: ServiceBaseName;
+  onWarning?: (message: string) => void;
 }
 
 export const getServices = (
@@ -36,6 +37,7 @@ export const getServices = (
   {
     postfixServices = 'Service',
     serviceNameBase = 'endpoint[0]',
+    onWarning,
   }: ServiceOutputOptions = {}
 ) => {
   const paths = openApiJson.paths;
@@ -49,7 +51,7 @@ export const getServices = (
       if (!Object.prototype.hasOwnProperty.call(paths[path], method)) continue;
 
       if (!supportedMethod(method)) {
-        console.warn(
+        onWarning?.(
           `The path "${path}" HTTP method "${method}" is not supported`
         );
         continue;

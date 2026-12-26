@@ -1,3 +1,4 @@
+import { QraftCliError } from '@qraft/plugin';
 import { getServiceName } from './getServiceName.js';
 
 export type ServiceBaseNameByEndpointOption = `endpoint[${number}]`;
@@ -39,8 +40,9 @@ export const getEndpointPartIndex = (
   const endpointIndexStart = endpointOption.indexOf(startBracketString);
 
   if (endpointIndexStart === -1)
-    throw new Error(
-      `Expected endpoint to start with '${startBracketString}' but got: '${endpointOption}'`
+    throw new QraftCliError(
+      `Invalid --service-name-base value: expected endpoint to start with '${startBracketString}' but got: '${endpointOption}'`,
+      { code: 'ERR_INVALID_SERVICE_NAME_BASE' }
     );
 
   const endBracketString = ']';
@@ -50,8 +52,9 @@ export const getEndpointPartIndex = (
   );
 
   if (endpointIndexEnd === -1)
-    throw new Error(
-      `Expected endpoint to end with '${endBracketString}' but got: '${endpointOption}'`
+    throw new QraftCliError(
+      `Invalid --service-name-base value: expected endpoint to end with '${endBracketString}' but got: '${endpointOption}'`,
+      { code: 'ERR_INVALID_SERVICE_NAME_BASE' }
     );
 
   const endpointIndex = parseInt(
@@ -62,8 +65,9 @@ export const getEndpointPartIndex = (
   );
 
   if (!isFinite(endpointIndex))
-    throw new Error(
-      `Expected endpoint index to be a number but got: '${endpointOption}'`
+    throw new QraftCliError(
+      `Invalid --service-name-base value: expected endpoint index to be a number but got: '${endpointOption}'`,
+      { code: 'ERR_INVALID_SERVICE_NAME_BASE' }
     );
 
   return endpointIndex;

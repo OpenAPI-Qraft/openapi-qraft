@@ -475,11 +475,7 @@ import { requestFn } from '@openapi-qraft/react';
 import { QraftSecureRequestFn } from '@openapi-qraft/react/Unstable_QraftSecureRequestFn';
 import { QueryClient } from '@tanstack/react-query';
 import { useContext, useEffect, useState, type ReactNode } from 'react';
-import {
-  createAPIClient,
-  APIClientContext,
-  type Services,
-} from './api';
+import { createAPIClient, APIClientContext } from './api';
 
 // ⬇︎ Create API client OUTSIDE of any component
 const api = createAPIClient();

@@ -1,5 +1,5 @@
 import openAPI from '@openapi-qraft/test-fixtures/openapi.json' with { type: 'json' };
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { getServices } from './open-api/getServices.js';
 import {
   parseOperationNameModifier,
@@ -8,154 +8,158 @@ import {
 
 describe('# processOperationNameModifierOption', () => {
   describe('parseOperationNameModifier(...)', () => {
-    afterEach(() => {
-      vi.restoreAllMocks();
-    });
-
     it('parses operation name modifier without method', () => {
       expect(
-        parseOperationNameModifier(
-          '/foo,/bar/**:post[A-Z][A-Za-z]+sId[A-Z][A-Za-z]+ ==> createOne'
-        )
-      ).toEqual([
-        {
-          methods: undefined,
-          operationNameModifierRegex: 'post[A-Z][A-Za-z]+sId[A-Z][A-Za-z]+',
-          operationNameModifierReplace: 'createOne',
-          pathGlobs: '/foo,/bar/**',
-        },
-      ]);
+        parseOperationNameModifier([
+          '/foo,/bar/**:post[A-Z][A-Za-z]+sId[A-Z][A-Za-z]+ ==> createOne',
+        ])
+      ).toEqual({
+        items: [
+          {
+            methods: undefined,
+            operationNameModifierRegex: 'post[A-Z][A-Za-z]+sId[A-Z][A-Za-z]+',
+            operationNameModifierReplace: 'createOne',
+            pathGlobs: '/foo,/bar/**',
+          },
+        ],
+        warnings: [],
+      });
     });
 
     it('parses operation name modifier with specified methods', () => {
       expect(
-        parseOperationNameModifier(
-          'post,get /foo,/bar/**:post[A-Z][A-Za-z]+sId[A-Z][A-Za-z]+ ==> createOne'
-        )
-      ).toEqual([
-        {
-          methods: ['get', 'post'],
-          operationNameModifierRegex: 'post[A-Z][A-Za-z]+sId[A-Z][A-Za-z]+',
-          operationNameModifierReplace: 'createOne',
-          pathGlobs: '/foo,/bar/**',
-        },
-      ]);
+        parseOperationNameModifier([
+          'post,get /foo,/bar/**:post[A-Z][A-Za-z]+sId[A-Z][A-Za-z]+ ==> createOne',
+        ])
+      ).toEqual({
+        items: [
+          {
+            methods: ['get', 'post'],
+            operationNameModifierRegex: 'post[A-Z][A-Za-z]+sId[A-Z][A-Za-z]+',
+            operationNameModifierReplace: 'createOne',
+            pathGlobs: '/foo,/bar/**',
+          },
+        ],
+        warnings: [],
+      });
     });
 
     it('parses operation name modifier with trailing spaces anywhere', () => {
       expect(
-        parseOperationNameModifier(
-          ' /foo,/bar/**  : post[A-Z][A-Za-z]+sId[A-Z][A-Za-z]+   ==>   createOne '
-        )
-      ).toEqual([
-        {
-          methods: undefined,
-          operationNameModifierRegex: 'post[A-Z][A-Za-z]+sId[A-Z][A-Za-z]+',
-          operationNameModifierReplace: 'createOne',
-          pathGlobs: '/foo,/bar/**',
-        },
-      ]);
+        parseOperationNameModifier([
+          ' /foo,/bar/**  : post[A-Z][A-Za-z]+sId[A-Z][A-Za-z]+   ==>   createOne ',
+        ])
+      ).toEqual({
+        items: [
+          {
+            methods: undefined,
+            operationNameModifierRegex: 'post[A-Z][A-Za-z]+sId[A-Z][A-Za-z]+',
+            operationNameModifierReplace: 'createOne',
+            pathGlobs: '/foo,/bar/**',
+          },
+        ],
+        warnings: [],
+      });
 
       expect(
-        parseOperationNameModifier(
-          '  get ,  , post /foo   ,  /bar/**  : post[A-Z][A-Za-z]+sId[A-Z][A-Za-z]+   ==>   createOne '
-        )
-      ).toEqual([
-        {
-          methods: ['get', 'post'],
-          operationNameModifierRegex: 'post[A-Z][A-Za-z]+sId[A-Z][A-Za-z]+',
-          operationNameModifierReplace: 'createOne',
-          pathGlobs: '/foo,/bar/**',
-        },
-      ]);
+        parseOperationNameModifier([
+          '  get ,  , post /foo   ,  /bar/**  : post[A-Z][A-Za-z]+sId[A-Z][A-Za-z]+   ==>   createOne ',
+        ])
+      ).toEqual({
+        items: [
+          {
+            methods: ['get', 'post'],
+            operationNameModifierRegex: 'post[A-Z][A-Za-z]+sId[A-Z][A-Za-z]+',
+            operationNameModifierReplace: 'createOne',
+            pathGlobs: '/foo,/bar/**',
+          },
+        ],
+        warnings: [],
+      });
     });
 
     it('parses => separator syntax including methods, colon paths, regex colons, empty replacements, and YAML mixed ==> values without warnings', () => {
-      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-
       expect(
-        parseOperationNameModifier(
+        parseOperationNameModifier([
           '/foo,/bar/** => post[A-Z]+ => createOne',
           'post /v1/items:query => ^get$ => find',
           'post /v1/items:archive => (?:get|fetch)(.+) => find$1',
           '/** => ^get => ',
           '/baz => ^post =>',
-          '/v1/items:search => ^get$ ==> find'
-        )
-      ).toEqual([
-        {
-          methods: undefined,
-          operationNameModifierRegex: 'post[A-Z]+',
-          operationNameModifierReplace: 'createOne',
-          pathGlobs: '/foo,/bar/**',
-        },
-        {
-          methods: ['post'],
-          operationNameModifierRegex: '^get$',
-          operationNameModifierReplace: 'find',
-          pathGlobs: '/v1/items:query',
-        },
-        {
-          methods: ['post'],
-          operationNameModifierRegex: '(?:get|fetch)(.+)',
-          operationNameModifierReplace: 'find$1',
-          pathGlobs: '/v1/items:archive',
-        },
-        {
-          methods: undefined,
-          operationNameModifierRegex: '^get',
-          operationNameModifierReplace: '',
-          pathGlobs: '/**',
-        },
-        {
-          methods: undefined,
-          operationNameModifierRegex: '^post',
-          operationNameModifierReplace: '',
-          pathGlobs: '/baz',
-        },
-        {
-          methods: undefined,
-          operationNameModifierRegex: '^get$',
-          operationNameModifierReplace: 'find',
-          pathGlobs: '/v1/items:search',
-        },
-      ]);
-
-      expect(warnSpy).not.toHaveBeenCalled();
+          '/v1/items:search => ^get$ ==> find',
+        ])
+      ).toEqual({
+        items: [
+          {
+            methods: undefined,
+            operationNameModifierRegex: 'post[A-Z]+',
+            operationNameModifierReplace: 'createOne',
+            pathGlobs: '/foo,/bar/**',
+          },
+          {
+            methods: ['post'],
+            operationNameModifierRegex: '^get$',
+            operationNameModifierReplace: 'find',
+            pathGlobs: '/v1/items:query',
+          },
+          {
+            methods: ['post'],
+            operationNameModifierRegex: '(?:get|fetch)(.+)',
+            operationNameModifierReplace: 'find$1',
+            pathGlobs: '/v1/items:archive',
+          },
+          {
+            methods: undefined,
+            operationNameModifierRegex: '^get',
+            operationNameModifierReplace: '',
+            pathGlobs: '/**',
+          },
+          {
+            methods: undefined,
+            operationNameModifierRegex: '^post',
+            operationNameModifierReplace: '',
+            pathGlobs: '/baz',
+          },
+          {
+            methods: undefined,
+            operationNameModifierRegex: '^get$',
+            operationNameModifierReplace: 'find',
+            pathGlobs: '/v1/items:search',
+          },
+        ],
+        warnings: [],
+      });
     });
 
     it('parses legacy single-colon + ==> syntax including empty replacements without warnings', () => {
-      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-
       expect(
-        parseOperationNameModifier('/**:^get ==> ', '/baz:^post ==>')
-      ).toEqual([
-        {
-          methods: undefined,
-          operationNameModifierRegex: '^get',
-          operationNameModifierReplace: '',
-          pathGlobs: '/**',
-        },
-        {
-          methods: undefined,
-          operationNameModifierRegex: '^post',
-          operationNameModifierReplace: '',
-          pathGlobs: '/baz',
-        },
-      ]);
-
-      expect(warnSpy).not.toHaveBeenCalled();
+        parseOperationNameModifier(['/**:^get ==> ', '/baz:^post ==>'])
+      ).toEqual({
+        items: [
+          {
+            methods: undefined,
+            operationNameModifierRegex: '^get',
+            operationNameModifierReplace: '',
+            pathGlobs: '/**',
+          },
+          {
+            methods: undefined,
+            operationNameModifierRegex: '^post',
+            operationNameModifierReplace: '',
+            pathGlobs: '/baz',
+          },
+        ],
+        warnings: [],
+      });
     });
 
-    it('parses legacy multi-colon before ==> by the last colon and warns suggesting =>', () => {
-      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    it('parses legacy multi-colon before ==> by the last colon and returns warnings suggesting =>', () => {
+      const result = parseOperationNameModifier([
+        '/v1/items:query:^get$ ==> find',
+        'post /users/{id}:archive:^archive$ ==> archiveUser',
+      ]);
 
-      expect(
-        parseOperationNameModifier(
-          '/v1/items:query:^get$ ==> find',
-          'post /users/{id}:archive:^archive$ ==> archiveUser'
-        )
-      ).toEqual([
+      expect(result.items).toEqual([
         {
           methods: undefined,
           operationNameModifierRegex: '^get$',
@@ -170,53 +174,46 @@ describe('# processOperationNameModifierOption', () => {
         },
       ]);
 
-      expect(warnSpy).toHaveBeenCalledTimes(2);
-      expect(String(warnSpy.mock.calls[0]?.[0])).toContain(
-        '--operation-name-modifier'
-      );
-      expect(String(warnSpy.mock.calls[0]?.[0])).toContain("Use ' => '");
-      expect(String(warnSpy.mock.calls[0]?.[0])).toContain(
-        '/v1/items:query => ^get$ => find'
-      );
-      expect(String(warnSpy.mock.calls[1]?.[0])).toContain(
+      expect(result.warnings).toHaveLength(2);
+      expect(result.warnings[0]).toContain('--operation-name-modifier');
+      expect(result.warnings[0]).toContain("Use ' => '");
+      expect(result.warnings[0]).toContain('/v1/items:query => ^get$ => find');
+      expect(result.warnings[1]).toContain(
         'post /users/{id}:archive => ^archive$ => archiveUser'
       );
     });
 
     it('ignores colons inside regex groups and character classes in legacy ==> syntax without warnings', () => {
-      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-
       expect(
-        parseOperationNameModifier(
+        parseOperationNameModifier([
           '/**:(?:get|post)Foo ==> bar',
-          '/**:[a-z:]+Foo ==> bar'
-        )
-      ).toEqual([
-        {
-          methods: undefined,
-          operationNameModifierRegex: '(?:get|post)Foo',
-          operationNameModifierReplace: 'bar',
-          pathGlobs: '/**',
-        },
-        {
-          methods: undefined,
-          operationNameModifierRegex: '[a-z:]+Foo',
-          operationNameModifierReplace: 'bar',
-          pathGlobs: '/**',
-        },
-      ]);
-
-      expect(warnSpy).not.toHaveBeenCalled();
+          '/**:[a-z:]+Foo ==> bar',
+        ])
+      ).toEqual({
+        items: [
+          {
+            methods: undefined,
+            operationNameModifierRegex: '(?:get|post)Foo',
+            operationNameModifierReplace: 'bar',
+            pathGlobs: '/**',
+          },
+          {
+            methods: undefined,
+            operationNameModifierRegex: '[a-z:]+Foo',
+            operationNameModifierReplace: 'bar',
+            pathGlobs: '/**',
+          },
+        ],
+        warnings: [],
+      });
     });
 
     it('splits legacy ==> syntax on the last top-level colon when both path and regex group contain colons', () => {
-      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const result = parseOperationNameModifier([
+        'post /v1/items:query:(?:get|fetch)$ ==> find',
+      ]);
 
-      expect(
-        parseOperationNameModifier(
-          'post /v1/items:query:(?:get|fetch)$ ==> find'
-        )
-      ).toEqual([
+      expect(result.items).toEqual([
         {
           methods: ['post'],
           operationNameModifierRegex: '(?:get|fetch)$',
@@ -225,18 +222,14 @@ describe('# processOperationNameModifierOption', () => {
         },
       ]);
 
-      expect(warnSpy).toHaveBeenCalledTimes(1);
-      expect(String(warnSpy.mock.calls[0]?.[0])).toContain(
-        '--operation-name-modifier'
-      );
-      expect(String(warnSpy.mock.calls[0]?.[0])).toContain(
+      expect(result.warnings).toHaveLength(1);
+      expect(result.warnings[0]).toContain('--operation-name-modifier');
+      expect(result.warnings[0]).toContain(
         'post /v1/items:query => (?:get|fetch)$ => find'
       );
     });
 
-    it('throws on invalid formats without emitting warnings', () => {
-      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-
+    it('throws on invalid formats', () => {
       const invalidEntries = [
         '/** => ^get$',
         '/foo',
@@ -249,12 +242,10 @@ describe('# processOperationNameModifierOption', () => {
       ];
 
       for (const entry of invalidEntries) {
-        expect(() => parseOperationNameModifier(entry)).toThrow(
+        expect(() => parseOperationNameModifier([entry])).toThrow(
           /Invalid operation name modifier/
         );
       }
-
-      expect(warnSpy).not.toHaveBeenCalled();
     });
   });
 
@@ -282,7 +273,8 @@ describe('# processOperationNameModifierOption', () => {
       ]);
 
       const { services, errors } = processOperationNameModifierOption(
-        parseOperationNameModifier('post /**:^getItems$ ==> createItems'),
+        parseOperationNameModifier(['post /**:^getItems$ ==> createItems'])
+          .items,
         sourceServices
       );
 
@@ -301,9 +293,9 @@ describe('# processOperationNameModifierOption', () => {
 
     it('applies path-scoped modifiers only to matching operations with the same normalized name', () => {
       const { services, errors } = processOperationNameModifierOption(
-        parseOperationNameModifier(
-          '/items/archived:^getItems$ ==> getArchivedItems'
-        ),
+        parseOperationNameModifier([
+          '/items/archived:^getItems$ ==> getArchivedItems',
+        ]).items,
         getServices({
           ...openAPI,
           paths: {
@@ -338,9 +330,9 @@ describe('# processOperationNameModifierOption', () => {
 
     it('processes operation name modifier with single modifier', () => {
       const { services, errors } = processOperationNameModifierOption(
-        parseOperationNameModifier(
-          '/entities/{entity_id}/documents:post[A-Z][A-Za-z]+sId[A-Z][A-Za-z]+ ==> createOne'
-        ),
+        parseOperationNameModifier([
+          '/entities/{entity_id}/documents:post[A-Z][A-Za-z]+sId[A-Z][A-Za-z]+ ==> createOne',
+        ]).items,
         getServices(openAPI)
       );
 
@@ -360,9 +352,9 @@ describe('# processOperationNameModifierOption', () => {
 
     it('processes operation name modifier with regex capture group', () => {
       const { errors, services } = processOperationNameModifierOption(
-        parseOperationNameModifier(
-          '/entities/{entity_id}/documents:post([A-Z][A-Za-z]+sId[A-Z][A-Za-z]+) ==> $1'
-        ),
+        parseOperationNameModifier([
+          '/entities/{entity_id}/documents:post([A-Z][A-Za-z]+sId[A-Z][A-Za-z]+) ==> $1',
+        ]).items,
         getServices(openAPI)
       );
 
@@ -382,9 +374,9 @@ describe('# processOperationNameModifierOption', () => {
 
     it('processes operation name modifier with regex capture group with prefix and suffix', () => {
       const { errors, services } = processOperationNameModifierOption(
-        parseOperationNameModifier(
-          '/**:postEntities(.+) ==> create-$1-insecure'
-        ),
+        parseOperationNameModifier([
+          '/**:postEntities(.+) ==> create-$1-insecure',
+        ]).items,
         getServices(openAPI)
       );
 
@@ -404,10 +396,10 @@ describe('# processOperationNameModifierOption', () => {
 
     it('generates errors for multiple modifiers for the same operation', () => {
       const { errors } = processOperationNameModifierOption(
-        parseOperationNameModifier(
+        parseOperationNameModifier([
           '/entities/{entity_id}/documents:post[A-Z][A-Za-z]+sId[A-Z][A-Za-z]+ ==> createOne',
-          '/**:post[A-Z][A-Za-z]+sId[A-Z][A-Za-z]+ ==> createSingle'
-        ),
+          '/**:post[A-Z][A-Za-z]+sId[A-Z][A-Za-z]+ ==> createSingle',
+        ]).items,
         getServices(openAPI)
       );
 
@@ -439,10 +431,10 @@ describe('# processOperationNameModifierOption', () => {
 
     it('generates errors for modifiers with overlapping patterns', () => {
       const { errors } = processOperationNameModifierOption(
-        parseOperationNameModifier(
+        parseOperationNameModifier([
           '/approval_policies/{approval_policy_id}:delete[A-Za-z]+sId ==> deleteOne',
-          '/approval_policies/{approval_policy_id}:get[A-Za-z]+Id ==> deleteOne'
-        ),
+          '/approval_policies/{approval_policy_id}:get[A-Za-z]+Id ==> deleteOne',
+        ]).items,
         getServices(openAPI)
       );
 
@@ -482,12 +474,12 @@ describe('# processOperationNameModifierOption', () => {
 
     it('generates errors for unused modifiers', () => {
       const { errors } = processOperationNameModifierOption(
-        parseOperationNameModifier(
+        parseOperationNameModifier([
           // used modifier
           '/approval_policies/{approval_policy_id}:delete[A-Za-z]+sId ==> deleteOne',
           // unused modifier
-          '/some/{unused}/modifier:delete[A-Za-z]+sId ==> deleteOne'
-        ),
+          '/some/{unused}/modifier:delete[A-Za-z]+sId ==> deleteOne',
+        ]).items,
         getServices(openAPI)
       );
 
@@ -508,10 +500,10 @@ describe('# processOperationNameModifierOption', () => {
 
     it('processes operation name modifier with multiple modifiers', () => {
       const { services, errors } = processOperationNameModifierOption(
-        parseOperationNameModifier(
+        parseOperationNameModifier([
           '/approval_policies/{approval_policy_id}:delete[A-Za-z]+sId ==> deleteOne',
-          '/approval_policies/{approval_policy_id}:get[A-Za-z]+Id ==> findOne'
-        ),
+          '/approval_policies/{approval_policy_id}:get[A-Za-z]+Id ==> findOne',
+        ]).items,
         getServices(openAPI)
       );
 
@@ -537,10 +529,10 @@ describe('# processOperationNameModifierOption', () => {
 
     it('applies => syntax modifiers end-to-end with colon paths and prefix stripping', () => {
       const { services, errors } = processOperationNameModifierOption(
-        parseOperationNameModifier(
+        parseOperationNameModifier([
           'post /v1/items:query => ^post => ',
-          '/v1/items:archive => ^get(.+)$ => fetch$1'
-        ),
+          '/v1/items:archive => ^get(.+)$ => fetch$1',
+        ]).items,
         getServices({
           ...openAPI,
           paths: {

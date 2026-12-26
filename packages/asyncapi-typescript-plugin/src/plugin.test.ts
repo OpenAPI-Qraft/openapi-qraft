@@ -155,3 +155,65 @@ describe('asyncapiTypesFileNameOptionParser', () => {
     ).toThrowError('AsyncAPI Schema types file name must not start with "."');
   });
 });
+
+describe('AsyncAPI error classification', () => {
+  it('throws QraftCliError for invalid schema objects in transformSchemaObject', async () => {
+    const { QraftCliError } = await import('@qraft/plugin');
+    const { default: transformSchemaObject } =
+      await import('./transform/schema-object.js');
+
+    const ctx = {
+      additionalProperties: false,
+      alphabetize: false,
+      defaultNonNullable: false,
+      emptyObjectsUnknown: false,
+      enum: false,
+      enumValues: false,
+      dedupeEnums: false,
+      excludeDeprecated: false,
+      exportType: false,
+      immutable: false,
+      injectFooter: [],
+      propertiesRequiredByDefault: false,
+      silent: true,
+      transform: undefined,
+      postTransform: undefined,
+      document: {} as never,
+      rawSchema: {},
+      resolve: () => undefined,
+    };
+
+    expect(() =>
+      transformSchemaObject('invalid-schema' as never, {
+        path: '#/components/schemas/Bad',
+        ctx,
+      })
+    ).toThrow(QraftCliError);
+
+    expect(() =>
+      transformSchemaObject(
+        {
+          type: 'object',
+          properties: {
+            badProp: 'not-a-schema' as never,
+          },
+        },
+        {
+          path: '#/components/schemas/BadProps',
+          ctx,
+        }
+      )
+    ).toThrow(QraftCliError);
+  });
+
+  it('throws QraftCliError when AsyncAPI document cannot be read or parsed', async () => {
+    const { QraftCliError } = await import('@qraft/plugin');
+    const { readSchema } =
+      await import('@qraft/asyncapi-plugin/lib/readSchema');
+
+    await expect(readSchema('')).rejects.toBeInstanceOf(QraftCliError);
+    await expect(
+      readSchema('/nonexistent/asyncapi-missing.yaml')
+    ).rejects.toBeInstanceOf(QraftCliError);
+  });
+});

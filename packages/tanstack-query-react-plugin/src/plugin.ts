@@ -7,7 +7,8 @@ import {
 } from '@openapi-qraft/plugin/lib/predefineSchemaParameters';
 import { QraftCommand } from '@openapi-qraft/plugin/lib/QraftCommand';
 import { QraftCommandPlugin } from '@openapi-qraft/plugin/lib/QraftCommandPlugin';
-import { CommanderError, Option } from 'commander';
+import { QraftCliError } from '@qraft/plugin';
+import { InvalidArgumentError, Option } from 'commander';
 import { generateCode } from './generateCode.js';
 import { applyRootSecurityToServices } from './lib/applyRootSecurityToServices.js';
 import {
@@ -105,11 +106,14 @@ export const plugin: QraftCommandPlugin = {
         'Emit @deprecated JSDoc tags for methods deprecated in the target @tanstack/react-query version. Defaults to true when deprecations apply to the target version, false otherwise.',
         parseBooleanOption
       )
-      .option(
-        '--service-object-exports [bool]',
-        'Export the deprecated aggregating service object (e.g., `filesService`) from each generated service file. Set to `false` to omit it and reduce generated code/exports without relying on bundler tree-shaking.',
-        parseBooleanOption,
-        true
+      .addOption(
+        new Option(
+          '--service-object-exports [mode]',
+          'Control deprecated aggregating service exports (`export const <name>Service` and `export type Services`). Use `deprecated` (default) to emit with @deprecated JSDoc, `true` to emit without @deprecated warnings, or `false` (recommended) to omit them.'
+        )
+          .choices(['deprecated', 'true', 'false'])
+          .preset('true')
+          .default('deprecated')
       )
       .addOption(
         new Option(
@@ -120,17 +124,15 @@ export const plugin: QraftCommandPlugin = {
           .default('all')
       )
       .action(
-        async (
-          {
-            spinner,
-            output,
-            args,
-            services,
-            schema,
-            operationPredefinedParameters,
-          },
-          resolve
-        ) => {
+        'tanstack-query-react',
+        async ({
+          reporter,
+          output,
+          args,
+          services,
+          schema,
+          operationPredefinedParameters,
+        }) => {
           const resolvedTanStackQueryVersion = resolveTanStackQueryVersion({
             explicitVersion: args.tanstackQueryVersion,
             outputDir: fileURLToPath(output.dir),
@@ -140,7 +142,7 @@ export const plugin: QraftCommandPlugin = {
             resolvedTanStackQueryVersion.version
           );
 
-          spinner.info(
+          reporter.info(
             formatResolvedTanStackQueryVersion(resolvedTanStackQueryVersion)
           );
 
@@ -148,10 +150,9 @@ export const plugin: QraftCommandPlugin = {
             args.tanstackQueryDeprecations === true &&
             capabilities.deprecatedMethods.size === 0
           ) {
-            throw new CommanderError(
-              1,
-              'ERR_UNSUPPORTED_TANSTACK_QUERY_DEPRECATIONS',
-              `--tanstack-query-deprecations cannot be enabled for @tanstack/react-query ${resolvedTanStackQueryVersion.raw ?? '< 5.108.1'} because there are no deprecated methods for this version.`
+            throw new QraftCliError(
+              `--tanstack-query-deprecations cannot be enabled for @tanstack/react-query ${resolvedTanStackQueryVersion.raw ?? '< 5.108.1'} because there are no deprecated methods for this version.`,
+              { code: 'ERR_UNSUPPORTED_TANSTACK_QUERY_DEPRECATIONS' }
             );
           }
 
@@ -184,10 +185,9 @@ export const plugin: QraftCommandPlugin = {
             );
 
             if (unsupportedCallback) {
-              throw new CommanderError(
-                1,
-                'ERR_UNSUPPORTED_CALLBACK',
-                `Callback '${unsupportedCallback}' in --create-api-client-fn '${functionName}' requires @tanstack/react-query >= ${MIN_IMPERATIVE_QUERY_TANSTACK_VERSION} (target resolved as ${resolvedTanStackQueryVersion.raw ?? `< ${MIN_IMPERATIVE_QUERY_TANSTACK_VERSION}`}).`
+              throw new QraftCliError(
+                `Callback '${unsupportedCallback}' in --create-api-client-fn '${functionName}' requires @tanstack/react-query >= ${MIN_IMPERATIVE_QUERY_TANSTACK_VERSION} (target resolved as ${resolvedTanStackQueryVersion.raw ?? `< ${MIN_IMPERATIVE_QUERY_TANSTACK_VERSION}`}).`,
+                { code: 'ERR_UNSUPPORTED_CALLBACK' }
               );
             }
           }
@@ -196,7 +196,10 @@ export const plugin: QraftCommandPlugin = {
             ? applyRootSecurityToServices({ services, schema })
             : services;
 
-          const resolveIncludedCallbacks = resolveFilteredCallbacks({
+          const {
+            resolveIncludedCallbacks,
+            warnings: filterCallbacksWarnings,
+          } = resolveFilteredCallbacks({
             filterCallbacks: args.filterCallbacks,
             imperativeQuery: capabilities.imperativeQuery,
             queryableWriteOperations: Boolean(args.queryableWriteOperations),
@@ -205,9 +208,30 @@ export const plugin: QraftCommandPlugin = {
               (service) => service.operations
             ),
           });
+          for (const warning of filterCallbacksWarnings) {
+            reporter.warn(warning);
+          }
 
-          return void (await generateCode({
-            spinner,
+          let resolvedPredefinedParameters = operationPredefinedParameters;
+          if (
+            !resolvedPredefinedParameters &&
+            args.operationPredefinedParameters
+          ) {
+            const { items, warnings } =
+              parseOperationPredefinedParametersOption(
+                args.operationPredefinedParameters
+              );
+            for (const warning of warnings) {
+              reporter.warn(warning);
+            }
+            resolvedPredefinedParameters = createPredefinedParametersGlobs(
+              schema,
+              items
+            );
+          }
+
+          return await generateCode({
+            reporter,
             services: resolvedServices,
             serviceOptions: {
               openapiTypesImportPath: args.openapiTypesImportPath,
@@ -233,27 +257,30 @@ export const plugin: QraftCommandPlugin = {
               explicitImportExtensions: args.explicitImportExtensions,
               servicesDirName: 'services',
               exportSchemaTypes: args.exportOpenapiTypes,
-              operationPredefinedParameters:
-                operationPredefinedParameters ??
-                (args.operationPredefinedParameters
-                  ? createPredefinedParametersGlobs(
-                      schema,
-                      parseOperationPredefinedParametersOption(
-                        ...args.operationPredefinedParameters
-                      )
-                    )
-                  : undefined), // This value is inherited from the `--operation-predefined-parameters` option
+              operationPredefinedParameters: resolvedPredefinedParameters,
               createApiClientFn: normalizedCreateApiClientFn,
               createApiClientOptionsFn: normalizedCreateApiClientOptionsFn,
             },
-          }).then(resolve));
+          });
         }
       );
   },
 };
 
-function parseBooleanOption(arg: string) {
-  return arg?.toLowerCase() !== 'false';
+function parseBooleanOption(arg: string): boolean {
+  const normalized = arg.toLowerCase();
+
+  if (normalized === 'true') {
+    return true;
+  }
+
+  if (normalized === 'false') {
+    return false;
+  }
+
+  throw new InvalidArgumentError(
+    `Expected "true" or "false", received "${arg}".`
+  );
 }
 
 function parseCreateApiClientFn(
@@ -268,9 +295,7 @@ function parseCreateApiClientFn(
   }
 
   if (!value.includes(':') && !isValidJsIdentifier(value)) {
-    throw new CommanderError(
-      1,
-      'ERR_INVALID_CLIENT_FN_NAME',
+    throw new InvalidArgumentError(
       `Invalid function name '${value}' for --create-api-client-fn. Function name must be a valid JavaScript identifier.`
     );
   }
@@ -279,9 +304,7 @@ function parseCreateApiClientFn(
     value.startsWith('optionsFn:') &&
     value.indexOf(':', 'optionsFn:'.length) !== -1
   ) {
-    throw new CommanderError(
-      1,
-      'ERR_INVALID_SUB_OPTION_VALUE',
+    throw new InvalidArgumentError(
       `Invalid sub-option value '${value}' for --create-api-client-fn.`
     );
   }
@@ -294,11 +317,7 @@ function parseCreateApiClientFn(
   const lastOptionConfig = nextValue.at(-1)?.[1];
 
   if (!lastOptionConfig)
-    throw new CommanderError(
-      1,
-      'ERR_INVALID_SUB_OPTION_VALUE',
-      `Invalid sub-option value: ${value}`
-    );
+    throw new InvalidArgumentError(`Invalid sub-option value: ${value}`);
 
   if (
     'callbacks' in lastOptionConfig &&
@@ -314,9 +333,7 @@ function parseCreateApiClientFn(
     );
 
     if (unknownCallback) {
-      throw new CommanderError(
-        1,
-        'ERR_UNKNOWN_CALLBACK',
+      throw new InvalidArgumentError(
         `Unknown callback '${unknownCallback}'\n` +
           `Available callbacks: ${availableCallbackNames.join(', ')}`
       );
@@ -328,11 +345,7 @@ function parseCreateApiClientFn(
     Array.isArray(lastOptionConfig.services)
   ) {
     if (lastOptionConfig.services.length > 1)
-      throw new CommanderError(
-        1,
-        'ERR_MULTIPLE_SERVICES',
-        `Multiple services are not supported`
-      );
+      throw new InvalidArgumentError(`Multiple services are not supported`);
 
     const availableServiceOptions = ['all', 'none'];
     const unknownServiceOption = lastOptionConfig.services.find(
@@ -340,9 +353,7 @@ function parseCreateApiClientFn(
     );
 
     if (unknownServiceOption) {
-      throw new CommanderError(
-        1,
-        'ERR_UNKNOWN_SERVICE_OPTION',
+      throw new InvalidArgumentError(
         `Unknown service option '${unknownServiceOption}'\n` +
           `Available service options: ${availableServiceOptions.join(', ')}`
       );
@@ -354,9 +365,7 @@ function parseCreateApiClientFn(
     Array.isArray(lastOptionConfig.filename)
   ) {
     if (lastOptionConfig.filename.length > 1)
-      throw new CommanderError(
-        1,
-        'ERR_MULTIPLE_FILENAMES',
+      throw new InvalidArgumentError(
         `Provide only one filename for the --create-api-client-fn option`
       );
   }
@@ -366,17 +375,13 @@ function parseCreateApiClientFn(
     Array.isArray(lastOptionConfig.context)
   ) {
     if (lastOptionConfig.context.length > 1)
-      throw new CommanderError(
-        1,
-        'ERR_MULTIPLE_CONTEXTS',
+      throw new InvalidArgumentError(
         `Provide only one context name for the --create-api-client-fn option`
       );
 
     const contextName = lastOptionConfig.context[0];
     if (contextName && !/^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(contextName)) {
-      throw new CommanderError(
-        1,
-        'ERR_INVALID_CONTEXT_NAME',
+      throw new InvalidArgumentError(
         `Invalid context name '${contextName}'. Context name must be a valid JavaScript identifier.`
       );
     }
@@ -422,9 +427,7 @@ function parseOverrideImportType(
     const overrideModule = importOverrides[2];
 
     if (!originalModule || !typeName || !overrideModule) {
-      throw new CommanderError(
-        1,
-        'ERR_INVALID_IMPORT_TYPE_OVERRIDE',
+      throw new InvalidArgumentError(
         `Invalid import type override: ${value}. Expected format: originalModule:importTypeName:customImportPath`
       );
     }
@@ -432,9 +435,7 @@ function parseOverrideImportType(
     const filePath = previous[previous.length - 1];
 
     if (!filePath || typeof filePath !== 'string') {
-      throw new CommanderError(
-        1,
-        'ERR_INVALID_IMPORT_TYPE_OVERRIDE',
+      throw new InvalidArgumentError(
         `Invalid import type override: ${value}. Expected format: filepath originalModule:importTypeName:customImportPath`
       );
     }
@@ -447,9 +448,7 @@ function parseOverrideImportType(
 
     return previous;
   } else {
-    throw new CommanderError(
-      1,
-      'ERR_INVALID_IMPORT_TYPE_OVERRIDE',
+    throw new InvalidArgumentError(
       `Invalid import type override: ${value}. Expected format: filepath namespace:importTypeName:importPath`
     );
   }
@@ -482,9 +481,7 @@ function parseOperationParametersType(
 
   // If we don't have a current pattern, we can't process type/import
   if (!currentPattern) {
-    throw new CommanderError(
-      1,
-      'ERR_INVALID_OPERATION_PARAMETERS_TYPE_WRAPPER',
+    throw new InvalidArgumentError(
       `Invalid operation-parameters-type-wrapper value: ${value}. Expected pattern first, then type:TypeName and import:ImportPath`
     );
   }
@@ -493,9 +490,7 @@ function parseOperationParametersType(
   if (value.startsWith('type:')) {
     const typeName = value.slice(5);
     if (!typeName) {
-      throw new CommanderError(
-        1,
-        'ERR_INVALID_OPERATION_PARAMETERS_TYPE_WRAPPER',
+      throw new InvalidArgumentError(
         `Invalid operation-parameters-type-wrapper value: ${value}. Type name cannot be empty`
       );
     }
@@ -503,17 +498,13 @@ function parseOperationParametersType(
   } else if (value.startsWith('import:')) {
     const importPath = value.slice(7);
     if (!importPath) {
-      throw new CommanderError(
-        1,
-        'ERR_INVALID_OPERATION_PARAMETERS_TYPE_WRAPPER',
+      throw new InvalidArgumentError(
         `Invalid operation-parameters-type-wrapper value: ${value}. Import path cannot be empty`
       );
     }
     result[currentPattern].import = importPath;
   } else {
-    throw new CommanderError(
-      1,
-      'ERR_INVALID_OPERATION_PARAMETERS_TYPE_WRAPPER',
+    throw new InvalidArgumentError(
       `Invalid operation-parameters-type-wrapper value: ${value}. Expected format: type:TypeName or import:ImportPath`
     );
   }

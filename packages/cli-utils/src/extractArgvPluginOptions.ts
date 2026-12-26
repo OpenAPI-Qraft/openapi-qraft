@@ -1,3 +1,5 @@
+import { QraftCliError } from '@qraft/plugin';
+
 export interface ExtractArgvPluginOptionsResult {
   argv: string[];
   plugins?: string[];
@@ -19,14 +21,18 @@ export function extractArgvPluginOptions(
   for (let i = pluginIndex; i < argv.length; i++) {
     if (argv[i] === '--plugin') {
       const pluginName = argv.at(i + 1);
-      if (!pluginName)
-        throw new Error(
-          `A plugin name must be specified after the '--plugin' option`
+      if (!pluginName) {
+        throw new QraftCliError(
+          `A plugin name must be specified after the '--plugin' option`,
+          { code: 'ERR_MISSING_PLUGIN_NAME' }
         );
-      if (pluginName?.startsWith('--'))
-        throw new Error(
-          `Invalid plugin name: '${pluginName}'. Plugin names cannot start with '--'`
+      }
+      if (pluginName.startsWith('--')) {
+        throw new QraftCliError(
+          `Invalid plugin name: '${pluginName}'. Plugin names cannot start with '--'`,
+          { code: 'ERR_INVALID_PLUGIN_NAME' }
         );
+      }
       plugins.push(pluginName);
       i++; // Skip next item
     } else {

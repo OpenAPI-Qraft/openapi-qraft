@@ -1,11 +1,15 @@
-import type { CallbackFilterResolver } from '../lib/filterCallbacks.js';
+import type { CallbackFilterResolver } from '../lib/operationCallbacks.js';
 import type { OverrideImportType } from './OverrideImportType.js';
-import type { OperationParametersTypeOption } from './resolveServiceOperationVariableNames.js';
+import type {
+  OperationParametersTypeOption,
+  ServiceOperationSchemaNames,
+} from './resolveServiceOperationVariableNames.js';
 import { isReadOnlyOperation } from '@openapi-qraft/plugin/lib/isReadOnlyOperation';
 import { ServiceOperation } from '@openapi-qraft/plugin/lib/open-api/OpenAPIService';
 import camelCase from 'camelcase';
 import ts from 'typescript';
 import { createOperationCommonTSDoc } from '../lib/createOperationCommonTSDoc.js';
+import { getOperationCallbackKind } from '../lib/operationCallbacks.js';
 import { DeprecatedTanStackQueryMethod } from '../lib/resolveTanStackQueryVersion.js';
 import {
   createObjectLiteralPropertyName,
@@ -18,6 +22,7 @@ import { getOverriddenImportDeclarationsFactory } from './getOverriddenImportDec
 import {
   getModuleTypeImports,
   getOperationParametersWrapperImports,
+  resolveServiceOperationSchemaNames,
   resolveServiceOperationVariableNames,
   shouldUseParametersWrapper,
 } from './resolveServiceOperationVariableNames.js';
@@ -25,9 +30,12 @@ import {
   createServicesMutationOperationNodes,
   createServicesQueryOperationNodes,
 } from './serviceOperationNodes.js';
+import { createMultilineComment } from './tsdoc/createMultilineComment.js';
 import { createOperationMethodTSDocExample } from './tsdoc/createOperationMethodTSDocExample.js';
 
 const factory = ts.factory;
+
+export type ServiceObjectExportsMode = 'deprecated' | 'true' | 'false';
 
 export type ServiceFactoryOptions = {
   openapiTypesImportPath: string;
@@ -35,7 +43,7 @@ export type ServiceFactoryOptions = {
   operationParametersTypeWrapper: OperationParametersTypeOption | undefined;
   imperativeQuery?: boolean;
   deprecatedMethods?: ReadonlySet<DeprecatedTanStackQueryMethod>;
-  exportServiceObject?: boolean;
+  exportServiceObject?: ServiceObjectExportsMode;
   resolveIncludedCallbacks?: CallbackFilterResolver;
 };
 
@@ -53,12 +61,12 @@ export const getServiceFactory = (
   serviceImportTypeOverrides:
     | OverrideImportType[keyof OverrideImportType]
     | undefined
-) => {
+): ts.Node[][] => {
   const allModuleTypeImports = getModuleTypeImports(operations, options);
   const availableQueryCallbacks: ReadonlySet<string> | undefined =
     options.queryableWriteOperations && options.resolveIncludedCallbacks
       ? getAvailableQueryCallbackNameSet({
-          imperativeQuery: options.imperativeQuery,
+          imperativeQuery: Boolean(options.imperativeQuery),
         })
       : undefined;
   const operationCallbackConfigs = new Map<
@@ -81,42 +89,69 @@ export const getServiceFactory = (
       ];
     })
   );
-  const operationsTypesResult = getOperationsTypes(
-    operations,
-    options,
-    operationCallbackConfigs
-  );
   const operationVariableNames = resolveServiceOperationVariableNames(
     service,
     operations,
     options
   );
-  const operationVariables = operations.map((operation) =>
+  const operationSchemaNames = resolveServiceOperationSchemaNames(
+    service,
+    operations,
+    operationVariableNames,
+    {
+      ...options,
+      reservedTypeNames: getReservedOperationTypeNames(
+        operations,
+        operationCallbackConfigs
+      ),
+    }
+  );
+  const operationsTypesResult = getOperationsTypes(
+    operations,
+    options,
+    operationCallbackConfigs,
+    operationSchemaNames
+  );
+  const operationVariableSections = operations.map((operation) =>
     getServiceOperationVariableFactory(
       service.typeName,
       operation,
-      operationVariableNames.get(operation.name)!
+      operationVariableNames.get(operation.name)!,
+      operationSchemaNames.get(operation.name)!
     )
   );
 
-  const serviceVariable =
-    options.exportServiceObject === false
-      ? null
-      : getServiceVariableFactory(service, operations, operationVariableNames);
+  const exportServiceObject = options.exportServiceObject ?? 'deprecated';
 
-  const mainNodes = [
-    getServiceInterfaceFactory(
-      service,
-      operations,
-      options,
-      operationCallbackConfigs
-    ),
-    ...operationVariables,
-    ...(serviceVariable ? [serviceVariable] : []),
-    ...operationsTypesResult.nodes,
+  const serviceVariable =
+    exportServiceObject === 'false'
+      ? null
+      : getServiceVariableFactory(
+          service,
+          operations,
+          operationVariableNames,
+          exportServiceObject
+        );
+
+  const mainSections: ts.Node[][] = [
+    [
+      getServiceInterfaceFactory(
+        service,
+        operations,
+        options,
+        operationCallbackConfigs,
+        operationSchemaNames
+      ),
+    ],
+    ...operationVariableSections,
+    ...(serviceVariable ? [[serviceVariable]] : []),
+    ...operationsTypesResult.sections,
   ];
 
-  const moduleTypeImports = filterUnusedTypes(allModuleTypeImports, mainNodes);
+  const moduleTypeImports = filterUnusedTypes(
+    allModuleTypeImports,
+    mainSections.flat()
+  );
 
   // Add ParametersWrapper imports
   for (const [importPath, types] of Object.entries(
@@ -136,11 +171,11 @@ export const getServiceFactory = (
     moduleTypeImports['@openapi-qraft/tanstack-query-react-types'] ??= [];
     if (
       !moduleTypeImports['@openapi-qraft/tanstack-query-react-types'].includes(
-        'QraftServiceOperationsToken'
+        'QraftServiceOperation'
       )
     ) {
       moduleTypeImports['@openapi-qraft/tanstack-query-react-types'].push(
-        'QraftServiceOperationsToken'
+        'QraftServiceOperation'
       );
     }
   }
@@ -153,7 +188,7 @@ export const getServiceFactory = (
     ),
   ];
 
-  return [...importNodes, ...mainNodes];
+  return [importNodes, ...mainSections];
 };
 
 const getOpenAPISchemaImportsFactory = (schemaTypesPath: string) => {
@@ -234,7 +269,8 @@ const getServiceInterfaceFactory = (
   operationCallbackConfigs: ReadonlyMap<
     ServiceOperation,
     ResolvedOperationCallbackConfig
-  >
+  >,
+  operationSchemaNames: ReadonlyMap<string, ServiceOperationSchemaNames>
 ) => {
   return factory.createInterfaceDeclaration(
     [factory.createToken(ts.SyntaxKind.ExportKeyword)],
@@ -246,7 +282,8 @@ const getServiceInterfaceFactory = (
         operation,
         service,
         options,
-        operationCallbackConfigs.get(operation)!
+        operationCallbackConfigs.get(operation)!,
+        operationSchemaNames.get(operation.name)!.typeName
       )
     )
   );
@@ -259,25 +296,11 @@ const getServiceInterfaceOperationFactory = (
     ServiceFactoryOptions,
     'queryableWriteOperations' | 'imperativeQuery' | 'deprecatedMethods'
   >,
-  { includedCallbacks, useSeparateParameters }: ResolvedOperationCallbackConfig
+  { includedCallbacks, useSeparateParameters }: ResolvedOperationCallbackConfig,
+  operationSchemaTypeName: string
 ) => {
   const operationMethodNodes = filterOperationMethodNodes(
-    getMethodSignatureNodes(
-      isReadOnlyOperation(operation)
-        ? createServicesQueryOperationNodes({
-            omitOperationQueryFnNodes: false,
-            imperativeQuery: options.imperativeQuery,
-          })
-        : options.queryableWriteOperations
-          ? [
-              ...createServicesQueryOperationNodes({
-                omitOperationQueryFnNodes: true,
-                imperativeQuery: options.imperativeQuery,
-              }),
-              ...createServicesMutationOperationNodes(),
-            ]
-          : createServicesMutationOperationNodes()
-    ),
+    getMethodSignatureNodes(getOperationNodes(operation, options)),
     includedCallbacks
   );
 
@@ -332,16 +355,14 @@ const getServiceInterfaceOperationFactory = (
           operation
         ),
         operation,
-        useSeparateParameters
+        useSeparateParameters,
+        operationSchemaTypeName
       ),
       factory.createPropertySignature(
         undefined,
         factory.createIdentifier('schema'),
         undefined,
-        factory.createTypeReferenceNode(
-          getOperationSchemaTypeName(operation),
-          undefined
-        )
+        factory.createTypeReferenceNode(operationSchemaTypeName, undefined)
       ),
       factory.createPropertySignature(
         undefined,
@@ -400,61 +421,6 @@ const getServiceInterfaceOperationFactory = (
   addOperationTSDoc(node, operation);
 
   return node;
-};
-
-const getOperationSchemaFactory = (operation: ServiceOperation) => {
-  return factory.createTypeLiteralNode(
-    [
-      factory.createPropertySignature(
-        undefined,
-        factory.createIdentifier('method'),
-        undefined,
-        factory.createLiteralTypeNode(
-          factory.createStringLiteral(operation.method)
-        )
-      ),
-
-      factory.createPropertySignature(
-        undefined,
-        factory.createIdentifier('url'),
-        undefined,
-        factory.createLiteralTypeNode(
-          factory.createStringLiteral(operation.path)
-        )
-      ),
-
-      operation.requestBody?.content
-        ? factory.createPropertySignature(
-            undefined,
-            factory.createIdentifier('mediaType'),
-            undefined,
-            factory.createTupleTypeNode(
-              Object.keys(operation.requestBody.content).map((mediaType) =>
-                factory.createLiteralTypeNode(
-                  factory.createStringLiteral(mediaType)
-                )
-              )
-            )
-          )
-        : null,
-
-      operation.security
-        ? factory.createPropertySignature(
-            undefined,
-            factory.createIdentifier('security'),
-            undefined,
-            factory.createTupleTypeNode(
-              getOperationSecuritySchemas(operation.security).map(
-                (securitySchemaName) =>
-                  factory.createLiteralTypeNode(
-                    factory.createStringLiteral(securitySchemaName)
-                  )
-              )
-            )
-          )
-        : null,
-    ].filter((node): node is NonNullable<typeof node> => Boolean(node))
-  );
 };
 
 const getOperationResponseFactory = (
@@ -631,13 +597,14 @@ const createOperationParametersFactory = (
 
 const createParametersWrapperTypeFactory = (
   operation: ServiceOperation,
-  wrapperTypeName: string
+  wrapperTypeName: string,
+  operationSchemaTypeName: string
 ) => {
   return factory.createTypeReferenceNode(
     factory.createIdentifier(wrapperTypeName),
     [
       factory.createTypeReferenceNode(
-        factory.createIdentifier(getOperationSchemaTypeName(operation)),
+        factory.createIdentifier(operationSchemaTypeName),
         undefined
       ),
       factory.createIndexedAccessTypeNode(
@@ -669,7 +636,8 @@ const createParametersWrapperTypeFactory = (
 const getServiceVariableFactory = (
   service: Service,
   operations: ServiceOperation[],
-  operationVariableNames: Map<string, string>
+  operationVariableNames: Map<string, string>,
+  exportServiceObject: Exclude<ServiceObjectExportsMode, 'false'>
 ) => {
   const variableNode = factory.createVariableStatement(
     [factory.createToken(ts.SyntaxKind.ExportKeyword)],
@@ -708,14 +676,16 @@ const getServiceVariableFactory = (
     )
   );
 
-  ts.addSyntheticLeadingComment(
-    variableNode,
-    ts.SyntaxKind.MultiLineCommentTrivia,
-    createMultilineComment([
-      '@deprecated Import individual operations directly from this module instead. Pass `--service-object-exports false` to omit this export.',
-    ]),
-    true
-  );
+  if (exportServiceObject === 'deprecated') {
+    ts.addSyntheticLeadingComment(
+      variableNode,
+      ts.SyntaxKind.MultiLineCommentTrivia,
+      createMultilineComment([
+        '@deprecated Import individual operations directly from this module instead. Pass `--service-object-exports false` to omit this export, or `--service-object-exports true` to keep it without deprecation warnings.',
+      ]),
+      true
+    );
+  }
 
   return variableNode;
 };
@@ -726,107 +696,62 @@ const getOperationsTypes = (
   operationCallbackConfigs: ReadonlyMap<
     ServiceOperation,
     ResolvedOperationCallbackConfig
-  >
-): { nodes: ts.Node[]; imports: Record<string, string[]> } => {
+  >,
+  operationSchemaNames: ReadonlyMap<string, ServiceOperationSchemaNames>
+): { sections: ts.Node[][]; imports: Record<string, string[]> } => {
   const importsMap = getOperationParametersWrapperImports(
     operations,
     options.operationParametersTypeWrapper
   );
 
-  const nodes = operations.flatMap((operation) => {
+  const sections = operations.map((operation) => {
     const { useSeparateParameters } = operationCallbackConfigs.get(operation)!;
+    const operationSchemaTypeName = operationSchemaNames.get(
+      operation.name
+    )!.typeName;
+    const typeNames = getOperationNonSchemaTypeNames(
+      operation,
+      useSeparateParameters
+    );
     const wrapperConfig = shouldUseParametersWrapper(
       operation,
       options.operationParametersTypeWrapper
     );
 
-    const createParametersType = () => {
-      if (wrapperConfig) {
-        return createParametersWrapperTypeFactory(
-          operation,
-          wrapperConfig.type
-        );
-      }
-      return createOperationParametersFactory(operation, false);
-    };
-
-    const createQueryParametersType = () => {
-      if (wrapperConfig) {
-        return createParametersWrapperTypeFactory(
-          operation,
-          wrapperConfig.type
-        );
-      }
-      return createOperationParametersFactory(operation, true);
-    };
-
     const nodes = [
-      factory.createTypeAliasDeclaration(
-        undefined,
-        factory.createIdentifier(getOperationSchemaTypeName(operation)),
-        undefined,
-        getOperationSchemaFactory(operation)
+      ...typeNames.parameters.map(({ name, withRequestBody }) =>
+        factory.createTypeAliasDeclaration(
+          undefined,
+          factory.createIdentifier(name),
+          undefined,
+          wrapperConfig
+            ? createParametersWrapperTypeFactory(
+                operation,
+                wrapperConfig.type,
+                operationSchemaTypeName
+              )
+            : createOperationParametersFactory(operation, withRequestBody)
+        )
       ),
-      ...(useSeparateParameters
-        ? [
-            factory.createTypeAliasDeclaration(
-              undefined,
-              factory.createIdentifier(
-                getOperationParametersTypeName(
-                  operation,
-                  useSeparateParameters,
-                  'query'
-                )
-              ),
-              undefined,
-              createQueryParametersType()
-            ),
-            factory.createTypeAliasDeclaration(
-              undefined,
-              factory.createIdentifier(
-                getOperationParametersTypeName(
-                  operation,
-                  useSeparateParameters,
-                  'mutation'
-                )
-              ),
-              undefined,
-              createParametersType()
-            ),
-          ]
-        : [
-            factory.createTypeAliasDeclaration(
-              undefined,
-              factory.createIdentifier(
-                getOperationParametersTypeName(
-                  operation,
-                  useSeparateParameters,
-                  isReadOnlyOperation(operation) ? 'query' : 'mutation'
-                )
-              ),
-              undefined,
-              createParametersType()
-            ),
-          ]),
       factory.createTypeAliasDeclaration(
         undefined,
-        factory.createIdentifier(getOperationDataTypeName(operation)),
+        factory.createIdentifier(typeNames.data),
         undefined,
         getOperationResponseFactory(operation, 'success')
       ),
       factory.createTypeAliasDeclaration(
         undefined,
-        factory.createIdentifier(getOperationErrorTypeName(operation)),
+        factory.createIdentifier(typeNames.error),
         undefined,
         getOperationResponseFactory(operation, 'errors')
       ),
     ];
 
-    if (!isReadOnlyOperation(operation) || operation.requestBody) {
+    if (typeNames.body) {
       nodes.push(
         factory.createTypeAliasDeclaration(
           undefined,
-          factory.createIdentifier(getOperationBodyTypeName(operation)),
+          factory.createIdentifier(typeNames.body),
           undefined,
           getOperationBodyFactory(operation)
         )
@@ -836,11 +761,83 @@ const getOperationsTypes = (
     return nodes;
   });
 
-  return { nodes, imports: importsMap };
+  return { sections, imports: importsMap };
 };
 
-const getOperationSchemaTypeName = (operation: ServiceOperation) =>
-  camelCase(`${operation.name}-Schema`, { pascalCase: true });
+type OperationNonSchemaTypeNames = {
+  parameters: { name: string; withRequestBody: boolean }[];
+  data: string;
+  error: string;
+  body?: string;
+};
+
+function getOperationNonSchemaTypeNames(
+  operation: ServiceOperation,
+  useSeparateParameters: boolean
+): OperationNonSchemaTypeNames {
+  const parameters = useSeparateParameters
+    ? [
+        {
+          name: getOperationParametersTypeName(
+            operation,
+            useSeparateParameters,
+            'query'
+          ),
+          withRequestBody: true,
+        },
+        {
+          name: getOperationParametersTypeName(
+            operation,
+            useSeparateParameters,
+            'mutation'
+          ),
+          withRequestBody: false,
+        },
+      ]
+    : [
+        {
+          name: getOperationParametersTypeName(
+            operation,
+            useSeparateParameters,
+            isReadOnlyOperation(operation) ? 'query' : 'mutation'
+          ),
+          withRequestBody: false,
+        },
+      ];
+
+  return {
+    parameters,
+    data: getOperationDataTypeName(operation),
+    error: getOperationErrorTypeName(operation),
+    body:
+      !isReadOnlyOperation(operation) || operation.requestBody
+        ? getOperationBodyTypeName(operation)
+        : undefined,
+  };
+}
+
+function getReservedOperationTypeNames(
+  operations: ServiceOperation[],
+  operationCallbackConfigs: ReadonlyMap<
+    ServiceOperation,
+    ResolvedOperationCallbackConfig
+  >
+): string[] {
+  return operations.flatMap((operation) => {
+    const { useSeparateParameters } = operationCallbackConfigs.get(operation)!;
+    const typeNames = getOperationNonSchemaTypeNames(
+      operation,
+      useSeparateParameters
+    );
+
+    return [
+      ...typeNames.parameters.map(({ name }) => name),
+      typeNames.data,
+      typeNames.error,
+      ...(typeNames.body ? [typeNames.body] : []),
+    ];
+  });
+}
 
 const getOperationParametersTypeName = (
   operation: ServiceOperation,
@@ -871,6 +868,34 @@ const hasIncludedQueryMethods = (
   return false;
 };
 
+const getOperationNodes = (
+  operation: ServiceOperation,
+  options: Pick<
+    ServiceFactoryOptions,
+    'queryableWriteOperations' | 'imperativeQuery'
+  >
+): ts.Node[] => {
+  switch (
+    getOperationCallbackKind(operation, options.queryableWriteOperations)
+  ) {
+    case 'read-only':
+      return createServicesQueryOperationNodes({
+        omitOperationQueryFnNodes: false,
+        imperativeQuery: options.imperativeQuery,
+      });
+    case 'queryable-write':
+      return [
+        ...createServicesQueryOperationNodes({
+          omitOperationQueryFnNodes: true,
+          imperativeQuery: options.imperativeQuery,
+        }),
+        ...createServicesMutationOperationNodes(),
+      ];
+    case 'mutation':
+      return createServicesMutationOperationNodes();
+  }
+};
+
 const isSeparateParametersOperation = (
   operation: ServiceOperation,
   includedCallbacks: ReadonlySet<string> | undefined,
@@ -878,9 +903,9 @@ const isSeparateParametersOperation = (
   availableQueryCallbacks: ReadonlySet<string> | undefined
 ) =>
   Boolean(
-    options.queryableWriteOperations &&
+    getOperationCallbackKind(operation, options.queryableWriteOperations) ===
+      'queryable-write' &&
     operation.requestBody &&
-    !isReadOnlyOperation(operation) &&
     hasIncludedQueryMethods(includedCallbacks, availableQueryCallbacks)
   );
 
@@ -896,8 +921,76 @@ const getOperationBodyTypeName = (operation: ServiceOperation) =>
 const getServiceOperationVariableFactory = (
   serviceName: string,
   operation: ServiceOperation,
-  variableName: string
-) => {
+  variableName: string,
+  schemaNames: ServiceOperationSchemaNames
+): ts.Node[] => {
+  const schemaVariableNode = factory.createVariableStatement(
+    undefined,
+    factory.createVariableDeclarationList(
+      [
+        factory.createVariableDeclaration(
+          factory.createIdentifier(schemaNames.variableName),
+          undefined,
+          undefined,
+          factory.createAsExpression(
+            factory.createObjectLiteralExpression(
+              [
+                factory.createPropertyAssignment(
+                  factory.createIdentifier('method'),
+                  factory.createStringLiteral(operation.method)
+                ),
+                factory.createPropertyAssignment(
+                  factory.createIdentifier('url'),
+                  factory.createStringLiteral(operation.path)
+                ),
+                operation.requestBody?.content
+                  ? factory.createPropertyAssignment(
+                      factory.createIdentifier('mediaType'),
+                      factory.createArrayLiteralExpression(
+                        Object.keys(operation.requestBody.content).map(
+                          (mediaType) => factory.createStringLiteral(mediaType)
+                        )
+                      )
+                    )
+                  : null,
+
+                operation.security
+                  ? factory.createPropertyAssignment(
+                      factory.createIdentifier('security'),
+                      factory.createArrayLiteralExpression(
+                        getOperationSecuritySchemas(operation.security).map(
+                          (securitySchemaName) =>
+                            factory.createStringLiteral(securitySchemaName)
+                        )
+                      )
+                    )
+                  : null,
+              ].filter((node): node is NonNullable<typeof node> =>
+                Boolean(node)
+              ),
+              true
+            ),
+            factory.createTypeReferenceNode(
+              factory.createIdentifier('const'),
+              undefined
+            )
+          )
+        ),
+      ],
+      ts.NodeFlags.Const
+    )
+  );
+
+  const schemaTypeAliasNode = factory.createTypeAliasDeclaration(
+    undefined,
+    factory.createIdentifier(schemaNames.typeName),
+    undefined,
+    factory.createTypeQueryNode(
+      factory.createIdentifier(schemaNames.variableName),
+      undefined
+    )
+  );
+
   const variableNode = factory.createVariableStatement(
     [factory.createToken(ts.SyntaxKind.ExportKeyword)],
     factory.createVariableDeclarationList(
@@ -911,75 +1004,27 @@ const getServiceOperationVariableFactory = (
               [
                 factory.createPropertyAssignment(
                   factory.createIdentifier('schema'),
-                  factory.createObjectLiteralExpression(
-                    [
-                      factory.createPropertyAssignment(
-                        factory.createIdentifier('method'),
-                        factory.createStringLiteral(operation.method)
-                      ),
-                      factory.createPropertyAssignment(
-                        factory.createIdentifier('url'),
-                        factory.createStringLiteral(operation.path)
-                      ),
-                      operation.requestBody?.content
-                        ? factory.createPropertyAssignment(
-                            factory.createIdentifier('mediaType'),
-                            factory.createArrayLiteralExpression(
-                              Object.keys(operation.requestBody.content).map(
-                                (mediaType) =>
-                                  factory.createStringLiteral(mediaType)
-                              )
-                            )
-                          )
-                        : null,
-
-                      operation.security
-                        ? factory.createPropertyAssignment(
-                            factory.createIdentifier('security'),
-                            factory.createArrayLiteralExpression(
-                              getOperationSecuritySchemas(
-                                operation.security
-                              ).map((securitySchemaName) =>
-                                factory.createStringLiteral(securitySchemaName)
-                              )
-                            )
-                          )
-                        : null,
-                    ].filter((node): node is NonNullable<typeof node> =>
-                      Boolean(node)
-                    ),
-                    true
-                  )
+                  factory.createIdentifier(schemaNames.variableName)
                 ),
               ],
               true
             ),
-            factory.createTypeLiteralNode([
-              factory.createPropertySignature(
-                undefined,
-                factory.createIdentifier('schema'),
-                undefined,
+            factory.createTypeReferenceNode(
+              factory.createIdentifier('QraftServiceOperation'),
+              [
                 factory.createTypeReferenceNode(
-                  getOperationSchemaTypeName(operation)
-                )
-              ),
-              factory.createPropertySignature(
-                undefined,
-                factory.createComputedPropertyName(
-                  factory.createIdentifier('QraftServiceOperationsToken')
+                  factory.createIdentifier(schemaNames.typeName),
+                  undefined
                 ),
-                undefined,
-                factory.createIndexedAccessTypeNode(
-                  factory.createTypeReferenceNode(
-                    factory.createIdentifier(serviceName),
-                    undefined
-                  ),
-                  factory.createLiteralTypeNode(
-                    factory.createStringLiteral(operation.name)
-                  )
-                )
-              ),
-            ])
+                factory.createTypeReferenceNode(
+                  factory.createIdentifier(serviceName),
+                  undefined
+                ),
+                factory.createLiteralTypeNode(
+                  factory.createStringLiteral(operation.name)
+                ),
+              ]
+            )
           )
         ),
       ],
@@ -989,23 +1034,7 @@ const getServiceOperationVariableFactory = (
 
   addOperationTSDoc(variableNode, operation);
 
-  return variableNode;
-};
-const createMultilineComment = (comment: string[]) => {
-  const output = comment.flatMap((line) =>
-    line.includes('\n') ? line.split('\n') : line
-  );
-
-  if (output.length) {
-    const text =
-      output.length === 1
-        ? `* ${output.join('\n')} `
-        : `*\n * ${output.join('\n * ')}\n `;
-
-    return text.replace(/\*\//g, '*\\/'); // prevent inner comments from leaking
-  }
-
-  return '';
+  return [schemaVariableNode, schemaTypeAliasNode, variableNode];
 };
 
 const addOperationTSDoc = (node: ts.Node, operation: ServiceOperation) => {
@@ -1066,7 +1095,8 @@ const filterOperationMethodNodes = (
 function replaceGenericTypesWithOperationTypes<T extends ts.Node>(
   node: T[],
   operation: ServiceOperation,
-  useSeparateParameters: boolean
+  useSeparateParameters: boolean,
+  operationSchemaTypeName: string
 ): T[] {
   const transformer =
     (context: ts.TransformationContext) => (rootNode: ts.Node) => {
@@ -1075,7 +1105,7 @@ function replaceGenericTypesWithOperationTypes<T extends ts.Node>(
           let newTypeName;
 
           if (node.typeName.text === 'TSchema')
-            newTypeName = getOperationSchemaTypeName(operation);
+            newTypeName = operationSchemaTypeName;
           else if (node.typeName.text === 'TQueryParams')
             newTypeName = getOperationParametersTypeName(
               operation,

@@ -1,15 +1,16 @@
+import type { PluginReporter } from '@qraft/plugin';
 import type { CreateAPIClientOptionsFnEntry } from './lib/createApiClientOptionsFn.js';
 import type { BrandedClientOptionsReference } from './ts-factory/getCreateAPIClientOptionsFactory.js';
 import type { OverrideImportType } from './ts-factory/OverrideImportType.js';
 import { URL } from 'node:url';
 import { OpenAPIService } from '@openapi-qraft/plugin/lib/open-api/OpenAPIService';
 import { PredefinedParametersGlob } from '@openapi-qraft/plugin/lib/predefineSchemaParameters';
+import { isExpectedCliError, QraftCliError } from '@qraft/plugin';
 import { formatFileHeader } from '@qraft/plugin/lib/formatFileHeader';
 import { GeneratorFile } from '@qraft/plugin/lib/GeneratorFile';
 import { OutputOptions as OutputOptionsBase } from '@qraft/plugin/lib/OutputOptions';
-import c from 'ansi-colors';
-import { Ora } from 'ora';
-import { astToString } from './ts-factory/astToString.js';
+import { collectGeneratedCallbackNames } from './lib/operationCallbacks.js';
+import { astSectionsToString, astToString } from './ts-factory/astToString.js';
 import { getContextFactory } from './ts-factory/getContextFactory.js';
 import { getCreateAPIClientFactory } from './ts-factory/getCreateAPIClientFactory.js';
 import { getCreateAPIClientOptionsFactory } from './ts-factory/getCreateAPIClientOptionsFactory.js';
@@ -37,13 +38,13 @@ interface OutputOptions extends OutputOptionsBase {
 }
 
 export const generateCode = async ({
-  spinner,
+  reporter,
   services,
   serviceOptions,
   output,
   overrideImportType,
 }: {
-  spinner: Ora;
+  reporter: PluginReporter;
   services: OpenAPIService[];
   serviceOptions: ServiceFactoryOptions;
   output: OutputOptions;
@@ -55,34 +56,36 @@ export const generateCode = async ({
 
   return [
     ...(await generateServices(
-      spinner,
+      reporter,
       services,
       serviceOptions,
       output,
       overrideImportType
     )),
-    ...(await generateServiceIndex(spinner, services, serviceOptions, output)),
+    ...(await generateServiceIndex(reporter, services, serviceOptions, output)),
     ...(await generateCreateAPIClientOptions(
-      spinner,
+      reporter,
       output,
       overrideImportType
     )),
-    ...(await generateContext(spinner, output, optionsFnLookup)),
+    ...(await generateContext(reporter, output, optionsFnLookup)),
     ...(await generateOperationClient(
-      spinner,
+      reporter,
+      services,
+      serviceOptions,
       output,
       overrideImportType,
       optionsFnLookup
     )),
     ...(output.operationPredefinedParameters
       ? await generateCreatePredefinedParametersRequestFn(
-          spinner,
+          reporter,
           serviceOptions,
           output,
           overrideImportType
         )
       : []),
-    ...(await generateIndex(spinner, serviceOptions, output)),
+    ...(await generateIndex(reporter, serviceOptions, output)),
   ];
 };
 
@@ -93,7 +96,7 @@ const composeServicesDirPath = (
 };
 
 const generateServices = async (
-  spinner: Ora,
+  reporter: PluginReporter,
   services: OpenAPIService[],
   serviceImports: ServiceFactoryOptions,
   output: OutputOptions,
@@ -101,7 +104,7 @@ const generateServices = async (
 ) => {
   const servicesDir = composeServicesDirPath(output);
 
-  spinner.start('Generating services');
+  reporter.step('Generating services...');
 
   const serviceFiles: GeneratorFile[] = [
     {
@@ -113,10 +116,10 @@ const generateServices = async (
   for (const service of services) {
     const { operations, name, typeName, variableName, fileBaseName } = service;
 
-    spinner.text = `Generating ${c.magenta(name)} service`;
+    reporter.step(`Generating ${name} service...`);
 
     try {
-      const code = astToString(
+      const code = astSectionsToString(
         getServiceFactory(
           {
             name,
@@ -134,28 +137,23 @@ const generateServices = async (
         code: formatFileHeader(output.fileHeader) + code,
       });
     } catch (error) {
-      spinner.fail(
-        c.redBright(
-          `Error occurred during ${c.magenta(name)} service generation`
-        )
-      );
-
-      throw error;
+      if (isExpectedCliError(error)) throw error;
+      throw new Error(`Error occurred during "${name}" service generation`, {
+        cause: error,
+      });
     }
   }
-
-  spinner.succeed(c.green('Services has been generated'));
 
   return serviceFiles;
 };
 
 const generateServiceIndex = async (
-  spinner: Ora,
+  reporter: PluginReporter,
   services: OpenAPIService[],
   serviceOptions: ServiceFactoryOptions,
   output: OutputOptions
 ) => {
-  spinner.start('Generating services index');
+  reporter.step('Generating services index...');
 
   const serviceIndexFiles: GeneratorFile[] = [
     {
@@ -169,6 +167,7 @@ const generateServiceIndex = async (
       getServiceIndexFactory(services, {
         explicitImportExtensions: output.explicitImportExtensions,
         serviceOptions,
+        exportServiceObject: serviceOptions.exportServiceObject,
       })
     );
 
@@ -177,14 +176,11 @@ const generateServiceIndex = async (
       code: formatFileHeader(output.fileHeader) + code,
     });
   } catch (error) {
-    spinner.fail(
-      c.redBright('Error occurred during services index generation')
-    );
-
-    throw error;
+    if (isExpectedCliError(error)) throw error;
+    throw new Error('Error occurred during services index generation', {
+      cause: error,
+    });
   }
-
-  spinner.succeed(c.green('Services index has been generated'));
 
   return serviceIndexFiles;
 };
@@ -216,8 +212,9 @@ const resolveOptionsFnReference = (
 
   const optionsFn = lookup.get(optionsFnName);
   if (!optionsFn) {
-    throw new Error(
-      `Unknown optionsFn '${optionsFnName}' referenced by client '${clientFunctionName}'.`
+    throw new QraftCliError(
+      `Unknown optionsFn '${optionsFnName}' referenced by client '${clientFunctionName}' (check --create-api-client-fn / --create-api-client-options-fn).`,
+      { code: 'ERR_UNKNOWN_OPTIONS_FN' }
     );
   }
 
@@ -225,7 +222,7 @@ const resolveOptionsFnReference = (
 };
 
 const generateCreateAPIClientOptions = async (
-  spinner: Ora,
+  reporter: PluginReporter,
   output: OutputOptions,
   overrideImportType: OverrideImportType | undefined
 ) => {
@@ -236,7 +233,7 @@ const generateCreateAPIClientOptions = async (
     return optionsFiles;
   }
 
-  spinner.start('Generating API client options');
+  reporter.step('Generating API client options...');
 
   try {
     for (const [functionName, options] of optionsFnEntries) {
@@ -255,37 +252,49 @@ const generateCreateAPIClientOptions = async (
       });
     }
   } catch (error) {
-    spinner.fail(
-      c.redBright('Error occurred during API client options generation')
-    );
-
-    throw error;
+    if (isExpectedCliError(error)) throw error;
+    throw new Error('Error occurred during API client options generation', {
+      cause: error,
+    });
   }
-
-  spinner.succeed(c.green('API client options has been generated'));
 
   return optionsFiles;
 };
 
 const generateOperationClient = async (
-  spinner: Ora,
+  reporter: PluginReporter,
+  services: OpenAPIService[],
+  serviceOptions: ServiceFactoryOptions,
   output: OutputOptions,
   overrideImportType: OverrideImportType | undefined,
   optionsFnLookup: ReadonlyMap<string, BrandedClientOptionsReference>
 ) => {
-  spinner.start('Generating operation client');
+  reporter.step('Generating operation client...');
 
   const operationClientFiles: GeneratorFile[] = [];
+  const availableCallbacks = collectGeneratedCallbackNames({
+    operations: services.flatMap((service) => service.operations),
+    imperativeQuery: Boolean(serviceOptions.imperativeQuery),
+    queryableWriteOperations: Boolean(serviceOptions.queryableWriteOperations),
+    resolveIncludedCallbacks: serviceOptions.resolveIncludedCallbacks,
+  });
 
-  try {
-    output.createApiClientFn.map(([functionName, value]) => {
-      const fileName = value.filename?.[0] ?? functionName;
-      const contextName = value.context?.[0];
-      const optionsFn = resolveOptionsFnReference(
+  const resolvedClients = output.createApiClientFn.map(
+    ([functionName, value]) => ({
+      functionName,
+      value,
+      optionsFn: resolveOptionsFnReference(
         functionName,
         value.optionsFn,
         optionsFnLookup
-      );
+      ),
+    })
+  );
+
+  try {
+    for (const { functionName, value, optionsFn } of resolvedClients) {
+      const fileName = value.filename?.[0] ?? functionName;
+      const contextName = value.context?.[0];
 
       const code = astToString(
         getCreateAPIClientFactory({
@@ -297,6 +306,7 @@ const generateOperationClient = async (
           createAPIClientFnImportTypeOverrides: overrideImportType?.[fileName],
           contextName,
           optionsFn,
+          availableCallbacks,
         })
       );
 
@@ -304,22 +314,19 @@ const generateOperationClient = async (
         file: new URL(`${fileName}.ts`, output.dir),
         code: formatFileHeader(output.fileHeader) + code,
       });
-    });
+    }
   } catch (error) {
-    spinner.fail(
-      c.redBright('Error occurred during operation client generation')
-    );
-
-    throw error;
+    if (isExpectedCliError(error)) throw error;
+    throw new Error('Error occurred during operation client generation', {
+      cause: error,
+    });
   }
-
-  spinner.succeed(c.green('Operation client has been generated'));
 
   return operationClientFiles;
 };
 
 const generateContext = async (
-  spinner: Ora,
+  reporter: PluginReporter,
   output: OutputOptions,
   optionsFnLookup: ReadonlyMap<string, BrandedClientOptionsReference>
 ) => {
@@ -348,8 +355,9 @@ const generateContext = async (
 
     const existingOptionsFn = contextOptionsByName.get(contextName);
     if (existingOptionsFn?.functionName !== resolvedOptionsFn?.functionName) {
-      throw new Error(
-        `Context '${contextName}' is shared by multiple clients with different optionsFn settings ('${existingOptionsFn?.functionName ?? 'none'}' vs '${resolvedOptionsFn?.functionName ?? 'none'}').`
+      throw new QraftCliError(
+        `Context '${contextName}' is shared by multiple clients with different optionsFn settings ('${existingOptionsFn?.functionName ?? 'none'}' vs '${resolvedOptionsFn?.functionName ?? 'none'}') (check --create-api-client-fn).`,
+        { code: 'ERR_CONFLICTING_CONTEXT_OPTIONS_FN' }
       );
     }
   }
@@ -358,7 +366,7 @@ const generateContext = async (
     return contextFiles;
   }
 
-  spinner.start('Generating context');
+  reporter.step('Generating context...');
 
   try {
     for (const [contextName, optionsFn] of contextOptionsByName) {
@@ -376,23 +384,22 @@ const generateContext = async (
       });
     }
   } catch (error) {
-    spinner.fail(c.redBright('Error occurred during context generation'));
-
-    throw error;
+    if (isExpectedCliError(error)) throw error;
+    throw new Error('Error occurred during context generation', {
+      cause: error,
+    });
   }
-
-  spinner.succeed(c.green('Context has been generated'));
 
   return contextFiles;
 };
 
 const generateCreatePredefinedParametersRequestFn = async (
-  spinner: Ora,
+  reporter: PluginReporter,
   serviceImports: ServiceFactoryOptions,
   output: OutputOptions,
   overrideImportType: OverrideImportType | undefined
 ) => {
-  spinner.start('Generating "createPredefinedParametersRequestFn"');
+  reporter.step('Generating "createPredefinedParametersRequestFn"...');
 
   const clientFiles: GeneratorFile[] = [];
 
@@ -413,28 +420,22 @@ const generateCreatePredefinedParametersRequestFn = async (
       code: formatFileHeader(output.fileHeader) + code,
     });
   } catch (error) {
-    spinner.fail(
-      c.redBright(
-        'Error occurred during "createPredefinedParametersRequestFn" generation'
-      )
+    if (isExpectedCliError(error)) throw error;
+    throw new Error(
+      'Error occurred during "createPredefinedParametersRequestFn" generation',
+      { cause: error }
     );
-
-    throw error;
   }
-
-  spinner.succeed(
-    c.green('"createPredefinedParametersRequestFn" has been generated')
-  );
 
   return clientFiles;
 };
 
 const generateIndex = async (
-  spinner: Ora,
+  reporter: PluginReporter,
   serviceImports: ServiceFactoryOptions,
   output: OutputOptions
 ) => {
-  spinner.start('Generating index');
+  reporter.step('Generating index...');
 
   const indexFiles: GeneratorFile[] = [];
 
@@ -445,6 +446,7 @@ const generateIndex = async (
         openapiTypesImportPath: output.exportSchemaTypes
           ? serviceImports.openapiTypesImportPath
           : undefined,
+        exportServiceObject: serviceImports.exportServiceObject,
       })
     );
 
@@ -453,12 +455,11 @@ const generateIndex = async (
       code: formatFileHeader(output.fileHeader) + code,
     });
   } catch (error) {
-    spinner.fail(c.redBright('Error occurred during index generation'));
-
-    throw error;
+    if (isExpectedCliError(error)) throw error;
+    throw new Error('Error occurred during index generation', {
+      cause: error,
+    });
   }
-
-  spinner.succeed(c.green('Index has been generated'));
 
   return indexFiles;
 };

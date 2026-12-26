@@ -1,3 +1,4 @@
+import { QraftCliError } from '@qraft/plugin';
 import { ServiceOperation } from './open-api/OpenAPIService.js';
 import { splitCommaSeparatedGlobs } from './splitCommaSeparatedGlobs.js';
 
@@ -60,8 +61,9 @@ export function parseOperationGlobs(operationFullGlobs: string): {
   }
 
   if (invalidMethods.length > 0) {
-    throw new Error(
-      `Invalid HTTP method${invalidMethods.length > 1 ? 's' : ''}: ${invalidMethods.map((method) => `'${method}'`).join(', ')} in '${operationFullGlobs}'. Supported methods: ${supportedOperationMethods.join(', ')}.`
+    throw new QraftCliError(
+      `Invalid HTTP method${invalidMethods.length > 1 ? 's' : ''}: ${invalidMethods.map((method) => `'${method}'`).join(', ')} in '${operationFullGlobs}'. Supported methods: ${supportedOperationMethods.join(', ')}.`,
+      { code: 'ERR_INVALID_OPERATION_GLOB' }
     );
   }
 

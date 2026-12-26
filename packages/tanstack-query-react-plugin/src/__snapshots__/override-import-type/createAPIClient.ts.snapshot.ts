@@ -5,9 +5,55 @@
 
 import type { APIBasicClientServices, APIBasicQueryClientServices, APIDefaultQueryClientServices, APIUtilityClientServices, CreateAPIBasicClientOptions, CreateAPIBasicQueryClientOptions, CreateAPIClientOptions } from "@openapi-qraft/react";
 import type { CreateAPIQueryClientOptions } from "../type-overrides/create-query-client-options.js";
-import * as allCallbacks from "@openapi-qraft/react/callbacks/index";
 import { qraftAPIClient } from "@openapi-qraft/react";
+import { operationInvokeFn, cancelQueries, ensureInfiniteQueryData, ensureQueryData, fetchInfiniteQuery, fetchQuery, getInfiniteQueryData, getInfiniteQueryKey, getInfiniteQueryState, getMutationCache, getMutationKey, getQueriesData, getQueryData, getQueryKey, getQueryState, infiniteQuery, infiniteQueryFilter, infiniteQueryOptions, invalidateQueries, isFetching, isMutating, mutationFilter, mutationOptions, prefetchInfiniteQuery, prefetchQuery, query, queryFilter, queryOptions, refetchQueries, removeQueries, resetQueries, setInfiniteQueryData, setQueriesData, setQueryData, useInfiniteQuery, useIsFetching, useIsMutating, useMutation, useMutationState, useQueries, useQuery, useSuspenseInfiniteQuery, useSuspenseQueries, useSuspenseQuery } from "@openapi-qraft/react/callbacks/index";
 import { services } from "./services/index";
+const allCallbacks = {
+    operationInvokeFn,
+    cancelQueries,
+    ensureInfiniteQueryData,
+    ensureQueryData,
+    fetchInfiniteQuery,
+    fetchQuery,
+    getInfiniteQueryData,
+    getInfiniteQueryKey,
+    getInfiniteQueryState,
+    getMutationCache,
+    getMutationKey,
+    getQueriesData,
+    getQueryData,
+    getQueryKey,
+    getQueryState,
+    infiniteQuery,
+    infiniteQueryFilter,
+    infiniteQueryOptions,
+    invalidateQueries,
+    isFetching,
+    isMutating,
+    mutationFilter,
+    mutationOptions,
+    prefetchInfiniteQuery,
+    prefetchQuery,
+    query,
+    queryFilter,
+    queryOptions,
+    refetchQueries,
+    removeQueries,
+    resetQueries,
+    setInfiniteQueryData,
+    setQueriesData,
+    setQueryData,
+    useInfiniteQuery,
+    useIsFetching,
+    useIsMutating,
+    useMutation,
+    useMutationState,
+    useQueries,
+    useQuery,
+    useSuspenseInfiniteQuery,
+    useSuspenseQueries,
+    useSuspenseQuery
+} as const;
 export function createAPIClient(options: CreateAPIQueryClientOptions): APIDefaultQueryClientServices<Services>;
 export function createAPIClient(options: CreateAPIBasicQueryClientOptions & {
     requestFn?: never;

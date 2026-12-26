@@ -6,28 +6,13 @@
 import { type EntitiesService, postEntitiesIdDocuments as entities_postEntitiesIdDocuments } from "./EntitiesService.js";
 import { type ApprovalPoliciesService, getApprovalPoliciesId as approvalPolicies_getApprovalPoliciesId, deleteApprovalPoliciesId as approvalPolicies_deleteApprovalPoliciesId, patchApprovalPoliciesId as approvalPolicies_patchApprovalPoliciesId } from "./ApprovalPoliciesService.js";
 import { type FilesService, getFiles as files_getFiles, postFiles as files_postFiles, deleteFiles as files_deleteFiles, trashFiles as files_trashFiles, getFileList as files_getFileList } from "./FilesService.js";
+/** @deprecated Use `typeof services` or import individual service interfaces directly instead. Pass `--service-object-exports false` to omit this export, or `--service-object-exports true` to keep it without deprecation warnings. */
 export type Services = {
     entities: EntitiesService;
     approvalPolicies: ApprovalPoliciesService;
     files: FilesService;
 };
-export const services: {
-    entities: {
-        readonly postEntitiesIdDocuments: typeof entities_postEntitiesIdDocuments;
-    };
-    approvalPolicies: {
-        readonly getApprovalPoliciesId: typeof approvalPolicies_getApprovalPoliciesId;
-        readonly deleteApprovalPoliciesId: typeof approvalPolicies_deleteApprovalPoliciesId;
-        readonly patchApprovalPoliciesId: typeof approvalPolicies_patchApprovalPoliciesId;
-    };
-    files: {
-        readonly getFiles: typeof files_getFiles;
-        readonly postFiles: typeof files_postFiles;
-        readonly deleteFiles: typeof files_deleteFiles;
-        readonly trashFiles: typeof files_trashFiles;
-        readonly getFileList: typeof files_getFileList;
-    };
-} = {
+export const services = {
     entities: {
         postEntitiesIdDocuments: entities_postEntitiesIdDocuments
     },
@@ -43,4 +28,4 @@ export const services: {
         trashFiles: files_trashFiles,
         getFileList: files_getFileList
     }
-};
+} as const;

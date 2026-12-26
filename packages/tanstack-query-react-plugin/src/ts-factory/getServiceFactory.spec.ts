@@ -10,8 +10,10 @@ import {
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { resolveFilteredCallbacks } from '../lib/filterCallbacks.js';
+import { collectGeneratedCallbackNames } from '../lib/operationCallbacks.js';
 import { resolveTanStackQueryCapabilities } from '../lib/resolveTanStackQueryVersion.js';
-import { astToString } from './astToString.js';
+import { astSectionsToString, astToString } from './astToString.js';
+import { getCreateAPIClientFactory } from './getCreateAPIClientFactory.js';
 import { getServiceFactory } from './getServiceFactory.js';
 import { getServiceIndexFactory } from './getServiceIndexFactory.js';
 
@@ -109,7 +111,12 @@ describe('service operation variable names', () => {
       deleteOperation3Start,
       nextExportAfterDelete3 === -1 ? undefined : nextExportAfterDelete3
     );
-    expect(deleteOperation3Block).toContain('url: "/items/delete"');
+    expect(deleteOperation3Block).toContain('schema: deleteSchema');
+    expect(deleteOperation3Block).toContain(
+      'as QraftServiceOperation<DeleteSchema, ItemsService, "delete">'
+    );
+    expect(source).toContain('const deleteSchema = {');
+    expect(source).toContain('url: "/items/delete"');
   });
 
   it('reserves operation names regardless of their position in the document', () => {
@@ -132,10 +139,12 @@ describe('service operation variable names', () => {
   });
 
   it('allocates safe names after operation name modifiers', () => {
-    const { services, errors } = processOperationNameModifierOption(
-      parseOperationNameModifier('/items/listItems:^listItems$ ==> delete'),
-      [createService(['listItems'])]
-    );
+    const { items: modifiers } = parseOperationNameModifier([
+      '/items/listItems:^listItems$ ==> delete',
+    ]);
+    const { services, errors } = processOperationNameModifierOption(modifiers, [
+      createService(['listItems']),
+    ]);
 
     expect(errors).toEqual([]);
     const source = generateService(services[0]);
@@ -178,7 +187,7 @@ describe('service operation variable names', () => {
     );
 
     const sourceWithoutServiceObject = generateService(service, {
-      exportServiceObject: false,
+      exportServiceObject: 'false',
     });
     expect(sourceWithoutServiceObject).toContain('export const __proto__ =');
     expect(sourceWithoutServiceObject).toContain(
@@ -1002,23 +1011,40 @@ describe('queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, infi
 });
 
 describe('service object exports', () => {
-  it('marks the aggregating service object export as @deprecated by default', () => {
+  it('marks the aggregating service object export as @deprecated by default and when exportServiceObject is deprecated', () => {
     const service = createService(['listItems']);
-    const source = generateService(service);
+    const defaultSource = generateService(service);
+    const deprecatedSource = generateService(service, {
+      exportServiceObject: 'deprecated',
+    });
 
-    expect(source).toContain(
-      [
-        '/** @deprecated Import individual operations directly from this module instead. Pass `--service-object-exports false` to omit this export. */',
-        'export const itemsService = {',
-      ].join('\n')
+    const expectedExport = [
+      '/** @deprecated Import individual operations directly from this module instead. Pass `--service-object-exports false` to omit this export, or `--service-object-exports true` to keep it without deprecation warnings. */',
+      'export const itemsService = {',
+    ].join('\n');
+
+    expect(defaultSource).toContain(expectedExport);
+    expect(deprecatedSource).toContain(expectedExport);
+  });
+
+  it('emits the aggregating service object export without @deprecated JSDoc when exportServiceObject is true', () => {
+    const service = createService(['listItems']);
+    const source = generateService(service, { exportServiceObject: 'true' });
+
+    expect(source).toContain('export const itemsService = {\n    listItems\n}');
+    expect(source).not.toContain(
+      '@deprecated Import individual operations directly from this module instead.'
     );
   });
 
   it('omits the aggregating service object export when exportServiceObject is false while preserving types and variable names', () => {
     const service = createService(['listItems', 'delete', 'itemsService']);
-    const source = generateService(service, { exportServiceObject: false });
+    const source = generateService(service, { exportServiceObject: 'false' });
     const servicesIndexSource = astToString(
-      getServiceIndexFactory([service], { explicitImportExtensions: undefined })
+      getServiceIndexFactory([service], {
+        explicitImportExtensions: undefined,
+        exportServiceObject: 'false',
+      })
     );
 
     expect(source).not.toContain('export const itemsService =');
@@ -1027,8 +1053,10 @@ describe('service object exports', () => {
     expect(source).toContain('export const deleteOperation =');
     expect(source).toContain('export const itemsServiceOperation =');
     expect(servicesIndexSource).toContain(
-      'import { type ItemsService, listItems as items_listItems, deleteOperation as items_delete, itemsServiceOperation as items_itemsService } from "./ItemsService";'
+      'import { listItems as items_listItems, deleteOperation as items_delete, itemsServiceOperation as items_itemsService } from "./ItemsService";'
     );
+    expect(servicesIndexSource).not.toContain('type ItemsService');
+    expect(servicesIndexSource).not.toContain('export type Services');
     expect(servicesIndexSource).toContain('listItems: items_listItems');
     expect(servicesIndexSource).toContain('delete: items_delete');
     expect(servicesIndexSource).toContain('itemsService: items_itemsService');
@@ -1318,7 +1346,8 @@ export interface paths {
 
   function compileGeneratedServiceFiles(
     service: OpenAPIService,
-    options: Partial<ServiceFactoryOptions>
+    options: Partial<ServiceFactoryOptions>,
+    clientCallbacksList?: readonly (readonly string[])[]
   ): string[] {
     const virtualDir = path.join(
       process.cwd(),
@@ -1333,7 +1362,7 @@ export interface paths {
       ...options,
     };
 
-    const serviceSource = astToString(
+    const serviceSource = astSectionsToString(
       getServiceFactory(service, service.operations, serviceOptions, undefined)
     );
     const serviceIndexSource = astToString(
@@ -1348,6 +1377,36 @@ export interface paths {
       [path.join(servicesDir, `${service.fileBaseName}.ts`), serviceSource],
       [path.join(servicesDir, 'index.ts'), serviceIndexSource],
     ]);
+
+    if (clientCallbacksList?.length) {
+      const availableCallbacks = collectGeneratedCallbackNames({
+        operations: service.operations,
+        imperativeQuery: Boolean(serviceOptions.imperativeQuery),
+        queryableWriteOperations: Boolean(
+          serviceOptions.queryableWriteOperations
+        ),
+        resolveIncludedCallbacks: serviceOptions.resolveIncludedCallbacks,
+      });
+
+      clientCallbacksList.forEach((defaultClientCallbacks, index) => {
+        const clientSource = astToString(
+          getCreateAPIClientFactory({
+            servicesDirName: 'services',
+            explicitImportExtensions: '.js',
+            defaultClientCallbacks: [...defaultClientCallbacks],
+            defaultClientServices: ['all'],
+            createAPIClientFnName: `createAPIClient${index}`,
+            createAPIClientFnImportTypeOverrides: undefined,
+            contextName: undefined,
+            availableCallbacks,
+          })
+        );
+        vfs.set(
+          path.join(virtualDir, `create-api-client-${index}.ts`),
+          clientSource
+        );
+      });
+    }
     const virtualDirectories = new Set([virtualDir, servicesDir]);
 
     const compilerOptions: ts.CompilerOptions = {
@@ -1394,9 +1453,9 @@ export interface paths {
       });
   }
 
-  it('imports QraftServiceOperationsToken in "none" mode and omits all @tanstack/react-query imports', () => {
+  it('imports QraftServiceOperation in "none" mode and omits all @tanstack/react-query imports', () => {
     const service = createMixedService();
-    const resolveIncludedCallbacks = resolveFilteredCallbacks({
+    const { resolveIncludedCallbacks } = resolveFilteredCallbacks({
       filterCallbacks: 'none',
       imperativeQuery: true,
       queryableWriteOperations: false,
@@ -1418,13 +1477,13 @@ export interface paths {
       imports['@openapi-qraft/tanstack-query-react-types/imperative-query']
     ).toBeUndefined();
     expect(imports['@openapi-qraft/tanstack-query-react-types']).toEqual([
-      'QraftServiceOperationsToken',
+      'QraftServiceOperation',
     ]);
   });
 
   it('keeps call signatures and required types for operationInvokeFn-only filtering', () => {
     const service = createMixedService();
-    const resolveIncludedCallbacks = resolveFilteredCallbacks({
+    const { resolveIncludedCallbacks } = resolveFilteredCallbacks({
       filterCallbacks: 'operationInvokeFn',
       imperativeQuery: true,
       queryableWriteOperations: false,
@@ -1447,20 +1506,21 @@ export interface paths {
       expect.arrayContaining([
         'OperationError',
         'RequestFnResponse',
-        'QraftServiceOperationsToken',
+        'QraftServiceOperation',
       ])
     );
   });
 
-  it('always imports QraftServiceOperationsToken when service has incompatible callbacks only', () => {
+  it('always imports QraftServiceOperation when service has incompatible callbacks only', () => {
     const queryOnlyService = createService(['listItems']);
-    const mutationOnlyResolver = resolveFilteredCallbacks({
-      filterCallbacks: 'mutationOptions',
-      imperativeQuery: true,
-      queryableWriteOperations: false,
-      clientFns: [['createAPIClient', { callbacks: ['all'] }]],
-      operations: queryOnlyService.operations,
-    });
+    const { resolveIncludedCallbacks: mutationOnlyResolver } =
+      resolveFilteredCallbacks({
+        filterCallbacks: 'mutationOptions',
+        imperativeQuery: true,
+        queryableWriteOperations: false,
+        clientFns: [['createAPIClient', { callbacks: ['all'] }]],
+        operations: queryOnlyService.operations,
+      });
     const queryOnlySource = generateService(queryOnlyService, {
       imperativeQuery: true,
       resolveIncludedCallbacks: mutationOnlyResolver,
@@ -1469,16 +1529,17 @@ export interface paths {
       getImportedSpecifiersByModule(queryOnlySource)[
         '@openapi-qraft/tanstack-query-react-types'
       ]
-    ).toEqual(['QraftServiceOperationsToken']);
+    ).toEqual(['QraftServiceOperation']);
 
     const mutationOnlyService = createMutationOnlyService();
-    const queryOnlyResolver = resolveFilteredCallbacks({
-      filterCallbacks: 'queryOptions',
-      imperativeQuery: true,
-      queryableWriteOperations: false,
-      clientFns: [['createAPIClient', { callbacks: ['all'] }]],
-      operations: mutationOnlyService.operations,
-    });
+    const { resolveIncludedCallbacks: queryOnlyResolver } =
+      resolveFilteredCallbacks({
+        filterCallbacks: 'queryOptions',
+        imperativeQuery: true,
+        queryableWriteOperations: false,
+        clientFns: [['createAPIClient', { callbacks: ['all'] }]],
+        operations: mutationOnlyService.operations,
+      });
     const mutationOnlySource = generateService(mutationOnlyService, {
       imperativeQuery: true,
       resolveIncludedCallbacks: queryOnlyResolver,
@@ -1487,7 +1548,7 @@ export interface paths {
       getImportedSpecifiersByModule(mutationOnlySource)[
         '@openapi-qraft/tanstack-query-react-types'
       ]
-    ).toEqual(['QraftServiceOperationsToken']);
+    ).toEqual(['QraftServiceOperation']);
   });
 
   it('prunes unused QueryParameters type aliases on queryableWriteOperations when query callbacks are filtered out', () => {
@@ -1502,7 +1563,7 @@ export interface paths {
         queryableWriteOperations: true,
         clientFns: [['createAPIClient', { callbacks: ['all'] }]],
         operations: service.operations,
-      }),
+      }).resolveIncludedCallbacks,
     });
     expect(mutationOnlySource).not.toContain('CreateItemQueryParameters');
     expect(mutationOnlySource).toContain('type CreateItemParameters =');
@@ -1516,7 +1577,7 @@ export interface paths {
         queryableWriteOperations: true,
         clientFns: [['createAPIClient', { callbacks: ['all'] }]],
         operations: service.operations,
-      }),
+      }).resolveIncludedCallbacks,
     });
     expect(invokeOnlySource).not.toContain('CreateItemQueryParameters');
 
@@ -1529,7 +1590,7 @@ export interface paths {
         queryableWriteOperations: true,
         clientFns: [['createAPIClient', { callbacks: ['all'] }]],
         operations: service.operations,
-      }),
+      }).resolveIncludedCallbacks,
     });
     expect(withQueryOptionsSource).toContain('CreateItemQueryParameters');
     expect(withQueryOptionsSource).toContain('CreateItemMutationParameters');
@@ -1537,7 +1598,7 @@ export interface paths {
 
   it('omits imperative-query imports when imperativeQuery is false with callback filtering', () => {
     const service = createMixedService();
-    const resolveIncludedCallbacks = resolveFilteredCallbacks({
+    const { resolveIncludedCallbacks } = resolveFilteredCallbacks({
       filterCallbacks: '*,!use*',
       imperativeQuery: false,
       queryableWriteOperations: false,
@@ -1602,7 +1663,7 @@ export interface paths {
       const imperativeQuery = testCase.imperativeQuery ?? true;
       const queryableWriteOperations =
         testCase.queryableWriteOperations ?? false;
-      const resolveIncludedCallbacks = resolveFilteredCallbacks({
+      const { resolveIncludedCallbacks } = resolveFilteredCallbacks({
         filterCallbacks: testCase.filterCallbacks,
         imperativeQuery,
         queryableWriteOperations,
@@ -1619,7 +1680,157 @@ export interface paths {
       expect(diagnostics).toEqual([]);
     }
   );
+
+  it.each([
+    {
+      name: 'all (imperativeQuery=true)',
+      filterCallbacks: 'all',
+      imperativeQuery: true,
+      queryableWriteOperations: false,
+    },
+    {
+      name: 'all (imperativeQuery=false)',
+      filterCallbacks: 'all',
+      imperativeQuery: false,
+      queryableWriteOperations: false,
+    },
+    {
+      name: 'none',
+      filterCallbacks: 'none',
+      imperativeQuery: true,
+      queryableWriteOperations: false,
+    },
+    {
+      name: 'queryOptions',
+      filterCallbacks: 'queryOptions',
+      imperativeQuery: true,
+      queryableWriteOperations: false,
+    },
+    {
+      name: 'queryableWriteOperations + queryOptions',
+      filterCallbacks: 'queryOptions',
+      imperativeQuery: false,
+      queryableWriteOperations: true,
+    },
+    {
+      name: 'per-operation filter',
+      filterCallbacks: ['none', 'get /items => queryOptions,operationInvokeFn'],
+      imperativeQuery: true,
+      queryableWriteOperations: false,
+    },
+  ])(
+    'matches collectGeneratedCallbackNames with emitted service operation callbacks ($name)',
+    ({ filterCallbacks, imperativeQuery, queryableWriteOperations }) => {
+      const service = createMixedService();
+      const { resolveIncludedCallbacks } = resolveFilteredCallbacks({
+        filterCallbacks,
+        imperativeQuery,
+        queryableWriteOperations,
+        clientFns: [['createAPIClient', { callbacks: ['all'] }]],
+        operations: service.operations,
+      });
+
+      const collected = collectGeneratedCallbackNames({
+        operations: service.operations,
+        imperativeQuery,
+        queryableWriteOperations,
+        resolveIncludedCallbacks,
+      });
+      const source = generateService(service, {
+        imperativeQuery,
+        queryableWriteOperations,
+        resolveIncludedCallbacks,
+      });
+      const emitted = extractEmittedOperationCallbacks(source);
+
+      expect([...collected].sort()).toEqual([...emitted].sort());
+    }
+  );
+
+  it.each([
+    {
+      name: 'callbacks:all + callbacks:none with --filter-callbacks none',
+      filterCallbacks: 'none',
+      imperativeQuery: true,
+      clientCallbacksList: [['all'], ['none']],
+    },
+    {
+      name: 'callbacks:all + subset + none with --filter-callbacks queryOptions,mutationOptions',
+      filterCallbacks: 'queryOptions,mutationOptions',
+      imperativeQuery: false,
+      clientCallbacksList: [['all'], ['queryOptions'], ['none']],
+    },
+  ])(
+    'compiles generated create-api-client files cleanly with strict TypeScript and noUnusedLocals ($name)',
+    ({ filterCallbacks, imperativeQuery, clientCallbacksList }) => {
+      const service = createMixedService();
+      const { resolveIncludedCallbacks } = resolveFilteredCallbacks({
+        filterCallbacks,
+        imperativeQuery,
+        queryableWriteOperations: false,
+        clientFns: clientCallbacksList.map((callbacks, index) => [
+          `createAPIClient${index}`,
+          { callbacks },
+        ]),
+        operations: service.operations,
+      });
+
+      const diagnostics = compileGeneratedServiceFiles(
+        service,
+        {
+          imperativeQuery,
+          queryableWriteOperations: false,
+          resolveIncludedCallbacks,
+        },
+        clientCallbacksList
+      );
+
+      expect(diagnostics).toEqual([]);
+    }
+  );
 });
+
+function extractEmittedOperationCallbacks(source: string): Set<string> {
+  const sourceFile = ts.createSourceFile(
+    'service.ts',
+    source,
+    ts.ScriptTarget.Latest,
+    true
+  );
+  const emitted = new Set<string>();
+
+  for (const statement of sourceFile.statements) {
+    if (!ts.isInterfaceDeclaration(statement)) {
+      continue;
+    }
+
+    for (const member of statement.members) {
+      if (
+        !ts.isPropertySignature(member) ||
+        !member.type ||
+        !ts.isTypeLiteralNode(member.type)
+      ) {
+        continue;
+      }
+
+      for (const opMember of member.type.members) {
+        if (ts.isCallSignatureDeclaration(opMember)) {
+          emitted.add('operationInvokeFn');
+        } else if (
+          (ts.isMethodSignature(opMember) ||
+            ts.isPropertySignature(opMember)) &&
+          ts.isIdentifier(opMember.name) &&
+          opMember.name.text !== 'schema' &&
+          opMember.name.text !== 'types'
+        ) {
+          emitted.add(opMember.name.text);
+        }
+      }
+    }
+  }
+
+  return emitted;
+}
 
 function getOperationBlock(source: string, operationName: string): string {
   const start = source.indexOf(`\n    ${operationName}: {`);
@@ -1660,7 +1871,7 @@ function generateService(
   service: OpenAPIService,
   options: Partial<ServiceFactoryOptions> = {}
 ): string {
-  return astToString(
+  return astSectionsToString(
     getServiceFactory(
       service,
       service.operations,

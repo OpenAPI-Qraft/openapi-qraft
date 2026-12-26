@@ -16,6 +16,8 @@
     "@openapi-qraft/react": "latest",
     "@tanstack/react-query": "5.80.0",
     "@types/node": "latest",
+    "@types/react": "^19.0.0",
+    "react": "^19.0.0",
     "typescript": "5.4.2"
   },
   "repository": {

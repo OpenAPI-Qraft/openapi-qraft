@@ -5,14 +5,14 @@
 
 import type { APIBasicClientMethodsServices, APIBasicQueryClientMethodsServices, APIQueryClientHooksServices, APIQueryClientMethodsServices, CreateAPIBasicClientOptions, CreateAPIBasicQueryClientOptions, CreateAPIClientOptions, CreateAPIQueryClientOptions } from "@openapi-qraft/react";
 import { APIClientContext } from "./APIClientContext";
-import type * as allCallbacks from "@openapi-qraft/react/callbacks/index";
+import type { operationInvokeFn, cancelQueries, ensureInfiniteQueryData, ensureQueryData, fetchInfiniteQuery, fetchQuery, getInfiniteQueryData, getInfiniteQueryKey, getInfiniteQueryState, getMutationCache, getMutationKey, getQueriesData, getQueryData, getQueryKey, getQueryState, infiniteQuery, infiniteQueryFilter, infiniteQueryOptions, invalidateQueries, isFetching, isMutating, mutationFilter, mutationOptions, prefetchInfiniteQuery, prefetchQuery, query, queryFilter, queryOptions, refetchQueries, removeQueries, resetQueries, setInfiniteQueryData, setQueriesData, setQueryData, useInfiniteQuery, useIsFetching, useIsMutating, useMutationState, useQueries, useSuspenseInfiniteQuery, useSuspenseQueries, useSuspenseQuery } from "@openapi-qraft/react/callbacks/index";
 import { qraftReactAPIClient } from "@openapi-qraft/react";
 import { useQuery, useMutation } from "@openapi-qraft/react/callbacks/index";
+import { services } from "./services/index";
 const defaultCallbacks = {
     useQuery,
     useMutation
 } as const;
-import { services } from "./services/index";
 export function createAPIClient(options: CreateAPIQueryClientOptions, callbacks: AllCallbacks): APIQueryClientMethodsServices<Services, AllCallbacks>;
 export function createAPIClient<Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(options: CreateAPIQueryClientOptions, callbacks?: Callbacks): APIQueryClientMethodsServices<Services, Callbacks>;
 export function createAPIClient<Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(options: CreateAPIBasicQueryClientOptions & {
@@ -33,5 +33,50 @@ export function createAPIClient<Callbacks extends Partial<AllCallbacks> = Defaul
     return qraftReactAPIClient(services, callbacksOrOptions ?? callbacks, APIClientContext);
 }
 type DefaultCallbacks = typeof defaultCallbacks;
-type AllCallbacks = typeof allCallbacks;
+type AllCallbacks = {
+    operationInvokeFn: typeof operationInvokeFn;
+    cancelQueries: typeof cancelQueries;
+    ensureInfiniteQueryData: typeof ensureInfiniteQueryData;
+    ensureQueryData: typeof ensureQueryData;
+    fetchInfiniteQuery: typeof fetchInfiniteQuery;
+    fetchQuery: typeof fetchQuery;
+    getInfiniteQueryData: typeof getInfiniteQueryData;
+    getInfiniteQueryKey: typeof getInfiniteQueryKey;
+    getInfiniteQueryState: typeof getInfiniteQueryState;
+    getMutationCache: typeof getMutationCache;
+    getMutationKey: typeof getMutationKey;
+    getQueriesData: typeof getQueriesData;
+    getQueryData: typeof getQueryData;
+    getQueryKey: typeof getQueryKey;
+    getQueryState: typeof getQueryState;
+    infiniteQuery: typeof infiniteQuery;
+    infiniteQueryFilter: typeof infiniteQueryFilter;
+    infiniteQueryOptions: typeof infiniteQueryOptions;
+    invalidateQueries: typeof invalidateQueries;
+    isFetching: typeof isFetching;
+    isMutating: typeof isMutating;
+    mutationFilter: typeof mutationFilter;
+    mutationOptions: typeof mutationOptions;
+    prefetchInfiniteQuery: typeof prefetchInfiniteQuery;
+    prefetchQuery: typeof prefetchQuery;
+    query: typeof query;
+    queryFilter: typeof queryFilter;
+    queryOptions: typeof queryOptions;
+    refetchQueries: typeof refetchQueries;
+    removeQueries: typeof removeQueries;
+    resetQueries: typeof resetQueries;
+    setInfiniteQueryData: typeof setInfiniteQueryData;
+    setQueriesData: typeof setQueriesData;
+    setQueryData: typeof setQueryData;
+    useInfiniteQuery: typeof useInfiniteQuery;
+    useIsFetching: typeof useIsFetching;
+    useIsMutating: typeof useIsMutating;
+    useMutation: typeof useMutation;
+    useMutationState: typeof useMutationState;
+    useQueries: typeof useQueries;
+    useQuery: typeof useQuery;
+    useSuspenseInfiniteQuery: typeof useSuspenseInfiniteQuery;
+    useSuspenseQueries: typeof useSuspenseQueries;
+    useSuspenseQuery: typeof useSuspenseQuery;
+};
 type Services = typeof services;

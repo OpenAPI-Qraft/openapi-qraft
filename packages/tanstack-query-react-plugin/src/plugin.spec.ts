@@ -108,6 +108,14 @@ describe('TanStack Query React Client Generation', () => {
         './__snapshots__/no-export-openapi-types/index.ts.snapshot.ts'
       );
     });
+
+    test('services/index.ts', async () => {
+      expect(
+        fs.readFileSync('/mock-fs/services/index.ts', 'utf-8')
+      ).toMatchFileSnapshot(
+        './__snapshots__/no-export-openapi-types/services/index.ts.snapshot.ts'
+      );
+    });
   });
 
   describe('--openapi-types-import-path *.d.ts', () => {
@@ -198,6 +206,14 @@ describe('TanStack Query React Client Generation', () => {
     test('index.ts', async () => {
       expect(fs.readFileSync('/mock-fs/index.ts', 'utf-8')).toMatchFileSnapshot(
         './__snapshots__/explicit-import-extensions-d-ts-imports/index.ts.snapshot.ts'
+      );
+    });
+
+    test('services/index.ts', async () => {
+      expect(
+        fs.readFileSync('/mock-fs/services/index.ts', 'utf-8')
+      ).toMatchFileSnapshot(
+        './__snapshots__/explicit-import-extensions-d-ts-imports/services/index.ts.snapshot.ts'
       );
     });
   });
@@ -323,6 +339,14 @@ describe('TanStack Query React Client Generation', () => {
         fs.readFileSync('/mock-fs/services/ApprovalPoliciesService.ts', 'utf-8')
       ).toMatchFileSnapshot(
         './__snapshots__/override-import-type/services/ApprovalPoliciesService.ts.snapshot.ts'
+      );
+    });
+
+    test('services/index.ts', async () => {
+      expect(
+        fs.readFileSync('/mock-fs/services/index.ts', 'utf-8')
+      ).toMatchFileSnapshot(
+        './__snapshots__/override-import-type/services/index.ts.snapshot.ts'
       );
     });
   });
@@ -696,6 +720,194 @@ describe('TanStack Query React Client Generation', () => {
       ).toMatchFileSnapshot(
         './__snapshots__/create-api-client-fn/all-createAPIClient.ts.snapshot.ts'
       );
+    });
+
+    test('filters query and infiniteQuery out of callbacks:all when --tanstack-query-version is below 5.108.1', async () => {
+      const { QraftCommand } =
+        await import('@openapi-qraft/plugin/lib/QraftCommand');
+      const { plugin } = await import('./plugin.js');
+
+      const commandLegacy = new QraftCommand(undefined, {
+        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+      });
+      plugin.setupCommand(commandLegacy);
+
+      await commandLegacy.parseAsync([
+        'dummy-node',
+        'dummy-qraft-bin',
+        openAPIDocumentFixturePath,
+        '--clean',
+        '-o',
+        '/mock-fs/callbacks-all-legacy',
+        '--openapi-types-import-path',
+        '../../openapi.d.ts',
+        '--filter-services',
+        '/files/**',
+        '--tanstack-query-version',
+        '5.80.0',
+      ]);
+
+      const legacyClient = fs.readFileSync(
+        '/mock-fs/callbacks-all-legacy/create-api-client.ts',
+        'utf-8'
+      );
+      expect(legacyClient).not.toContain('import * as allCallbacks');
+      const legacyCallbacksBlock = legacyClient.match(
+        /const allCallbacks = \{([\s\S]*?)\} as const;/
+      )?.[1];
+      expect(legacyCallbacksBlock).toBeDefined();
+      expect(legacyCallbacksBlock).not.toMatch(/\bquery\b/);
+      expect(legacyCallbacksBlock).not.toMatch(/\binfiniteQuery\b/);
+      expect(legacyCallbacksBlock).toMatch(/\buseQuery\b/);
+
+      const commandModern = new QraftCommand(undefined, {
+        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+      });
+      plugin.setupCommand(commandModern);
+
+      await commandModern.parseAsync([
+        'dummy-node',
+        'dummy-qraft-bin',
+        openAPIDocumentFixturePath,
+        '--clean',
+        '-o',
+        '/mock-fs/callbacks-all-modern',
+        '--openapi-types-import-path',
+        '../../openapi.d.ts',
+        '--filter-services',
+        '/files/**',
+        '--tanstack-query-version',
+        '5.108.1',
+      ]);
+
+      const modernClient = fs.readFileSync(
+        '/mock-fs/callbacks-all-modern/create-api-client.ts',
+        'utf-8'
+      );
+      expect(modernClient).not.toContain('import * as allCallbacks');
+      expect(modernClient).toContain('const allCallbacks = {');
+      expect(modernClient).toContain('    query,');
+      expect(modernClient).toContain('    infiniteQuery,');
+    });
+
+    test('prunes callbacks filtered out by --filter-callbacks from generated create-api-client.ts', async () => {
+      const { QraftCommand } =
+        await import('@openapi-qraft/plugin/lib/QraftCommand');
+      const { plugin } = await import('./plugin.js');
+
+      const commandGlobalFilter = new QraftCommand(undefined, {
+        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+      });
+      plugin.setupCommand(commandGlobalFilter);
+
+      await commandGlobalFilter.parseAsync([
+        'dummy-node',
+        'dummy-qraft-bin',
+        openAPIDocumentFixturePath,
+        '--clean',
+        '-o',
+        '/mock-fs/callbacks-all-filtered-global',
+        '--openapi-types-import-path',
+        '../../openapi.d.ts',
+        '--filter-services',
+        '/files/**',
+        '--filter-callbacks',
+        'queryOptions,mutationOptions',
+      ]);
+
+      const globalFilteredClient = fs.readFileSync(
+        '/mock-fs/callbacks-all-filtered-global/create-api-client.ts',
+        'utf-8'
+      );
+      expect(globalFilteredClient).toContain(
+        'import { mutationOptions, queryOptions } from "@openapi-qraft/react/callbacks/index";'
+      );
+      expect(globalFilteredClient).toContain(
+        [
+          'const allCallbacks = {',
+          '    mutationOptions,',
+          '    queryOptions',
+          '} as const;',
+        ].join('\n')
+      );
+      expect(globalFilteredClient).not.toContain('useQuery');
+      expect(globalFilteredClient).not.toContain('useMutation');
+
+      const commandPerOpFilter = new QraftCommand(undefined, {
+        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+      });
+      plugin.setupCommand(commandPerOpFilter);
+
+      await commandPerOpFilter.parseAsync([
+        'dummy-node',
+        'dummy-qraft-bin',
+        openAPIDocumentFixturePath,
+        '--clean',
+        '-o',
+        '/mock-fs/callbacks-all-filtered-per-op',
+        '--openapi-types-import-path',
+        '../../openapi.d.ts',
+        '--filter-services',
+        '/files/**',
+        '--filter-callbacks',
+        'none',
+        'get /files/** => queryOptions,queryFilter',
+        'post /files/** => mutationOptions',
+        '--create-api-client-fn',
+        'createAPIClient',
+        'callbacks:queryOptions',
+        'services:all',
+      ]);
+
+      const perOpFilteredClient = fs.readFileSync(
+        '/mock-fs/callbacks-all-filtered-per-op/createAPIClient.ts',
+        'utf-8'
+      );
+      expect(perOpFilteredClient).toContain(
+        'import type { mutationOptions, queryFilter } from "@openapi-qraft/react/callbacks/index";'
+      );
+      expect(perOpFilteredClient).toContain(
+        'import { queryOptions } from "@openapi-qraft/react/callbacks/index";'
+      );
+      expect(perOpFilteredClient).toContain(
+        [
+          'type AllCallbacks = {',
+          '    mutationOptions: typeof mutationOptions;',
+          '    queryFilter: typeof queryFilter;',
+          '    queryOptions: typeof queryOptions;',
+          '};',
+        ].join('\n')
+      );
+      expect(perOpFilteredClient).not.toContain('useQuery');
+
+      const commandNoneFilter = new QraftCommand(undefined, {
+        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+      });
+      plugin.setupCommand(commandNoneFilter);
+
+      await commandNoneFilter.parseAsync([
+        'dummy-node',
+        'dummy-qraft-bin',
+        openAPIDocumentFixturePath,
+        '--clean',
+        '-o',
+        '/mock-fs/callbacks-all-filtered-none',
+        '--openapi-types-import-path',
+        '../../openapi.d.ts',
+        '--filter-services',
+        '/files/**',
+        '--filter-callbacks',
+        'none',
+      ]);
+
+      const noneFilteredClient = fs.readFileSync(
+        '/mock-fs/callbacks-all-filtered-none/create-api-client.ts',
+        'utf-8'
+      );
+      expect(noneFilteredClient).not.toContain(
+        '@openapi-qraft/react/callbacks/index'
+      );
+      expect(noneFilteredClient).toContain('const allCallbacks = {} as const;');
     });
   });
 
@@ -1151,51 +1363,69 @@ describe('TanStack Query React Client Generation', () => {
   });
 
   describe('--service-object-exports', () => {
-    test('marks aggregating service export as @deprecated by default and uses per-operation imports in services/index.ts', async () => {
+    test('marks aggregating service exports as @deprecated by default and when explicitly set to deprecated', async () => {
       const { QraftCommand } =
         await import('@openapi-qraft/plugin/lib/QraftCommand');
       const { plugin } = await import('./plugin.js');
-      const command = new QraftCommand(undefined, {
-        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
-      });
-      plugin.setupCommand(command);
 
-      await command.parseAsync([
-        'dummy-node',
-        'dummy-qraft-bin',
-        openAPIDocumentFixturePath,
-        '--clean',
-        '-o',
-        '/mock-fs/default-service-exports',
-        '--openapi-types-import-path',
-        '../../openapi.js',
-        '--explicit-import-extensions',
-        '--filter-services',
-        '/files/**',
-      ]);
+      for (const [outputSuffix, extraArgs] of [
+        ['default', []],
+        ['deprecated', ['--service-object-exports', 'deprecated']],
+      ] as const) {
+        const command = new QraftCommand(undefined, {
+          defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+        });
+        plugin.setupCommand(command);
 
-      const filesService = fs.readFileSync(
-        '/mock-fs/default-service-exports/services/FilesService.ts',
-        'utf-8'
-      );
-      const servicesIndex = fs.readFileSync(
-        '/mock-fs/default-service-exports/services/index.ts',
-        'utf-8'
-      );
+        const outputDir = `/mock-fs/service-object-exports-${outputSuffix}`;
+        await command.parseAsync([
+          'dummy-node',
+          'dummy-qraft-bin',
+          openAPIDocumentFixturePath,
+          '--clean',
+          '-o',
+          outputDir,
+          '--openapi-types-import-path',
+          '../../openapi.js',
+          '--explicit-import-extensions',
+          ...extraArgs,
+          '--filter-services',
+          '/files/**',
+        ]);
 
-      expect(filesService).toContain(
-        [
-          '/** @deprecated Import individual operations directly from this module instead. Pass `--service-object-exports false` to omit this export. */',
-          'export const filesService = {',
-        ].join('\n')
-      );
-      expect(servicesIndex).not.toContain('filesService');
-      expect(servicesIndex).toContain(
-        'import { type FilesService, getFiles as files_getFiles, postFiles as files_postFiles, deleteFiles as files_deleteFiles, trashFiles as files_trashFiles, getFileList as files_getFileList } from "./FilesService.js";'
-      );
+        const filesService = fs.readFileSync(
+          `${outputDir}/services/FilesService.ts`,
+          'utf-8'
+        );
+        const servicesIndex = fs.readFileSync(
+          `${outputDir}/services/index.ts`,
+          'utf-8'
+        );
+        const rootIndex = fs.readFileSync(`${outputDir}/index.ts`, 'utf-8');
+
+        expect(filesService).toContain(
+          [
+            '/** @deprecated Import individual operations directly from this module instead. Pass `--service-object-exports false` to omit this export, or `--service-object-exports true` to keep it without deprecation warnings. */',
+            'export const filesService = {',
+          ].join('\n')
+        );
+        expect(servicesIndex).not.toContain('filesService');
+        expect(servicesIndex).toContain(
+          'import { type FilesService, getFiles as files_getFiles, postFiles as files_postFiles, deleteFiles as files_deleteFiles, trashFiles as files_trashFiles, getFileList as files_getFileList } from "./FilesService.js";'
+        );
+        expect(servicesIndex).toContain(
+          [
+            '/** @deprecated Use `typeof services` or import individual service interfaces directly instead. Pass `--service-object-exports false` to omit this export, or `--service-object-exports true` to keep it without deprecation warnings. */',
+            'export type Services = {',
+          ].join('\n')
+        );
+        expect(rootIndex).toContain(
+          'export type { Services } from "./services/index.js";'
+        );
+      }
     });
 
-    test('emits aggregating service object export when --service-object-exports is set to true or passed without a value', async () => {
+    test('emits aggregating service exports without @deprecated JSDoc when --service-object-exports is set to true or passed without a value', async () => {
       const { QraftCommand } =
         await import('@openapi-qraft/plugin/lib/QraftCommand');
       const { plugin } = await import('./plugin.js');
@@ -1229,17 +1459,30 @@ describe('TanStack Query React Client Generation', () => {
           `${outputDir}/services/FilesService.ts`,
           'utf-8'
         );
+        const servicesIndex = fs.readFileSync(
+          `${outputDir}/services/index.ts`,
+          'utf-8'
+        );
+        const rootIndex = fs.readFileSync(`${outputDir}/index.ts`, 'utf-8');
 
-        expect(filesService).toContain(
-          [
-            '/** @deprecated Import individual operations directly from this module instead. Pass `--service-object-exports false` to omit this export. */',
-            'export const filesService = {',
-          ].join('\n')
+        expect(filesService).toContain('export const filesService = {');
+        expect(filesService).not.toContain(
+          '@deprecated Import individual operations directly from this module instead.'
+        );
+        expect(servicesIndex).toContain(
+          'import { type FilesService, getFiles as files_getFiles, postFiles as files_postFiles, deleteFiles as files_deleteFiles, trashFiles as files_trashFiles, getFileList as files_getFileList } from "./FilesService.js";'
+        );
+        expect(servicesIndex).toContain(
+          'export type Services = {\n    files: FilesService;\n};'
+        );
+        expect(servicesIndex).not.toContain('@deprecated');
+        expect(rootIndex).toContain(
+          'export type { Services } from "./services/index.js";'
         );
       }
     });
 
-    test('omits aggregating service object export when --service-object-exports is false while preserving types and client files', async () => {
+    test('omits aggregating service exports when --service-object-exports is false while preserving types and client files', async () => {
       const { QraftCommand } =
         await import('@openapi-qraft/plugin/lib/QraftCommand');
       const { plugin } = await import('./plugin.js');
@@ -1290,19 +1533,124 @@ describe('TanStack Query React Client Generation', () => {
       expect(filesService).toContain('export const getFileList =');
 
       expect(servicesIndex).not.toContain('filesService');
-      expect(servicesIndex).toContain(
-        'export type Services = {\n    files: FilesService;\n};'
-      );
+      expect(servicesIndex).not.toContain('type FilesService');
+      expect(servicesIndex).not.toContain('export type Services');
       expect(servicesIndex).toContain('getFiles as files_getFiles');
       expect(rootIndex).toContain(
         'export { services } from "./services/index.js";'
       );
-      expect(rootIndex).toContain(
-        'export type { Services } from "./services/index.js";'
-      );
+      expect(rootIndex).not.toContain('export type { Services }');
       expect(createApiClient).toContain(
         'import { services } from "./services/index.js";'
       );
+      await expect(servicesIndex).toMatchFileSnapshot(
+        './__snapshots__/service-object-exports-false/services/index.ts.snapshot.ts'
+      );
+    });
+
+    test('rejects invalid values for --service-object-exports', async () => {
+      const { QraftCommand } =
+        await import('@openapi-qraft/plugin/lib/QraftCommand');
+      const { plugin } = await import('./plugin.js');
+      const command = new QraftCommand(undefined, {
+        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+      });
+      command.configureOutput({ writeOut: () => {}, writeErr: () => {} });
+      plugin.setupCommand(command);
+
+      await expect(
+        command.parseAsync([
+          'dummy-node',
+          'dummy-qraft-bin',
+          openAPIDocumentFixturePath,
+          '-o',
+          '/mock-fs/service-object-exports-invalid',
+          '--openapi-types-import-path',
+          '../../openapi.js',
+          '--service-object-exports',
+          'invalid',
+        ])
+      ).rejects.toThrow(/Allowed choices are deprecated, true, false/i);
+    });
+  });
+
+  describe('strict boolean options', () => {
+    test('accepts bare boolean flags as true while rejecting invalid values', async () => {
+      const { QraftCommand } =
+        await import('@openapi-qraft/plugin/lib/QraftCommand');
+      const { plugin } = await import('./plugin.js');
+
+      const bareCommand = new QraftCommand();
+      plugin.setupCommand(bareCommand);
+      bareCommand.parse(
+        [
+          'dummy-node',
+          'dummy-qraft-bin',
+          '--openapi-types-import-path',
+          '../../openapi.js',
+          '--export-openapi-types',
+          '--queryable-write-operations',
+          '--tanstack-query-deprecations',
+        ],
+        { from: 'node' }
+      );
+
+      expect(bareCommand.opts()).toMatchObject({
+        exportOpenapiTypes: true,
+        queryableWriteOperations: true,
+        tanstackQueryDeprecations: true,
+      });
+
+      const explicitCommand = new QraftCommand();
+      plugin.setupCommand(explicitCommand);
+      explicitCommand.parse(
+        [
+          'dummy-node',
+          'dummy-qraft-bin',
+          '--openapi-types-import-path',
+          '../../openapi.js',
+          '--export-openapi-types',
+          'FALSE',
+          '--queryable-write-operations',
+          'True',
+          '--tanstack-query-deprecations',
+          'false',
+        ],
+        { from: 'node' }
+      );
+
+      expect(explicitCommand.opts()).toMatchObject({
+        exportOpenapiTypes: false,
+        queryableWriteOperations: true,
+        tanstackQueryDeprecations: false,
+      });
+
+      for (const [flag, invalidValue] of [
+        ['--export-openapi-types', 'yes'],
+        ['--queryable-write-operations', 'schema.json'],
+        ['--tanstack-query-deprecations', 'maybe'],
+      ] as const) {
+        const invalidCommand = new QraftCommand();
+        invalidCommand.configureOutput({
+          writeOut: () => {},
+          writeErr: () => {},
+        });
+        plugin.setupCommand(invalidCommand);
+
+        expect(() =>
+          invalidCommand.parse(
+            [
+              'dummy-node',
+              'dummy-qraft-bin',
+              '--openapi-types-import-path',
+              '../../openapi.js',
+              flag,
+              invalidValue,
+            ],
+            { from: 'node' }
+          )
+        ).toThrow(`Expected "true" or "false", received "${invalidValue}".`);
+      }
     });
   });
 
@@ -1729,7 +2077,8 @@ describe('TanStack Query React Client Generation', () => {
         },
       });
       await expect(runPluginCommand(emptyBrandArgs)).rejects.toMatchObject({
-        code: 'ERR_INVALID_BRAND_OPTION',
+        code: 'commander.invalidArgument',
+        message: expect.stringMatching(/Invalid empty 'brand' sub-option/),
       });
     });
 
@@ -1830,7 +2179,8 @@ describe('TanStack Query React Client Generation', () => {
           'optionsFn:',
         ])
       ).rejects.toMatchObject({
-        code: 'ERR_INVALID_OPTIONS_FN',
+        code: 'commander.invalidArgument',
+        message: expect.stringMatching(/Provide an options function name/),
       });
 
       await expect(
@@ -1840,7 +2190,8 @@ describe('TanStack Query React Client Generation', () => {
           'optionsFn:one,two',
         ])
       ).rejects.toMatchObject({
-        code: 'ERR_MULTIPLE_OPTIONS_FN',
+        code: 'commander.invalidArgument',
+        message: expect.stringMatching(/Provide only one optionsFn/),
       });
     });
 
@@ -2013,7 +2364,10 @@ describe('TanStack Query React Client Generation', () => {
             badBrand,
           ])
         ).rejects.toMatchObject({
-          code: 'ERR_INVALID_BRAND_OPTION',
+          code: 'commander.invalidArgument',
+          message: expect.stringMatching(
+            /Invalid (empty 'brand'|brand property)/
+          ),
         });
       }
     });
@@ -2032,7 +2386,10 @@ describe('TanStack Query React Client Generation', () => {
         await expect(
           runPluginCommand(['--create-api-client-options-fn', badName])
         ).rejects.toMatchObject({
-          code: 'ERR_INVALID_OPTIONS_FN_NAME',
+          code: 'commander.invalidArgument',
+          message: expect.stringMatching(
+            /Invalid function name .* for --create-api-client-options-fn/
+          ),
         });
       }
 
@@ -2046,7 +2403,10 @@ describe('TanStack Query React Client Generation', () => {
         await expect(
           runPluginCommand(['--create-api-client-fn', badClientName])
         ).rejects.toMatchObject({
-          code: 'ERR_INVALID_CLIENT_FN_NAME',
+          code: 'commander.invalidArgument',
+          message: expect.stringMatching(
+            /Invalid function name .* for --create-api-client-fn/
+          ),
         });
       }
     });
@@ -2204,7 +2564,8 @@ describe('TanStack Query React Client Generation', () => {
           'unknown:value',
         ])
       ).rejects.toMatchObject({
-        code: 'ERR_UNKNOWN_SUB_OPTION',
+        code: 'commander.invalidArgument',
+        message: expect.stringMatching(/Unknown sub-option 'unknown'/),
       });
 
       await expect(
@@ -2214,7 +2575,8 @@ describe('TanStack Query React Client Generation', () => {
           'filename:',
         ])
       ).rejects.toMatchObject({
-        code: 'ERR_INVALID_FILENAME',
+        code: 'commander.invalidArgument',
+        message: expect.stringMatching(/Provide a non-empty filename/),
       });
 
       await expect(
@@ -2224,7 +2586,8 @@ describe('TanStack Query React Client Generation', () => {
           'filename:a,b',
         ])
       ).rejects.toMatchObject({
-        code: 'ERR_MULTIPLE_FILENAMES',
+        code: 'commander.invalidArgument',
+        message: expect.stringMatching(/Provide only one filename/),
       });
 
       await expect(
@@ -2234,7 +2597,10 @@ describe('TanStack Query React Client Generation', () => {
           'filename:a:b',
         ])
       ).rejects.toMatchObject({
-        code: 'ERR_INVALID_SUB_OPTION_VALUE',
+        code: 'commander.invalidArgument',
+        message: expect.stringMatching(
+          /Invalid sub-option value 'filename:a:b'/
+        ),
       });
 
       await expect(
@@ -2244,7 +2610,10 @@ describe('TanStack Query React Client Generation', () => {
           'optionsFn:a:b',
         ])
       ).rejects.toMatchObject({
-        code: 'ERR_INVALID_SUB_OPTION_VALUE',
+        code: 'commander.invalidArgument',
+        message: expect.stringMatching(
+          /Invalid sub-option value 'optionsFn:a:b'/
+        ),
       });
     });
   });
@@ -2556,7 +2925,7 @@ describe('TanStack Query React Client Generation', () => {
       test('deduplicates shared context and rejects unknown or conflicting optionsFn in direct generateCode calls', async () => {
         const { getServices } =
           await import('@openapi-qraft/plugin/lib/open-api/getServices');
-        const { default: ora } = await import('ora');
+        const { createNoopTaskReporter } = await import('@qraft/plugin');
         const { generateCode } = await import('./generateCode.js');
 
         const testSchema: OpenAPISchemaType = {
@@ -2582,7 +2951,7 @@ describe('TanStack Query React Client Generation', () => {
         const services = getServices(testSchema);
 
         const baseParams = {
-          spinner: ora({ isSilent: true }),
+          reporter: createNoopTaskReporter(),
           services,
           serviceOptions: {
             openapiTypesImportPath: '../../openapi.js',
@@ -2590,7 +2959,7 @@ describe('TanStack Query React Client Generation', () => {
             imperativeQuery: true,
             deprecatedMethods: new Set<never>(),
             operationParametersTypeWrapper: undefined,
-            exportServiceObject: true,
+            exportServiceObject: 'deprecated' as const,
           },
           overrideImportType: undefined,
         };
@@ -2880,7 +3249,7 @@ describe('TanStack Query React Client Generation', () => {
       expect(filesService).toContain('schema: GetFilesSchema;');
       expect(filesService).toContain('types: {');
       expect(filesService).toContain(
-        'import type { QraftServiceOperationsToken } from "@openapi-qraft/tanstack-query-react-types";'
+        'import type { QraftServiceOperation } from "@openapi-qraft/tanstack-query-react-types";'
       );
       expect(filesService).not.toContain('queryOptions<');
       expect(filesService).not.toContain('useQuery<');
@@ -3050,12 +3419,13 @@ describe('TanStack Query React Client Generation', () => {
       class InlineSchemaCommand extends QraftCommand {
         protected override async prepareActionOptions(
           inputs: string[],
-          args: Record<string, any>
+          args: Record<string, any>,
+          task: import('@qraft/plugin').TaskReporter
         ) {
           return {
             inputs,
             args,
-            spinner: QraftCommand.spinner,
+            reporter: task,
             services: getServices(colonSchema),
             schema: colonSchema,
             output: {

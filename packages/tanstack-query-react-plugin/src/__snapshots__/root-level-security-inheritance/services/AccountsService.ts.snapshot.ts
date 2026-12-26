@@ -4,9 +4,10 @@
  */
 
 import type { paths } from "../../openapi.d.ts";
-import type { DeepReadonly, InvalidateQueryFilters, IsFetchingQueryFilters, OperationError, OperationInfiniteData, PartialParameters, QueryFiltersByParameters, QueryFiltersByQueryKey, QueryFnOptions, QueryFnOptionsByParameters, QueryFnOptionsByQueryKey, RequestFnResponse, ServiceOperationEnsureInfiniteQueryDataOptions, ServiceOperationEnsureQueryDataOptions, ServiceOperationFetchInfiniteQueryOptions, ServiceOperationFetchInfiniteQueryVoidOption, ServiceOperationFetchQueryOptions, ServiceOperationInfiniteQueryFilterInput, ServiceOperationInfiniteQueryKey, ServiceOperationInfiniteQueryOptionsDefinedInput, ServiceOperationInfiniteQueryOptionsUndefinedInput, ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput, ServiceOperationQueryFilterResult, ServiceOperationQueryKey, ServiceOperationQueryOptionsDefinedInput, ServiceOperationQueryOptionsUndefinedInput, ServiceOperationQueryOptionsUnusedSkipTokenInput, ServiceOperationRegularQueryFilterInput, ServiceOperationTaggedInfiniteQueryKey, ServiceOperationTaggedQueryKey, ServiceOperationUseInfiniteQueryDefinedOptions, ServiceOperationUseInfiniteQueryUndefinedOptions, ServiceOperationUseQueryDefinedOptions, ServiceOperationUseQueryUndefinedOptions, ServiceOperationUseSuspenseInfiniteQueryOptions, ServiceOperationUseSuspenseQueryOptions, UseQueryOptionsForUseQueries, UseQueryOptionsForUseSuspenseQuery, QraftServiceOperationsToken } from "@openapi-qraft/tanstack-query-react-types";
+import type { DeepReadonly, InvalidateQueryFilters, IsFetchingQueryFilters, OperationError, OperationInfiniteData, PartialParameters, QueryFiltersByParameters, QueryFiltersByQueryKey, QueryFnOptions, QueryFnOptionsByParameters, QueryFnOptionsByQueryKey, RequestFnResponse, ServiceOperationEnsureInfiniteQueryDataOptions, ServiceOperationEnsureQueryDataOptions, ServiceOperationFetchInfiniteQueryOptions, ServiceOperationFetchInfiniteQueryVoidOption, ServiceOperationFetchQueryOptions, ServiceOperationInfiniteQueryFilterInput, ServiceOperationInfiniteQueryKey, ServiceOperationInfiniteQueryOptionsDefinedInput, ServiceOperationInfiniteQueryOptionsUndefinedInput, ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput, ServiceOperationQueryFilterResult, ServiceOperationQueryKey, ServiceOperationQueryOptionsDefinedInput, ServiceOperationQueryOptionsUndefinedInput, ServiceOperationQueryOptionsUnusedSkipTokenInput, ServiceOperationRegularQueryFilterInput, ServiceOperationTaggedInfiniteQueryKey, ServiceOperationTaggedQueryKey, ServiceOperationUseInfiniteQueryDefinedOptions, ServiceOperationUseInfiniteQueryUndefinedOptions, ServiceOperationUseQueryDefinedOptions, ServiceOperationUseQueryUndefinedOptions, ServiceOperationUseSuspenseInfiniteQueryOptions, ServiceOperationUseSuspenseQueryOptions, UseQueryOptionsForUseQueries, UseQueryOptionsForUseSuspenseQuery, QraftServiceOperation } from "@openapi-qraft/tanstack-query-react-types";
 import type { CancelOptions, DefinedInitialDataInfiniteOptions, DefinedInitialDataOptions, DefinedUseInfiniteQueryResult, DefinedUseQueryResult, InvalidateOptions, QueryFunction, QueryState, RefetchOptions, ResetOptions, SetDataOptions, UndefinedInitialDataInfiniteOptions, UndefinedInitialDataOptions, UnusedSkipTokenInfiniteOptions, UnusedSkipTokenOptions, Updater, UseInfiniteQueryResult, UseQueryResult, UseSuspenseInfiniteQueryResult, UseSuspenseQueryResult } from "@tanstack/react-query";
 import type { ServiceOperationImperativeInfiniteQueryOptions, ServiceOperationImperativeQueryOptions } from "@openapi-qraft/tanstack-query-react-types/imperative-query";
+
 export interface AccountsService {
     getAccounts: {
         /**/
@@ -863,49 +864,37 @@ export interface AccountsService {
         };
     };
 }
+
+const getAccountsSchema = {
+    method: "get",
+    url: "/accounts",
+    security: ["jwtUserToken", "sessionToken"]
+} as const;
+type GetAccountsSchema = typeof getAccountsSchema;
 export const getAccounts = {
-    schema: {
-        method: "get",
-        url: "/accounts",
-        security: ["jwtUserToken", "sessionToken"]
-    }
-} as {
-    schema: GetAccountsSchema;
-    [QraftServiceOperationsToken]: AccountsService["getAccounts"];
-};
+    schema: getAccountsSchema
+} as QraftServiceOperation<GetAccountsSchema, AccountsService, "getAccounts">;
+
+const getAccountProfileSchema = {
+    method: "get",
+    url: "/accounts/profile",
+    security: ["jwtUserToken"]
+} as const;
+type GetAccountProfileSchema = typeof getAccountProfileSchema;
 export const getAccountProfile = {
-    schema: {
-        method: "get",
-        url: "/accounts/profile",
-        security: ["jwtUserToken"]
-    }
-} as {
-    schema: GetAccountProfileSchema;
-    [QraftServiceOperationsToken]: AccountsService["getAccountProfile"];
-};
-/** @deprecated Import individual operations directly from this module instead. Pass `--service-object-exports false` to omit this export. */
+    schema: getAccountProfileSchema
+} as QraftServiceOperation<GetAccountProfileSchema, AccountsService, "getAccountProfile">;
+
+/** @deprecated Import individual operations directly from this module instead. Pass `--service-object-exports false` to omit this export, or `--service-object-exports true` to keep it without deprecation warnings. */
 export const accountsService = {
     getAccounts,
     getAccountProfile
 } as const;
-type GetAccountsSchema = {
-    method: "get";
-    url: "/accounts";
-    security: [
-        "jwtUserToken",
-        "sessionToken"
-    ];
-};
+
 type GetAccountsParameters = undefined;
 type GetAccountsData = null;
 type GetAccountsError = unknown;
-type GetAccountProfileSchema = {
-    method: "get";
-    url: "/accounts/profile";
-    security: [
-        "jwtUserToken"
-    ];
-};
+
 type GetAccountProfileParameters = undefined;
 type GetAccountProfileData = null;
 type GetAccountProfileError = unknown;

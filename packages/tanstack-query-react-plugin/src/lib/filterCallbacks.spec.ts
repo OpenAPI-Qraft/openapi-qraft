@@ -111,7 +111,7 @@ describe('resolveFilteredCallbacks', () => {
         clientFns: defaultClientFns,
         operations: [],
       })
-    ).toBeUndefined();
+    ).toEqual({ resolveIncludedCallbacks: undefined, warnings: [] });
 
     expect(
       resolveFilteredCallbacks({
@@ -121,7 +121,7 @@ describe('resolveFilteredCallbacks', () => {
         clientFns: defaultClientFns,
         operations: [],
       })
-    ).toBeUndefined();
+    ).toEqual({ resolveIncludedCallbacks: undefined, warnings: [] });
 
     expect(
       resolveFilteredCallbacks({
@@ -131,7 +131,7 @@ describe('resolveFilteredCallbacks', () => {
         clientFns: defaultClientFns,
         operations: [],
       })
-    ).toBeUndefined();
+    ).toEqual({ resolveIncludedCallbacks: undefined, warnings: [] });
 
     expect(
       resolveFilteredCallbacks({
@@ -141,11 +141,11 @@ describe('resolveFilteredCallbacks', () => {
         clientFns: defaultClientFns,
         operations: [],
       })
-    ).toBeUndefined();
+    ).toEqual({ resolveIncludedCallbacks: undefined, warnings: [] });
   });
 
   it('returns empty set for "none" when no client explicitly requires callbacks', () => {
-    const resolver = resolveFilteredCallbacks({
+    const { resolveIncludedCallbacks: resolver } = resolveFilteredCallbacks({
       filterCallbacks: 'none',
       imperativeQuery: true,
       queryableWriteOperations: false,
@@ -157,7 +157,7 @@ describe('resolveFilteredCallbacks', () => {
   });
 
   it('resolves "used" as union of callbacks across client functions including operationInvokeFn', () => {
-    const resolver = resolveFilteredCallbacks({
+    const { resolveIncludedCallbacks: resolver } = resolveFilteredCallbacks({
       filterCallbacks: 'used',
       imperativeQuery: true,
       queryableWriteOperations: false,
@@ -178,7 +178,7 @@ describe('resolveFilteredCallbacks', () => {
   });
 
   it('returns undefined for "used" when any client uses "all"', () => {
-    const resolver = resolveFilteredCallbacks({
+    const { resolveIncludedCallbacks: resolver } = resolveFilteredCallbacks({
       filterCallbacks: 'used',
       imperativeQuery: true,
       queryableWriteOperations: false,
@@ -193,7 +193,7 @@ describe('resolveFilteredCallbacks', () => {
   });
 
   it('returns empty set for "used" when all clients use "none"', () => {
-    const resolver = resolveFilteredCallbacks({
+    const { resolveIncludedCallbacks: resolver } = resolveFilteredCallbacks({
       filterCallbacks: 'used',
       imperativeQuery: true,
       queryableWriteOperations: false,
@@ -205,7 +205,7 @@ describe('resolveFilteredCallbacks', () => {
   });
 
   it('supports explicit comma-separated and variadic callback names including operationInvokeFn', () => {
-    const resolver = resolveFilteredCallbacks({
+    const { resolveIncludedCallbacks: resolver } = resolveFilteredCallbacks({
       filterCallbacks: [
         'queryOptions,infiniteQueryOptions',
         'mutationOptions',
@@ -228,7 +228,7 @@ describe('resolveFilteredCallbacks', () => {
   });
 
   it('supports glob patterns, brace expansions, and negations', () => {
-    const extglobOnly = resolveFilteredCallbacks({
+    const { resolveIncludedCallbacks: extglobOnly } = resolveFilteredCallbacks({
       filterCallbacks: '@(queryOptions|mutationOptions)',
       imperativeQuery: true,
       queryableWriteOperations: false,
@@ -239,7 +239,7 @@ describe('resolveFilteredCallbacks', () => {
     expect(extglobOnly?.(getFilesOp)).toEqual(
       new Set(['queryOptions', 'mutationOptions'])
     );
-    const optionsOnly = resolveFilteredCallbacks({
+    const { resolveIncludedCallbacks: optionsOnly } = resolveFilteredCallbacks({
       filterCallbacks: '*Options',
       imperativeQuery: true,
       queryableWriteOperations: false,
@@ -251,50 +251,54 @@ describe('resolveFilteredCallbacks', () => {
       new Set(['queryOptions', 'infiniteQueryOptions', 'mutationOptions'])
     );
 
-    const braceExpanded = resolveFilteredCallbacks({
-      filterCallbacks: 'use{Query,Mutation}',
-      imperativeQuery: true,
-      queryableWriteOperations: false,
-      clientFns: defaultClientFns,
-      operations: [],
-    });
+    const { resolveIncludedCallbacks: braceExpanded } =
+      resolveFilteredCallbacks({
+        filterCallbacks: 'use{Query,Mutation}',
+        imperativeQuery: true,
+        queryableWriteOperations: false,
+        clientFns: defaultClientFns,
+        operations: [],
+      });
 
     expect(braceExpanded?.(getFilesOp)).toEqual(
       new Set(['useQuery', 'useMutation'])
     );
 
-    const nestedBraceExpanded = resolveFilteredCallbacks({
-      filterCallbacks: 'use{Suspense{Query,InfiniteQuery},Mutation}',
-      imperativeQuery: true,
-      queryableWriteOperations: false,
-      clientFns: defaultClientFns,
-      operations: [],
-    });
+    const { resolveIncludedCallbacks: nestedBraceExpanded } =
+      resolveFilteredCallbacks({
+        filterCallbacks: 'use{Suspense{Query,InfiniteQuery},Mutation}',
+        imperativeQuery: true,
+        queryableWriteOperations: false,
+        clientFns: defaultClientFns,
+        operations: [],
+      });
 
     expect(nestedBraceExpanded?.(getFilesOp)).toEqual(
       new Set(['useSuspenseQuery', 'useSuspenseInfiniteQuery', 'useMutation'])
     );
 
-    const withoutUseHooks = resolveFilteredCallbacks({
-      filterCallbacks: '!use*',
-      imperativeQuery: true,
-      queryableWriteOperations: false,
-      clientFns: defaultClientFns,
-      operations: [],
-    });
+    const { resolveIncludedCallbacks: withoutUseHooks } =
+      resolveFilteredCallbacks({
+        filterCallbacks: '!use*',
+        imperativeQuery: true,
+        queryableWriteOperations: false,
+        clientFns: defaultClientFns,
+        operations: [],
+      });
 
     expect(withoutUseHooks?.(getFilesOp)?.has('useQuery')).toBe(false);
     expect(withoutUseHooks?.(getFilesOp)?.has('useMutation')).toBe(false);
     expect(withoutUseHooks?.(getFilesOp)?.has('queryOptions')).toBe(true);
     expect(withoutUseHooks?.(getFilesOp)?.has('operationInvokeFn')).toBe(true);
 
-    const starMinusUseAndInvoke = resolveFilteredCallbacks({
-      filterCallbacks: '*,!use*,!operationInvokeFn',
-      imperativeQuery: true,
-      queryableWriteOperations: false,
-      clientFns: defaultClientFns,
-      operations: [],
-    });
+    const { resolveIncludedCallbacks: starMinusUseAndInvoke } =
+      resolveFilteredCallbacks({
+        filterCallbacks: '*,!use*,!operationInvokeFn',
+        imperativeQuery: true,
+        queryableWriteOperations: false,
+        clientFns: defaultClientFns,
+        operations: [],
+      });
 
     expect(starMinusUseAndInvoke?.(getFilesOp)?.has('useQuery')).toBe(false);
     expect(starMinusUseAndInvoke?.(getFilesOp)?.has('operationInvokeFn')).toBe(
@@ -302,13 +306,14 @@ describe('resolveFilteredCallbacks', () => {
     );
     expect(starMinusUseAndInvoke?.(getFilesOp)?.has('queryOptions')).toBe(true);
 
-    const allExceptUseQuery = resolveFilteredCallbacks({
-      filterCallbacks: ['all', '!useQuery'],
-      imperativeQuery: true,
-      queryableWriteOperations: false,
-      clientFns: defaultClientFns,
-      operations: [],
-    });
+    const { resolveIncludedCallbacks: allExceptUseQuery } =
+      resolveFilteredCallbacks({
+        filterCallbacks: ['all', '!useQuery'],
+        imperativeQuery: true,
+        queryableWriteOperations: false,
+        clientFns: defaultClientFns,
+        operations: [],
+      });
 
     expect(allExceptUseQuery?.(getFilesOp)?.has('useQuery')).toBe(false);
     expect(allExceptUseQuery?.(getFilesOp)?.has('useMutation')).toBe(true);
@@ -336,13 +341,14 @@ describe('resolveFilteredCallbacks', () => {
       })
     ).toThrow(/only matches callbacks requiring @tanstack\/react-query/);
 
-    const negatedImperative = resolveFilteredCallbacks({
-      filterCallbacks: ['!query', '!infinite*Query'],
-      imperativeQuery: false,
-      queryableWriteOperations: false,
-      clientFns: defaultClientFns,
-      operations: [],
-    });
+    const { resolveIncludedCallbacks: negatedImperative } =
+      resolveFilteredCallbacks({
+        filterCallbacks: ['!query', '!infinite*Query'],
+        imperativeQuery: false,
+        queryableWriteOperations: false,
+        clientFns: defaultClientFns,
+        operations: [],
+      });
 
     expect(negatedImperative?.(getFilesOp)?.has('query')).toBe(false);
     expect(negatedImperative?.(getFilesOp)?.has('infiniteQuery')).toBe(false);
@@ -351,27 +357,29 @@ describe('resolveFilteredCallbacks', () => {
 
   it('supports per-operation rules with method/path globs, colon paths, negations, braces, last-match-wins, and global fallbacks', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const resolver = resolveFilteredCallbacks({
-      filterCallbacks: [
-        'used',
-        '/files/** => queryOptions,infiniteQueryOptions',
-        'post /files/** => mutationOptions',
-        '/users/{id}:archive => mutationOptions',
-      ],
-      imperativeQuery: true,
-      queryableWriteOperations: false,
-      clientFns: [
-        ['createClient', { callbacks: ['useQuery', 'queryOptions'] }],
-      ],
-      operations: [
-        getFilesOp,
-        postFilesOp,
-        getUsersOp,
-        postArchiveUserOp,
-        getInternalOp,
-      ],
-    });
+    const { resolveIncludedCallbacks: resolver, warnings } =
+      resolveFilteredCallbacks({
+        filterCallbacks: [
+          'used',
+          '/files/** => queryOptions,infiniteQueryOptions',
+          'post /files/** => mutationOptions',
+          '/users/{id}:archive => mutationOptions',
+        ],
+        imperativeQuery: true,
+        queryableWriteOperations: false,
+        clientFns: [
+          ['createClient', { callbacks: ['useQuery', 'queryOptions'] }],
+        ],
+        operations: [
+          getFilesOp,
+          postFilesOp,
+          getUsersOp,
+          postArchiveUserOp,
+          getInternalOp,
+        ],
+      });
     expect(warnSpy).not.toHaveBeenCalled();
+    expect(warnings).toEqual([]);
 
     expect(resolver?.(getFilesOp)).toEqual(
       new Set(['queryOptions', 'infiniteQueryOptions'])
@@ -382,35 +390,37 @@ describe('resolveFilteredCallbacks', () => {
     );
     expect(resolver?.(postArchiveUserOp)).toEqual(new Set(['mutationOptions']));
 
-    const lastMatchWins = resolveFilteredCallbacks({
-      filterCallbacks: [
-        'none',
-        '/{files,users}/**:queryOptions',
-        'post /files/**:all',
-        '!/internal/**:none',
-      ],
-      imperativeQuery: true,
-      queryableWriteOperations: false,
-      clientFns: defaultClientFns,
-      operations: [getFilesOp, postFilesOp, getUsersOp, getInternalOp],
-    });
+    const { resolveIncludedCallbacks: lastMatchWins } =
+      resolveFilteredCallbacks({
+        filterCallbacks: [
+          'none',
+          '/{files,users}/**:queryOptions',
+          'post /files/**:all',
+          '!/internal/**:none',
+        ],
+        imperativeQuery: true,
+        queryableWriteOperations: false,
+        clientFns: defaultClientFns,
+        operations: [getFilesOp, postFilesOp, getUsersOp, getInternalOp],
+      });
 
     expect(lastMatchWins?.(getFilesOp)).toEqual(new Set());
     expect(lastMatchWins?.(postFilesOp)).toEqual(new Set());
     expect(lastMatchWins?.(getInternalOp)).toEqual(new Set());
 
-    const negatedPathAndAll = resolveFilteredCallbacks({
-      filterCallbacks: [
-        'none',
-        '/{files,users}/**:queryOptions',
-        'post /files/**:all',
-        'get !/users/**,!/internal/**:queryOptions,useQuery',
-      ],
-      imperativeQuery: true,
-      queryableWriteOperations: false,
-      clientFns: defaultClientFns,
-      operations: [getFilesOp, postFilesOp, getUsersOp, getInternalOp],
-    });
+    const { resolveIncludedCallbacks: negatedPathAndAll } =
+      resolveFilteredCallbacks({
+        filterCallbacks: [
+          'none',
+          '/{files,users}/**:queryOptions',
+          'post /files/**:all',
+          'get !/users/**,!/internal/**:queryOptions,useQuery',
+        ],
+        imperativeQuery: true,
+        queryableWriteOperations: false,
+        clientFns: defaultClientFns,
+        operations: [getFilesOp, postFilesOp, getUsersOp, getInternalOp],
+      });
 
     expect(negatedPathAndAll?.(getFilesOp)).toEqual(
       new Set(['queryOptions', 'useQuery'])
@@ -419,17 +429,18 @@ describe('resolveFilteredCallbacks', () => {
     expect(negatedPathAndAll?.(getUsersOp)).toEqual(new Set(['queryOptions']));
     expect(negatedPathAndAll?.(getInternalOp)).toEqual(new Set());
 
-    const methodNegatedAndNestedBrace = resolveFilteredCallbacks({
-      filterCallbacks: [
-        'none',
-        '/{files,{users,internal}}/** => queryOptions',
-        'post !/internal/** => mutationOptions',
-      ],
-      imperativeQuery: true,
-      queryableWriteOperations: false,
-      clientFns: defaultClientFns,
-      operations: [getFilesOp, postFilesOp, getUsersOp, getInternalOp],
-    });
+    const { resolveIncludedCallbacks: methodNegatedAndNestedBrace } =
+      resolveFilteredCallbacks({
+        filterCallbacks: [
+          'none',
+          '/{files,{users,internal}}/** => queryOptions',
+          'post !/internal/** => mutationOptions',
+        ],
+        imperativeQuery: true,
+        queryableWriteOperations: false,
+        clientFns: defaultClientFns,
+        operations: [getFilesOp, postFilesOp, getUsersOp, getInternalOp],
+      });
 
     expect(methodNegatedAndNestedBrace?.(getFilesOp)).toEqual(
       new Set(['queryOptions'])
@@ -446,27 +457,27 @@ describe('resolveFilteredCallbacks', () => {
   });
 
   it('supports => syntax with colon paths without warnings, legacy single-colon without warnings, and legacy multi-colon with => suggestion warning', () => {
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const getItemsQueryOp = createMockOperation('get', '/v1/items:query');
     const postItemsQueryOp = createMockOperation('post', '/v1/items:query');
 
-    const arrowResolver = resolveFilteredCallbacks({
-      filterCallbacks: [
-        '/v1/items:query => useQuery',
-        'post /v1/items:query => mutationOptions',
-        '/users/{id}:archive => queryOptions',
-        '/files/**:queryOptions',
-      ],
-      imperativeQuery: true,
-      queryableWriteOperations: false,
-      clientFns: defaultClientFns,
-      operations: [
-        getItemsQueryOp,
-        postItemsQueryOp,
-        postArchiveUserOp,
-        getFilesOp,
-      ],
-    });
+    const { resolveIncludedCallbacks: arrowResolver, warnings: arrowWarnings } =
+      resolveFilteredCallbacks({
+        filterCallbacks: [
+          '/v1/items:query => useQuery',
+          'post /v1/items:query => mutationOptions',
+          '/users/{id}:archive => queryOptions',
+          '/files/**:queryOptions',
+        ],
+        imperativeQuery: true,
+        queryableWriteOperations: false,
+        clientFns: defaultClientFns,
+        operations: [
+          getItemsQueryOp,
+          postItemsQueryOp,
+          postArchiveUserOp,
+          getFilesOp,
+        ],
+      });
 
     expect(arrowResolver?.(getItemsQueryOp)).toEqual(new Set(['useQuery']));
     expect(arrowResolver?.(postItemsQueryOp)).toEqual(
@@ -476,9 +487,12 @@ describe('resolveFilteredCallbacks', () => {
       new Set(['queryOptions'])
     );
     expect(arrowResolver?.(getFilesOp)).toEqual(new Set(['queryOptions']));
-    expect(warnSpy).not.toHaveBeenCalled();
+    expect(arrowWarnings).toEqual([]);
 
-    const legacyMultiColonResolver = resolveFilteredCallbacks({
+    const {
+      resolveIncludedCallbacks: legacyMultiColonResolver,
+      warnings: legacyWarnings,
+    } = resolveFilteredCallbacks({
       filterCallbacks: [
         '/v1/items:query:useQuery',
         '/users/{id}:archive:mutationOptions',
@@ -495,18 +509,16 @@ describe('resolveFilteredCallbacks', () => {
     expect(legacyMultiColonResolver?.(postArchiveUserOp)).toEqual(
       new Set(['mutationOptions'])
     );
-    expect(warnSpy).toHaveBeenCalledTimes(2);
-    expect(String(warnSpy.mock.calls[0]?.[0])).toContain('--filter-callbacks');
-    expect(String(warnSpy.mock.calls[0]?.[0])).toContain(
-      '/v1/items:query => useQuery'
-    );
-    expect(String(warnSpy.mock.calls[1]?.[0])).toContain(
+    expect(legacyWarnings).toHaveLength(2);
+    expect(legacyWarnings[0]).toContain('--filter-callbacks');
+    expect(legacyWarnings[0]).toContain('/v1/items:query => useQuery');
+    expect(legacyWarnings[1]).toContain(
       '/users/{id}:archive => mutationOptions'
     );
   });
 
   it('leaves unmatched operations unfiltered ("all") when no global fallback is given', () => {
-    const resolver = resolveFilteredCallbacks({
+    const { resolveIncludedCallbacks: resolver } = resolveFilteredCallbacks({
       filterCallbacks: ['/files/**:queryOptions'],
       imperativeQuery: true,
       queryableWriteOperations: false,

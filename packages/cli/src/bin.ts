@@ -1,22 +1,38 @@
 #!/usr/bin/env node
+import type { RunQraftCliContext, RunQraftCliOptions } from '@qraft/plugin';
 import type { ParseOptions } from 'commander';
+import { configureQraftCommand, runQraftCli } from '@qraft/plugin';
 import {
   ASYNCAPI_QRAFT_REDOC_CONFIG_KEY,
   OPENAPI_QRAFT_REDOC_CONFIG_KEY,
 } from '@qraft/plugin/lib/getRedocAPIsToQraft';
-import {
-  createRedoclyOption,
-  RedoclyConfigCommand,
-} from '@qraft/plugin/lib/RedoclyConfigCommand';
+import { createRedoclyOption } from '@qraft/plugin/lib/resolveRedoclyPlan';
 import c from 'ansi-colors';
 import { Command } from 'commander';
 import { packageVersion } from './packageVersion.js';
 
+export function runCli(
+  processArgv: string[],
+  processArgvParseOptions?: ParseOptions,
+  cliOptions?: RunQraftCliOptions
+) {
+  return runQraftCli(
+    (context) => main(processArgv, processArgvParseOptions, context),
+    {
+      ...cliOptions,
+      argv: cliOptions?.argv ?? processArgv,
+    }
+  );
+}
+
 export async function main(
   processArgv: string[],
-  processArgvParseOptions?: ParseOptions
+  processArgvParseOptions: ParseOptions | undefined,
+  cliContext: RunQraftCliContext
 ) {
+  const { presenter, debug } = cliContext;
   const program = new Command();
+  configureQraftCommand(program);
 
   program
     .name('qraft')
@@ -25,6 +41,7 @@ export async function main(
     )
     // todo::maybe add "<bin> help <command>" handling
     .helpCommand(false)
+    .option('--debug', 'Show verbose output and full stack traces for errors')
     .version(packageVersion);
 
   program
@@ -33,9 +50,16 @@ export async function main(
     .allowUnknownOption()
     .allowExcessArguments()
     .action(async () => {
-      const subcommandArgv = extractSubcommandArgv(processArgv, 'openapi');
+      const subcommandArgv = extractSubcommandArgv(
+        processArgv,
+        'openapi',
+        processArgvParseOptions
+      );
       const { qraftOpenapi } = await import('./commands/openapi.js');
-      await qraftOpenapi(subcommandArgv, processArgvParseOptions);
+      await qraftOpenapi(subcommandArgv, processArgvParseOptions, {
+        presenter,
+        debug,
+      });
     })
     .helpOption(false); // The command handles the help independently
 
@@ -45,9 +69,16 @@ export async function main(
     .allowUnknownOption()
     .allowExcessArguments()
     .action(async () => {
-      const subcommandArgv = extractSubcommandArgv(processArgv, 'asyncapi');
+      const subcommandArgv = extractSubcommandArgv(
+        processArgv,
+        'asyncapi',
+        processArgvParseOptions
+      );
       const { qraftAsyncapi } = await import('./commands/asyncapi.js');
-      await qraftAsyncapi(subcommandArgv, processArgvParseOptions);
+      await qraftAsyncapi(subcommandArgv, processArgvParseOptions, {
+        presenter,
+        debug,
+      });
     })
     .helpOption(false); // The command handles the help independently
 
@@ -58,23 +89,51 @@ export async function main(
       '[apis...]',
       'Selective API names from Redocly config to generate'
     )
+    .option('--debug', 'Show verbose output and full stack traces for errors')
     .addOption(createRedoclyOption())
-    .action(async (apis: string[], options: { redocly: string | boolean }) => {
-      const redoclyArgv = buildRedoclyArgv(apis, options.redocly);
+    .action(async (apis: string[], options: { redocly?: string | boolean }) => {
+      const { buildRedoclyPlan } =
+        await import('@qraft/plugin/lib/resolveRedoclyPlan');
 
-      await new RedoclyConfigCommand().parseConfig(
+      const plan = await presenter.phase(
+        'Loading Redocly configuration...',
+        () =>
+          buildRedoclyPlan({
+            redocly:
+              typeof options.redocly === 'string' ? options.redocly : true,
+            apis,
+            configKeys: [
+              OPENAPI_QRAFT_REDOC_CONFIG_KEY,
+              ASYNCAPI_QRAFT_REDOC_CONFIG_KEY,
+            ],
+          })
+      );
+
+      const { executeRedoclyPlan } =
+        await import('@qraft/plugin/lib/executeRedoclyPlan');
+
+      await executeRedoclyPlan(
+        plan,
         {
-          [OPENAPI_QRAFT_REDOC_CONFIG_KEY]: async (argv, parseOptions) => {
+          [OPENAPI_QRAFT_REDOC_CONFIG_KEY]: async (
+            argv,
+            parseOptions,
+            task
+          ) => {
             const { runOpenAPI } = await import('./commands/runOpenAPI.js');
-            return runOpenAPI(argv, parseOptions);
+            return runOpenAPI(argv, parseOptions, task);
           },
-          [ASYNCAPI_QRAFT_REDOC_CONFIG_KEY]: async (argv, parseOptions) => {
+          [ASYNCAPI_QRAFT_REDOC_CONFIG_KEY]: async (
+            argv,
+            parseOptions,
+            task
+          ) => {
             const { runAsyncAPI } = await import('./commands/runAsyncAPI.js');
-            return runAsyncAPI(argv, parseOptions);
+            return runAsyncAPI(argv, parseOptions, task);
           },
         },
-        redoclyArgv,
-        { from: 'user' }
+        presenter,
+        { debug }
       );
     });
 
@@ -105,30 +164,33 @@ ${c.bold('Examples:')}
   await program.parseAsync(processArgv, processArgvParseOptions);
 }
 
-function buildRedoclyArgv(
-  apis: string[],
-  redoclyConfig: string | boolean
-): string[] {
-  const argv: string[] = [...apis];
-
-  if (typeof redoclyConfig === 'string') {
-    argv.push('--redocly', redoclyConfig);
-  } else if (redoclyConfig) {
-    argv.push('--redocly');
-  }
-
-  return argv;
-}
-
 function extractSubcommandArgv(
   processArgv: string[],
-  subcommand: string
+  subcommand: string,
+  parseOptions?: ParseOptions
 ): string[] {
-  const subcommandIndex = processArgv.indexOf(subcommand);
+  const prefixLength = getArgvPrefixLength(parseOptions);
+  const subcommandIndex = processArgv.indexOf(subcommand, prefixLength);
   if (subcommandIndex === -1) return processArgv;
 
+  if (prefixLength === 0) {
+    return processArgv.slice(subcommandIndex + 1);
+  }
+
   return [
-    ...processArgv.slice(0, 2),
+    ...processArgv.slice(0, prefixLength),
     ...processArgv.slice(subcommandIndex + 1),
   ];
+}
+
+function getArgvPrefixLength(parseOptions?: ParseOptions): number {
+  if (parseOptions?.from === 'user') return 0;
+
+  if (parseOptions?.from === 'electron') {
+    return (process as NodeJS.Process & { defaultApp?: boolean }).defaultApp
+      ? 2
+      : 1;
+  }
+
+  return 2;
 }

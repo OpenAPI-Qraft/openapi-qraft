@@ -1,6 +1,6 @@
 import type { ParameterObject, ReferenceObject } from 'openapi-typescript';
 import openAPI from '@openapi-qraft/test-fixtures/openapi.json' with { type: 'json' };
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   assertIsOperationObject,
   createPredefinedParametersGlobs,
@@ -10,84 +10,99 @@ import {
 
 describe('predefineSchemaParameters utils', () => {
   describe('parseOperationPredefinedParametersOption', () => {
-    afterEach(() => {
-      vi.restoreAllMocks();
-    });
-
     it('parses a simple config string', () => {
       const configString = '/**:header.x-monite-version,query.x-api-key';
 
-      const parsedConfig =
-        parseOperationPredefinedParametersOption(configString);
-      expect(parsedConfig).toEqual([
-        {
-          pathGlobs: '/**',
-          parameters: [
-            { in: 'header', name: 'x-monite-version' },
-            { in: 'query', name: 'x-api-key' },
-          ],
-        },
+      const parsedConfig = parseOperationPredefinedParametersOption([
+        configString,
       ]);
+      expect(parsedConfig).toEqual({
+        items: [
+          {
+            pathGlobs: '/**',
+            parameters: [
+              { in: 'header', name: 'x-monite-version' },
+              { in: 'query', name: 'x-api-key' },
+            ],
+          },
+        ],
+        warnings: [],
+      });
     });
 
     it('parses a config with methods', () => {
-      const parsedConfig = parseOperationPredefinedParametersOption(
-        'get /**:header.x-monite-version,query.x-api-key'
-      );
-      expect(parsedConfig).toEqual([
-        {
-          methods: ['get'],
-          pathGlobs: '/**',
-          parameters: [
-            { in: 'header', name: 'x-monite-version' },
-            { in: 'query', name: 'x-api-key' },
-          ],
-        },
+      const parsedConfig = parseOperationPredefinedParametersOption([
+        'get /**:header.x-monite-version,query.x-api-key',
       ]);
+      expect(parsedConfig).toEqual({
+        items: [
+          {
+            methods: ['get'],
+            pathGlobs: '/**',
+            parameters: [
+              { in: 'header', name: 'x-monite-version' },
+              { in: 'query', name: 'x-api-key' },
+            ],
+          },
+        ],
+        warnings: [],
+      });
     });
 
     it('should handle config strings with no options', () => {
-      const parsedConfig =
-        parseOperationPredefinedParametersOption('/user/**,/post/**');
-      expect(parsedConfig).toEqual([
-        {
-          pathGlobs: '/user/**,/post/**',
-          parameters: [],
-        },
+      const parsedConfig = parseOperationPredefinedParametersOption([
+        '/user/**,/post/**',
       ]);
+      expect(parsedConfig).toEqual({
+        items: [
+          {
+            pathGlobs: '/user/**,/post/**',
+            parameters: [],
+          },
+        ],
+        warnings: [],
+      });
     });
 
     it('should handle config strings with multiple headers and queries', () => {
       const configString =
         '/**:query.x-session-id,header.x-monite-version,header.x-monite-entity-id,query.x-api-key,cookie.jwt';
 
-      const parsedConfig =
-        parseOperationPredefinedParametersOption(configString);
-      expect(parsedConfig).toEqual([
-        {
-          pathGlobs: '/**',
-          parameters: [
-            { in: 'header', name: 'x-monite-version' },
-            { in: 'header', name: 'x-monite-entity-id' },
-            { in: 'query', name: 'x-session-id' },
-            { in: 'query', name: 'x-api-key' },
-            { in: 'cookie', name: 'jwt' },
-          ],
-        },
+      const parsedConfig = parseOperationPredefinedParametersOption([
+        configString,
       ]);
+      expect(parsedConfig).toEqual({
+        items: [
+          {
+            pathGlobs: '/**',
+            parameters: [
+              { in: 'header', name: 'x-monite-version' },
+              { in: 'header', name: 'x-monite-entity-id' },
+              { in: 'query', name: 'x-session-id' },
+              { in: 'query', name: 'x-api-key' },
+              { in: 'cookie', name: 'jwt' },
+            ],
+          },
+        ],
+        warnings: [],
+      });
     });
 
     it('should handle config strings with multiple paths and no options', () => {
       const configString = '/foo,/bar';
 
-      const parsedConfig =
-        parseOperationPredefinedParametersOption(configString);
-      expect(parsedConfig).toEqual([
-        {
-          pathGlobs: '/foo,/bar',
-          parameters: [],
-        },
+      const parsedConfig = parseOperationPredefinedParametersOption([
+        configString,
       ]);
+      expect(parsedConfig).toEqual({
+        items: [
+          {
+            pathGlobs: '/foo,/bar',
+            parameters: [],
+          },
+        ],
+        warnings: [],
+      });
     });
 
     it('should handle config strings with multiple paths and options', () => {
@@ -96,22 +111,24 @@ describe('predefineSchemaParameters utils', () => {
         '/baz:header.x-monite-entity-id',
       ];
 
-      const parsedConfig = parseOperationPredefinedParametersOption(
-        ...configString
-      );
-      expect(parsedConfig).toEqual([
-        {
-          pathGlobs: '/foo,/bar',
-          parameters: [
-            { in: 'header', name: 'x-monite-version' },
-            { in: 'query', name: 'x-api-key' },
-          ],
-        },
-        {
-          pathGlobs: '/baz',
-          parameters: [{ in: 'header', name: 'x-monite-entity-id' }],
-        },
-      ]);
+      const parsedConfig =
+        parseOperationPredefinedParametersOption(configString);
+      expect(parsedConfig).toEqual({
+        items: [
+          {
+            pathGlobs: '/foo,/bar',
+            parameters: [
+              { in: 'header', name: 'x-monite-version' },
+              { in: 'query', name: 'x-api-key' },
+            ],
+          },
+          {
+            pathGlobs: '/baz',
+            parameters: [{ in: 'header', name: 'x-monite-entity-id' }],
+          },
+        ],
+        warnings: [],
+      });
     });
 
     it('should throw an error for duplicate paths', () => {
@@ -120,116 +137,120 @@ describe('predefineSchemaParameters utils', () => {
         '/foo:query.x-api-key',
       ];
       expect(() =>
-        parseOperationPredefinedParametersOption(...configString)
+        parseOperationPredefinedParametersOption(configString)
       ).toThrow('Duplicate path: /foo in config string.');
     });
 
     it('should throw an error for invalid option type', () => {
       const configString = '/foo:invalid.x-monite-version';
       expect(() =>
-        parseOperationPredefinedParametersOption(configString)
+        parseOperationPredefinedParametersOption([configString])
       ).toThrow(
         "Invalid option type: invalid in invalid.x-monite-version. Must be one of 'header', 'query', or 'cookie'"
       );
     });
 
     it('parses => separator syntax including methods, multiple parameters, colon paths, and empty params without warnings', () => {
-      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-
       expect(
-        parseOperationPredefinedParametersOption(
+        parseOperationPredefinedParametersOption([
           '/** => header.x-monite-version,query.x-api-key',
           'post /v1/items:query => header.x-entity-id',
           '/users/{id}:archive => header.x-entity-id,query.x-api-key',
-          '/v1/items:create => '
-        )
-      ).toEqual([
-        {
-          methods: undefined,
-          pathGlobs: '/**',
-          parameters: [
-            { in: 'header', name: 'x-monite-version' },
-            { in: 'query', name: 'x-api-key' },
-          ],
-        },
-        {
-          methods: ['post'],
-          pathGlobs: '/v1/items:query',
-          parameters: [{ in: 'header', name: 'x-entity-id' }],
-        },
-        {
-          methods: undefined,
-          pathGlobs: '/users/{id}:archive',
-          parameters: [
-            { in: 'header', name: 'x-entity-id' },
-            { in: 'query', name: 'x-api-key' },
-          ],
-        },
-        {
-          methods: undefined,
-          pathGlobs: '/v1/items:create',
-          parameters: [],
-        },
-      ]);
+          '/v1/items:create => ',
+        ])
+      ).toEqual({
+        items: [
+          {
+            methods: undefined,
+            pathGlobs: '/**',
+            parameters: [
+              { in: 'header', name: 'x-monite-version' },
+              { in: 'query', name: 'x-api-key' },
+            ],
+          },
+          {
+            methods: ['post'],
+            pathGlobs: '/v1/items:query',
+            parameters: [{ in: 'header', name: 'x-entity-id' }],
+          },
+          {
+            methods: undefined,
+            pathGlobs: '/users/{id}:archive',
+            parameters: [
+              { in: 'header', name: 'x-entity-id' },
+              { in: 'query', name: 'x-api-key' },
+            ],
+          },
+          {
+            methods: undefined,
+            pathGlobs: '/v1/items:create',
+            parameters: [],
+          },
+        ],
+        warnings: [],
+      });
 
       expect(
-        parseOperationPredefinedParametersOption(
-          'post /v1/items:query => header.x-entity-id,query.filter:status'
-        )
-      ).toEqual([
-        {
-          methods: ['post'],
-          pathGlobs: '/v1/items:query',
-          parameters: [
-            { in: 'header', name: 'x-entity-id' },
-            { in: 'query', name: 'filter:status' },
-          ],
-        },
-      ]);
-
-      expect(warnSpy).not.toHaveBeenCalled();
+        parseOperationPredefinedParametersOption([
+          'post /v1/items:query => header.x-entity-id,query.filter:status',
+        ])
+      ).toEqual({
+        items: [
+          {
+            methods: ['post'],
+            pathGlobs: '/v1/items:query',
+            parameters: [
+              { in: 'header', name: 'x-entity-id' },
+              { in: 'query', name: 'filter:status' },
+            ],
+          },
+        ],
+        warnings: [],
+      });
     });
 
-    it('parses single-colon legacy syntax without emitting a warning', () => {
-      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    it('parses single-colon legacy syntax without returning warnings', () => {
+      expect(
+        parseOperationPredefinedParametersOption([
+          '/foo:header.x-monite-version',
+        ])
+      ).toEqual({
+        items: [
+          {
+            methods: undefined,
+            pathGlobs: '/foo',
+            parameters: [{ in: 'header', name: 'x-monite-version' }],
+          },
+        ],
+        warnings: [],
+      });
 
       expect(
-        parseOperationPredefinedParametersOption('/foo:header.x-monite-version')
-      ).toEqual([
-        {
-          methods: undefined,
-          pathGlobs: '/foo',
-          parameters: [{ in: 'header', name: 'x-monite-version' }],
-        },
-      ]);
-
-      expect(
-        parseOperationPredefinedParametersOption(
-          'post /v1/items:query => header.x-entity-id,query.filter:status'
-        )
-      ).toEqual([
-        {
-          methods: ['post'],
-          pathGlobs: '/v1/items:query',
-          parameters: [
-            { in: 'header', name: 'x-entity-id' },
-            { in: 'query', name: 'filter:status' },
-          ],
-        },
-      ]);
-
-      expect(warnSpy).not.toHaveBeenCalled();
+        parseOperationPredefinedParametersOption([
+          'post /v1/items:query => header.x-entity-id,query.filter:status',
+        ])
+      ).toEqual({
+        items: [
+          {
+            methods: ['post'],
+            pathGlobs: '/v1/items:query',
+            parameters: [
+              { in: 'header', name: 'x-entity-id' },
+              { in: 'query', name: 'filter:status' },
+            ],
+          },
+        ],
+        warnings: [],
+      });
     });
 
-    it('preserves first-colon splitting in legacy syntax for parameter names containing colons and warns suggesting =>', () => {
-      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    it('preserves first-colon splitting in legacy syntax for parameter names containing colons and returns warnings suggesting =>', () => {
+      const result = parseOperationPredefinedParametersOption([
+        '/**:query.filter:status',
+        'get /**:query.filter:status,header.x-tenant:id',
+      ]);
 
-      expect(
-        parseOperationPredefinedParametersOption(
-          '/**:query.filter:status',
-          'get /**:query.filter:status,header.x-tenant:id'
-        )
-      ).toEqual([
+      expect(result.items).toEqual([
         {
           methods: undefined,
           pathGlobs: '/**',
@@ -245,60 +266,51 @@ describe('predefineSchemaParameters utils', () => {
         },
       ]);
 
-      expect(warnSpy).toHaveBeenCalledTimes(2);
-      expect(String(warnSpy.mock.calls[0]?.[0])).toContain(
-        '--operation-predefined-parameters'
-      );
-      expect(String(warnSpy.mock.calls[0]?.[0])).toContain("Use ' => '");
-      expect(String(warnSpy.mock.calls[0]?.[0])).toContain(
-        '/** => query.filter:status'
-      );
-      expect(String(warnSpy.mock.calls[1]?.[0])).toContain(
+      expect(result.warnings).toHaveLength(2);
+      expect(result.warnings[0]).toContain('--operation-predefined-parameters');
+      expect(result.warnings[0]).toContain("Use ' => '");
+      expect(result.warnings[0]).toContain('/** => query.filter:status');
+      expect(result.warnings[1]).toContain(
         'get /** => query.filter:status,header.x-tenant:id'
       );
     });
 
     it('rejects colon-containing paths when using legacy colon syntax without =>', () => {
-      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-
       expect(() =>
-        parseOperationPredefinedParametersOption(
-          '/v1/items:query:header.x-entity-id'
-        )
+        parseOperationPredefinedParametersOption([
+          '/v1/items:query:header.x-entity-id',
+        ])
       ).toThrow(/Invalid option type/);
-
-      expect(warnSpy).not.toHaveBeenCalled();
     });
 
-    it('throws on empty operation pattern or extra => separator without emitting a warning', () => {
-      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-
+    it('throws on empty operation pattern or extra => separator', () => {
       expect(() =>
-        parseOperationPredefinedParametersOption(' => header.x-foo')
+        parseOperationPredefinedParametersOption([' => header.x-foo'])
       ).toThrow(/Invalid operation predefined parameters/);
 
       expect(() =>
-        parseOperationPredefinedParametersOption(
-          '/** => header.x-a => header.x-b'
-        )
+        parseOperationPredefinedParametersOption([
+          '/** => header.x-a => header.x-b',
+        ])
       ).toThrow(/Invalid operation predefined parameters/);
 
       expect(
-        parseOperationPredefinedParametersOption(
-          'post /v1/items:query => header.x-entity-id,query.filter:status'
-        )
-      ).toEqual([
-        {
-          methods: ['post'],
-          pathGlobs: '/v1/items:query',
-          parameters: [
-            { in: 'header', name: 'x-entity-id' },
-            { in: 'query', name: 'filter:status' },
-          ],
-        },
-      ]);
-
-      expect(warnSpy).not.toHaveBeenCalled();
+        parseOperationPredefinedParametersOption([
+          'post /v1/items:query => header.x-entity-id,query.filter:status',
+        ])
+      ).toEqual({
+        items: [
+          {
+            methods: ['post'],
+            pathGlobs: '/v1/items:query',
+            parameters: [
+              { in: 'header', name: 'x-entity-id' },
+              { in: 'query', name: 'filter:status' },
+            ],
+          },
+        ],
+        warnings: [],
+      });
     });
   });
 
