@@ -6,7 +6,10 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import React, { createContext, useContext, useMemo } from 'react';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { requestFn } from '../lib/requestFn.js';
-import { QraftSecureRequestFn } from '../Unstable_QraftSecureRequestFn.js';
+import {
+  InvalidJwtError,
+  QraftSecureRequestFn,
+} from '../Unstable_QraftSecureRequestFn.js';
 import { createTestJwt } from './createTestJwt.js';
 import { createAPIClient } from './fixtures/api/index.js';
 
@@ -644,6 +647,35 @@ describe('QraftSecureRequestFn', { timeout: 10_000 }, () => {
     abortController.abort(new Error('My Custom Abort Error'));
 
     await expect(result.current).rejects.toThrow('My Custom Abort Error');
+  });
+
+  it('throws re-exported InvalidJwtError when security scheme returns a malformed JWT', async () => {
+    const queryClient = new QueryClient();
+
+    const { result } = renderHook(
+      () =>
+        useQraft().entities.postEntitiesIdDocuments({
+          parameters: mutationParams,
+          body: { verification_document_front: '' },
+        }),
+      {
+        wrapper: (props) => (
+          <QraftSecureRequestFn
+            requestFn={requestFn}
+            queryClient={queryClient}
+            securitySchemes={{
+              partnerToken: () => 'not-a-valid-jwt',
+            }}
+          >
+            {(secureRequestFn) => (
+              <Providers {...props} requestFn={secureRequestFn} />
+            )}
+          </QraftSecureRequestFn>
+        ),
+      }
+    );
+
+    await expect(result.current).rejects.toBeInstanceOf(InvalidJwtError);
   });
 });
 

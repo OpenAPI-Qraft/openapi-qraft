@@ -369,3 +369,5 @@ type SecuritySchemeHandler = (props: {
 export type SecuritySchemeHandlers<SecuritySchemeName extends string> = {
   [key in SecuritySchemeName]: SecuritySchemeHandler;
 };
+
+export { InvalidJwtError } from './lib/jwt-decode/index.js';
