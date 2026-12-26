@@ -206,6 +206,31 @@ describe('QraftCommand', () => {
       });
     });
 
+    it('preserves --service-object-exports=false for choice options that include "false"', () => {
+      const createModeCommand = () =>
+        new QraftCommand().addOption(
+          new Option(
+            '--service-object-exports [mode]',
+            'Export service objects'
+          )
+            .choices(['deprecated', 'true', 'false'])
+            .preset('true')
+            .default('deprecated')
+        );
+
+      const falseCommand = createModeCommand();
+      falseCommand.parse(['--service-object-exports=false'], { from: 'user' });
+      expect(falseCommand.opts().serviceObjectExports).toBe('false');
+
+      const bareCommand = createModeCommand();
+      bareCommand.parse(['--service-object-exports'], { from: 'user' });
+      expect(bareCommand.opts().serviceObjectExports).toBe('true');
+
+      const defaultCommand = createModeCommand();
+      defaultCommand.parse([], { from: 'user' });
+      expect(defaultCommand.opts().serviceObjectExports).toBe('deprecated');
+    });
+
     it('does not strip unknown --flag=false options', () => {
       const command = createCommand().exitOverride();
       command.configureOutput({

@@ -106,11 +106,14 @@ export const plugin: QraftCommandPlugin = {
         'Emit @deprecated JSDoc tags for methods deprecated in the target @tanstack/react-query version. Defaults to true when deprecations apply to the target version, false otherwise.',
         parseBooleanOption
       )
-      .option(
-        '--service-object-exports [bool]',
-        'Export the deprecated aggregating service object (e.g., `filesService`) from each generated service file. Set to `false` to omit it and reduce generated code/exports without relying on bundler tree-shaking.',
-        parseBooleanOption,
-        true
+      .addOption(
+        new Option(
+          '--service-object-exports [mode]',
+          'Control deprecated aggregating service exports (`export const <name>Service` and `export type Services`). Use `deprecated` (default) to emit with @deprecated JSDoc, `true` to emit without @deprecated warnings, or `false` (recommended) to omit them.'
+        )
+          .choices(['deprecated', 'true', 'false'])
+          .preset('true')
+          .default('deprecated')
       )
       .addOption(
         new Option(
@@ -264,8 +267,20 @@ export const plugin: QraftCommandPlugin = {
   },
 };
 
-function parseBooleanOption(arg: string) {
-  return arg?.toLowerCase() !== 'false';
+function parseBooleanOption(arg: string): boolean {
+  const normalized = arg.toLowerCase();
+
+  if (normalized === 'true') {
+    return true;
+  }
+
+  if (normalized === 'false') {
+    return false;
+  }
+
+  throw new InvalidArgumentError(
+    `Expected "true" or "false", received "${arg}".`
+  );
 }
 
 function parseCreateApiClientFn(

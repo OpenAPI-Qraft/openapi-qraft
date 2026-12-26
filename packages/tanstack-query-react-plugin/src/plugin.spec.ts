@@ -1363,51 +1363,69 @@ describe('TanStack Query React Client Generation', () => {
   });
 
   describe('--service-object-exports', () => {
-    test('marks aggregating service export as @deprecated by default and uses per-operation imports in services/index.ts', async () => {
+    test('marks aggregating service exports as @deprecated by default and when explicitly set to deprecated', async () => {
       const { QraftCommand } =
         await import('@openapi-qraft/plugin/lib/QraftCommand');
       const { plugin } = await import('./plugin.js');
-      const command = new QraftCommand(undefined, {
-        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
-      });
-      plugin.setupCommand(command);
 
-      await command.parseAsync([
-        'dummy-node',
-        'dummy-qraft-bin',
-        openAPIDocumentFixturePath,
-        '--clean',
-        '-o',
-        '/mock-fs/default-service-exports',
-        '--openapi-types-import-path',
-        '../../openapi.js',
-        '--explicit-import-extensions',
-        '--filter-services',
-        '/files/**',
-      ]);
+      for (const [outputSuffix, extraArgs] of [
+        ['default', []],
+        ['deprecated', ['--service-object-exports', 'deprecated']],
+      ] as const) {
+        const command = new QraftCommand(undefined, {
+          defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+        });
+        plugin.setupCommand(command);
 
-      const filesService = fs.readFileSync(
-        '/mock-fs/default-service-exports/services/FilesService.ts',
-        'utf-8'
-      );
-      const servicesIndex = fs.readFileSync(
-        '/mock-fs/default-service-exports/services/index.ts',
-        'utf-8'
-      );
+        const outputDir = `/mock-fs/service-object-exports-${outputSuffix}`;
+        await command.parseAsync([
+          'dummy-node',
+          'dummy-qraft-bin',
+          openAPIDocumentFixturePath,
+          '--clean',
+          '-o',
+          outputDir,
+          '--openapi-types-import-path',
+          '../../openapi.js',
+          '--explicit-import-extensions',
+          ...extraArgs,
+          '--filter-services',
+          '/files/**',
+        ]);
 
-      expect(filesService).toContain(
-        [
-          '/** @deprecated Import individual operations directly from this module instead. Pass `--service-object-exports false` to omit this export. */',
-          'export const filesService = {',
-        ].join('\n')
-      );
-      expect(servicesIndex).not.toContain('filesService');
-      expect(servicesIndex).toContain(
-        'import { type FilesService, getFiles as files_getFiles, postFiles as files_postFiles, deleteFiles as files_deleteFiles, trashFiles as files_trashFiles, getFileList as files_getFileList } from "./FilesService.js";'
-      );
+        const filesService = fs.readFileSync(
+          `${outputDir}/services/FilesService.ts`,
+          'utf-8'
+        );
+        const servicesIndex = fs.readFileSync(
+          `${outputDir}/services/index.ts`,
+          'utf-8'
+        );
+        const rootIndex = fs.readFileSync(`${outputDir}/index.ts`, 'utf-8');
+
+        expect(filesService).toContain(
+          [
+            '/** @deprecated Import individual operations directly from this module instead. Pass `--service-object-exports false` to omit this export, or `--service-object-exports true` to keep it without deprecation warnings. */',
+            'export const filesService = {',
+          ].join('\n')
+        );
+        expect(servicesIndex).not.toContain('filesService');
+        expect(servicesIndex).toContain(
+          'import { type FilesService, getFiles as files_getFiles, postFiles as files_postFiles, deleteFiles as files_deleteFiles, trashFiles as files_trashFiles, getFileList as files_getFileList } from "./FilesService.js";'
+        );
+        expect(servicesIndex).toContain(
+          [
+            '/** @deprecated Use `typeof services` or import individual service interfaces directly instead. Pass `--service-object-exports false` to omit this export, or `--service-object-exports true` to keep it without deprecation warnings. */',
+            'export type Services = {',
+          ].join('\n')
+        );
+        expect(rootIndex).toContain(
+          'export type { Services } from "./services/index.js";'
+        );
+      }
     });
 
-    test('emits aggregating service object export when --service-object-exports is set to true or passed without a value', async () => {
+    test('emits aggregating service exports without @deprecated JSDoc when --service-object-exports is set to true or passed without a value', async () => {
       const { QraftCommand } =
         await import('@openapi-qraft/plugin/lib/QraftCommand');
       const { plugin } = await import('./plugin.js');
@@ -1441,17 +1459,30 @@ describe('TanStack Query React Client Generation', () => {
           `${outputDir}/services/FilesService.ts`,
           'utf-8'
         );
+        const servicesIndex = fs.readFileSync(
+          `${outputDir}/services/index.ts`,
+          'utf-8'
+        );
+        const rootIndex = fs.readFileSync(`${outputDir}/index.ts`, 'utf-8');
 
-        expect(filesService).toContain(
-          [
-            '/** @deprecated Import individual operations directly from this module instead. Pass `--service-object-exports false` to omit this export. */',
-            'export const filesService = {',
-          ].join('\n')
+        expect(filesService).toContain('export const filesService = {');
+        expect(filesService).not.toContain(
+          '@deprecated Import individual operations directly from this module instead.'
+        );
+        expect(servicesIndex).toContain(
+          'import { type FilesService, getFiles as files_getFiles, postFiles as files_postFiles, deleteFiles as files_deleteFiles, trashFiles as files_trashFiles, getFileList as files_getFileList } from "./FilesService.js";'
+        );
+        expect(servicesIndex).toContain(
+          'export type Services = {\n    files: FilesService;\n};'
+        );
+        expect(servicesIndex).not.toContain('@deprecated');
+        expect(rootIndex).toContain(
+          'export type { Services } from "./services/index.js";'
         );
       }
     });
 
-    test('omits aggregating service object export when --service-object-exports is false while preserving types and client files', async () => {
+    test('omits aggregating service exports when --service-object-exports is false while preserving types and client files', async () => {
       const { QraftCommand } =
         await import('@openapi-qraft/plugin/lib/QraftCommand');
       const { plugin } = await import('./plugin.js');
@@ -1502,22 +1533,124 @@ describe('TanStack Query React Client Generation', () => {
       expect(filesService).toContain('export const getFileList =');
 
       expect(servicesIndex).not.toContain('filesService');
-      expect(servicesIndex).toContain(
-        'export type Services = {\n    files: FilesService;\n};'
-      );
+      expect(servicesIndex).not.toContain('type FilesService');
+      expect(servicesIndex).not.toContain('export type Services');
       expect(servicesIndex).toContain('getFiles as files_getFiles');
       expect(rootIndex).toContain(
         'export { services } from "./services/index.js";'
       );
-      expect(rootIndex).toContain(
-        'export type { Services } from "./services/index.js";'
-      );
+      expect(rootIndex).not.toContain('export type { Services }');
       expect(createApiClient).toContain(
         'import { services } from "./services/index.js";'
       );
       await expect(servicesIndex).toMatchFileSnapshot(
         './__snapshots__/service-object-exports-false/services/index.ts.snapshot.ts'
       );
+    });
+
+    test('rejects invalid values for --service-object-exports', async () => {
+      const { QraftCommand } =
+        await import('@openapi-qraft/plugin/lib/QraftCommand');
+      const { plugin } = await import('./plugin.js');
+      const command = new QraftCommand(undefined, {
+        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+      });
+      command.configureOutput({ writeOut: () => {}, writeErr: () => {} });
+      plugin.setupCommand(command);
+
+      await expect(
+        command.parseAsync([
+          'dummy-node',
+          'dummy-qraft-bin',
+          openAPIDocumentFixturePath,
+          '-o',
+          '/mock-fs/service-object-exports-invalid',
+          '--openapi-types-import-path',
+          '../../openapi.js',
+          '--service-object-exports',
+          'invalid',
+        ])
+      ).rejects.toThrow(/Allowed choices are deprecated, true, false/i);
+    });
+  });
+
+  describe('strict boolean options', () => {
+    test('accepts bare boolean flags as true while rejecting invalid values', async () => {
+      const { QraftCommand } =
+        await import('@openapi-qraft/plugin/lib/QraftCommand');
+      const { plugin } = await import('./plugin.js');
+
+      const bareCommand = new QraftCommand();
+      plugin.setupCommand(bareCommand);
+      bareCommand.parse(
+        [
+          'dummy-node',
+          'dummy-qraft-bin',
+          '--openapi-types-import-path',
+          '../../openapi.js',
+          '--export-openapi-types',
+          '--queryable-write-operations',
+          '--tanstack-query-deprecations',
+        ],
+        { from: 'node' }
+      );
+
+      expect(bareCommand.opts()).toMatchObject({
+        exportOpenapiTypes: true,
+        queryableWriteOperations: true,
+        tanstackQueryDeprecations: true,
+      });
+
+      const explicitCommand = new QraftCommand();
+      plugin.setupCommand(explicitCommand);
+      explicitCommand.parse(
+        [
+          'dummy-node',
+          'dummy-qraft-bin',
+          '--openapi-types-import-path',
+          '../../openapi.js',
+          '--export-openapi-types',
+          'FALSE',
+          '--queryable-write-operations',
+          'True',
+          '--tanstack-query-deprecations',
+          'false',
+        ],
+        { from: 'node' }
+      );
+
+      expect(explicitCommand.opts()).toMatchObject({
+        exportOpenapiTypes: false,
+        queryableWriteOperations: true,
+        tanstackQueryDeprecations: false,
+      });
+
+      for (const [flag, invalidValue] of [
+        ['--export-openapi-types', 'yes'],
+        ['--queryable-write-operations', 'schema.json'],
+        ['--tanstack-query-deprecations', 'maybe'],
+      ] as const) {
+        const invalidCommand = new QraftCommand();
+        invalidCommand.configureOutput({
+          writeOut: () => {},
+          writeErr: () => {},
+        });
+        plugin.setupCommand(invalidCommand);
+
+        expect(() =>
+          invalidCommand.parse(
+            [
+              'dummy-node',
+              'dummy-qraft-bin',
+              '--openapi-types-import-path',
+              '../../openapi.js',
+              flag,
+              invalidValue,
+            ],
+            { from: 'node' }
+          )
+        ).toThrow(`Expected "true" or "false", received "${invalidValue}".`);
+      }
     });
   });
 
@@ -2826,7 +2959,7 @@ describe('TanStack Query React Client Generation', () => {
             imperativeQuery: true,
             deprecatedMethods: new Set<never>(),
             operationParametersTypeWrapper: undefined,
-            exportServiceObject: true,
+            exportServiceObject: 'deprecated' as const,
           },
           overrideImportType: undefined,
         };

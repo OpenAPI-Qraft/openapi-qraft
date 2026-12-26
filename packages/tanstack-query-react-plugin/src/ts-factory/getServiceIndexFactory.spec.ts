@@ -1,6 +1,9 @@
 import type { OpenAPISchemaType } from '@openapi-qraft/plugin/lib/open-api/OpenAPISchemaType';
 import type { OpenAPIService } from '@openapi-qraft/plugin/lib/open-api/OpenAPIService';
-import type { ServiceFactoryOptions } from './getServiceFactory.js';
+import type {
+  ServiceFactoryOptions,
+  ServiceObjectExportsMode,
+} from './getServiceFactory.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getServices } from '@openapi-qraft/plugin/lib/open-api/getServices';
@@ -31,7 +34,12 @@ describe('getServiceIndexFactory', () => {
     );
     expect(withJsExtension).not.toContain('import type { FilesService }');
     expect(withJsExtension).not.toContain('import type { UsersService }');
-    expect(withJsExtension).toContain('export type Services = {');
+    expect(withJsExtension).toContain(
+      [
+        '/** @deprecated Use `typeof services` or import individual service interfaces directly instead. Pass `--service-object-exports false` to omit this export, or `--service-object-exports true` to keep it without deprecation warnings. */',
+        'export type Services = {',
+      ].join('\n')
+    );
     expect(withJsExtension).toContain('files: FilesService;');
     expect(withJsExtension).toContain('users: UsersService;');
     expect(withJsExtension).not.toContain('typeof files_getFiles');
@@ -268,7 +276,75 @@ describe('getServiceIndexFactory', () => {
     expect(objectLiteralSection).not.toContain('__proto__:');
   });
 
-  it.each([true, false])(
+  it('emits Services type without @deprecated JSDoc when exportServiceObject is true', () => {
+    const services = [
+      createService('files', 'FilesService', 'filesService', ['getFiles']),
+    ];
+
+    const source = astToString(
+      getServiceIndexFactory(services, {
+        explicitImportExtensions: '.js',
+        exportServiceObject: 'true',
+      })
+    );
+
+    expect(source).toContain(
+      'import { type FilesService, getFiles as files_getFiles } from "./FilesService.js";'
+    );
+    expect(source).toContain(
+      'export type Services = {\n    files: FilesService;\n};'
+    );
+    expect(source).not.toContain('@deprecated');
+  });
+
+  it('omits Services type, type imports, and empty-service imports when exportServiceObject is false while preserving stable aliases', () => {
+    const services: OpenAPIService[] = [
+      {
+        name: 'empty',
+        variableName: 'emptyService',
+        typeName: 'EmptyService',
+        fileBaseName: 'EmptyService',
+        operations: [],
+      },
+      createService('files', 'FilesService', 'filesService', ['getFiles']),
+      createService('foo', 'foo_bar', 'fooService', ['bar']),
+    ];
+
+    const source = astToString(
+      getServiceIndexFactory(services, {
+        explicitImportExtensions: '.js',
+        exportServiceObject: 'false',
+      })
+    );
+
+    expect(source).not.toContain('EmptyService');
+    expect(source).not.toContain('type FilesService');
+    expect(source).not.toContain('export type Services');
+    expect(source).toContain(
+      'import { getFiles as files_getFiles } from "./FilesService.js";'
+    );
+    expect(source).toContain(
+      'import { bar as foo_bar_2 } from "./foo_bar.js";'
+    );
+    expect(source).toContain('empty: {}');
+    expect(source).toContain('getFiles: files_getFiles');
+    expect(source).toContain('} as const;');
+  });
+
+  it('handles empty services array in exportServiceObject=false mode', () => {
+    const source = astToString(
+      getServiceIndexFactory([], {
+        explicitImportExtensions: '.js',
+        exportServiceObject: 'false',
+      })
+    );
+
+    expect(source).not.toContain('import');
+    expect(source).not.toContain('export type Services');
+    expect(source).toContain('export const services = {} as const;');
+  });
+
+  it.each<ServiceObjectExportsMode>(['deprecated', 'true', 'false'])(
     'compiles with declaration, verbatimModuleSyntax, and noUnusedLocals (exportServiceObject=%s) and emits compact services/index.d.ts',
     (exportServiceObject) => {
       const schema: OpenAPISchemaType = {
@@ -325,7 +401,16 @@ describe('getServiceIndexFactory', () => {
         },
       };
 
-      const services = getServices(schema);
+      const services: OpenAPIService[] = [
+        ...getServices(schema),
+        {
+          name: 'empty',
+          variableName: 'emptyService',
+          typeName: 'EmptyService',
+          fileBaseName: 'EmptyService',
+          operations: [],
+        },
+      ];
       const serviceFactoryOptions: ServiceFactoryOptions = {
         openapiTypesImportPath: '../openapi.js',
         queryableWriteOperations: false,
@@ -364,14 +449,17 @@ describe('getServiceIndexFactory', () => {
 
       virtualFiles.set(path.join(virtualRoot, 'openapi.ts'), openapiSource);
       for (const service of services) {
-        const serviceSource = astSectionsToString(
-          getServiceFactory(
-            service,
-            service.operations,
-            serviceFactoryOptions,
-            undefined
-          )
-        );
+        const serviceSource =
+          service.operations.length === 0
+            ? `export interface ${service.typeName} {}\n`
+            : astSectionsToString(
+                getServiceFactory(
+                  service,
+                  service.operations,
+                  serviceFactoryOptions,
+                  undefined
+                )
+              );
         virtualFiles.set(
           path.join(virtualRoot, 'services', `${service.fileBaseName}.ts`),
           serviceSource
@@ -382,6 +470,7 @@ describe('getServiceIndexFactory', () => {
         getServiceIndexFactory(services, {
           explicitImportExtensions: '.js',
           serviceOptions: serviceFactoryOptions,
+          exportServiceObject,
         })
       );
       const indexFilePath = path.join(virtualRoot, 'services', 'index.ts');

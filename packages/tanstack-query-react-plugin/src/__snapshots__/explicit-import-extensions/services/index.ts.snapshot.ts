@@ -6,6 +6,7 @@
 import { type EntitiesService, postEntitiesIdDocuments as entities_postEntitiesIdDocuments } from "./EntitiesService.js";
 import { type ApprovalPoliciesService, getApprovalPoliciesId as approvalPolicies_getApprovalPoliciesId, deleteApprovalPoliciesId as approvalPolicies_deleteApprovalPoliciesId, patchApprovalPoliciesId as approvalPolicies_patchApprovalPoliciesId } from "./ApprovalPoliciesService.js";
 import { type FilesService, getFiles as files_getFiles, postFiles as files_postFiles, deleteFiles as files_deleteFiles, trashFiles as files_trashFiles, getFileList as files_getFileList } from "./FilesService.js";
+/** @deprecated Use `typeof services` or import individual service interfaces directly instead. Pass `--service-object-exports false` to omit this export, or `--service-object-exports true` to keep it without deprecation warnings. */
 export type Services = {
     entities: EntitiesService;
     approvalPolicies: ApprovalPoliciesService;

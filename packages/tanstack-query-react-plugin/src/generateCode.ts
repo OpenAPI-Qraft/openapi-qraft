@@ -167,6 +167,7 @@ const generateServiceIndex = async (
       getServiceIndexFactory(services, {
         explicitImportExtensions: output.explicitImportExtensions,
         serviceOptions,
+        exportServiceObject: serviceOptions.exportServiceObject,
       })
     );
 
@@ -445,6 +446,7 @@ const generateIndex = async (
         openapiTypesImportPath: output.exportSchemaTypes
           ? serviceImports.openapiTypesImportPath
           : undefined,
+        exportServiceObject: serviceImports.exportServiceObject,
       })
     );
 

@@ -30,9 +30,12 @@ import {
   createServicesMutationOperationNodes,
   createServicesQueryOperationNodes,
 } from './serviceOperationNodes.js';
+import { createMultilineComment } from './tsdoc/createMultilineComment.js';
 import { createOperationMethodTSDocExample } from './tsdoc/createOperationMethodTSDocExample.js';
 
 const factory = ts.factory;
+
+export type ServiceObjectExportsMode = 'deprecated' | 'true' | 'false';
 
 export type ServiceFactoryOptions = {
   openapiTypesImportPath: string;
@@ -40,7 +43,7 @@ export type ServiceFactoryOptions = {
   operationParametersTypeWrapper: OperationParametersTypeOption | undefined;
   imperativeQuery?: boolean;
   deprecatedMethods?: ReadonlySet<DeprecatedTanStackQueryMethod>;
-  exportServiceObject?: boolean;
+  exportServiceObject?: ServiceObjectExportsMode;
   resolveIncludedCallbacks?: CallbackFilterResolver;
 };
 
@@ -118,10 +121,17 @@ export const getServiceFactory = (
     )
   );
 
+  const exportServiceObject = options.exportServiceObject ?? 'deprecated';
+
   const serviceVariable =
-    options.exportServiceObject === false
+    exportServiceObject === 'false'
       ? null
-      : getServiceVariableFactory(service, operations, operationVariableNames);
+      : getServiceVariableFactory(
+          service,
+          operations,
+          operationVariableNames,
+          exportServiceObject
+        );
 
   const mainSections: ts.Node[][] = [
     [
@@ -626,7 +636,8 @@ const createParametersWrapperTypeFactory = (
 const getServiceVariableFactory = (
   service: Service,
   operations: ServiceOperation[],
-  operationVariableNames: Map<string, string>
+  operationVariableNames: Map<string, string>,
+  exportServiceObject: Exclude<ServiceObjectExportsMode, 'false'>
 ) => {
   const variableNode = factory.createVariableStatement(
     [factory.createToken(ts.SyntaxKind.ExportKeyword)],
@@ -665,14 +676,16 @@ const getServiceVariableFactory = (
     )
   );
 
-  ts.addSyntheticLeadingComment(
-    variableNode,
-    ts.SyntaxKind.MultiLineCommentTrivia,
-    createMultilineComment([
-      '@deprecated Import individual operations directly from this module instead. Pass `--service-object-exports false` to omit this export.',
-    ]),
-    true
-  );
+  if (exportServiceObject === 'deprecated') {
+    ts.addSyntheticLeadingComment(
+      variableNode,
+      ts.SyntaxKind.MultiLineCommentTrivia,
+      createMultilineComment([
+        '@deprecated Import individual operations directly from this module instead. Pass `--service-object-exports false` to omit this export, or `--service-object-exports true` to keep it without deprecation warnings.',
+      ]),
+      true
+    );
+  }
 
   return variableNode;
 };
@@ -1022,22 +1035,6 @@ const getServiceOperationVariableFactory = (
   addOperationTSDoc(variableNode, operation);
 
   return [schemaVariableNode, schemaTypeAliasNode, variableNode];
-};
-const createMultilineComment = (comment: string[]) => {
-  const output = comment.flatMap((line) =>
-    line.includes('\n') ? line.split('\n') : line
-  );
-
-  if (output.length) {
-    const text =
-      output.length === 1
-        ? `* ${output.join('\n')} `
-        : `*\n * ${output.join('\n * ')}\n `;
-
-    return text.replace(/\*\//g, '*\\/'); // prevent inner comments from leaking
-  }
-
-  return '';
 };
 
 const addOperationTSDoc = (node: ts.Node, operation: ServiceOperation) => {

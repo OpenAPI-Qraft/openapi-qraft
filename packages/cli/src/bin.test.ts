@@ -133,7 +133,7 @@ describe('CLI binary help output', { timeout: 30_000 }, () => {
           --operation-parameters-type-wrapper <parameters wrappers...>  Configure ParametersWrapper types for specific operation patterns. Expected format: pattern type:TypeName import:ImportPath. Can be specified multiple times for different patterns.
           --tanstack-query-version <version>                            Target @tanstack/react-query version (e.g., "5.80.0", "5.108.1"). Auto-detected from installed dependencies or package.json if omitted.
           --tanstack-query-deprecations [bool]                          Emit @deprecated JSDoc tags for methods deprecated in the target @tanstack/react-query version. Defaults to true when deprecations apply to the target version, false otherwise.
-          --service-object-exports [bool]                               Export the deprecated aggregating service object (e.g., \`filesService\`) from each generated service file. Set to \`false\` to omit it and reduce generated code/exports without relying on bundler tree-shaking. (default: true)
+          --service-object-exports [mode]                               Control deprecated aggregating service exports (\`export const <name>Service\` and \`export type Services\`). Use \`deprecated\` (default) to emit with @deprecated JSDoc, \`true\` to emit without @deprecated warnings, or \`false\` (recommended) to omit them. (choices: "deprecated", "true", "false", default: "deprecated", preset: "true")
           --filter-callbacks <patterns...>                              Filter callback types generated in service interfaces. Accepts "all" (default), "none", "used" (union of callbacks from --create-api-client-fn), callback names/glob patterns (e.g. "queryOptions,infiniteQueryOptions" or "*,!use*"), or per-operation rules (e.g. "/files/** => queryOptions" or "post /** => mutationOptions"). (default: "all")
           -h, --help                                                    display help for command"
       `);
@@ -238,7 +238,7 @@ describe('CLI binary help output', { timeout: 30_000 }, () => {
           --operation-parameters-type-wrapper <parameters wrappers...>  Configure ParametersWrapper types for specific operation patterns. Expected format: pattern type:TypeName import:ImportPath. Can be specified multiple times for different patterns.
           --tanstack-query-version <version>                            Target @tanstack/react-query version (e.g., "5.80.0", "5.108.1"). Auto-detected from installed dependencies or package.json if omitted.
           --tanstack-query-deprecations [bool]                          Emit @deprecated JSDoc tags for methods deprecated in the target @tanstack/react-query version. Defaults to true when deprecations apply to the target version, false otherwise.
-          --service-object-exports [bool]                               Export the deprecated aggregating service object (e.g., \`filesService\`) from each generated service file. Set to \`false\` to omit it and reduce generated code/exports without relying on bundler tree-shaking. (default: true)
+          --service-object-exports [mode]                               Control deprecated aggregating service exports (\`export const <name>Service\` and \`export type Services\`). Use \`deprecated\` (default) to emit with @deprecated JSDoc, \`true\` to emit without @deprecated warnings, or \`false\` (recommended) to omit them. (choices: "deprecated", "true", "false", default: "deprecated", preset: "true")
           --filter-callbacks <patterns...>                              Filter callback types generated in service interfaces. Accepts "all" (default), "none", "used" (union of callbacks from --create-api-client-fn), callback names/glob patterns (e.g. "queryOptions,infiniteQueryOptions" or "*,!use*"), or per-operation rules (e.g. "/files/** => queryOptions" or "post /** => mutationOptions"). (default: "all")
           --openapi-types-file-name <path>                              OpenAPI Schema types file name, e.g.: "schema.d.ts" (default: "schema.ts")
           --enum                                                        Export true TS enums instead of unions
@@ -442,16 +442,16 @@ describe(
       expect(filesService).toContain('export const deleteOperation =');
 
       expect(servicesIndex).toContain(
-        'import { type FilesService, getFiles as files_getFiles, deleteOperation as files_delete } from "./FilesService.js";'
+        'import { getFiles as files_getFiles, deleteOperation as files_delete } from "./FilesService.js";'
       );
+      expect(servicesIndex).not.toContain('type FilesService');
+      expect(servicesIndex).not.toContain('export type Services');
       expect(servicesIndex).toContain('delete: files_delete');
       expect(servicesIndex).not.toContain('filesService');
       expect(rootIndex).toContain(
         'export { services } from "./services/index.js";'
       );
-      expect(rootIndex).toContain(
-        'export type { Services } from "./services/index.js";'
-      );
+      expect(rootIndex).not.toContain('export type { Services }');
       expect(createApiClient).toContain(
         'import { services } from "./services/index.js";'
       );
@@ -510,16 +510,20 @@ describe(
         join(outputDir, 'services/index.ts'),
         'utf-8'
       );
+      const rootIndex = fs.readFileSync(join(outputDir, 'index.ts'), 'utf-8');
 
       expect(filesService).not.toContain('export const filesService');
       expect(filesService).toContain('export interface FilesService {');
       expect(filesService).toContain('export const getFiles =');
       expect(servicesIndex).toContain(
-        'import { type FilesService, getFiles as files_getFiles } from "./FilesService.js";'
+        'import { getFiles as files_getFiles } from "./FilesService.js";'
       );
+      expect(servicesIndex).not.toContain('type FilesService');
+      expect(servicesIndex).not.toContain('export type Services');
+      expect(rootIndex).not.toContain('export type { Services }');
     });
 
-    it('emits deprecated service object exports when configured via Redocly service-object-exports: true', async () => {
+    it('emits non-deprecated service object exports when configured via Redocly service-object-exports: true', async () => {
       const tempDir = fs.mkdtempSync(
         join(os.tmpdir(), 'qraft-cli-redocly-service-object-exports-true-')
       );
@@ -571,16 +575,100 @@ describe(
         join(outputDir, 'services/index.ts'),
         'utf-8'
       );
+      const rootIndex = fs.readFileSync(join(outputDir, 'index.ts'), 'utf-8');
+
+      expect(filesService).toContain('export const filesService = {');
+      expect(filesService).not.toContain(
+        '@deprecated Import individual operations directly from this module instead.'
+      );
+      expect(servicesIndex).not.toContain('filesService');
+      expect(servicesIndex).toContain(
+        'import { type FilesService, getFiles as files_getFiles } from "./FilesService.js";'
+      );
+      expect(servicesIndex).toContain(
+        'export type Services = {\n    files: FilesService;\n};'
+      );
+      expect(servicesIndex).not.toContain('@deprecated');
+      expect(rootIndex).toContain(
+        'export type { Services } from "./services/index.js";'
+      );
+    });
+
+    it('emits deprecated service object exports when configured via Redocly service-object-exports: deprecated', async () => {
+      const tempDir = fs.mkdtempSync(
+        join(
+          os.tmpdir(),
+          'qraft-cli-redocly-service-object-exports-deprecated-'
+        )
+      );
+      tempDirs.push(tempDir);
+
+      const schemaPath = join(tempDir, 'schema.json');
+      const outputDir = join(tempDir, 'api');
+      const redoclyConfigPath = join(tempDir, 'redocly.yaml');
+
+      fs.writeFileSync(
+        schemaPath,
+        JSON.stringify({
+          openapi: '3.1.0',
+          info: { title: 'Test API', version: '1.0.0' },
+          paths: {
+            '/files': {
+              get: {
+                operationId: 'getFiles',
+                responses: { 200: { description: 'OK' } },
+              },
+            },
+          },
+        })
+      );
+
+      fs.writeFileSync(
+        redoclyConfigPath,
+        [
+          'apis:',
+          '  main:',
+          `    root: ${JSON.stringify(schemaPath)}`,
+          '    x-openapi-qraft:',
+          `      output-dir: ${JSON.stringify(outputDir)}`,
+          '      plugin:',
+          '        - tanstack-query-react',
+          '      openapi-types-import-path: "../openapi.js"',
+          '      explicit-import-extensions: true',
+          '      service-object-exports: deprecated',
+        ].join('\n')
+      );
+
+      await executeBin(['openapi', '--redocly', redoclyConfigPath]);
+
+      const filesService = fs.readFileSync(
+        join(outputDir, 'services/FilesService.ts'),
+        'utf-8'
+      );
+      const servicesIndex = fs.readFileSync(
+        join(outputDir, 'services/index.ts'),
+        'utf-8'
+      );
+      const rootIndex = fs.readFileSync(join(outputDir, 'index.ts'), 'utf-8');
 
       expect(filesService).toContain(
         [
-          '/** @deprecated Import individual operations directly from this module instead. Pass `--service-object-exports false` to omit this export. */',
+          '/** @deprecated Import individual operations directly from this module instead. Pass `--service-object-exports false` to omit this export, or `--service-object-exports true` to keep it without deprecation warnings. */',
           'export const filesService = {',
         ].join('\n')
       );
       expect(servicesIndex).not.toContain('filesService');
       expect(servicesIndex).toContain(
         'import { type FilesService, getFiles as files_getFiles } from "./FilesService.js";'
+      );
+      expect(servicesIndex).toContain(
+        [
+          '/** @deprecated Use `typeof services` or import individual service interfaces directly instead. Pass `--service-object-exports false` to omit this export, or `--service-object-exports true` to keep it without deprecation warnings. */',
+          'export type Services = {',
+        ].join('\n')
+      );
+      expect(rootIndex).toContain(
+        'export type { Services } from "./services/index.js";'
       );
     });
   }

@@ -1,3 +1,4 @@
+import type { ServiceObjectExportsMode } from './getServiceFactory.js';
 import type { ResolveServiceOperationVariableNamesOptions } from './resolveServiceOperationVariableNames.js';
 import { OpenAPIService } from '@openapi-qraft/plugin/lib/open-api/OpenAPIService';
 import ts from 'typescript';
@@ -7,10 +8,12 @@ import {
 } from './createPropertyName.js';
 import { reservedBindingNames } from './getOperationVariableNames.js';
 import { resolveServiceOperationVariableNames } from './resolveServiceOperationVariableNames.js';
+import { createMultilineComment } from './tsdoc/createMultilineComment.js';
 
 type Options = {
   explicitImportExtensions: '.js' | '.ts' | undefined;
   serviceOptions?: ResolveServiceOperationVariableNamesOptions;
+  exportServiceObject?: ServiceObjectExportsMode;
 };
 
 type ServiceOperationBinding = {
@@ -28,22 +31,33 @@ export const getServiceIndexFactory = (
   services: OpenAPIService[],
   options: Options
 ) => {
+  const exportServiceObject = options.exportServiceObject ?? 'deprecated';
   const serviceBindings = resolveServiceBindings(
     services,
     options.serviceOptions
   );
 
   return [
-    ...getServicesImportsFactory(serviceBindings, options),
-    getServiceIndexInterfaceFactory(serviceBindings),
+    ...getServicesImportsFactory(serviceBindings, {
+      explicitImportExtensions: options.explicitImportExtensions,
+      exportServiceObject,
+    }),
+    ...(exportServiceObject === 'false'
+      ? []
+      : [
+          getServiceIndexInterfaceFactory(serviceBindings, exportServiceObject),
+        ]),
     getServiceIndexVariableFactory(serviceBindings),
   ];
 };
 
-const getServiceIndexInterfaceFactory = (serviceBindings: ServiceBinding[]) => {
+const getServiceIndexInterfaceFactory = (
+  serviceBindings: ServiceBinding[],
+  exportServiceObject: Exclude<ServiceObjectExportsMode, 'false'>
+) => {
   const factory = ts.factory;
 
-  return factory.createTypeAliasDeclaration(
+  const typeAliasNode = factory.createTypeAliasDeclaration(
     [factory.createToken(ts.SyntaxKind.ExportKeyword)],
     factory.createIdentifier('Services'),
     undefined,
@@ -61,6 +75,19 @@ const getServiceIndexInterfaceFactory = (serviceBindings: ServiceBinding[]) => {
       )
     )
   );
+
+  if (exportServiceObject === 'deprecated') {
+    ts.addSyntheticLeadingComment(
+      typeAliasNode,
+      ts.SyntaxKind.MultiLineCommentTrivia,
+      createMultilineComment([
+        '@deprecated Use `typeof services` or import individual service interfaces directly instead. Pass `--service-object-exports false` to omit this export, or `--service-object-exports true` to keep it without deprecation warnings.',
+      ]),
+      true
+    );
+  }
+
+  return typeAliasNode;
 };
 
 const getServiceIndexVariableFactory = (serviceBindings: ServiceBinding[]) => {
@@ -106,55 +133,74 @@ const getServiceIndexVariableFactory = (serviceBindings: ServiceBinding[]) => {
 
 const getServicesImportsFactory = (
   serviceBindings: ServiceBinding[],
-  { explicitImportExtensions }: Options
+  {
+    explicitImportExtensions,
+    exportServiceObject,
+  }: {
+    explicitImportExtensions: '.js' | '.ts' | undefined;
+    exportServiceObject: ServiceObjectExportsMode;
+  }
 ) => {
   const factory = ts.factory;
+  const includeServiceTypeImport = exportServiceObject !== 'false';
 
-  return serviceBindings.map(({ service, operations }) => {
+  return serviceBindings.flatMap(({ service, operations }) => {
     const moduleSpecifier = `./${service.fileBaseName}${explicitImportExtensions ?? ''}`;
 
     if (operations.length === 0) {
-      return factory.createImportDeclaration(
+      if (!includeServiceTypeImport) {
+        return [];
+      }
+
+      return [
+        factory.createImportDeclaration(
+          undefined,
+          factory.createImportClause(
+            true,
+            undefined,
+            factory.createNamedImports([
+              factory.createImportSpecifier(
+                false,
+                undefined,
+                factory.createIdentifier(service.typeName)
+              ),
+            ])
+          ),
+          factory.createStringLiteral(moduleSpecifier)
+        ),
+      ];
+    }
+
+    return [
+      factory.createImportDeclaration(
         undefined,
         factory.createImportClause(
-          true,
+          false,
           undefined,
           factory.createNamedImports([
-            factory.createImportSpecifier(
-              false,
-              undefined,
-              factory.createIdentifier(service.typeName)
+            ...(includeServiceTypeImport
+              ? [
+                  factory.createImportSpecifier(
+                    true,
+                    undefined,
+                    factory.createIdentifier(service.typeName)
+                  ),
+                ]
+              : []),
+            ...operations.map(({ exportedVariableName, alias }) =>
+              factory.createImportSpecifier(
+                false,
+                exportedVariableName === alias
+                  ? undefined
+                  : factory.createIdentifier(exportedVariableName),
+                factory.createIdentifier(alias)
+              )
             ),
           ])
         ),
         factory.createStringLiteral(moduleSpecifier)
-      );
-    }
-
-    return factory.createImportDeclaration(
-      undefined,
-      factory.createImportClause(
-        false,
-        undefined,
-        factory.createNamedImports([
-          factory.createImportSpecifier(
-            true,
-            undefined,
-            factory.createIdentifier(service.typeName)
-          ),
-          ...operations.map(({ exportedVariableName, alias }) =>
-            factory.createImportSpecifier(
-              false,
-              exportedVariableName === alias
-                ? undefined
-                : factory.createIdentifier(exportedVariableName),
-              factory.createIdentifier(alias)
-            )
-          ),
-        ])
       ),
-      factory.createStringLiteral(moduleSpecifier)
-    );
+    ];
   });
 };
 
