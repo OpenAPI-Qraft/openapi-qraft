@@ -188,4 +188,37 @@ describe('createApiClientOptionsFn filename validation', () => {
       );
     }
   );
+
+  test('allows additionalGeneratedFiles named services without triggering ERR_RESERVED_FILENAME', () => {
+    expect(() =>
+      normalizeAndValidateClientOptions({
+        createApiClientFn: [
+          ['createAPIClient', { filename: ['create-api-client'] }],
+        ],
+        additionalGeneratedFiles: [
+          {
+            filename: 'services',
+            source: "--openapi-types-file-name 'services.ts'",
+          },
+        ],
+      })
+    ).not.toThrow();
+  });
+
+  test('rejects collisions between additionalGeneratedFiles entries', () => {
+    expect(() =>
+      normalizeAndValidateClientOptions({
+        createApiClientFn: [
+          ['createAPIClient', { filename: ['create-api-client'] }],
+        ],
+        hasOperationPredefinedParameters: true,
+        additionalGeneratedFiles: [
+          {
+            filename: PREDEFINED_PARAMETERS_REQUEST_FN_FILENAME,
+            source: `--openapi-types-file-name '${PREDEFINED_PARAMETERS_REQUEST_FN_FILENAME}.ts'`,
+          },
+        ],
+      })
+    ).toThrowError(expect.objectContaining({ code: 'ERR_DUPLICATE_FILENAME' }));
+  });
 });

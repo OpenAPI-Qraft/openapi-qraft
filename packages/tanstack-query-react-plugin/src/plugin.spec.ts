@@ -2773,6 +2773,56 @@ describe('TanStack Query React Client Generation', () => {
           code: 'ERR_DUPLICATE_FILENAME',
         });
       }
+
+      const servicesTypesFileCommand = new QraftCommand(undefined, {
+        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+      });
+      plugin.setupCommand(servicesTypesFileCommand);
+      servicesTypesFileCommand.option('--openapi-types-file-name <path>');
+
+      await expect(
+        servicesTypesFileCommand.parseAsync([
+          'dummy-node',
+          'dummy-qraft-bin',
+          openAPIDocumentFixturePath,
+          '-o',
+          '/mock-fs/options-fn-tests-services-types',
+          '--explicit-import-extensions',
+          '.ts',
+          '--openapi-types-import-path',
+          '../services.ts',
+          '--openapi-types-file-name',
+          'services.ts',
+          '--filter-services',
+          '/files/**',
+        ])
+      ).resolves.toBeDefined();
+
+      const collidingTypesAndPredefinedCommand = new QraftCommand(undefined, {
+        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+      });
+      plugin.setupCommand(collidingTypesAndPredefinedCommand);
+      collidingTypesAndPredefinedCommand.option(
+        '--openapi-types-file-name <path>'
+      );
+
+      await expect(
+        collidingTypesAndPredefinedCommand.parseAsync([
+          'dummy-node',
+          'dummy-qraft-bin',
+          openAPIDocumentFixturePath,
+          '-o',
+          '/mock-fs/options-fn-tests',
+          '--openapi-types-import-path',
+          '../../openapi.d.ts',
+          '--openapi-types-file-name',
+          'create-predefined-parameters-request-fn.ts',
+          '--operation-predefined-parameters',
+          '/entities/{entity_id}/documents:header.x-monite-version',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_DUPLICATE_FILENAME',
+      });
     });
   });
 

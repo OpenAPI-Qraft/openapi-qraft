@@ -571,12 +571,11 @@ function validateUniqueGeneratedFilenames(
 ): void {
   const filenameSources = new Map<string, string>();
 
-  const registerFilename = (filename: string, sourceDescription: string) => {
-    const normalizedKey = validateGeneratedFilename(
-      filename,
-      sourceDescription
-    );
-
+  const recordUniqueFilename = (
+    normalizedKey: string,
+    filename: string,
+    sourceDescription: string
+  ) => {
     const existingSource = filenameSources.get(normalizedKey);
     if (existingSource) {
       throw new CommanderError(
@@ -586,6 +585,15 @@ function validateUniqueGeneratedFilenames(
       );
     }
     filenameSources.set(normalizedKey, sourceDescription);
+  };
+
+  const registerFilename = (filename: string, sourceDescription: string) => {
+    const normalizedKey = validateGeneratedFilename(
+      filename,
+      sourceDescription
+    );
+
+    recordUniqueFilename(normalizedKey, filename, sourceDescription);
   };
 
   for (const [functionName, options] of normalizedOptionsFnEntries) {
@@ -613,7 +621,7 @@ function validateUniqueGeneratedFilenames(
   }
 
   for (const { filename, source } of additionalGeneratedFiles) {
-    registerFilename(filename, source);
+    recordUniqueFilename(normalizeFilenameKey(filename), filename, source);
   }
 }
 
