@@ -1,5 +1,19 @@
 # @qraft/asyncapi-plugin
 
+## 1.0.0-beta.12
+
+### Minor Changes
+
+- 476bb07: Unify CLI error handling and terminal output presenter across Qraft commands and Redocly mode:
+  - Replace `ora` dependency with a unified terminal output presenter for progress, warnings, and errors.
+  - Classify user vs internal errors with `QraftCliError` and normalize exit codes.
+  - Add `--debug` and `QRAFT_DEBUG=1` stack-trace support.
+
+### Patch Changes
+
+- Updated dependencies [476bb07]
+  - @qraft/plugin@1.0.0-beta.12
+
 ## 1.0.0-beta.11
 
 ### Patch Changes

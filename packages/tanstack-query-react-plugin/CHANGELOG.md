@@ -1,5 +1,39 @@
 # @openapi-qraft/tanstack-query-react-plugin
 
+## 2.15.0-beta.13
+
+### Minor Changes
+
+- 8da9eab: Extend `--service-object-exports` to a 3-mode option (`deprecated | true | false`) and tighten `[bool]` CLI option validation:
+  - Change `--service-object-exports [mode]` to accept `'deprecated'` (default), `'true'`, or `'false'`:
+    - `deprecated` _(default)_: emits `export const <name>Service` and `export type Services` with `@deprecated` JSDoc warnings.
+    - `true`: emits `export const <name>Service` and `export type Services` without `@deprecated` JSDoc warnings.
+    - `false` _(recommended)_: omits `export const <name>Service`, `export type Services`, and the `export type { Services }` re-export in the root `index.ts` (while keeping `export interface <Name>Service` and individual operation exports).
+  - Tighten validation of `[bool]` CLI options so `parseBooleanOption` rejects non-boolean values instead of silently treating them as `true`.
+
+- 3458c7f: Add `QraftServiceOperation` interface and widen `OperationSchema` `mediaType`/`security` to `readonly string[]` so generated `services/index.ts` emits compact `as const` exports without explicit `typeof` annotations, improving IDE Find Usages experience while preserving `declaration: true` compatibility.
+- 476bb07: Unify CLI error handling and terminal output presenter across Qraft commands and Redocly mode:
+  - Replace `ora` dependency with a unified terminal output presenter for progress, warnings, and errors.
+  - Classify user vs internal errors with `QraftCliError` and normalize exit codes.
+  - Add `--debug` and `QRAFT_DEBUG=1` stack-trace support.
+
+### Patch Changes
+
+- d3cb715: Emit explicit named callback imports from `@openapi-qraft/react/callbacks/index` instead of namespace barrel imports (`import * as allCallbacks` / `import type * as allCallbacks`) when generating `create-api-client.ts`:
+  - Define `const allCallbacks = { ... } as const` (for `callbacks:all`) and `type AllCallbacks = { ... }` / `Record<never, never>` (for `callbacks:none` and subset callbacks).
+  - Scope generated callback imports and `AllCallbacks` strictly to callbacks emitted across the generated service operations (respecting `--filter-callbacks`, operation types, and `@tanstack/react-query` `< 5.108.1` capability filtering).
+  - Widen `APIUtilityClientServices` and the 2-argument `qraftAPIClient` overload constraint from `Pick<PartialServiceMethods, UtilityOperationCallbacks>` to `PartialServiceMethods` so clients with filtered callback subsets that exclude utility callbacks compile cleanly.
+
+- 43bbe62: Separate logical sections (imports, service interface, operations, service object, and operation types) in generated service files with blank lines via `astSectionsToString`.
+- b2f59be: Tighten generated non-branded `createAPIClient` basic overloads with mutually exclusive `?: never` properties (`CreateAPIBasicQueryClientOptions & { requestFn?: never; baseUrl?: never }` and `CreateAPIBasicClientOptions & { queryClient?: never }`) to prevent wider non-literal option objects with invalid or incomplete fields from silently falling back to a basic overload.
+
+  This is a soft breaking change at type-checking time for callers passing wider non-literal config objects (for example, an object containing both `queryClient` and `baseUrl` without `requestFn`, or an invalid `requestFn`) that previously matched a basic overload by accident.
+
+- Updated dependencies [476bb07]
+  - @openapi-qraft/plugin@2.15.0-beta.13
+  - @qraft/cli-utils@1.0.0-beta.12
+  - @qraft/plugin@1.0.0-beta.12
+
 ## 2.15.0-beta.12
 
 ### Minor Changes
