@@ -1586,6 +1586,8 @@ describe('TanStack Query React Client Generation', () => {
         const command = new QraftCommand(undefined, {
           defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
         });
+        // Prevent plugin.setupCommand from installing the async generation action in this parser-only test.
+        vi.spyOn(command, 'action').mockReturnValue(command);
         plugin.setupCommand(command);
         command.parse(
           [
