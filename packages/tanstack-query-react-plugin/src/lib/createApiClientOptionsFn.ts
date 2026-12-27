@@ -6,6 +6,8 @@ import { parseOptionSubValues } from './parseOptionSubValues.js';
 export const DEFAULT_API_CLIENT_OPTIONS_FN_NAME = 'createAPIClientOptions';
 export const DEFAULT_API_CLIENT_OPTIONS_FN_FILENAME =
   'create-api-client-options';
+export const PREDEFINED_PARAMETERS_REQUEST_FN_FILENAME =
+  'create-predefined-parameters-request-fn';
 export const BARE_CREATE_API_CLIENT_OPTIONS_FN_PRESET = `${DEFAULT_API_CLIENT_OPTIONS_FN_NAME} filename:${DEFAULT_API_CLIENT_OPTIONS_FN_FILENAME}`;
 
 export const ALL_BRANDABLE_OPTION_PROPERTIES = [
@@ -45,6 +47,11 @@ export type CreateAPIClientFnArg = [
     optionsFn?: string[];
   },
 ];
+
+export type AdditionalGeneratedFile = {
+  filename: string;
+  source: string;
+};
 
 const JS_IDENTIFIER_REGEX = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/;
 
@@ -114,6 +121,23 @@ export function isValidJsIdentifier(value: string): boolean {
 }
 
 /**
+ * Ensures a `key:value` CLI sub-option token contains at most one colon.
+ *
+ * @throws {InvalidArgumentError} When the token contains more than one colon.
+ */
+export function assertSingleColonSubOption(
+  value: string,
+  optionFlag: string
+): void {
+  const colonIndex = value.indexOf(':');
+  if (colonIndex !== -1 && value.indexOf(':', colonIndex + 1) !== -1) {
+    throw new InvalidArgumentError(
+      `Invalid sub-option value '${value}' for ${optionFlag}.`
+    );
+  }
+}
+
+/**
  * Parses `--create-api-client-options-fn [functionName] [options...]` values incrementally.
  */
 export function parseCreateApiClientOptionsFn(
@@ -135,11 +159,7 @@ export function parseCreateApiClientOptionsFn(
   const colonIndex = value.indexOf(':');
 
   if (colonIndex !== -1) {
-    if (value.indexOf(':', colonIndex + 1) !== -1) {
-      throw new InvalidArgumentError(
-        `Invalid sub-option value '${value}' for --create-api-client-options-fn.`
-      );
-    }
+    assertSingleColonSubOption(value, '--create-api-client-options-fn');
 
     const subOptionName = value.slice(0, colonIndex);
     if (!VALID_OPTIONS_FN_SUB_OPTIONS.has(subOptionName)) {
@@ -187,13 +207,20 @@ export function parseCreateApiClientOptionsFn(
 /**
  * Normalizes and validates `--create-api-client-options-fn` and `--create-api-client-fn` entries,
  * resolves auto-wiring between options functions and clients, and checks naming/filename collisions.
+ *
+ * @returns Normalized client and client-options entries.
+ * @throws {CommanderError | InvalidArgumentError} When option names, filenames, or exported symbols are invalid or collide.
  */
 export function normalizeAndValidateClientOptions({
   createApiClientFn,
   createApiClientOptionsFn,
+  hasOperationPredefinedParameters,
+  additionalGeneratedFiles,
 }: {
   createApiClientFn: CreateAPIClientFnArg[];
   createApiClientOptionsFn?: CreateAPIClientOptionsFnArg[];
+  hasOperationPredefinedParameters?: boolean;
+  additionalGeneratedFiles?: ReadonlyArray<AdditionalGeneratedFile>;
 }): {
   createApiClientFn: Array<
     [functionName: string, value: CreateAPIClientFnOptions]
@@ -216,7 +243,18 @@ export function normalizeAndValidateClientOptions({
   validateContextOptionsFnConsistency(normalizedClients);
   validateUniqueGeneratedFilenames(
     normalizedOptionsFnEntries,
-    normalizedClients
+    normalizedClients,
+    [
+      ...(hasOperationPredefinedParameters
+        ? [
+            {
+              filename: PREDEFINED_PARAMETERS_REQUEST_FN_FILENAME,
+              source: '--operation-predefined-parameters',
+            },
+          ]
+        : []),
+      ...(additionalGeneratedFiles ?? []),
+    ]
   );
   validateUniqueExportedSymbols(normalizedOptionsFnEntries, normalizedClients);
 
@@ -240,7 +278,29 @@ function validateOptionsFnName(functionName: string): void {
   }
 }
 
-function validateFilenameValues(
+function validateFilenameSegment(filename: string, label: string): void {
+  if (
+    filename.length === 0 ||
+    filename === '.' ||
+    filename === '..' ||
+    /[\\/\0]/.test(filename)
+  ) {
+    throw new CommanderError(
+      1,
+      'ERR_INVALID_FILENAME',
+      `Invalid filename '${filename}' for ${label}. Filename must be a flat path segment without path separators or '.'/'..' segments.`
+    );
+  }
+}
+
+/**
+ * Validates parsed `filename:` sub-option values for client or options-fn CLI flags.
+ *
+ * @returns The validated filename string.
+ * @throws {InvalidArgumentError} When no filename or multiple filenames are provided.
+ * @throws {CommanderError} When the filename is not a valid flat path segment.
+ */
+export function validateFilenameValues(
   filenameValues: string[],
   optionFlag: string
 ): string {
@@ -256,7 +316,10 @@ function validateFilenameValues(
     );
   }
 
-  return filenameValues[0];
+  const filename = filenameValues[0];
+  validateGeneratedFilename(filename, `the ${optionFlag} option`);
+
+  return filename;
 }
 
 export function validateOptionsFnSubOptionValues(
@@ -480,35 +543,39 @@ function isReservedGeneratedFilename(normalizedFilename: string): boolean {
   );
 }
 
+function validateGeneratedFilename(
+  filename: string,
+  sourceDescription: string
+): string {
+  const normalizedKey = normalizeFilenameKey(filename);
+
+  if (isReservedGeneratedFilename(normalizedKey)) {
+    throw new CommanderError(
+      1,
+      'ERR_RESERVED_FILENAME',
+      `Reserved generated filename '${filename}' used by ${sourceDescription}. Filenames 'index', 'services', and paths under 'services/' are reserved.`
+    );
+  }
+
+  validateFilenameSegment(filename, `generated file from ${sourceDescription}`);
+
+  return normalizedKey;
+}
+
 function validateUniqueGeneratedFilenames(
   normalizedOptionsFnEntries: CreateAPIClientOptionsFnEntry[],
   normalizedClients: Array<
     [functionName: string, value: CreateAPIClientFnOptions]
-  >
+  >,
+  additionalGeneratedFiles: ReadonlyArray<AdditionalGeneratedFile>
 ): void {
   const filenameSources = new Map<string, string>();
-  const useCaseInsensitiveCheck = normalizedOptionsFnEntries.length > 0;
 
-  const registerFilename = (
+  const recordUniqueFilename = (
+    normalizedKey: string,
     filename: string,
-    sourceDescription: string,
-    checkReserved: boolean
+    sourceDescription: string
   ) => {
-    const normalizedKey = useCaseInsensitiveCheck
-      ? normalizeFilenameKey(filename)
-      : filename;
-
-    if (
-      checkReserved &&
-      isReservedGeneratedFilename(normalizeFilenameKey(filename))
-    ) {
-      throw new CommanderError(
-        1,
-        'ERR_RESERVED_FILENAME',
-        `Reserved generated filename '${filename}' used by ${sourceDescription}. Filenames 'index', 'services', and paths under 'services/' are reserved.`
-      );
-    }
-
     const existingSource = filenameSources.get(normalizedKey);
     if (existingSource) {
       throw new CommanderError(
@@ -520,19 +587,26 @@ function validateUniqueGeneratedFilenames(
     filenameSources.set(normalizedKey, sourceDescription);
   };
 
+  const registerFilename = (filename: string, sourceDescription: string) => {
+    const normalizedKey = validateGeneratedFilename(
+      filename,
+      sourceDescription
+    );
+
+    recordUniqueFilename(normalizedKey, filename, sourceDescription);
+  };
+
   for (const [functionName, options] of normalizedOptionsFnEntries) {
     registerFilename(
       options.filename,
-      `--create-api-client-options-fn '${functionName}'`,
-      true
+      `--create-api-client-options-fn '${functionName}'`
     );
   }
 
   for (const [functionName, clientOptions] of normalizedClients) {
     registerFilename(
       clientOptions.filename[0],
-      `--create-api-client-fn '${functionName}'`,
-      false
+      `--create-api-client-fn '${functionName}'`
     );
   }
 
@@ -543,7 +617,11 @@ function validateUniqueGeneratedFilenames(
   );
 
   for (const contextName of uniqueContextNames) {
-    registerFilename(contextName, `context '${contextName}'`, false);
+    registerFilename(contextName, `context '${contextName}'`);
+  }
+
+  for (const { filename, source } of additionalGeneratedFiles) {
+    recordUniqueFilename(normalizeFilenameKey(filename), filename, source);
   }
 }
 

@@ -12,10 +12,12 @@ import { InvalidArgumentError, Option } from 'commander';
 import { generateCode } from './generateCode.js';
 import { applyRootSecurityToServices } from './lib/applyRootSecurityToServices.js';
 import {
+  assertSingleColonSubOption,
   BARE_CREATE_API_CLIENT_OPTIONS_FN_PRESET,
   isValidJsIdentifier,
   normalizeAndValidateClientOptions,
   parseCreateApiClientOptionsFn,
+  validateFilenameValues,
   validateOptionsFnSubOptionValues,
 } from './lib/createApiClientOptionsFn.js';
 import {
@@ -166,6 +168,22 @@ export const plugin: QraftCommandPlugin = {
           } = normalizeAndValidateClientOptions({
             createApiClientFn: args.createApiClientFn,
             createApiClientOptionsFn: args.createApiClientOptionsFn,
+            hasOperationPredefinedParameters: Boolean(
+              operationPredefinedParameters ||
+              args.operationPredefinedParameters
+            ),
+            additionalGeneratedFiles:
+              typeof args.openapiTypesFileName === 'string' &&
+              args.openapiTypesFileName.length > 0
+                ? [
+                    {
+                      filename: stripTypeScriptExtension(
+                        args.openapiTypesFileName
+                      ),
+                      source: `--openapi-types-file-name '${args.openapiTypesFileName}'`,
+                    },
+                  ]
+                : [],
           });
 
           const supportedCallbacks = new Set([
@@ -267,6 +285,10 @@ export const plugin: QraftCommandPlugin = {
   },
 };
 
+function stripTypeScriptExtension(filename: string): string {
+  return filename.replace(/(?:\.d)?\.ts$/i, '');
+}
+
 function parseBooleanOption(arg: string): boolean {
   const normalized = arg.toLowerCase();
 
@@ -300,14 +322,7 @@ function parseCreateApiClientFn(
     );
   }
 
-  if (
-    value.startsWith('optionsFn:') &&
-    value.indexOf(':', 'optionsFn:'.length) !== -1
-  ) {
-    throw new InvalidArgumentError(
-      `Invalid sub-option value '${value}' for --create-api-client-fn.`
-    );
-  }
+  assertSingleColonSubOption(value, '--create-api-client-fn');
 
   const nextValue = parseOptionSubValues(
     value,
@@ -364,23 +379,27 @@ function parseCreateApiClientFn(
     'filename' in lastOptionConfig &&
     Array.isArray(lastOptionConfig.filename)
   ) {
-    if (lastOptionConfig.filename.length > 1)
-      throw new InvalidArgumentError(
-        `Provide only one filename for the --create-api-client-fn option`
-      );
+    validateFilenameValues(lastOptionConfig.filename, '--create-api-client-fn');
   }
 
   if (
     'context' in lastOptionConfig &&
     Array.isArray(lastOptionConfig.context)
   ) {
-    if (lastOptionConfig.context.length > 1)
+    if (lastOptionConfig.context.length === 0) {
+      throw new InvalidArgumentError(
+        `Provide a non-empty context name for the --create-api-client-fn option`
+      );
+    }
+
+    if (lastOptionConfig.context.length > 1) {
       throw new InvalidArgumentError(
         `Provide only one context name for the --create-api-client-fn option`
       );
+    }
 
     const contextName = lastOptionConfig.context[0];
-    if (contextName && !/^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(contextName)) {
+    if (!isValidJsIdentifier(contextName)) {
       throw new InvalidArgumentError(
         `Invalid context name '${contextName}'. Context name must be a valid JavaScript identifier.`
       );

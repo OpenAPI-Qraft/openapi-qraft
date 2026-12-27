@@ -9,6 +9,7 @@ import { isExpectedCliError, QraftCliError } from '@qraft/plugin';
 import { formatFileHeader } from '@qraft/plugin/lib/formatFileHeader';
 import { GeneratorFile } from '@qraft/plugin/lib/GeneratorFile';
 import { OutputOptions as OutputOptionsBase } from '@qraft/plugin/lib/OutputOptions';
+import { PREDEFINED_PARAMETERS_REQUEST_FN_FILENAME } from './lib/createApiClientOptionsFn.js';
 import { collectGeneratedCallbackNames } from './lib/operationCallbacks.js';
 import { astSectionsToString, astToString } from './ts-factory/astToString.js';
 import { getContextFactory } from './ts-factory/getContextFactory.js';
@@ -404,7 +405,7 @@ const generateCreatePredefinedParametersRequestFn = async (
   const clientFiles: GeneratorFile[] = [];
 
   try {
-    const filename = 'create-predefined-parameters-request-fn';
+    const filename = PREDEFINED_PARAMETERS_REQUEST_FN_FILENAME;
 
     const code = astToString(
       getCreatePredefinedParametersRequestFnFactory({

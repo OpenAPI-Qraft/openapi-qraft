@@ -4,6 +4,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Option } from 'commander';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { QraftCliError } from './cliErrors.js';
 import {
   normalizeOutputDirPath,
   QraftCommand,
@@ -303,12 +304,106 @@ describe('QraftCommand', () => {
         'begin:Qraft',
         'step:Generating code...',
         'info:First plugin info',
+        'step:Generating code...',
         'step:Writing files...',
         'done:first-plugin:1:written=true',
-        'step:Generating code...',
         'step:Writing files...',
         'done:second-plugin:1:written=true',
       ]);
+    });
+
+    it('rejects cross-plugin exact file path collisions before cleaning directories or writing files', async () => {
+      const tempDir = fs.mkdtempSync(
+        path.join(os.tmpdir(), 'qraft-cmd-collision-')
+      );
+      tempDirs.push(tempDir);
+
+      const sentinelPath = path.join(tempDir, 'existing.txt');
+      fs.writeFileSync(sentinelPath, 'keep-me', 'utf-8');
+
+      const task = {
+        begin: vi.fn(),
+        step: vi.fn(),
+        info: vi.fn(),
+        warn: vi.fn(),
+        pluginDone: vi.fn(),
+      };
+
+      const command = new QraftCommand()
+        .action('first-plugin', ({ output }) => [
+          { directory: output.dir, clean: true },
+          { file: new URL('schema.ts', output.dir), code: 'first' },
+          { file: new URL('only-first.ts', output.dir), code: 'only-first' },
+        ])
+        .action('second-plugin', ({ output }) => [
+          { file: new URL('schema.ts', output.dir), code: 'second' },
+        ]);
+
+      let caught: unknown;
+      try {
+        await command.execute(['-o', tempDir], { from: 'user' }, task);
+      } catch (error) {
+        caught = error;
+      }
+
+      expect(caught).toBeInstanceOf(QraftCliError);
+      expect(caught).toMatchObject({
+        code: 'ERR_DUPLICATE_GENERATED_FILE',
+        exitCode: 1,
+        message: expect.stringContaining('schema.ts'),
+      });
+      expect(task.pluginDone).not.toHaveBeenCalled();
+      expect(fs.readFileSync(sentinelPath, 'utf-8')).toBe('keep-me');
+      expect(fs.existsSync(path.join(tempDir, 'schema.ts'))).toBe(false);
+      expect(fs.existsSync(path.join(tempDir, 'only-first.ts'))).toBe(false);
+    });
+
+    it('rejects cross-plugin case-only file path collisions before cleaning directories or writing files', async () => {
+      const tempDir = fs.mkdtempSync(
+        path.join(os.tmpdir(), 'qraft-cmd-case-collision-')
+      );
+      tempDirs.push(tempDir);
+
+      const sentinelPath = path.join(tempDir, 'existing.txt');
+      fs.writeFileSync(sentinelPath, 'keep-me', 'utf-8');
+
+      const task = {
+        begin: vi.fn(),
+        step: vi.fn(),
+        info: vi.fn(),
+        warn: vi.fn(),
+        pluginDone: vi.fn(),
+      };
+
+      const command = new QraftCommand()
+        .action('first-plugin', ({ output }) => [
+          { directory: output.dir, clean: true },
+          { file: new URL('Client.ts', output.dir), code: 'first' },
+        ])
+        .action('second-plugin', ({ output }) => [
+          { file: new URL('client.ts', output.dir), code: 'second' },
+        ]);
+
+      let caught: unknown;
+      try {
+        await command.execute(['-o', tempDir], { from: 'user' }, task);
+      } catch (error) {
+        caught = error;
+      }
+
+      expect(caught).toBeInstanceOf(QraftCliError);
+      expect(caught).toMatchObject({
+        code: 'ERR_DUPLICATE_GENERATED_FILE',
+        exitCode: 1,
+        message: expect.stringContaining('Client.ts'),
+      });
+      expect(caught).toMatchObject({
+        message: expect.stringContaining('client.ts'),
+      });
+      expect(task.pluginDone).not.toHaveBeenCalled();
+      expect(fs.readFileSync(sentinelPath, 'utf-8')).toBe('keep-me');
+      expect(fs.existsSync(path.join(tempDir, 'Client.ts'))).toBe(false);
+      expect(fs.existsSync(path.join(tempDir, 'client.ts'))).toBe(false);
     });
 
     it('does not call task.begin when --help is passed', async () => {

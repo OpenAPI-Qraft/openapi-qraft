@@ -11,7 +11,10 @@ import { fileURLToPath, pathToFileURL, URL } from 'node:url';
 import { Command, Option, ParseOptions } from 'commander';
 import { configureQraftCommand } from './cliErrors.js';
 import { createNoopTaskReporter } from './cliPresenter.js';
-import { writeGeneratorFiles } from './writeGeneratorFiles.js';
+import {
+  validateUniqueGeneratorFilePaths,
+  writeGeneratorFiles,
+} from './writeGeneratorFiles.js';
 
 export interface QraftCommandOptions {
   defaultFileHeader?: string;
@@ -119,7 +122,11 @@ export class QraftCommand<
     task.begin(this.getVersionTitle());
 
     const actionOptions = await this.prepareActionOptions(inputs, args, task);
-    let totalFilesWritten = 0;
+    const generatedPlugins: {
+      name: string;
+      itemsToWrite: GeneratorFile[];
+      generateDurationMs: number;
+    }[] = [];
 
     for (let i = 0; i < this.registeredPluginActions.length; i += 1) {
       const { name, callback } = this.registeredPluginActions[i];
@@ -137,16 +144,32 @@ export class QraftCommand<
             ]
           : fileItems;
 
+      generatedPlugins.push({
+        name,
+        itemsToWrite,
+        generateDurationMs: performance.now() - pluginStart,
+      });
+    }
+
+    validateUniqueGeneratorFilePaths(
+      generatedPlugins.flatMap(({ itemsToWrite }) => itemsToWrite)
+    );
+
+    let totalFilesWritten = 0;
+
+    for (const { name, itemsToWrite, generateDurationMs } of generatedPlugins) {
+      const writeStart = performance.now();
       const writtenCount = await writeGeneratorFiles({
         fileItems: itemsToWrite,
         reporter: task,
       });
+      const writeDurationMs = performance.now() - writeStart;
 
       totalFilesWritten += writtenCount;
       task.pluginDone({
         name,
         filesCount: writtenCount,
-        durationMs: Math.round(performance.now() - pluginStart),
+        durationMs: Math.round(generateDurationMs + writeDurationMs),
       });
     }
 

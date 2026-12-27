@@ -297,6 +297,7 @@ describe('TanStack Query React Client Generation', () => {
         '@openapi-qraft/react/qraftPredefinedParametersRequestFn:QraftPredefinedParameterValue:../type-overrides/qraft-predefined-parameters.js',
         '--create-api-client-fn',
         'createApiClient',
+        'filename:create-api-client',
         '--create-api-client-fn',
         'createAPIClient',
         '--create-api-client-fn',
@@ -2614,6 +2615,213 @@ describe('TanStack Query React Client Generation', () => {
         message: expect.stringMatching(
           /Invalid sub-option value 'optionsFn:a:b'/
         ),
+      });
+
+      await expect(
+        runPluginCommand([
+          '--create-api-client-fn',
+          'createAPIClient',
+          'filename:a:b',
+        ])
+      ).rejects.toMatchObject({
+        code: 'commander.invalidArgument',
+        message: expect.stringMatching(
+          /Invalid sub-option value 'filename:a:b'/
+        ),
+      });
+
+      await expect(
+        runPluginCommand([
+          '--create-api-client-fn',
+          'createAPIClient',
+          'filename:',
+        ])
+      ).rejects.toMatchObject({
+        code: 'commander.invalidArgument',
+        message: expect.stringMatching(/Provide a non-empty filename/),
+      });
+
+      await expect(
+        runPluginCommand([
+          '--create-api-client-fn',
+          'createAPIClient',
+          'context:Foo:Bar',
+        ])
+      ).rejects.toMatchObject({
+        code: 'commander.invalidArgument',
+        message: expect.stringMatching(
+          /Invalid sub-option value 'context:Foo:Bar'/
+        ),
+      });
+
+      await expect(
+        runPluginCommand([
+          '--create-api-client-fn',
+          'createAPIClient',
+          'services:all:extra',
+        ])
+      ).rejects.toMatchObject({
+        code: 'commander.invalidArgument',
+        message: expect.stringMatching(
+          /Invalid sub-option value 'services:all:extra'/
+        ),
+      });
+
+      await expect(
+        runPluginCommand([
+          '--create-api-client-fn',
+          'createAPIClient',
+          'callbacks:useQuery:extra',
+        ])
+      ).rejects.toMatchObject({
+        code: 'commander.invalidArgument',
+        message: expect.stringMatching(
+          /Invalid sub-option value 'callbacks:useQuery:extra'/
+        ),
+      });
+
+      await expect(
+        runPluginCommand([
+          '--create-api-client-fn',
+          'createAPIClient',
+          'context:',
+        ])
+      ).rejects.toMatchObject({
+        code: 'commander.invalidArgument',
+        message: expect.stringMatching(/Provide a non-empty context name/),
+      });
+
+      await expect(
+        runPluginCommand([
+          '--create-api-client-fn',
+          'createAPIClient',
+          'context:class',
+        ])
+      ).rejects.toMatchObject({
+        code: 'commander.invalidArgument',
+        message: expect.stringMatching(/Invalid context name 'class'/),
+      });
+
+      await expect(
+        runPluginCommand([
+          '--create-api-client-fn',
+          'createApiClient',
+          '--create-api-client-fn',
+          'createAPIClient',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_DUPLICATE_FILENAME',
+      });
+
+      const { QraftCommand } =
+        await import('@openapi-qraft/plugin/lib/QraftCommand');
+      const { plugin } = await import('./plugin.js');
+      const predefinedParamsCommand = new QraftCommand(undefined, {
+        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+      });
+      plugin.setupCommand(predefinedParamsCommand);
+
+      await expect(
+        predefinedParamsCommand.parseAsync([
+          'dummy-node',
+          'dummy-qraft-bin',
+          openAPIDocumentFixturePath,
+          '-o',
+          '/mock-fs/options-fn-tests',
+          '--openapi-types-import-path',
+          '../../openapi.d.ts',
+          '--create-api-client-fn',
+          'createAPIClient',
+          'filename:create-predefined-parameters-request-fn',
+          '--operation-predefined-parameters',
+          '/entities/{entity_id}/documents:header.x-monite-version',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_DUPLICATE_FILENAME',
+      });
+
+      for (const [openapiTypesFileName, clientFilename] of [
+        ['schema.ts', 'schema'],
+        ['openapi.ts', 'openapi'],
+        ['schema.d.ts', 'schema'],
+        ['schema.ts', 'Schema'],
+      ] as const) {
+        const typesFileCommand = new QraftCommand(undefined, {
+          defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+        });
+        plugin.setupCommand(typesFileCommand);
+        typesFileCommand.option('--openapi-types-file-name <path>');
+
+        await expect(
+          typesFileCommand.parseAsync([
+            'dummy-node',
+            'dummy-qraft-bin',
+            openAPIDocumentFixturePath,
+            '-o',
+            '/mock-fs/options-fn-tests',
+            '--openapi-types-import-path',
+            '../../openapi.d.ts',
+            '--openapi-types-file-name',
+            openapiTypesFileName,
+            '--filter-services',
+            '/files/**',
+            '--create-api-client-fn',
+            'createAPIClient',
+            `filename:${clientFilename}`,
+          ])
+        ).rejects.toMatchObject({
+          code: 'ERR_DUPLICATE_FILENAME',
+        });
+      }
+
+      const servicesTypesFileCommand = new QraftCommand(undefined, {
+        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+      });
+      plugin.setupCommand(servicesTypesFileCommand);
+      servicesTypesFileCommand.option('--openapi-types-file-name <path>');
+
+      await expect(
+        servicesTypesFileCommand.parseAsync([
+          'dummy-node',
+          'dummy-qraft-bin',
+          openAPIDocumentFixturePath,
+          '-o',
+          '/mock-fs/options-fn-tests-services-types',
+          '--explicit-import-extensions',
+          '.ts',
+          '--openapi-types-import-path',
+          '../services.ts',
+          '--openapi-types-file-name',
+          'services.ts',
+          '--filter-services',
+          '/files/**',
+        ])
+      ).resolves.toBeDefined();
+
+      const collidingTypesAndPredefinedCommand = new QraftCommand(undefined, {
+        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+      });
+      plugin.setupCommand(collidingTypesAndPredefinedCommand);
+      collidingTypesAndPredefinedCommand.option(
+        '--openapi-types-file-name <path>'
+      );
+
+      await expect(
+        collidingTypesAndPredefinedCommand.parseAsync([
+          'dummy-node',
+          'dummy-qraft-bin',
+          openAPIDocumentFixturePath,
+          '-o',
+          '/mock-fs/options-fn-tests',
+          '--openapi-types-import-path',
+          '../../openapi.d.ts',
+          '--openapi-types-file-name',
+          'create-predefined-parameters-request-fn.ts',
+          '--operation-predefined-parameters',
+          '/entities/{entity_id}/documents:header.x-monite-version',
+        ])
+      ).rejects.toMatchObject({
+        code: 'ERR_DUPLICATE_FILENAME',
       });
     });
   });
