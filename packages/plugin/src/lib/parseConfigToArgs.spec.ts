@@ -27,6 +27,26 @@ describe('configParser', () => {
     ).toEqual(['--some-boolean-flag', '--some-disabled-boolean-flag=false']);
   });
 
+  it('should parse service-object-exports YAML values', () => {
+    expect(
+      parseConfigToArgs({
+        'service-object-exports': false,
+      })
+    ).toEqual(['--service-object-exports=false']);
+
+    expect(
+      parseConfigToArgs({
+        'service-object-exports': true,
+      })
+    ).toEqual(['--service-object-exports']);
+
+    expect(
+      parseConfigToArgs({
+        'service-object-exports': 'deprecated',
+      })
+    ).toEqual(['--service-object-exports', 'deprecated']);
+  });
+
   it('should parse arrays', () => {
     expect(
       parseConfigToArgs({

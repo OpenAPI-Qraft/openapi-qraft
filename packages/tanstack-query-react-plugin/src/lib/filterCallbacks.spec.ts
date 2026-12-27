@@ -669,7 +669,12 @@ describe('resolveFilteredCallbacks', () => {
         clientFns: [['createAPIClient', { callbacks: ['useQuery'] }]],
         operations: [getFilesOp, postFilesOp],
       })
-    ).toThrow(/Callback 'useQuery'/);
+    ).toThrow(
+      expect.objectContaining({
+        code: 'ERR_FILTERED_OUT_CALLBACK',
+        message: expect.stringContaining("Callback 'useQuery'"),
+      })
+    );
 
     // Same rules succeed when queryableWriteOperations is true
     expect(() =>

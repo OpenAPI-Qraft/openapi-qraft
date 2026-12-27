@@ -1,4 +1,3 @@
-import type { CreateAPIClientFnArg } from './lib/createApiClientOptionsFn.js';
 import type { OverrideImportType } from './ts-factory/OverrideImportType.js';
 import { fileURLToPath } from 'node:url';
 import {
@@ -12,19 +11,18 @@ import { InvalidArgumentError, Option } from 'commander';
 import { generateCode } from './generateCode.js';
 import { applyRootSecurityToServices } from './lib/applyRootSecurityToServices.js';
 import {
-  assertSingleColonSubOption,
   BARE_CREATE_API_CLIENT_OPTIONS_FN_PRESET,
-  isValidJsIdentifier,
   normalizeAndValidateClientOptions,
   parseCreateApiClientOptionsFn,
-  validateFilenameValues,
-  validateOptionsFnSubOptionValues,
 } from './lib/createApiClientOptionsFn.js';
 import {
   parseFilterCallbacksOption,
   resolveFilteredCallbacks,
 } from './lib/filterCallbacks.js';
-import { parseOptionSubValues } from './lib/parseOptionSubValues.js';
+import {
+  createApiClientFnDefault,
+  parseCreateApiClientFn,
+} from './lib/parseCreateApiClientFn.js';
 import {
   formatResolvedTanStackQueryVersion,
   MIN_IMPERATIVE_QUERY_TANSTACK_VERSION,
@@ -289,120 +287,6 @@ function parseBooleanOption(arg: string): boolean {
   );
 }
 
-function parseCreateApiClientFn(
-  value: string,
-  previous: unknown
-): CreateAPIClientFnArg[] {
-  if (
-    Array.isArray(previous) &&
-    JSON.stringify(previous) === JSON.stringify(createApiClientFnDefault)
-  ) {
-    previous = [];
-  }
-
-  if (!value.includes(':') && !isValidJsIdentifier(value)) {
-    throw new InvalidArgumentError(
-      `Invalid function name '${value}' for --create-api-client-fn. Function name must be a valid JavaScript identifier.`
-    );
-  }
-
-  assertSingleColonSubOption(value, '--create-api-client-fn');
-
-  const nextValue = parseOptionSubValues(
-    value,
-    Array.isArray(previous) ? (previous as CreateAPIClientFnArg[]) : undefined
-  );
-
-  const lastOptionConfig = nextValue.at(-1)?.[1];
-
-  if (!lastOptionConfig)
-    throw new InvalidArgumentError(`Invalid sub-option value: ${value}`);
-
-  if (
-    'callbacks' in lastOptionConfig &&
-    Array.isArray(lastOptionConfig.callbacks)
-  ) {
-    const availableCallbackNames = [
-      'all',
-      'none',
-      ...getOperationCallbackNames(),
-    ];
-    const unknownCallback = lastOptionConfig.callbacks.find(
-      (callbackName) => !availableCallbackNames.includes(callbackName)
-    );
-
-    if (unknownCallback) {
-      throw new InvalidArgumentError(
-        `Unknown callback '${unknownCallback}'\n` +
-          `Available callbacks: ${availableCallbackNames.join(', ')}`
-      );
-    }
-  }
-
-  if (
-    'services' in lastOptionConfig &&
-    Array.isArray(lastOptionConfig.services)
-  ) {
-    if (lastOptionConfig.services.length > 1)
-      throw new InvalidArgumentError(`Multiple services are not supported`);
-
-    const availableServiceOptions = ['all', 'none'];
-    const unknownServiceOption = lastOptionConfig.services.find(
-      (serviceOption) => !availableServiceOptions.includes(serviceOption)
-    );
-
-    if (unknownServiceOption) {
-      throw new InvalidArgumentError(
-        `Unknown service option '${unknownServiceOption}'\n` +
-          `Available service options: ${availableServiceOptions.join(', ')}`
-      );
-    }
-  }
-
-  if (
-    'filename' in lastOptionConfig &&
-    Array.isArray(lastOptionConfig.filename)
-  ) {
-    validateFilenameValues(lastOptionConfig.filename, '--create-api-client-fn');
-  }
-
-  if (
-    'context' in lastOptionConfig &&
-    Array.isArray(lastOptionConfig.context)
-  ) {
-    if (lastOptionConfig.context.length === 0) {
-      throw new InvalidArgumentError(
-        `Provide a non-empty context name for the --create-api-client-fn option`
-      );
-    }
-
-    if (lastOptionConfig.context.length > 1) {
-      throw new InvalidArgumentError(
-        `Provide only one context name for the --create-api-client-fn option`
-      );
-    }
-
-    const contextName = lastOptionConfig.context[0];
-    if (!isValidJsIdentifier(contextName)) {
-      throw new InvalidArgumentError(
-        `Invalid context name '${contextName}'. Context name must be a valid JavaScript identifier.`
-      );
-    }
-  }
-
-  if (
-    'optionsFn' in lastOptionConfig &&
-    Array.isArray(lastOptionConfig.optionsFn)
-  ) {
-    validateOptionsFnSubOptionValues(
-      lastOptionConfig.optionsFn,
-      nextValue.at(-1)?.[0]
-    );
-  }
-
-  return nextValue;
-}
-
 type ParsedOverrideImportTypeOption = [
   overrides: OverrideImportType,
   filepath?: string,
@@ -519,14 +403,3 @@ function parseOperationParametersType(
 
   return [result, currentPattern];
 }
-
-const createApiClientFnDefault = [
-  [
-    'createAPIClient',
-    {
-      services: ['all'],
-      callbacks: ['all'],
-      filename: ['create-api-client'],
-    },
-  ],
-] as const;
