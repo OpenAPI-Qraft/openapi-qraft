@@ -1,5 +1,26 @@
 # @qraft/plugin
 
+## 1.0.0-beta.12
+
+### Minor Changes
+
+- 476bb07: Unify CLI error handling and terminal output presenter across Qraft commands and Redocly mode:
+  - Replace `ora` dependency with a unified terminal output presenter for progress, warnings, and errors.
+  - Classify user vs internal errors with `QraftCliError` and normalize exit codes.
+  - Add `--debug` and `QRAFT_DEBUG=1` stack-trace support.
+
+### Patch Changes
+
+- 794e392: Reject generated filename collisions and invalid helper/client filenames:
+  - Validate `--create-api-client-options-fn` and `--create-api-client-fn` filenames as flat path segments, rejecting path separators, `.`/`..`, and extra colons across sub-options.
+  - Apply reserved generated filename checks and case-insensitive uniqueness checks consistently across options, client, and context filenames, including early collision checks against `create-predefined-parameters-request-fn` and `--openapi-types-file-name`.
+  - Detect case-insensitive duplicate generated output paths across plugins in `QraftCommand` and `writeGeneratorFiles` before any directory cleanup or file writes (throwing `QraftCliError` with `ERR_DUPLICATE_GENERATED_FILE`).
+  - Note: Because collision detection is now always case-insensitive across all platforms, configurations with case-only colliding filenames that previously appeared to work on case-sensitive filesystems (e.g. Linux) will now fail with an error.
+
+- aee7333: Perform directory cleaning and creation globally across all plugins in `QraftCommand` before writing any generated files, using a two-pass clean-then-create strategy so later plugins with `clean: true` cannot erase outputs written by earlier plugins.
+- 60a1bf9: Unify generated filename validation primitives in `@qraft/plugin`, detect cross-plugin `.ts`/`.d.ts` TypeScript module stem collisions in `validateUniqueGeneratorFilePaths`, and remove cross-plugin `openapiTypesFileName` coupling from `@openapi-qraft/tanstack-query-react-plugin`.
+- 7e0b1dc: Update runtime dependencies (`@redocly/openapi-core`, `js-yaml`, `@typescript-eslint/utils`) to patched versions addressing Dependabot security advisories.
+
 ## 1.0.0-beta.11
 
 ### Minor Changes
