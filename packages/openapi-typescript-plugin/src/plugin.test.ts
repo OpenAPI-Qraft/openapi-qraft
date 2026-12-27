@@ -27,9 +27,9 @@ describe('openapi-typescript types generation', () => {
       '/mock-fs',
     ]);
 
-    expect(fs.readFileSync('/mock-fs/schema.ts', 'utf-8')).toMatchFileSnapshot(
-      './__snapshots__/no-extra-options.ts.snapshot.ts'
-    );
+    await expect(
+      fs.readFileSync('/mock-fs/schema.ts', 'utf-8')
+    ).toMatchFileSnapshot('./__snapshots__/no-extra-options.ts.snapshot.ts');
   });
 
   test('with extra options', async () => {
@@ -54,9 +54,9 @@ describe('openapi-typescript types generation', () => {
       '/files/**',
     ]);
 
-    expect(fs.readFileSync('/mock-fs/openapi.ts', 'utf-8')).toMatchFileSnapshot(
-      './__snapshots__/with-extra-options.ts.snapshot.ts'
-    );
+    await expect(
+      fs.readFileSync('/mock-fs/openapi.ts', 'utf-8')
+    ).toMatchFileSnapshot('./__snapshots__/with-extra-options.ts.snapshot.ts');
   });
 
   test('with --explicit-component-exports', async () => {
@@ -81,7 +81,9 @@ describe('openapi-typescript types generation', () => {
       '--explicit-component-exports',
     ]);
 
-    expect(fs.readFileSync('/mock-fs/openapi.ts', 'utf-8')).toMatchFileSnapshot(
+    await expect(
+      fs.readFileSync('/mock-fs/openapi.ts', 'utf-8')
+    ).toMatchFileSnapshot(
       './__snapshots__/with-explicit-component-exports.ts.snapshot.ts'
     );
   });
@@ -109,7 +111,9 @@ describe('openapi-typescript types generation', () => {
       '--explicit-component-exports',
     ]);
 
-    expect(fs.readFileSync('/mock-fs/openapi.ts', 'utf-8')).toMatchFileSnapshot(
+    await expect(
+      fs.readFileSync('/mock-fs/openapi.ts', 'utf-8')
+    ).toMatchFileSnapshot(
       './__snapshots__/with-explicit-component-enum-exports.ts.snapshot.ts'
     );
   });
