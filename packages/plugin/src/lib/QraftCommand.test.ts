@@ -312,6 +312,115 @@ describe('QraftCommand', () => {
       ]);
     });
 
+    it('cleans output directory globally before writing files so a later clean:true plugin does not erase earlier plugin outputs', async () => {
+      const tempDir = fs.mkdtempSync(
+        path.join(os.tmpdir(), 'qraft-cmd-global-clean-')
+      );
+      tempDirs.push(tempDir);
+
+      const staleFilePath = path.join(tempDir, 'stale.ts');
+      fs.writeFileSync(staleFilePath, 'export const stale = true;\n', 'utf-8');
+
+      const task = {
+        begin: vi.fn(),
+        step: vi.fn(),
+        info: vi.fn(),
+        warn: vi.fn(),
+        pluginDone: vi.fn(),
+      };
+
+      const command = new QraftCommand()
+        .action('first-plugin', ({ output }) => [
+          {
+            file: new URL('first.ts', output.dir),
+            code: 'export const first = 1;\n',
+          },
+        ])
+        .action('second-plugin', ({ output }) => [
+          { directory: output.dir, clean: true },
+          {
+            file: new URL('second.ts', output.dir),
+            code: 'export const second = 2;\n',
+          },
+        ]);
+
+      const result = await command.execute(
+        ['-o', tempDir],
+        { from: 'user' },
+        task
+      );
+
+      expect(result).toMatchObject({ filesWritten: 2 });
+      expect(fs.existsSync(staleFilePath)).toBe(false);
+      expect(fs.readFileSync(path.join(tempDir, 'first.ts'), 'utf-8')).toBe(
+        'export const first = 1;\n'
+      );
+      expect(fs.readFileSync(path.join(tempDir, 'second.ts'), 'utf-8')).toBe(
+        'export const second = 2;\n'
+      );
+    });
+
+    it('creates nested subdirectories after cleaning parent clean:true directory across plugins', async () => {
+      const tempDir = fs.mkdtempSync(
+        path.join(os.tmpdir(), 'qraft-cmd-nested-clean-')
+      );
+      tempDirs.push(tempDir);
+
+      const servicesDir = path.join(tempDir, 'services');
+      fs.mkdirSync(servicesDir, { recursive: true });
+      fs.writeFileSync(path.join(tempDir, 'old.ts'), 'old', 'utf-8');
+      fs.writeFileSync(
+        path.join(servicesDir, 'old-service.ts'),
+        'old',
+        'utf-8'
+      );
+
+      const task = {
+        begin: vi.fn(),
+        step: vi.fn(),
+        info: vi.fn(),
+        warn: vi.fn(),
+        pluginDone: vi.fn(),
+      };
+
+      const command = new QraftCommand()
+        .action('services-plugin', ({ output }) => {
+          const servicesUrl = new URL('services/', output.dir);
+          return [
+            { directory: servicesUrl, clean: false },
+            {
+              file: new URL('a.ts', servicesUrl),
+              code: 'export const a = 1;\n',
+            },
+          ];
+        })
+        .action('root-plugin', ({ output }) => [
+          { directory: output.dir, clean: true },
+          {
+            file: new URL('b.ts', output.dir),
+            code: 'export const b = 2;\n',
+          },
+        ]);
+
+      const result = await command.execute(
+        ['-o', tempDir],
+        { from: 'user' },
+        task
+      );
+
+      expect(result).toMatchObject({ filesWritten: 2 });
+      expect(fs.existsSync(path.join(tempDir, 'old.ts'))).toBe(false);
+      expect(fs.existsSync(path.join(servicesDir, 'old-service.ts'))).toBe(
+        false
+      );
+      expect(fs.readFileSync(path.join(servicesDir, 'a.ts'), 'utf-8')).toBe(
+        'export const a = 1;\n'
+      );
+      expect(fs.readFileSync(path.join(tempDir, 'b.ts'), 'utf-8')).toBe(
+        'export const b = 2;\n'
+      );
+    });
+
     it('rejects cross-plugin exact file path collisions before cleaning directories or writing files', async () => {
       const tempDir = fs.mkdtempSync(
         path.join(os.tmpdir(), 'qraft-cmd-collision-')

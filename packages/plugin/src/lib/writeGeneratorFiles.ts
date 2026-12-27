@@ -17,12 +17,12 @@ export async function writeGeneratorFiles({
   fileItems,
 }: {
   reporter: PluginReporter;
-  fileItems: GeneratorFile[];
+  fileItems: readonly GeneratorFile[];
 }): Promise<number> {
   validateUniqueGeneratorFilePaths(fileItems);
   reporter.step('Writing files...');
-  await setupDirectories(fileItems);
-  return await writeFiles(fileItems);
+  await setupGeneratorDirectories(fileItems);
+  return await writeGeneratorFileItems(fileItems);
 }
 
 /**
@@ -61,23 +61,52 @@ export function validateUniqueGeneratorFilePaths(
   }
 }
 
-async function setupDirectories(fileItems: GeneratorFile[]): Promise<void> {
+/**
+ * Prepares output directories for all generated items in two passes:
+ * cleans all directories marked with `clean: true` first, then creates all
+ * required directories.
+ *
+ * @remarks
+ * Running clean operations before directory creation ensures that a parent
+ * directory with `clean: true` cannot delete a nested subdirectory listed
+ * earlier by another plugin. Duplicate directory paths are deduplicated by
+ * their resolved filesystem path in each pass.
+ *
+ * @throws {Error} When cleaning or creating a directory fails, with the original error as `cause`.
+ */
+export async function setupGeneratorDirectories(
+  fileItems: readonly GeneratorFile[]
+): Promise<void> {
+  const cleanedPaths = new Set<string>();
+
+  for (const fileItem of fileItems) {
+    if (!('directory' in fileItem) || !fileItem.clean) continue;
+
+    const resolvedPath = path.resolve(fileURLToPath(fileItem.directory));
+    if (cleanedPaths.has(resolvedPath)) continue;
+    cleanedPaths.add(resolvedPath);
+
+    try {
+      await fs.promises.rm(fileItem.directory, {
+        recursive: true,
+        force: true,
+      });
+    } catch (error) {
+      throw new Error(
+        `Error occurred during "${fileItem.directory.pathname}" directory cleaning`,
+        { cause: error }
+      );
+    }
+  }
+
+  const createdPaths = new Set<string>();
+
   for (const fileItem of fileItems) {
     if (!('directory' in fileItem)) continue;
 
-    if (fileItem.clean) {
-      try {
-        await fs.promises.rm(fileItem.directory, {
-          recursive: true,
-          force: true,
-        });
-      } catch (error) {
-        throw new Error(
-          `Error occurred during "${fileItem.directory.pathname}" directory cleaning`,
-          { cause: error }
-        );
-      }
-    }
+    const resolvedPath = path.resolve(fileURLToPath(fileItem.directory));
+    if (createdPaths.has(resolvedPath)) continue;
+    createdPaths.add(resolvedPath);
 
     try {
       await fs.promises.mkdir(fileItem.directory, { recursive: true });
@@ -90,7 +119,15 @@ async function setupDirectories(fileItems: GeneratorFile[]): Promise<void> {
   }
 }
 
-async function writeFiles(fileItems: GeneratorFile[]): Promise<number> {
+/**
+ * Writes all generated file items to disk, skipping directory entries.
+ *
+ * @returns The number of files written.
+ * @throws {Error} When writing a file fails, with the original error as `cause`.
+ */
+export async function writeGeneratorFileItems(
+  fileItems: readonly GeneratorFile[]
+): Promise<number> {
   let writtenCount = 0;
 
   for (const fileItem of fileItems) {

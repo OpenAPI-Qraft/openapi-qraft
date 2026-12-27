@@ -4,7 +4,11 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QraftCliError } from './cliErrors.js';
-import { writeGeneratorFiles } from './writeGeneratorFiles.js';
+import {
+  setupGeneratorDirectories,
+  writeGeneratorFileItems,
+  writeGeneratorFiles,
+} from './writeGeneratorFiles.js';
 
 function createReporter() {
   return {
@@ -165,5 +169,139 @@ describe('writeGeneratorFiles', () => {
     expect(caught).toBeInstanceOf(Error);
     expect((caught as Error).message).toContain('file writing');
     expect((caught as Error).cause).toBe(rootCause);
+  });
+});
+
+describe('setupGeneratorDirectories', () => {
+  const tempDirs: string[] = [];
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    for (const dir of tempDirs.splice(0)) {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('cleans parent clean:true directories before creating nested subdirectories listed earlier', async () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qraft-setup-dirs-'));
+    tempDirs.push(tempDir);
+
+    const outputDir = path.join(tempDir, 'output');
+    const servicesDir = path.join(outputDir, 'services');
+    fs.mkdirSync(servicesDir, { recursive: true });
+    fs.writeFileSync(path.join(outputDir, 'stale.ts'), 'stale', 'utf-8');
+    fs.writeFileSync(
+      path.join(servicesDir, 'stale-service.ts'),
+      'stale-service',
+      'utf-8'
+    );
+
+    const outputDirUrl = pathToFileURL(`${outputDir}${path.sep}`);
+    const servicesDirUrl = pathToFileURL(`${servicesDir}${path.sep}`);
+
+    await setupGeneratorDirectories([
+      { directory: servicesDirUrl, clean: false },
+      { directory: outputDirUrl, clean: true },
+    ]);
+
+    expect(fs.existsSync(outputDir)).toBe(true);
+    expect(fs.existsSync(servicesDir)).toBe(true);
+    expect(fs.existsSync(path.join(outputDir, 'stale.ts'))).toBe(false);
+    expect(fs.existsSync(path.join(servicesDir, 'stale-service.ts'))).toBe(
+      false
+    );
+  });
+
+  it('deduplicates normalized directory paths during clean and mkdir passes', async () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qraft-setup-dirs-'));
+    tempDirs.push(tempDir);
+
+    const outputDir = path.join(tempDir, 'output');
+    const rmSpy = vi.spyOn(fs.promises, 'rm');
+    const mkdirSpy = vi.spyOn(fs.promises, 'mkdir');
+
+    await setupGeneratorDirectories([
+      { directory: pathToFileURL(`${outputDir}${path.sep}`), clean: true },
+      { directory: pathToFileURL(outputDir), clean: true },
+      {
+        directory: pathToFileURL(path.join(outputDir, '.', '')),
+        clean: false,
+      },
+    ]);
+
+    expect(rmSpy).toHaveBeenCalledTimes(1);
+    expect(mkdirSpy).toHaveBeenCalledTimes(1);
+    expect(fs.existsSync(outputDir)).toBe(true);
+  });
+
+  it('wraps directory cleaning and creation failures with cause', async () => {
+    const cleanCause = Object.assign(new Error('EPERM: clean'), {
+      code: 'EPERM',
+    });
+    vi.spyOn(fs.promises, 'rm').mockRejectedValueOnce(cleanCause);
+
+    const dirUrl = pathToFileURL('/tmp/qraft-fail-dir/');
+
+    let cleanCaught: unknown;
+    try {
+      await setupGeneratorDirectories([{ directory: dirUrl, clean: true }]);
+    } catch (error) {
+      cleanCaught = error;
+    }
+
+    expect(cleanCaught).toBeInstanceOf(Error);
+    expect((cleanCaught as Error).message).toContain('directory cleaning');
+    expect((cleanCaught as Error).cause).toBe(cleanCause);
+
+    const mkdirCause = Object.assign(new Error('EACCES: mkdir'), {
+      code: 'EACCES',
+    });
+    vi.spyOn(fs.promises, 'mkdir').mockRejectedValueOnce(mkdirCause);
+
+    let mkdirCaught: unknown;
+    try {
+      await setupGeneratorDirectories([{ directory: dirUrl, clean: false }]);
+    } catch (error) {
+      mkdirCaught = error;
+    }
+
+    expect(mkdirCaught).toBeInstanceOf(Error);
+    expect((mkdirCaught as Error).message).toContain('directory creation');
+    expect((mkdirCaught as Error).cause).toBe(mkdirCause);
+  });
+});
+
+describe('writeGeneratorFileItems', () => {
+  const tempDirs: string[] = [];
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    for (const dir of tempDirs.splice(0)) {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('writes file items while skipping directory entries and returns written count', async () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qraft-write-only-'));
+    tempDirs.push(tempDir);
+
+    const outDirUrl = pathToFileURL(`${tempDir}${path.sep}`);
+
+    const count = await writeGeneratorFileItems([
+      { directory: outDirUrl, clean: true },
+      { file: new URL('first.ts', outDirUrl), code: 'export const first = 1;' },
+      {
+        file: new URL('second.ts', outDirUrl),
+        code: 'export const second = 2;',
+      },
+    ]);
+
+    expect(count).toBe(2);
+    expect(fs.readFileSync(path.join(tempDir, 'first.ts'), 'utf-8')).toBe(
+      'export const first = 1;'
+    );
+    expect(fs.readFileSync(path.join(tempDir, 'second.ts'), 'utf-8')).toBe(
+      'export const second = 2;'
+    );
   });
 });

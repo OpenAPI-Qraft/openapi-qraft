@@ -12,8 +12,9 @@ import { Command, Option, ParseOptions } from 'commander';
 import { configureQraftCommand } from './cliErrors.js';
 import { createNoopTaskReporter } from './cliPresenter.js';
 import {
+  setupGeneratorDirectories,
   validateUniqueGeneratorFilePaths,
-  writeGeneratorFiles,
+  writeGeneratorFileItems,
 } from './writeGeneratorFiles.js';
 
 export interface QraftCommandOptions {
@@ -124,45 +125,41 @@ export class QraftCommand<
     const actionOptions = await this.prepareActionOptions(inputs, args, task);
     const generatedPlugins: {
       name: string;
-      itemsToWrite: GeneratorFile[];
+      fileItems: GeneratorFile[];
       generateDurationMs: number;
     }[] = [];
 
-    for (let i = 0; i < this.registeredPluginActions.length; i += 1) {
-      const { name, callback } = this.registeredPluginActions[i];
+    for (const { name, callback } of this.registeredPluginActions) {
       const pluginStart = performance.now();
 
       task.step('Generating code...');
 
       const fileItems = await callback(actionOptions);
 
-      const itemsToWrite =
-        i === 0
-          ? [
-              { directory: actionOptions.output.dir, clean: false },
-              ...fileItems,
-            ]
-          : fileItems;
-
       generatedPlugins.push({
         name,
-        itemsToWrite,
+        fileItems,
         generateDurationMs: performance.now() - pluginStart,
       });
     }
 
-    validateUniqueGeneratorFilePaths(
-      generatedPlugins.flatMap(({ itemsToWrite }) => itemsToWrite)
-    );
+    const allFileItems = generatedPlugins.flatMap(({ fileItems }) => fileItems);
+
+    validateUniqueGeneratorFilePaths(allFileItems);
+
+    if (generatedPlugins.length > 0) {
+      await setupGeneratorDirectories([
+        { directory: actionOptions.output.dir, clean: false },
+        ...allFileItems,
+      ]);
+    }
 
     let totalFilesWritten = 0;
 
-    for (const { name, itemsToWrite, generateDurationMs } of generatedPlugins) {
+    for (const { name, fileItems, generateDurationMs } of generatedPlugins) {
       const writeStart = performance.now();
-      const writtenCount = await writeGeneratorFiles({
-        fileItems: itemsToWrite,
-        reporter: task,
-      });
+      task.step('Writing files...');
+      const writtenCount = await writeGeneratorFileItems(fileItems);
       const writeDurationMs = performance.now() - writeStart;
 
       totalFilesWritten += writtenCount;

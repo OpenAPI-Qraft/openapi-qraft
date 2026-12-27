@@ -1,15 +1,16 @@
 import type { OpenAPISchemaType } from './open-api/OpenAPISchemaType.js';
 import type { QraftCommandActionCallback } from './QraftCommand.js';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { createNoopTaskReporter, QraftCliError } from '@qraft/plugin';
 import { parseConfigToArgs } from '@qraft/plugin/lib/parseConfigToArgs';
-import { writeGeneratorFiles } from '@qraft/plugin/lib/writeGeneratorFiles';
 import { CommanderError } from 'commander';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readSchema } from './open-api/readSchema.js';
 import { QraftCommand, splitOptionFlags } from './QraftCommand.js';
 
 vi.mock('./open-api/readSchema.js');
-vi.mock('@qraft/plugin/lib/writeGeneratorFiles');
 
 describe('QraftCommand', () => {
   it('merges options with similar flags and input', () => {
@@ -113,13 +114,25 @@ describe('QraftCommand', () => {
   });
 
   describe('final operation name validation', () => {
+    const tempDirs: string[] = [];
+
+    const createOutputDir = () => {
+      const tempDir = fs.mkdtempSync(
+        path.join(os.tmpdir(), 'qraft-openapi-cmd-')
+      );
+      tempDirs.push(tempDir);
+      return path.join(tempDir, 'generated');
+    };
+
     beforeEach(() => {
       vi.clearAllMocks();
-      vi.mocked(writeGeneratorFiles).mockResolvedValue(0);
     });
 
     afterEach(() => {
       vi.restoreAllMocks();
+      for (const dir of tempDirs.splice(0)) {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
     });
 
     it('rejects normalized operationId collisions before generation or writes', async () => {
@@ -133,12 +146,17 @@ describe('QraftCommand', () => {
           },
         })
       );
+      const outputDir = createOutputDir();
+      fs.mkdirSync(outputDir, { recursive: true });
+      const sentinelFile = path.join(outputDir, 'keep.txt');
+      fs.writeFileSync(sentinelFile, 'untouched', 'utf-8');
+
       const pluginAction = vi.fn<QraftCommandActionCallback>(() => []);
       const command = new QraftCommand().action(pluginAction);
 
       await expect(
         command.execute(
-          ['schema.json', '-o', '/generated', '--clean'],
+          ['schema.json', '-o', outputDir, '--clean'],
           { from: 'user' },
           createNoopTaskReporter()
         )
@@ -151,7 +169,7 @@ describe('QraftCommand', () => {
       });
 
       expect(pluginAction).not.toHaveBeenCalled();
-      expect(writeGeneratorFiles).not.toHaveBeenCalled();
+      expect(fs.readFileSync(sentinelFile, 'utf-8')).toBe('untouched');
     });
 
     it('rejects a modifier collision with an unchanged operation name', async () => {
@@ -165,6 +183,7 @@ describe('QraftCommand', () => {
           },
         })
       );
+      const outputDir = createOutputDir();
       const pluginAction = vi.fn<QraftCommandActionCallback>(() => []);
       const command = new QraftCommand().action(pluginAction);
 
@@ -173,7 +192,7 @@ describe('QraftCommand', () => {
           [
             'schema.json',
             '-o',
-            '/generated',
+            outputDir,
             '--operation-name-modifier',
             '/items/search:searchItems ==> get_items',
           ],
@@ -189,7 +208,7 @@ describe('QraftCommand', () => {
       });
 
       expect(pluginAction).not.toHaveBeenCalled();
-      expect(writeGeneratorFiles).not.toHaveBeenCalled();
+      expect(fs.existsSync(outputDir)).toBe(false);
     });
 
     it('allows modifiers to repair an original normalized name collision', async () => {
@@ -203,14 +222,15 @@ describe('QraftCommand', () => {
           },
         })
       );
+      const outputDir = createOutputDir();
       const pluginAction = vi.fn<QraftCommandActionCallback>(() => []);
       const command = new QraftCommand().action(pluginAction);
 
-      await command.execute(
+      const result = await command.execute(
         [
           'schema.json',
           '-o',
-          '/generated',
+          outputDir,
           '--operation-name-modifier',
           '/items/search:getItems ==> searchItems',
         ],
@@ -223,7 +243,8 @@ describe('QraftCommand', () => {
           ({ name }) => name
         )
       ).toEqual(['getItems', 'searchItems']);
-      expect(writeGeneratorFiles).toHaveBeenCalledOnce();
+      expect(result).toMatchObject({ filesWritten: 0 });
+      expect(fs.existsSync(outputDir)).toBe(true);
     });
 
     it('allows the same normalized operation name in different services', async () => {
@@ -237,11 +258,12 @@ describe('QraftCommand', () => {
           },
         })
       );
+      const outputDir = createOutputDir();
       const pluginAction = vi.fn<QraftCommandActionCallback>(() => []);
       const command = new QraftCommand().action(pluginAction);
 
-      await command.execute(
-        ['schema.json', '-o', '/generated'],
+      const result = await command.execute(
+        ['schema.json', '-o', outputDir],
         { from: 'user' },
         createNoopTaskReporter()
       );
@@ -251,7 +273,8 @@ describe('QraftCommand', () => {
           operations.map(({ name }) => name)
         )
       ).toEqual(['getItems', 'getItems']);
-      expect(writeGeneratorFiles).toHaveBeenCalledOnce();
+      expect(result).toMatchObject({ filesWritten: 0 });
+      expect(fs.existsSync(outputDir)).toBe(true);
     });
 
     it('rejects operationIds that normalize to an empty name', async () => {
@@ -260,12 +283,13 @@ describe('QraftCommand', () => {
           '/items': { get: { operationId: '123', responses: { default: {} } } },
         })
       );
+      const outputDir = createOutputDir();
       const pluginAction = vi.fn<QraftCommandActionCallback>(() => []);
       const command = new QraftCommand().action(pluginAction);
 
       await expect(
         command.execute(
-          ['schema.json', '-o', '/generated'],
+          ['schema.json', '-o', outputDir],
           { from: 'user' },
           createNoopTaskReporter()
         )
@@ -278,7 +302,7 @@ describe('QraftCommand', () => {
       });
 
       expect(pluginAction).not.toHaveBeenCalled();
-      expect(writeGeneratorFiles).not.toHaveBeenCalled();
+      expect(fs.existsSync(outputDir)).toBe(false);
     });
 
     it('rejects invalid --operation-predefined-parameters without calling process.exit', async () => {
@@ -289,6 +313,7 @@ describe('QraftCommand', () => {
           },
         })
       );
+      const outputDir = createOutputDir();
       const pluginAction = vi.fn<QraftCommandActionCallback>(() => []);
       const command = new QraftCommand().action(pluginAction);
 
@@ -297,7 +322,7 @@ describe('QraftCommand', () => {
           [
             'schema.json',
             '-o',
-            '/generated',
+            outputDir,
             '--operation-predefined-parameters',
             '/nonexistent/** => header.x-key',
           ],
@@ -307,7 +332,7 @@ describe('QraftCommand', () => {
       ).rejects.toBeInstanceOf(CommanderError);
 
       expect(pluginAction).not.toHaveBeenCalled();
-      expect(writeGeneratorFiles).not.toHaveBeenCalled();
+      expect(fs.existsSync(outputDir)).toBe(false);
     });
 
     it('rejects unused --operation-name-modifier without calling process.exit', async () => {
@@ -318,6 +343,7 @@ describe('QraftCommand', () => {
           },
         })
       );
+      const outputDir = createOutputDir();
       const pluginAction = vi.fn<QraftCommandActionCallback>(() => []);
       const command = new QraftCommand().action(pluginAction);
 
@@ -326,7 +352,7 @@ describe('QraftCommand', () => {
           [
             'schema.json',
             '-o',
-            '/generated',
+            outputDir,
             '--operation-name-modifier',
             '/nonexistent/** => ^get$ => list',
           ],
@@ -339,7 +365,7 @@ describe('QraftCommand', () => {
       });
 
       expect(pluginAction).not.toHaveBeenCalled();
-      expect(writeGeneratorFiles).not.toHaveBeenCalled();
+      expect(fs.existsSync(outputDir)).toBe(false);
     });
 
     it('preserves unexpected schema errors without logging them as naming errors', async () => {
@@ -352,12 +378,13 @@ describe('QraftCommand', () => {
         warn: vi.fn(),
         pluginDone: vi.fn(),
       };
+      const outputDir = createOutputDir();
       const pluginAction = vi.fn<QraftCommandActionCallback>(() => []);
       const command = new QraftCommand().action(pluginAction);
 
       await expect(
         command.execute(
-          ['schema.json', '-o', '/generated'],
+          ['schema.json', '-o', outputDir],
           { from: 'user' },
           task
         )
@@ -365,7 +392,7 @@ describe('QraftCommand', () => {
 
       expect(task.pluginDone).not.toHaveBeenCalled();
       expect(pluginAction).not.toHaveBeenCalled();
-      expect(writeGeneratorFiles).not.toHaveBeenCalled();
+      expect(fs.existsSync(outputDir)).toBe(false);
     });
 
     it('rejects invalid regex in --operation-name-modifier as QraftCliError', async () => {
@@ -376,6 +403,7 @@ describe('QraftCommand', () => {
           },
         })
       );
+      const outputDir = createOutputDir();
       const pluginAction = vi.fn<QraftCommandActionCallback>(() => []);
       const command = new QraftCommand().action(pluginAction);
 
@@ -384,7 +412,7 @@ describe('QraftCommand', () => {
           [
             'schema.json',
             '-o',
-            '/generated',
+            outputDir,
             '--operation-name-modifier',
             '/items => [unclosed => list',
           ],
@@ -394,6 +422,7 @@ describe('QraftCommand', () => {
       ).rejects.toBeInstanceOf(QraftCliError);
 
       expect(pluginAction).not.toHaveBeenCalled();
+      expect(fs.existsSync(outputDir)).toBe(false);
     });
 
     it('routes unsupported HTTP method warnings through injected task reporter', async () => {
@@ -412,11 +441,12 @@ describe('QraftCommand', () => {
         warn: vi.fn(),
         pluginDone: vi.fn(),
       };
+      const outputDir = createOutputDir();
       const pluginAction = vi.fn<QraftCommandActionCallback>(() => []);
       const command = new QraftCommand().action(pluginAction);
 
       await command.execute(
-        ['schema.json', '-o', '/generated'],
+        ['schema.json', '-o', outputDir],
         { from: 'user' },
         task
       );
@@ -434,14 +464,15 @@ describe('QraftCommand', () => {
           },
         })
       );
+      const outputDir = createOutputDir();
       const pluginAction = vi.fn<QraftCommandActionCallback>(() => []);
       const command = new QraftCommand().action(pluginAction);
 
-      await command.execute(
+      const result = await command.execute(
         [
           'schema.json',
           '-o',
-          '/generated',
+          outputDir,
           '--operation-name-modifier',
           '/v1/items:query => ^getItems$ => findItems',
         ],
@@ -454,7 +485,8 @@ describe('QraftCommand', () => {
           ({ name }) => name
         )
       ).toEqual(['findItems']);
-      expect(writeGeneratorFiles).toHaveBeenCalledOnce();
+      expect(result).toMatchObject({ filesWritten: 0 });
+      expect(fs.existsSync(outputDir)).toBe(true);
     });
 
     it('integrates Redocly YAML mappings for operation-predefined-parameters and operation-name-modifier on colon paths without warnings', async () => {
@@ -498,6 +530,7 @@ describe('QraftCommand', () => {
         })
       );
 
+      const outputDir = createOutputDir();
       const pluginAction = vi.fn<QraftCommandActionCallback>(() => []);
       const command = new QraftCommand().action(pluginAction);
 
@@ -514,8 +547,8 @@ describe('QraftCommand', () => {
         },
       });
 
-      await command.execute(
-        ['node', 'qraft', 'schema.json', '-o', '/generated', ...yamlArgs],
+      const result = await command.execute(
+        ['node', 'qraft', 'schema.json', '-o', outputDir, ...yamlArgs],
         undefined,
         task
       );
@@ -551,7 +584,8 @@ describe('QraftCommand', () => {
       expect(
         actionOptions.services[0].operations.map(({ name }) => name)
       ).toEqual(['findItems', 'archiveAll', 'findByFilter']);
-      expect(writeGeneratorFiles).toHaveBeenCalledOnce();
+      expect(result).toMatchObject({ filesWritten: 0 });
+      expect(fs.existsSync(outputDir)).toBe(true);
     });
   });
 
