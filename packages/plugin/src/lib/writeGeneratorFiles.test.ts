@@ -117,6 +117,146 @@ describe('writeGeneratorFiles', () => {
     expect(fs.existsSync(path.join(existingDir, 'client.ts'))).toBe(false);
   });
 
+  it.each([
+    ['schema.d.ts', 'schema.ts'],
+    ['Schema.d.ts', 'schema.ts'],
+    ['Schema.D.TS', 'schema.ts'],
+  ])(
+    'rejects TypeScript module stem collisions (%s and %s) before any filesystem changes',
+    async (firstFile, secondFile) => {
+      const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qraft-write-'));
+      tempDirs.push(tempDir);
+
+      const existingDir = path.join(tempDir, 'existing');
+      fs.mkdirSync(existingDir, { recursive: true });
+      const sentinelFile = path.join(existingDir, 'keep.txt');
+      fs.writeFileSync(sentinelFile, 'untouched', 'utf-8');
+
+      const outputDirectory = pathToFileURL(`${existingDir}${path.sep}`);
+      const reporter = createReporter();
+
+      let caught: unknown;
+      try {
+        await writeGeneratorFiles({
+          reporter,
+          fileItems: [
+            { directory: outputDirectory, clean: true },
+            { file: new URL(firstFile, outputDirectory), code: 'first' },
+            { file: new URL(secondFile, outputDirectory), code: 'second' },
+          ],
+        });
+      } catch (error) {
+        caught = error;
+      }
+
+      expect(caught).toBeInstanceOf(QraftCliError);
+      expect(caught).toMatchObject({
+        code: 'ERR_DUPLICATE_GENERATED_FILE',
+        exitCode: 1,
+        message: expect.stringContaining(firstFile),
+      });
+      expect(caught).toMatchObject({
+        message: expect.stringContaining(secondFile),
+      });
+      expect(caught).toMatchObject({
+        message: expect.stringContaining('TypeScript modules'),
+      });
+      expect(caught).toMatchObject({
+        message: expect.stringContaining(
+          'Rename one of the conflicting outputs'
+        ),
+      });
+      expect(reporter.step).not.toHaveBeenCalled();
+      expect(fs.readFileSync(sentinelFile, 'utf-8')).toBe('untouched');
+      expect(fs.existsSync(path.join(existingDir, firstFile))).toBe(false);
+      expect(fs.existsSync(path.join(existingDir, secondFile))).toBe(false);
+    }
+  );
+
+  it('allows services.ts alongside services/index.ts and non-TS sibling files with the same stem', async () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qraft-write-'));
+    tempDirs.push(tempDir);
+
+    const outDirUrl = pathToFileURL(`${tempDir}${path.sep}`);
+    const servicesDirUrl = new URL('services/', outDirUrl);
+    const reporter = createReporter();
+
+    const count = await writeGeneratorFiles({
+      reporter,
+      fileItems: [
+        { directory: outDirUrl, clean: false },
+        { directory: servicesDirUrl, clean: false },
+        {
+          file: new URL('services.ts', outDirUrl),
+          code: 'export type Paths = {};\n',
+        },
+        {
+          file: new URL('index.ts', servicesDirUrl),
+          code: 'export const services = {};\n',
+        },
+        { file: new URL('foo.json', outDirUrl), code: '{"ok":true}\n' },
+        { file: new URL('foo.ts', outDirUrl), code: 'export const foo = 1;\n' },
+      ],
+    });
+
+    expect(count).toBe(4);
+    expect(fs.readFileSync(path.join(tempDir, 'services.ts'), 'utf-8')).toBe(
+      'export type Paths = {};\n'
+    );
+    expect(
+      fs.readFileSync(path.join(tempDir, 'services', 'index.ts'), 'utf-8')
+    ).toBe('export const services = {};\n');
+    expect(fs.readFileSync(path.join(tempDir, 'foo.json'), 'utf-8')).toBe(
+      '{"ok":true}\n'
+    );
+    expect(fs.readFileSync(path.join(tempDir, 'foo.ts'), 'utf-8')).toBe(
+      'export const foo = 1;\n'
+    );
+  });
+
+  it('does not collide bare sub/.ts with parent sub.ts, while colliding sub/.ts with sub/.d.ts', async () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qraft-write-'));
+    tempDirs.push(tempDir);
+
+    const outDirUrl = pathToFileURL(`${tempDir}${path.sep}`);
+    const subDirUrl = new URL('sub/', outDirUrl);
+    const reporter = createReporter();
+
+    const count = await writeGeneratorFiles({
+      reporter,
+      fileItems: [
+        { directory: outDirUrl, clean: false },
+        { directory: subDirUrl, clean: false },
+        {
+          file: new URL('sub.ts', outDirUrl),
+          code: 'export const parent = 1;\n',
+        },
+        { file: new URL('.ts', subDirUrl), code: 'export const bare = 2;\n' },
+      ],
+    });
+
+    expect(count).toBe(2);
+    expect(fs.readFileSync(path.join(tempDir, 'sub.ts'), 'utf-8')).toBe(
+      'export const parent = 1;\n'
+    );
+    expect(fs.readFileSync(path.join(tempDir, 'sub', '.ts'), 'utf-8')).toBe(
+      'export const bare = 2;\n'
+    );
+
+    await expect(
+      writeGeneratorFiles({
+        reporter: createReporter(),
+        fileItems: [
+          { directory: subDirUrl, clean: false },
+          { file: new URL('.ts', subDirUrl), code: 'first' },
+          { file: new URL('.d.ts', subDirUrl), code: 'second' },
+        ],
+      })
+    ).rejects.toMatchObject({
+      code: 'ERR_DUPLICATE_GENERATED_FILE',
+    });
+  });
+
   it('writes directories and files and returns the count of written files', async () => {
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qraft-write-'));
     tempDirs.push(tempDir);

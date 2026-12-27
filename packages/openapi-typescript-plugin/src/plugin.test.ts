@@ -142,4 +142,10 @@ describe('openapiTypesFileNameOptionParser', () => {
       'OpenAPI Schema types file name must not start with "."'
     );
   });
+
+  it('should throw an error if the input value contains null bytes', () => {
+    expect(() => openapiTypesFileNameOptionParser('schema\0.ts')).toThrowError(
+      'OpenAPI Schema types file name must not contain null bytes'
+    );
+  });
 });

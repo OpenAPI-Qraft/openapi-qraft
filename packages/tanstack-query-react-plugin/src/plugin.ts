@@ -172,18 +172,6 @@ export const plugin: QraftCommandPlugin = {
               operationPredefinedParameters ||
               args.operationPredefinedParameters
             ),
-            additionalGeneratedFiles:
-              typeof args.openapiTypesFileName === 'string' &&
-              args.openapiTypesFileName.length > 0
-                ? [
-                    {
-                      filename: stripTypeScriptExtension(
-                        args.openapiTypesFileName
-                      ),
-                      source: `--openapi-types-file-name '${args.openapiTypesFileName}'`,
-                    },
-                  ]
-                : [],
           });
 
           const supportedCallbacks = new Set([
@@ -284,10 +272,6 @@ export const plugin: QraftCommandPlugin = {
       );
   },
 };
-
-function stripTypeScriptExtension(filename: string): string {
-  return filename.replace(/(?:\.d)?\.ts$/i, '');
-}
 
 function parseBooleanOption(arg: string): boolean {
   const normalized = arg.toLowerCase();

@@ -154,6 +154,14 @@ describe('asyncapiTypesFileNameOptionParser', () => {
       asyncapiTypesFileNameOptionParser('.asyncapi.ts')
     ).toThrowError('AsyncAPI Schema types file name must not start with "."');
   });
+
+  it('should throw an error if the input value contains null bytes', () => {
+    expect(() =>
+      asyncapiTypesFileNameOptionParser('asyncapi\0.ts')
+    ).toThrowError(
+      'AsyncAPI Schema types file name must not contain null bytes'
+    );
+  });
 });
 
 describe('AsyncAPI error classification', () => {

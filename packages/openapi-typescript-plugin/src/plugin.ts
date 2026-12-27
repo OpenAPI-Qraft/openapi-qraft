@@ -1,12 +1,12 @@
 import { QraftCommandPlugin } from '@openapi-qraft/plugin/lib/QraftCommandPlugin';
 import { QraftCliError } from '@qraft/plugin';
 import { formatFileHeader } from '@qraft/plugin/lib/formatFileHeader';
-import { InvalidArgumentError } from 'commander';
-import { generateSchemaTypes } from './generateSchemaTypes.js';
 import {
-  createOpenapiTypesImportPath,
-  isValidTypeScriptFileName,
-} from './lib/createOpenapiTypesImportPath.js';
+  createSchemaTypesFileNameOptionParser,
+  stripTypeScriptExtension,
+} from '@qraft/plugin/lib/generatedFilename';
+import { generateSchemaTypes } from './generateSchemaTypes.js';
+import { createOpenapiTypesImportPath } from './lib/createOpenapiTypesImportPath.js';
 
 export const plugin: QraftCommandPlugin = {
   setupCommand(command) {
@@ -106,10 +106,7 @@ export const plugin: QraftCommandPlugin = {
         if (
           thisCommand.getOptionValueSource('openapiTypesFileName') === 'default'
         ) {
-          openapiTypesFileName = openapiTypesFileName.slice(
-            0,
-            openapiTypesFileName.indexOf('.')
-          );
+          openapiTypesFileName = stripTypeScriptExtension(openapiTypesFileName);
         }
 
         // Set value to `--openapi-types-import-path` option
@@ -149,24 +146,9 @@ export const plugin: QraftCommandPlugin = {
   },
 };
 
-export function openapiTypesFileNameOptionParser(value: string) {
-  if (!isValidTypeScriptFileName(value)) {
-    throw new InvalidArgumentError(
-      'OpenAPI Schema types file name must end with ".ts" or ".d.ts"'
-    );
-  }
+const parseOpenapiTypesFileName =
+  createSchemaTypesFileNameOptionParser('OpenAPI');
 
-  if (value.includes('/') || value.includes('\\')) {
-    throw new InvalidArgumentError(
-      'OpenAPI Schema types file name must not include path'
-    );
-  }
-
-  if (value.startsWith('.')) {
-    throw new InvalidArgumentError(
-      'OpenAPI Schema types file name must not start with "."'
-    );
-  }
-
-  return value;
+export function openapiTypesFileNameOptionParser(value: string): string {
+  return parseOpenapiTypesFileName(value);
 }
