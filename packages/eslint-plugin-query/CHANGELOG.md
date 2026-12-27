@@ -1,5 +1,11 @@
 # @openapi-qraft/eslint-plugin-query
 
+## 2.15.0-beta.13
+
+### Patch Changes
+
+- 7e0b1dc: Update runtime dependencies (`@redocly/openapi-core`, `js-yaml`, `@typescript-eslint/utils`) to patched versions addressing Dependabot security advisories.
+
 ## 2.15.0-beta.12
 
 ## 2.15.0-beta.11
