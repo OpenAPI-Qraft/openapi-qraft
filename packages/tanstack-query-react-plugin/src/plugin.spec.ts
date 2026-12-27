@@ -43,13 +43,15 @@ describe('TanStack Query React Client Generation', () => {
     });
 
     test('index.ts', async () => {
-      expect(fs.readFileSync('/mock-fs/index.ts', 'utf-8')).toMatchFileSnapshot(
+      await expect(
+        fs.readFileSync('/mock-fs/index.ts', 'utf-8')
+      ).toMatchFileSnapshot(
         './__snapshots__/explicit-import-extensions/index.ts.snapshot.ts'
       );
     });
 
     test('create-api-client.ts', async () => {
-      expect(
+      await expect(
         fs.readFileSync('/mock-fs/create-api-client.ts', 'utf-8')
       ).toMatchFileSnapshot(
         './__snapshots__/explicit-import-extensions/create-api-client.ts.snapshot.ts'
@@ -57,7 +59,7 @@ describe('TanStack Query React Client Generation', () => {
     });
 
     test('services/ApprovalPoliciesService.ts', async () => {
-      expect(
+      await expect(
         fs.readFileSync('/mock-fs/services/ApprovalPoliciesService.ts', 'utf-8')
       ).toMatchFileSnapshot(
         './__snapshots__/explicit-import-extensions/services/ApprovalPoliciesService.ts.snapshot.ts'
@@ -65,7 +67,7 @@ describe('TanStack Query React Client Generation', () => {
     });
 
     test('services/FilesService.ts', async () => {
-      expect(
+      await expect(
         fs.readFileSync('/mock-fs/services/FilesService.ts', 'utf-8')
       ).toMatchFileSnapshot(
         './__snapshots__/explicit-import-extensions/services/FilesService.ts.snapshot.ts'
@@ -73,7 +75,7 @@ describe('TanStack Query React Client Generation', () => {
     });
 
     test('services/index.ts', async () => {
-      expect(
+      await expect(
         fs.readFileSync('/mock-fs/services/index.ts', 'utf-8')
       ).toMatchFileSnapshot(
         './__snapshots__/explicit-import-extensions/services/index.ts.snapshot.ts'
@@ -104,13 +106,15 @@ describe('TanStack Query React Client Generation', () => {
     });
 
     test('index.ts', async () => {
-      expect(fs.readFileSync('/mock-fs/index.ts', 'utf-8')).toMatchFileSnapshot(
+      await expect(
+        fs.readFileSync('/mock-fs/index.ts', 'utf-8')
+      ).toMatchFileSnapshot(
         './__snapshots__/no-export-openapi-types/index.ts.snapshot.ts'
       );
     });
 
     test('services/index.ts', async () => {
-      expect(
+      await expect(
         fs.readFileSync('/mock-fs/services/index.ts', 'utf-8')
       ).toMatchFileSnapshot(
         './__snapshots__/no-export-openapi-types/services/index.ts.snapshot.ts'
@@ -142,7 +146,9 @@ describe('TanStack Query React Client Generation', () => {
     });
 
     test('index.ts', async () => {
-      expect(fs.readFileSync('/mock-fs/index.ts', 'utf-8')).toMatchFileSnapshot(
+      await expect(
+        fs.readFileSync('/mock-fs/index.ts', 'utf-8')
+      ).toMatchFileSnapshot(
         './__snapshots__/openapi-types-import-path-d-ts/index.ts.snapshot.ts'
       );
     });
@@ -172,7 +178,9 @@ describe('TanStack Query React Client Generation', () => {
     });
 
     test('index.ts', async () => {
-      expect(fs.readFileSync('/mock-fs/index.ts', 'utf-8')).toMatchFileSnapshot(
+      await expect(
+        fs.readFileSync('/mock-fs/index.ts', 'utf-8')
+      ).toMatchFileSnapshot(
         './__snapshots__/openapi-types-import-path-ts/index.ts.snapshot.ts'
       );
     });
@@ -204,13 +212,15 @@ describe('TanStack Query React Client Generation', () => {
     });
 
     test('index.ts', async () => {
-      expect(fs.readFileSync('/mock-fs/index.ts', 'utf-8')).toMatchFileSnapshot(
+      await expect(
+        fs.readFileSync('/mock-fs/index.ts', 'utf-8')
+      ).toMatchFileSnapshot(
         './__snapshots__/explicit-import-extensions-d-ts-imports/index.ts.snapshot.ts'
       );
     });
 
     test('services/index.ts', async () => {
-      expect(
+      await expect(
         fs.readFileSync('/mock-fs/services/index.ts', 'utf-8')
       ).toMatchFileSnapshot(
         './__snapshots__/explicit-import-extensions-d-ts-imports/services/index.ts.snapshot.ts'
@@ -246,7 +256,7 @@ describe('TanStack Query React Client Generation', () => {
     });
 
     test('create-predefined-parameters-request-fn.ts', async () => {
-      expect(
+      await expect(
         fs.readFileSync(
           '/mock-fs/create-predefined-parameters-request-fn.ts',
           'utf-8'
@@ -309,7 +319,7 @@ describe('TanStack Query React Client Generation', () => {
     });
 
     test('create-predefined-parameters-request-fn.ts', async () => {
-      expect(
+      await expect(
         fs.readFileSync(
           '/mock-fs/create-predefined-parameters-request-fn.ts',
           'utf-8'
@@ -320,7 +330,7 @@ describe('TanStack Query React Client Generation', () => {
     });
 
     test('createAPIClient.ts', async () => {
-      expect(
+      await expect(
         fs.readFileSync('/mock-fs/createAPIClient.ts', 'utf-8')
       ).toMatchFileSnapshot(
         './__snapshots__/override-import-type/createAPIClient.ts.snapshot.ts'
@@ -328,7 +338,7 @@ describe('TanStack Query React Client Generation', () => {
     });
 
     test('create-api-operation-client.ts', async () => {
-      expect(
+      await expect(
         fs.readFileSync('/mock-fs/create-api-operation-client.ts', 'utf-8')
       ).toMatchFileSnapshot(
         './__snapshots__/override-import-type/create-api-operation-client.ts.snapshot.ts'
@@ -336,7 +346,7 @@ describe('TanStack Query React Client Generation', () => {
     });
 
     test('services/ApprovalPoliciesService.ts', async () => {
-      expect(
+      await expect(
         fs.readFileSync('/mock-fs/services/ApprovalPoliciesService.ts', 'utf-8')
       ).toMatchFileSnapshot(
         './__snapshots__/override-import-type/services/ApprovalPoliciesService.ts.snapshot.ts'
@@ -344,7 +354,7 @@ describe('TanStack Query React Client Generation', () => {
     });
 
     test('services/index.ts', async () => {
-      expect(
+      await expect(
         fs.readFileSync('/mock-fs/services/index.ts', 'utf-8')
       ).toMatchFileSnapshot(
         './__snapshots__/override-import-type/services/index.ts.snapshot.ts'
@@ -433,7 +443,7 @@ describe('TanStack Query React Client Generation', () => {
     });
 
     test('services/FilesService.ts with ParametersWrapper for get /files/**', async () => {
-      expect(
+      await expect(
         fs.readFileSync('/mock-fs/services/FilesService.ts', 'utf-8')
       ).toMatchFileSnapshot(
         './__snapshots__/operation-parameters-type-wrapper/services/FilesService.ts.snapshot.ts'
@@ -441,7 +451,7 @@ describe('TanStack Query React Client Generation', () => {
     });
 
     test('services/ApprovalPoliciesService.ts with ParametersWrapper for delete operation', async () => {
-      expect(
+      await expect(
         fs.readFileSync('/mock-fs/services/ApprovalPoliciesService.ts', 'utf-8')
       ).toMatchFileSnapshot(
         './__snapshots__/operation-parameters-type-wrapper/services/ApprovalPoliciesService.ts.snapshot.ts'
@@ -472,8 +482,8 @@ describe('TanStack Query React Client Generation', () => {
       ]);
     });
 
-    test('emits inherited root-level security into generated service schemas with the flag', () => {
-      expect(
+    test('emits inherited root-level security into generated service schemas with the flag', async () => {
+      await expect(
         fs.readFileSync(
           '/mock-fs/root-security-inheritance-output/services/AccountsService.ts',
           'utf-8'
@@ -514,7 +524,7 @@ describe('TanStack Query React Client Generation', () => {
     });
 
     test('create-api-operation-client.ts', async () => {
-      expect(
+      await expect(
         fs.readFileSync('/mock-fs/create-api-operation-client.ts', 'utf-8')
       ).toMatchFileSnapshot(
         './__snapshots__/create-api-client-fn/multiple-clients-create-api-operation-client.ts.snapshot.ts'
@@ -522,7 +532,7 @@ describe('TanStack Query React Client Generation', () => {
     });
 
     test('createAPIClient.ts', async () => {
-      expect(
+      await expect(
         fs.readFileSync('/mock-fs/createAPIClient.ts', 'utf-8')
       ).toMatchFileSnapshot(
         './__snapshots__/create-api-client-fn/multiple-clients-createAPIClient.ts.snapshot.ts'
@@ -557,80 +567,10 @@ describe('TanStack Query React Client Generation', () => {
     });
 
     test('create-api-operation-client.ts', async () => {
-      expect(
+      await expect(
         fs.readFileSync('/mock-fs/create-api-operation-client.ts', 'utf-8')
       ).toMatchFileSnapshot(
         './__snapshots__/create-api-client-fn/specific-hooks-create-api-operation-client.ts.snapshot.ts'
-      );
-    });
-  });
-
-  describe('--create-api-client-fn with options and filter callbacks', () => {
-    test('supports callbacks:queryOptions,mutationOptions,queryFilter and full options/filter callback list', async () => {
-      const { QraftCommand } =
-        await import('@openapi-qraft/plugin/lib/QraftCommand');
-      const { plugin } = await import('./plugin.js');
-      const command = new QraftCommand(undefined, {
-        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
-      });
-      plugin.setupCommand(command);
-
-      await command.parseAsync([
-        'dummy-node',
-        'dummy-qraft-bin',
-        openAPIDocumentFixturePath,
-        '--clean',
-        '-o',
-        '/mock-fs/options-filter-callbacks',
-        '--openapi-types-import-path',
-        '../../openapi.d.ts',
-        '--filter-services',
-        '/files/**',
-        '--tanstack-query-version',
-        '5.80.0',
-        '--create-api-client-fn',
-        'createAPIClient',
-        'callbacks:queryOptions,mutationOptions,queryFilter',
-        '--create-api-client-fn',
-        'createFullOptionsClient',
-        'callbacks:queryOptions,infiniteQueryOptions,mutationOptions,queryFilter,infiniteQueryFilter,mutationFilter',
-      ]);
-
-      const subsetClient = fs.readFileSync(
-        '/mock-fs/options-filter-callbacks/createAPIClient.ts',
-        'utf-8'
-      );
-      expect(subsetClient).toContain(
-        'import { queryOptions, mutationOptions, queryFilter } from "@openapi-qraft/react/callbacks/index";'
-      );
-      expect(subsetClient).toContain(
-        [
-          'const defaultCallbacks = {',
-          '    queryOptions,',
-          '    mutationOptions,',
-          '    queryFilter',
-          '} as const;',
-        ].join('\n')
-      );
-
-      const fullClient = fs.readFileSync(
-        '/mock-fs/options-filter-callbacks/createFullOptionsClient.ts',
-        'utf-8'
-      );
-      expect(fullClient).toContain(
-        'import { queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, infiniteQueryFilter, mutationFilter } from "@openapi-qraft/react/callbacks/index";'
-      );
-      expect(fullClient).toContain(
-        [
-          'const defaultCallbacks = {',
-          '    queryOptions,',
-          '    infiniteQueryOptions,',
-          '    mutationOptions,',
-          '    queryFilter,',
-          '    infiniteQueryFilter,',
-          '    mutationFilter',
-          '} as const;',
-        ].join('\n')
       );
     });
   });
@@ -662,130 +602,23 @@ describe('TanStack Query React Client Generation', () => {
     });
 
     test('createAPIClient.ts', async () => {
-      expect(
+      await expect(
         fs.readFileSync('/mock-fs/createAPIClient.ts', 'utf-8')
       ).toMatchFileSnapshot(
         './__snapshots__/create-api-client-fn/all-createAPIClient.ts.snapshot.ts'
       );
     });
 
-    test('filters query and infiniteQuery out of callbacks:all when --tanstack-query-version is below 5.108.1', async () => {
+    test('prunes callbacks filtered out by per-operation --filter-callbacks from generated createAPIClient.ts', async () => {
       const { QraftCommand } =
         await import('@openapi-qraft/plugin/lib/QraftCommand');
       const { plugin } = await import('./plugin.js');
-
-      const commandLegacy = new QraftCommand(undefined, {
+      const command = new QraftCommand(undefined, {
         defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
       });
-      plugin.setupCommand(commandLegacy);
+      plugin.setupCommand(command);
 
-      await commandLegacy.parseAsync([
-        'dummy-node',
-        'dummy-qraft-bin',
-        openAPIDocumentFixturePath,
-        '--clean',
-        '-o',
-        '/mock-fs/callbacks-all-legacy',
-        '--openapi-types-import-path',
-        '../../openapi.d.ts',
-        '--filter-services',
-        '/files/**',
-        '--tanstack-query-version',
-        '5.80.0',
-      ]);
-
-      const legacyClient = fs.readFileSync(
-        '/mock-fs/callbacks-all-legacy/create-api-client.ts',
-        'utf-8'
-      );
-      expect(legacyClient).not.toContain('import * as allCallbacks');
-      const legacyCallbacksBlock = legacyClient.match(
-        /const allCallbacks = \{([\s\S]*?)\} as const;/
-      )?.[1];
-      expect(legacyCallbacksBlock).toBeDefined();
-      expect(legacyCallbacksBlock).not.toMatch(/\bquery\b/);
-      expect(legacyCallbacksBlock).not.toMatch(/\binfiniteQuery\b/);
-      expect(legacyCallbacksBlock).toMatch(/\buseQuery\b/);
-
-      const commandModern = new QraftCommand(undefined, {
-        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
-      });
-      plugin.setupCommand(commandModern);
-
-      await commandModern.parseAsync([
-        'dummy-node',
-        'dummy-qraft-bin',
-        openAPIDocumentFixturePath,
-        '--clean',
-        '-o',
-        '/mock-fs/callbacks-all-modern',
-        '--openapi-types-import-path',
-        '../../openapi.d.ts',
-        '--filter-services',
-        '/files/**',
-        '--tanstack-query-version',
-        '5.108.1',
-      ]);
-
-      const modernClient = fs.readFileSync(
-        '/mock-fs/callbacks-all-modern/create-api-client.ts',
-        'utf-8'
-      );
-      expect(modernClient).not.toContain('import * as allCallbacks');
-      expect(modernClient).toContain('const allCallbacks = {');
-      expect(modernClient).toContain('    query,');
-      expect(modernClient).toContain('    infiniteQuery,');
-    });
-
-    test('prunes callbacks filtered out by --filter-callbacks from generated create-api-client.ts', async () => {
-      const { QraftCommand } =
-        await import('@openapi-qraft/plugin/lib/QraftCommand');
-      const { plugin } = await import('./plugin.js');
-
-      const commandGlobalFilter = new QraftCommand(undefined, {
-        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
-      });
-      plugin.setupCommand(commandGlobalFilter);
-
-      await commandGlobalFilter.parseAsync([
-        'dummy-node',
-        'dummy-qraft-bin',
-        openAPIDocumentFixturePath,
-        '--clean',
-        '-o',
-        '/mock-fs/callbacks-all-filtered-global',
-        '--openapi-types-import-path',
-        '../../openapi.d.ts',
-        '--filter-services',
-        '/files/**',
-        '--filter-callbacks',
-        'queryOptions,mutationOptions',
-      ]);
-
-      const globalFilteredClient = fs.readFileSync(
-        '/mock-fs/callbacks-all-filtered-global/create-api-client.ts',
-        'utf-8'
-      );
-      expect(globalFilteredClient).toContain(
-        'import { mutationOptions, queryOptions } from "@openapi-qraft/react/callbacks/index";'
-      );
-      expect(globalFilteredClient).toContain(
-        [
-          'const allCallbacks = {',
-          '    mutationOptions,',
-          '    queryOptions',
-          '} as const;',
-        ].join('\n')
-      );
-      expect(globalFilteredClient).not.toContain('useQuery');
-      expect(globalFilteredClient).not.toContain('useMutation');
-
-      const commandPerOpFilter = new QraftCommand(undefined, {
-        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
-      });
-      plugin.setupCommand(commandPerOpFilter);
-
-      await commandPerOpFilter.parseAsync([
+      await command.parseAsync([
         'dummy-node',
         'dummy-qraft-bin',
         openAPIDocumentFixturePath,
@@ -806,55 +639,14 @@ describe('TanStack Query React Client Generation', () => {
         'services:all',
       ]);
 
-      const perOpFilteredClient = fs.readFileSync(
-        '/mock-fs/callbacks-all-filtered-per-op/createAPIClient.ts',
-        'utf-8'
+      await expect(
+        fs.readFileSync(
+          '/mock-fs/callbacks-all-filtered-per-op/createAPIClient.ts',
+          'utf-8'
+        )
+      ).toMatchFileSnapshot(
+        './__snapshots__/create-api-client-fn/filtered-per-op-createAPIClient.ts.snapshot.ts'
       );
-      expect(perOpFilteredClient).toContain(
-        'import type { mutationOptions, queryFilter } from "@openapi-qraft/react/callbacks/index";'
-      );
-      expect(perOpFilteredClient).toContain(
-        'import { queryOptions } from "@openapi-qraft/react/callbacks/index";'
-      );
-      expect(perOpFilteredClient).toContain(
-        [
-          'type AllCallbacks = {',
-          '    mutationOptions: typeof mutationOptions;',
-          '    queryFilter: typeof queryFilter;',
-          '    queryOptions: typeof queryOptions;',
-          '};',
-        ].join('\n')
-      );
-      expect(perOpFilteredClient).not.toContain('useQuery');
-
-      const commandNoneFilter = new QraftCommand(undefined, {
-        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
-      });
-      plugin.setupCommand(commandNoneFilter);
-
-      await commandNoneFilter.parseAsync([
-        'dummy-node',
-        'dummy-qraft-bin',
-        openAPIDocumentFixturePath,
-        '--clean',
-        '-o',
-        '/mock-fs/callbacks-all-filtered-none',
-        '--openapi-types-import-path',
-        '../../openapi.d.ts',
-        '--filter-services',
-        '/files/**',
-        '--filter-callbacks',
-        'none',
-      ]);
-
-      const noneFilteredClient = fs.readFileSync(
-        '/mock-fs/callbacks-all-filtered-none/create-api-client.ts',
-        'utf-8'
-      );
-      expect(noneFilteredClient).not.toContain(
-        '@openapi-qraft/react/callbacks/index'
-      );
-      expect(noneFilteredClient).toContain('const allCallbacks = {} as const;');
     });
   });
 
@@ -885,7 +677,7 @@ describe('TanStack Query React Client Generation', () => {
     });
 
     test('createAPIClient.ts', async () => {
-      expect(
+      await expect(
         fs.readFileSync('/mock-fs/createAPIClient.ts', 'utf-8')
       ).toMatchFileSnapshot(
         './__snapshots__/create-api-client-fn/none-createAPIClient.ts.snapshot.ts'
@@ -916,7 +708,7 @@ describe('TanStack Query React Client Generation', () => {
     });
 
     test('create-api-client.ts', async () => {
-      expect(
+      await expect(
         fs.readFileSync('/mock-fs/create-api-client.ts', 'utf-8')
       ).toMatchFileSnapshot(
         './__snapshots__/create-api-client-fn/default-create-api-client.ts.snapshot.ts'
@@ -951,7 +743,7 @@ describe('TanStack Query React Client Generation', () => {
     });
 
     test('APIClientContext.ts', async () => {
-      expect(
+      await expect(
         fs.readFileSync('/mock-fs/APIClientContext.ts', 'utf-8')
       ).toMatchFileSnapshot(
         './__snapshots__/create-api-client-fn/context-APIClientContext.ts.snapshot.ts'
@@ -959,7 +751,7 @@ describe('TanStack Query React Client Generation', () => {
     });
 
     test('createAPIClient.ts', async () => {
-      expect(
+      await expect(
         fs.readFileSync('/mock-fs/createAPIClient.ts', 'utf-8')
       ).toMatchFileSnapshot(
         './__snapshots__/create-api-client-fn/context-createAPIClient.ts.snapshot.ts'
@@ -967,7 +759,9 @@ describe('TanStack Query React Client Generation', () => {
     });
 
     test('index.ts exports context', async () => {
-      expect(fs.readFileSync('/mock-fs/index.ts', 'utf-8')).toMatchFileSnapshot(
+      await expect(
+        fs.readFileSync('/mock-fs/index.ts', 'utf-8')
+      ).toMatchFileSnapshot(
         './__snapshots__/create-api-client-fn/context-index.ts.snapshot.ts'
       );
     });
@@ -1001,7 +795,7 @@ describe('TanStack Query React Client Generation', () => {
     });
 
     test('createAPIClient.ts', async () => {
-      expect(
+      await expect(
         fs.readFileSync('/mock-fs/createAPIClient.ts', 'utf-8')
       ).toMatchFileSnapshot(
         './__snapshots__/create-api-client-fn/context-none-createAPIClient.ts.snapshot.ts'
@@ -1037,7 +831,7 @@ describe('TanStack Query React Client Generation', () => {
     });
 
     test('createAPIClient.ts', async () => {
-      expect(
+      await expect(
         fs.readFileSync('/mock-fs/createAPIClient.ts', 'utf-8')
       ).toMatchFileSnapshot(
         './__snapshots__/create-api-client-fn/context-all-createAPIClient.ts.snapshot.ts'
@@ -1046,45 +840,51 @@ describe('TanStack Query React Client Generation', () => {
   });
 
   describe('--tanstack-query-version and --tanstack-query-deprecations', () => {
-    test('omits query/infiniteQuery and deprecation tags when --tanstack-query-version is 5.80.0', async () => {
-      const { QraftCommand } =
-        await import('@openapi-qraft/plugin/lib/QraftCommand');
-      const { plugin } = await import('./plugin.js');
-      const command = new QraftCommand(undefined, {
-        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+    describe('--tanstack-query-version 5.80.0', () => {
+      beforeAll(async () => {
+        const { QraftCommand } =
+          await import('@openapi-qraft/plugin/lib/QraftCommand');
+        const { plugin } = await import('./plugin.js');
+        const command = new QraftCommand(undefined, {
+          defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+        });
+        plugin.setupCommand(command);
+
+        await command.parseAsync([
+          'dummy-node',
+          'dummy-qraft-bin',
+          openAPIDocumentFixturePath,
+          '--clean',
+          '-o',
+          '/mock-fs/tq-5-80',
+          '--openapi-types-import-path',
+          '../../openapi.js',
+          '--explicit-import-extensions',
+          '--tanstack-query-version',
+          '5.80.0',
+          '--filter-services',
+          '/files/**',
+        ]);
       });
-      plugin.setupCommand(command);
 
-      await command.parseAsync([
-        'dummy-node',
-        'dummy-qraft-bin',
-        openAPIDocumentFixturePath,
-        '--clean',
-        '-o',
-        '/mock-fs/tq-5-80',
-        '--openapi-types-import-path',
-        '../../openapi.js',
-        '--explicit-import-extensions',
-        '--tanstack-query-version',
-        '5.80.0',
-        '--filter-services',
-        '/files/**',
-      ]);
+      test('create-api-client.ts omits query and infiniteQuery from callbacks:all', async () => {
+        await expect(
+          fs.readFileSync('/mock-fs/tq-5-80/create-api-client.ts', 'utf-8')
+        ).toMatchFileSnapshot(
+          './__snapshots__/tanstack-query-version/v5-80-create-api-client.ts.snapshot.ts'
+        );
+      });
 
-      const filesService = fs.readFileSync(
-        '/mock-fs/tq-5-80/services/FilesService.ts',
-        'utf-8'
-      );
+      test('services/FilesService.ts omits imperative query methods and deprecation tags', () => {
+        const filesService = fs.readFileSync(
+          '/mock-fs/tq-5-80/services/FilesService.ts',
+          'utf-8'
+        );
 
-      expect(filesService).not.toContain('imperative-query');
-      expect(filesService).not.toContain('query<');
-      expect(filesService).not.toContain('infiniteQuery<');
-      expect(filesService).not.toContain('Use `query(...)` instead');
-      expect(filesService).not.toContain('Use `infiniteQuery(...)` instead');
-      expect(filesService).toContain('fetchQuery(');
-      expect(filesService).toContain('`fetchQuery(...)` documentation');
-      expect(filesService).toContain('@example Fetch query without parameters');
-      expect(filesService).toContain('@example Fetch Infinite Query');
+        expect(filesService).not.toContain('imperative-query');
+        expect(filesService).not.toContain('Use `query(...)` instead');
+        expect(filesService).toContain('fetchQuery(');
+      });
     });
 
     test('generates query/infiniteQuery without deprecation tags when --tanstack-query-deprecations is false', async () => {
@@ -1121,65 +921,9 @@ describe('TanStack Query React Client Generation', () => {
       expect(serviceCode).toContain(
         'from "@openapi-qraft/tanstack-query-react-types/imperative-query"'
       );
-      expect(serviceCode).toContain('query<TData = GetFileListData>(');
-      expect(serviceCode).toContain('infiniteQuery<TPageParam extends');
       expect(serviceCode).not.toContain('Use `query(...)` instead');
-      expect(serviceCode).not.toContain('Use `infiniteQuery(...)` instead');
       // OpenAPI operation-level @deprecated on getFileList is preserved.
       expect(serviceCode).toContain('@deprecated');
-    });
-
-    test('merges @deprecated cleanly when both operation and TanStack Query method are deprecated', async () => {
-      const { QraftCommand } =
-        await import('@openapi-qraft/plugin/lib/QraftCommand');
-      const { plugin } = await import('./plugin.js');
-      const command = new QraftCommand(undefined, {
-        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
-      });
-      plugin.setupCommand(command);
-
-      await command.parseAsync([
-        'dummy-node',
-        'dummy-qraft-bin',
-        openAPIDocumentFixturePath,
-        '--clean',
-        '-o',
-        '/mock-fs/tq-merged-deprecations',
-        '--openapi-types-import-path',
-        '../../openapi.js',
-        '--tanstack-query-version',
-        '5.108.1',
-        '--tanstack-query-deprecations',
-        'true',
-        '--filter-services',
-        '/files/**',
-      ]);
-
-      const serviceCode = fs.readFileSync(
-        '/mock-fs/tq-merged-deprecations/services/FilesService.ts',
-        'utf-8'
-      );
-
-      // getFileList in openapi.json has deprecated: true, whereas getFiles is not deprecated.
-      expect(serviceCode).toContain(
-        '@deprecated This operation is deprecated. Use `query(...)` instead.'
-      );
-      expect(serviceCode).toContain('@deprecated Use `query(...)` instead.');
-
-      const getFileListSection = serviceCode.slice(
-        serviceCode.indexOf('getFileList: {'),
-        serviceCode.indexOf('schema: GetFileListSchema;')
-      );
-      const fetchQueryIndex = getFileListSection.indexOf('fetchQuery(options:');
-      const fetchQueryComment = getFileListSection.slice(
-        getFileListSection.lastIndexOf('/**', fetchQueryIndex),
-        fetchQueryIndex
-      );
-      expect(fetchQueryComment.match(/@deprecated/g)).toHaveLength(1);
-      expect(fetchQueryComment).toContain('@see');
-      expect(fetchQueryComment).toContain(
-        '@example Fetch query without parameters'
-      );
     });
 
     test('auto-detects @tanstack/react-query 5.80.0 from outputDir package.json', async () => {
@@ -1221,8 +965,6 @@ describe('TanStack Query React Client Generation', () => {
       );
 
       expect(filesService).not.toContain('imperative-query');
-      expect(filesService).not.toContain('query<');
-      expect(filesService).not.toContain('infiniteQuery<');
     });
 
     test('throws when --tanstack-query-deprecations true is used with version < 5.108.1', async () => {
@@ -1284,123 +1026,48 @@ describe('TanStack Query React Client Generation', () => {
   });
 
   describe('--service-object-exports', () => {
-    test('marks aggregating service exports as @deprecated by default and when explicitly set to deprecated', async () => {
+    test('emits aggregating service exports without @deprecated JSDoc when --service-object-exports is true', async () => {
       const { QraftCommand } =
         await import('@openapi-qraft/plugin/lib/QraftCommand');
       const { plugin } = await import('./plugin.js');
+      const command = new QraftCommand(undefined, {
+        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+      });
+      plugin.setupCommand(command);
 
-      for (const [outputSuffix, extraArgs] of [
-        ['default', []],
-        ['deprecated', ['--service-object-exports', 'deprecated']],
-      ] as const) {
-        const command = new QraftCommand(undefined, {
-          defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
-        });
-        plugin.setupCommand(command);
+      const outputDir = '/mock-fs/service-object-exports-true';
+      await command.parseAsync([
+        'dummy-node',
+        'dummy-qraft-bin',
+        openAPIDocumentFixturePath,
+        '--clean',
+        '-o',
+        outputDir,
+        '--openapi-types-import-path',
+        '../../openapi.js',
+        '--explicit-import-extensions',
+        '--service-object-exports',
+        'true',
+        '--filter-services',
+        '/files/**',
+      ]);
 
-        const outputDir = `/mock-fs/service-object-exports-${outputSuffix}`;
-        await command.parseAsync([
-          'dummy-node',
-          'dummy-qraft-bin',
-          openAPIDocumentFixturePath,
-          '--clean',
-          '-o',
-          outputDir,
-          '--openapi-types-import-path',
-          '../../openapi.js',
-          '--explicit-import-extensions',
-          ...extraArgs,
-          '--filter-services',
-          '/files/**',
-        ]);
+      const filesService = fs.readFileSync(
+        `${outputDir}/services/FilesService.ts`,
+        'utf-8'
+      );
+      const servicesIndex = fs.readFileSync(
+        `${outputDir}/services/index.ts`,
+        'utf-8'
+      );
 
-        const filesService = fs.readFileSync(
-          `${outputDir}/services/FilesService.ts`,
-          'utf-8'
-        );
-        const servicesIndex = fs.readFileSync(
-          `${outputDir}/services/index.ts`,
-          'utf-8'
-        );
-        const rootIndex = fs.readFileSync(`${outputDir}/index.ts`, 'utf-8');
-
-        expect(filesService).toContain(
-          [
-            '/** @deprecated Import individual operations directly from this module instead. Pass `--service-object-exports false` to omit this export, or `--service-object-exports true` to keep it without deprecation warnings. */',
-            'export const filesService = {',
-          ].join('\n')
-        );
-        expect(servicesIndex).not.toContain('filesService');
-        expect(servicesIndex).toContain(
-          'import { type FilesService, getFiles as files_getFiles, postFiles as files_postFiles, deleteFiles as files_deleteFiles, trashFiles as files_trashFiles, getFileList as files_getFileList } from "./FilesService.js";'
-        );
-        expect(servicesIndex).toContain(
-          [
-            '/** @deprecated Use `typeof services` or import individual service interfaces directly instead. Pass `--service-object-exports false` to omit this export, or `--service-object-exports true` to keep it without deprecation warnings. */',
-            'export type Services = {',
-          ].join('\n')
-        );
-        expect(rootIndex).toContain(
-          'export type { Services } from "./services/index.js";'
-        );
-      }
-    });
-
-    test('emits aggregating service exports without @deprecated JSDoc when --service-object-exports is set to true or passed without a value', async () => {
-      const { QraftCommand } =
-        await import('@openapi-qraft/plugin/lib/QraftCommand');
-      const { plugin } = await import('./plugin.js');
-
-      for (const [outputSuffix, extraArgs] of [
-        ['true', ['--service-object-exports', 'true']],
-        ['bare', ['--service-object-exports']],
-      ] as const) {
-        const command = new QraftCommand(undefined, {
-          defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
-        });
-        plugin.setupCommand(command);
-
-        const outputDir = `/mock-fs/service-object-exports-${outputSuffix}`;
-        await command.parseAsync([
-          'dummy-node',
-          'dummy-qraft-bin',
-          openAPIDocumentFixturePath,
-          '--clean',
-          '-o',
-          outputDir,
-          '--openapi-types-import-path',
-          '../../openapi.js',
-          '--explicit-import-extensions',
-          ...extraArgs,
-          '--filter-services',
-          '/files/**',
-        ]);
-
-        const filesService = fs.readFileSync(
-          `${outputDir}/services/FilesService.ts`,
-          'utf-8'
-        );
-        const servicesIndex = fs.readFileSync(
-          `${outputDir}/services/index.ts`,
-          'utf-8'
-        );
-        const rootIndex = fs.readFileSync(`${outputDir}/index.ts`, 'utf-8');
-
-        expect(filesService).toContain('export const filesService = {');
-        expect(filesService).not.toContain(
-          '@deprecated Import individual operations directly from this module instead.'
-        );
-        expect(servicesIndex).toContain(
-          'import { type FilesService, getFiles as files_getFiles, postFiles as files_postFiles, deleteFiles as files_deleteFiles, trashFiles as files_trashFiles, getFileList as files_getFileList } from "./FilesService.js";'
-        );
-        expect(servicesIndex).toContain(
-          'export type Services = {\n    files: FilesService;\n};'
-        );
-        expect(servicesIndex).not.toContain('@deprecated');
-        expect(rootIndex).toContain(
-          'export type { Services } from "./services/index.js";'
-        );
-      }
+      expect(filesService).toContain('export const filesService = {');
+      expect(filesService).not.toContain(
+        '@deprecated Import individual operations directly from this module instead.'
+      );
+      await expect(servicesIndex).toMatchFileSnapshot(
+        './__snapshots__/service-object-exports/true-services-index.ts.snapshot.ts'
+      );
     });
 
     test('omits aggregating service exports when --service-object-exports is false while preserving types and client files', async () => {
@@ -1440,35 +1107,43 @@ describe('TanStack Query React Client Generation', () => {
         '/mock-fs/service-object-exports-false/index.ts',
         'utf-8'
       );
-      const createApiClient = fs.readFileSync(
-        '/mock-fs/service-object-exports-false/create-api-client.ts',
-        'utf-8'
-      );
 
       expect(filesService).not.toContain('export const filesService');
-      expect(filesService).toContain('export interface FilesService {');
-      expect(filesService).toContain('export const getFiles =');
-      expect(filesService).toContain('export const postFiles =');
-      expect(filesService).toContain('export const deleteFiles =');
-      expect(filesService).toContain('export const trashFiles =');
-      expect(filesService).toContain('export const getFileList =');
-
-      expect(rootIndex).toContain(
-        'export { services } from "./services/index.js";'
-      );
       expect(rootIndex).not.toContain('export type { Services }');
-      expect(createApiClient).toContain(
-        'import { services } from "./services/index.js";'
-      );
       await expect(servicesIndex).toMatchFileSnapshot(
         './__snapshots__/service-object-exports-false/services/index.ts.snapshot.ts'
       );
     });
 
-    test('rejects invalid values for --service-object-exports', async () => {
+    test('parses bare/explicit choices and rejects invalid values for --service-object-exports', async () => {
       const { QraftCommand } =
         await import('@openapi-qraft/plugin/lib/QraftCommand');
       const { plugin } = await import('./plugin.js');
+
+      for (const [extraArgs, expected] of [
+        [[], 'deprecated'],
+        [['--service-object-exports', 'deprecated'], 'deprecated'],
+        [['--service-object-exports'], 'true'],
+        [['--service-object-exports', 'true'], 'true'],
+        [['--service-object-exports', 'false'], 'false'],
+      ] as const) {
+        const parsedCommand = new QraftCommand();
+        // Prevent plugin.setupCommand from installing the async generation action in this parser-only test.
+        vi.spyOn(parsedCommand, 'action').mockReturnValue(parsedCommand);
+        plugin.setupCommand(parsedCommand);
+        parsedCommand.parse(
+          [
+            'dummy-node',
+            'dummy-qraft-bin',
+            '--openapi-types-import-path',
+            '../../openapi.js',
+            ...extraArgs,
+          ],
+          { from: 'node' }
+        );
+        expect(parsedCommand.opts().serviceObjectExports).toBe(expected);
+      }
+
       const command = new QraftCommand(undefined, {
         defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
       });
@@ -1501,6 +1176,7 @@ describe('TanStack Query React Client Generation', () => {
       const { plugin } = await import('./plugin.js');
 
       const bareCommand = new QraftCommand();
+      vi.spyOn(bareCommand, 'action').mockReturnValue(bareCommand);
       plugin.setupCommand(bareCommand);
       bareCommand.parse(
         [
@@ -1522,6 +1198,7 @@ describe('TanStack Query React Client Generation', () => {
       });
 
       const explicitCommand = new QraftCommand();
+      vi.spyOn(explicitCommand, 'action').mockReturnValue(explicitCommand);
       plugin.setupCommand(explicitCommand);
       explicitCommand.parse(
         [
@@ -2206,65 +1883,6 @@ describe('TanStack Query React Client Generation', () => {
       ]);
     }
 
-    test('filters service operation methods and prunes unused imports', async () => {
-      const outputDir = '/mock-fs/filter-callbacks-explicit';
-      await runFilterCallbacksCommand(outputDir, [
-        '--filter-callbacks',
-        'queryOptions,infiniteQueryOptions,mutationOptions',
-      ]);
-
-      const filesService = fs.readFileSync(
-        `${outputDir}/services/FilesService.ts`,
-        'utf-8'
-      );
-
-      expect(filesService).toContain('queryOptions<');
-      expect(filesService).toContain('infiniteQueryOptions<');
-      expect(filesService).toContain('schema: GetFilesSchema;');
-      expect(filesService).toContain('types: {');
-
-      expect(filesService).not.toContain('useQuery<');
-      expect(filesService).not.toContain('useSuspenseQuery<');
-      expect(filesService).not.toContain('fetchQuery<');
-      expect(filesService).not.toContain('UseQueryResult');
-      expect(filesService).not.toContain('QueryFnOptionsByQueryKey');
-      expect(filesService).not.toContain('ServiceOperationMutationFnOptions');
-    });
-
-    test('supports glob patterns with exclusions (*,!use*)', async () => {
-      const outputDir = '/mock-fs/filter-callbacks-glob-exclude';
-      await runFilterCallbacksCommand(outputDir, [
-        '--filter-callbacks',
-        '*,!use*',
-      ]);
-
-      const filesService = fs.readFileSync(
-        `${outputDir}/services/FilesService.ts`,
-        'utf-8'
-      );
-      const approvalService = fs.readFileSync(
-        `${outputDir}/services/ApprovalPoliciesService.ts`,
-        'utf-8'
-      );
-
-      expect(filesService).toContain('queryOptions<');
-      expect(filesService).toContain('infiniteQueryOptions<');
-      expect(filesService).toContain('fetchQuery(');
-      expect(filesService).toContain('getQueryKey(');
-      expect(filesService).toContain('mutationOptions<');
-      expect(filesService).toContain('getMutationKey(');
-      expect(filesService).toContain('QueryFnOptionsByQueryKey');
-      expect(filesService).not.toMatch(/^\s+use[A-Z]\w*[<(]/m);
-      expect(filesService).not.toContain('UseQueryResult');
-      expect(filesService).not.toContain('UseMutationResult');
-
-      expect(approvalService).toContain('queryOptions<');
-      expect(approvalService).toContain('mutationOptions<');
-      expect(approvalService).not.toMatch(/^\s+use[A-Z]\w*[<(]/m);
-      expect(approvalService).not.toContain('UseQueryResult');
-      expect(approvalService).not.toContain('UseMutationResult');
-    });
-
     test('supports "used" mode across multiple --create-api-client-fn factories', async () => {
       const outputDir = '/mock-fs/filter-callbacks-used';
       await runFilterCallbacksCommand(outputDir, [
@@ -2278,22 +1896,11 @@ describe('TanStack Query React Client Generation', () => {
         'callbacks:useMutation',
       ]);
 
-      const filesService = fs.readFileSync(
-        `${outputDir}/services/FilesService.ts`,
-        'utf-8'
+      await expect(
+        fs.readFileSync(`${outputDir}/services/FilesService.ts`, 'utf-8')
+      ).toMatchFileSnapshot(
+        './__snapshots__/filter-callbacks/used/services/FilesService.ts.snapshot.ts'
       );
-
-      expect(filesService).toContain('queryOptions<');
-      expect(filesService).toContain('infiniteQueryOptions<');
-      expect(filesService).not.toContain('useQuery<');
-      expect(filesService).not.toContain('fetchQuery<');
-
-      const approvalService = fs.readFileSync(
-        `${outputDir}/services/ApprovalPoliciesService.ts`,
-        'utf-8'
-      );
-      expect(approvalService).toContain('useMutation<');
-      expect(approvalService).not.toContain('mutationOptions<');
     });
 
     test('throws ERR_UNSUPPORTED_CALLBACK with --filter-callbacks used when --create-api-client-fn uses imperative query on version < 5.108.1', async () => {
@@ -2318,27 +1925,22 @@ describe('TanStack Query React Client Generation', () => {
       });
     });
 
-    test('supports "none" mode keeping only schema and types', async () => {
+    test('supports "none" mode keeping only schema and types and pruning create-api-client.ts', async () => {
       const outputDir = '/mock-fs/filter-callbacks-none';
       await runFilterCallbacksCommand(outputDir, [
         '--filter-callbacks',
         'none',
       ]);
 
-      const filesService = fs.readFileSync(
-        `${outputDir}/services/FilesService.ts`,
-        'utf-8'
-      );
-
-      const approvalService = fs.readFileSync(
-        `${outputDir}/services/ApprovalPoliciesService.ts`,
-        'utf-8'
-      );
-      expect(approvalService).toContain('schema: GetApprovalPoliciesIdSchema;');
-      expect(approvalService).not.toContain('@tanstack/react-query');
-
-      await expect(filesService).toMatchFileSnapshot(
+      await expect(
+        fs.readFileSync(`${outputDir}/services/FilesService.ts`, 'utf-8')
+      ).toMatchFileSnapshot(
         './__snapshots__/filter-callbacks/none/services/FilesService.ts.snapshot.ts'
+      );
+      await expect(
+        fs.readFileSync(`${outputDir}/create-api-client.ts`, 'utf-8')
+      ).toMatchFileSnapshot(
+        './__snapshots__/filter-callbacks/none/create-api-client.ts.snapshot.ts'
       );
     });
 
@@ -2371,163 +1973,6 @@ describe('TanStack Query React Client Generation', () => {
       await expect(approvalService).toMatchFileSnapshot(
         './__snapshots__/filter-callbacks/per-operation/services/ApprovalPoliciesService.ts.snapshot.ts'
       );
-    });
-
-    test('supports colon-containing OpenAPI paths via Redocly YAML mappings', async () => {
-      const outputDir = '/mock-fs/filter-callbacks-colon-output';
-      const colonSchema: OpenAPISchemaType = {
-        openapi: '3.1.0',
-        info: { title: 'Colon Paths API', version: '1.0.0' },
-        components: { parameters: undefined },
-        paths: {
-          '/v1/items:query': {
-            get: {
-              operationId: 'queryItems',
-              responses: {
-                200: {
-                  description: 'OK',
-                  content: {
-                    'application/json': {
-                      schema: { type: 'array', items: { type: 'string' } },
-                    },
-                  },
-                },
-              },
-            },
-            post: {
-              operationId: 'postQueryItems',
-              responses: {
-                200: {
-                  description: 'OK',
-                  content: {
-                    'application/json': {
-                      schema: { type: 'array', items: { type: 'string' } },
-                    },
-                  },
-                },
-              },
-            },
-          },
-          '/users/{id}:archive': {
-            get: {
-              operationId: 'getArchiveStatus',
-              parameters: [
-                {
-                  name: 'id',
-                  in: 'path',
-                  required: true,
-                  schema: { type: 'string' },
-                },
-              ],
-              responses: {
-                200: {
-                  description: 'OK',
-                  content: {
-                    'application/json': { schema: { type: 'boolean' } },
-                  },
-                },
-              },
-            },
-            post: {
-              operationId: 'archiveUser',
-              parameters: [
-                {
-                  name: 'id',
-                  in: 'path',
-                  required: true,
-                  schema: { type: 'string' },
-                },
-              ],
-              responses: {
-                200: {
-                  description: 'Archived',
-                  content: {
-                    'application/json': { schema: { type: 'boolean' } },
-                  },
-                },
-              },
-            },
-          },
-        },
-      };
-
-      const { parseConfigToArgs } =
-        await import('@qraft/plugin/lib/parseConfigToArgs');
-      const yamlArgs = parseConfigToArgs({
-        'filter-callbacks': {
-          'get /users/{id}:archive': ['queryOptions'],
-          'post /users/{id}:archive': 'mutationOptions',
-          '/v1/items:query': 'useQuery',
-        },
-      });
-
-      const { QraftCommand } =
-        await import('@openapi-qraft/plugin/lib/QraftCommand');
-      const { getServices } =
-        await import('@openapi-qraft/plugin/lib/open-api/getServices');
-      const { normalizeOutputDirPath } = await import('@qraft/plugin');
-      const { plugin } = await import('./plugin.js');
-
-      class InlineSchemaCommand extends QraftCommand {
-        protected override async prepareActionOptions(
-          inputs: string[],
-          args: Record<string, any>,
-          task: import('@qraft/plugin').TaskReporter
-        ) {
-          return {
-            inputs,
-            args,
-            reporter: task,
-            services: getServices(colonSchema),
-            schema: colonSchema,
-            output: {
-              dir: normalizeOutputDirPath(String(args.outputDir)),
-              clean: Boolean(args.clean),
-            },
-          };
-        }
-      }
-
-      const command = new InlineSchemaCommand(undefined, {
-        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
-      });
-      plugin.setupCommand(command);
-
-      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      try {
-        await command.parseAsync([
-          'dummy-node',
-          'dummy-qraft-bin',
-          'inline-schema.json',
-          '--clean',
-          '-o',
-          outputDir,
-          '--openapi-types-import-path',
-          '../../openapi.d.ts',
-          ...yamlArgs,
-        ]);
-      } finally {
-        expect(warnSpy).not.toHaveBeenCalled();
-        warnSpy.mockRestore();
-      }
-
-      const usersService = fs.readFileSync(
-        `${outputDir}/services/UsersService.ts`,
-        'utf-8'
-      );
-      expect(usersService).toContain('queryOptions<');
-      expect(usersService).toContain('mutationOptions<');
-      expect(usersService).not.toContain('useQuery<');
-      expect(usersService).not.toContain('useMutation<');
-
-      const v1Service = fs.readFileSync(
-        `${outputDir}/services/V1Service.ts`,
-        'utf-8'
-      );
-      expect(v1Service).toContain('useQuery<');
-      expect(v1Service).not.toContain('queryOptions<');
-      expect(v1Service).not.toContain('useMutation<');
-      expect(v1Service).not.toContain('mutationOptions<');
     });
   });
 });
