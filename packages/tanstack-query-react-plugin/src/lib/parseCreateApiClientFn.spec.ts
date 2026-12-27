@@ -18,6 +18,28 @@ describe('parseCreateApiClientFn', () => {
     ).toEqual([['createCustomClient', {}]]);
   });
 
+  test('preserves an explicit first client matching the default shape when adding a second client', () => {
+    expect(
+      parseClientSequence([
+        'createAPIClient',
+        'services:all',
+        'callbacks:all',
+        'filename:create-api-client',
+        'createAdminClient',
+      ])
+    ).toEqual([
+      [
+        'createAPIClient',
+        {
+          services: ['all'],
+          callbacks: ['all'],
+          filename: ['create-api-client'],
+        },
+      ],
+      ['createAdminClient', {}],
+    ]);
+  });
+
   test.each(['123badClient', 'create-client', 'class', 'eval', 'arguments'])(
     'rejects invalid or reserved client function name %j',
     (badClientName) => {

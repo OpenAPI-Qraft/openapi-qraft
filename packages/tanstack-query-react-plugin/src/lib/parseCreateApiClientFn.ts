@@ -31,10 +31,7 @@ export function parseCreateApiClientFn(
   previous: unknown
 ): CreateAPIClientFnArg[] {
   const normalizedPrevious =
-    Array.isArray(previous) &&
-    JSON.stringify(previous) === JSON.stringify(createApiClientFnDefault)
-      ? []
-      : previous;
+    previous === createApiClientFnDefault ? [] : previous;
 
   if (!value.includes(':') && !isValidJsIdentifier(value)) {
     throw new InvalidArgumentError(
