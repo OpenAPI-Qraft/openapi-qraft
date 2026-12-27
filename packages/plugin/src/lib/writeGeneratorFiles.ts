@@ -4,6 +4,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { QraftCliError } from './cliErrors.js';
+import {
+  isTypeScriptFileName,
+  stripTypeScriptExtension,
+} from './generatedFilename.js';
+
+const DUPLICATE_FILE_HINT =
+  'Rename one of the conflicting outputs (for example via `filename:`, `--openapi-types-file-name`, or `--service-name-base`).';
 
 /**
  * Prepares output directories and writes all generated files to disk.
@@ -28,14 +35,16 @@ export async function writeGeneratorFiles({
 /**
  * Validates that all generated file items resolve to unique output paths,
  * using case-insensitive comparison so collisions on case-insensitive
- * filesystems (such as macOS and Windows) are always caught.
+ * filesystems (such as macOS and Windows) are always caught, and also rejects
+ * `.ts` / `.d.ts` TypeScript module stem collisions in the same directory.
  *
- * @throws {QraftCliError} With code `ERR_DUPLICATE_GENERATED_FILE` when two or more files resolve to the same path.
+ * @throws {QraftCliError} With code `ERR_DUPLICATE_GENERATED_FILE` when two or more files resolve to the same path or colliding TypeScript module stem.
  */
 export function validateUniqueGeneratorFilePaths(
   fileItems: readonly GeneratorFile[]
 ): void {
   const seenPaths = new Map<string, string>();
+  const seenTypeScriptModuleStems = new Map<string, string>();
 
   for (const fileItem of fileItems) {
     if ('directory' in fileItem) continue;
@@ -45,12 +54,10 @@ export function validateUniqueGeneratorFilePaths(
     const existingPath = seenPaths.get(pathKey);
 
     if (existingPath !== undefined) {
-      const hint =
-        'Rename one of the conflicting outputs (for example via `filename:`, `--openapi-types-file-name`, or `--service-name-base`).';
       const message =
         existingPath === resolvedPath
-          ? `Duplicate generated file path '${resolvedPath}'. Multiple generated files resolve to the same output location. ${hint}`
-          : `Duplicate generated file path '${resolvedPath}' collides with '${existingPath}' because casing-only differences collide on case-insensitive filesystems. ${hint}`;
+          ? `Duplicate generated file path '${resolvedPath}'. Multiple generated files resolve to the same output location. ${DUPLICATE_FILE_HINT}`
+          : `Duplicate generated file path '${resolvedPath}' collides with '${existingPath}' because casing-only differences collide on case-insensitive filesystems. ${DUPLICATE_FILE_HINT}`;
 
       throw new QraftCliError(message, {
         code: 'ERR_DUPLICATE_GENERATED_FILE',
@@ -58,6 +65,23 @@ export function validateUniqueGeneratorFilePaths(
     }
 
     seenPaths.set(pathKey, resolvedPath);
+
+    const lowerBasename = path.basename(pathKey);
+    if (isTypeScriptFileName(lowerBasename)) {
+      const moduleStemKey = `${path.dirname(pathKey)}\0${stripTypeScriptExtension(lowerBasename)}`;
+      const existingModulePath = seenTypeScriptModuleStems.get(moduleStemKey);
+
+      if (existingModulePath !== undefined) {
+        throw new QraftCliError(
+          `Duplicate generated TypeScript module '${resolvedPath}' collides with '${existingModulePath}' because '.ts' and '.d.ts' files with the same basename collide as TypeScript modules in the same directory. ${DUPLICATE_FILE_HINT}`,
+          {
+            code: 'ERR_DUPLICATE_GENERATED_FILE',
+          }
+        );
+      }
+
+      seenTypeScriptModuleStems.set(moduleStemKey, resolvedPath);
+    }
   }
 }
 

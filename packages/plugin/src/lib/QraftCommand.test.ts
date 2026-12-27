@@ -515,6 +515,60 @@ describe('QraftCommand', () => {
       expect(fs.existsSync(path.join(tempDir, 'client.ts'))).toBe(false);
     });
 
+    it('rejects cross-plugin .d.ts and .ts TypeScript module stem collisions before cleaning directories or writing files', async () => {
+      const tempDir = fs.mkdtempSync(
+        path.join(os.tmpdir(), 'qraft-cmd-ts-stem-collision-')
+      );
+      tempDirs.push(tempDir);
+
+      const sentinelPath = path.join(tempDir, 'existing.txt');
+      fs.writeFileSync(sentinelPath, 'keep-me', 'utf-8');
+
+      const task = {
+        begin: vi.fn(),
+        step: vi.fn(),
+        info: vi.fn(),
+        warn: vi.fn(),
+        pluginDone: vi.fn(),
+      };
+
+      const command = new QraftCommand()
+        .action('types-plugin', ({ output }) => [
+          { directory: output.dir, clean: true },
+          {
+            file: new URL('schema.d.ts', output.dir),
+            code: 'export type S = {};',
+          },
+        ])
+        .action('client-plugin', ({ output }) => [
+          {
+            file: new URL('schema.ts', output.dir),
+            code: 'export const s = 1;',
+          },
+        ]);
+
+      let caught: unknown;
+      try {
+        await command.execute(['-o', tempDir], { from: 'user' }, task);
+      } catch (error) {
+        caught = error;
+      }
+
+      expect(caught).toBeInstanceOf(QraftCliError);
+      expect(caught).toMatchObject({
+        code: 'ERR_DUPLICATE_GENERATED_FILE',
+        exitCode: 1,
+        message: expect.stringContaining('schema.d.ts'),
+      });
+      expect(caught).toMatchObject({
+        message: expect.stringContaining('schema.ts'),
+      });
+      expect(task.pluginDone).not.toHaveBeenCalled();
+      expect(fs.readFileSync(sentinelPath, 'utf-8')).toBe('keep-me');
+      expect(fs.existsSync(path.join(tempDir, 'schema.d.ts'))).toBe(false);
+      expect(fs.existsSync(path.join(tempDir, 'schema.ts'))).toBe(false);
+    });
+
     it('does not call task.begin when --help is passed', async () => {
       const task = {
         begin: vi.fn(),

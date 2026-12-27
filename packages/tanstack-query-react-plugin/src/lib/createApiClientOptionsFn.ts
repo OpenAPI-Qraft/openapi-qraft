@@ -1,4 +1,5 @@
 import type { CreateAPIClientFnOptions } from '../ts-factory/getIndexFactory.js';
+import { isFlatFilenameSegment } from '@qraft/plugin/lib/generatedFilename';
 import { CommanderError, InvalidArgumentError } from 'commander';
 import { getBrandedClientOptionsTypeNames } from '../ts-factory/getCreateAPIClientOptionsFactory.js';
 import { parseOptionSubValues } from './parseOptionSubValues.js';
@@ -47,11 +48,6 @@ export type CreateAPIClientFnArg = [
     optionsFn?: string[];
   },
 ];
-
-export type AdditionalGeneratedFile = {
-  filename: string;
-  source: string;
-};
 
 const JS_IDENTIFIER_REGEX = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/;
 
@@ -215,12 +211,10 @@ export function normalizeAndValidateClientOptions({
   createApiClientFn,
   createApiClientOptionsFn,
   hasOperationPredefinedParameters,
-  additionalGeneratedFiles,
 }: {
   createApiClientFn: CreateAPIClientFnArg[];
   createApiClientOptionsFn?: CreateAPIClientOptionsFnArg[];
   hasOperationPredefinedParameters?: boolean;
-  additionalGeneratedFiles?: ReadonlyArray<AdditionalGeneratedFile>;
 }): {
   createApiClientFn: Array<
     [functionName: string, value: CreateAPIClientFnOptions]
@@ -244,17 +238,7 @@ export function normalizeAndValidateClientOptions({
   validateUniqueGeneratedFilenames(
     normalizedOptionsFnEntries,
     normalizedClients,
-    [
-      ...(hasOperationPredefinedParameters
-        ? [
-            {
-              filename: PREDEFINED_PARAMETERS_REQUEST_FN_FILENAME,
-              source: '--operation-predefined-parameters',
-            },
-          ]
-        : []),
-      ...(additionalGeneratedFiles ?? []),
-    ]
+    Boolean(hasOperationPredefinedParameters)
   );
   validateUniqueExportedSymbols(normalizedOptionsFnEntries, normalizedClients);
 
@@ -279,12 +263,7 @@ function validateOptionsFnName(functionName: string): void {
 }
 
 function validateFilenameSegment(filename: string, label: string): void {
-  if (
-    filename.length === 0 ||
-    filename === '.' ||
-    filename === '..' ||
-    /[\\/\0]/.test(filename)
-  ) {
+  if (!isFlatFilenameSegment(filename)) {
     throw new CommanderError(
       1,
       'ERR_INVALID_FILENAME',
@@ -567,7 +546,7 @@ function validateUniqueGeneratedFilenames(
   normalizedClients: Array<
     [functionName: string, value: CreateAPIClientFnOptions]
   >,
-  additionalGeneratedFiles: ReadonlyArray<AdditionalGeneratedFile>
+  hasOperationPredefinedParameters: boolean
 ): void {
   const filenameSources = new Map<string, string>();
 
@@ -620,8 +599,12 @@ function validateUniqueGeneratedFilenames(
     registerFilename(contextName, `context '${contextName}'`);
   }
 
-  for (const { filename, source } of additionalGeneratedFiles) {
-    recordUniqueFilename(normalizeFilenameKey(filename), filename, source);
+  if (hasOperationPredefinedParameters) {
+    recordUniqueFilename(
+      normalizeFilenameKey(PREDEFINED_PARAMETERS_REQUEST_FN_FILENAME),
+      PREDEFINED_PARAMETERS_REQUEST_FN_FILENAME,
+      '--operation-predefined-parameters'
+    );
   }
 }
 

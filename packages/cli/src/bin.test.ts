@@ -4,9 +4,15 @@ import os from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { createTerminalPresenter, runQraftCli } from '@qraft/plugin';
+import {
+  createNoopTaskReporter,
+  createTerminalPresenter,
+  QraftCliError,
+  runQraftCli,
+} from '@qraft/plugin';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { main } from './bin.js';
+import { runOpenAPI } from './commands/runOpenAPI.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -1140,6 +1146,157 @@ describe(
         /OpenAPI Qraft .+ \(redocly\.yaml → api-one\)/
       );
       expect(fs.existsSync(join(apiOneDir, 'schema.ts'))).toBe(true);
+    });
+  }
+);
+
+describe(
+  'cross-plugin generated filename collision validation',
+  { timeout: 30_000 },
+  () => {
+    const tempDirs: string[] = [];
+
+    afterEach(() => {
+      for (const dir of tempDirs.splice(0)) {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    function createFixture(): { schemaPath: string; outputDir: string } {
+      const tempDir = fs.mkdtempSync(
+        join(os.tmpdir(), 'qraft-cli-cross-plugin-collisions-')
+      );
+      tempDirs.push(tempDir);
+
+      const schemaPath = join(tempDir, 'schema.json');
+      const outputDir = join(tempDir, 'api');
+      fs.writeFileSync(
+        schemaPath,
+        JSON.stringify({
+          openapi: '3.1.0',
+          info: { title: 'Test API', version: '1.0.0' },
+          paths: {
+            '/files': {
+              get: {
+                operationId: 'getFiles',
+                parameters: [
+                  {
+                    name: 'x-api-key',
+                    in: 'header',
+                    required: true,
+                    schema: { type: 'string' },
+                  },
+                ],
+                responses: {
+                  200: {
+                    description: 'OK',
+                    content: {
+                      'application/json': {
+                        schema: { type: 'string' },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        })
+      );
+
+      return { schemaPath, outputDir };
+    }
+
+    it.each([
+      ['schema.ts', 'schema'],
+      ['schema.d.ts', 'schema'],
+    ])(
+      'rejects --openapi-types-file-name %s colliding with --create-api-client-fn filename:%s',
+      async (typesFileName, clientFilename) => {
+        const { schemaPath, outputDir } = createFixture();
+
+        await expect(
+          runOpenAPI(
+            [
+              '--plugin',
+              'openapi-typescript',
+              '--plugin',
+              'tanstack-query-react',
+              schemaPath,
+              '-o',
+              outputDir,
+              '--openapi-types-file-name',
+              typesFileName,
+              '--create-api-client-fn',
+              'createClient',
+              `filename:${clientFilename}`,
+            ],
+            { from: 'user' },
+            createNoopTaskReporter()
+          )
+        ).rejects.toSatisfy(
+          (error: unknown) =>
+            error instanceof QraftCliError &&
+            error.code === 'ERR_DUPLICATE_GENERATED_FILE'
+        );
+
+        expect(fs.existsSync(outputDir)).toBe(false);
+      }
+    );
+
+    it('allows --openapi-types-file-name services.ts with --explicit-import-extensions .ts alongside services/ directory', async () => {
+      const { schemaPath, outputDir } = createFixture();
+
+      const result = await runOpenAPI(
+        [
+          '--plugin',
+          'openapi-typescript',
+          '--plugin',
+          'tanstack-query-react',
+          schemaPath,
+          '-o',
+          outputDir,
+          '--openapi-types-file-name',
+          'services.ts',
+          '--explicit-import-extensions',
+          '.ts',
+        ],
+        { from: 'user' },
+        createNoopTaskReporter()
+      );
+
+      expect(result?.filesWritten).toBeGreaterThan(0);
+      expect(fs.existsSync(join(outputDir, 'services.ts'))).toBe(true);
+      expect(fs.existsSync(join(outputDir, 'services', 'index.ts'))).toBe(true);
+    });
+
+    it('rejects --openapi-types-file-name create-predefined-parameters-request-fn.ts colliding with --operation-predefined-parameters', async () => {
+      const { schemaPath, outputDir } = createFixture();
+
+      await expect(
+        runOpenAPI(
+          [
+            '--plugin',
+            'openapi-typescript',
+            '--plugin',
+            'tanstack-query-react',
+            schemaPath,
+            '-o',
+            outputDir,
+            '--openapi-types-file-name',
+            'create-predefined-parameters-request-fn.ts',
+            '--operation-predefined-parameters',
+            '/files:header.x-api-key',
+          ],
+          { from: 'user' },
+          createNoopTaskReporter()
+        )
+      ).rejects.toSatisfy(
+        (error: unknown) =>
+          error instanceof QraftCliError &&
+          error.code === 'ERR_DUPLICATE_GENERATED_FILE'
+      );
+
+      expect(fs.existsSync(outputDir)).toBe(false);
     });
   }
 );

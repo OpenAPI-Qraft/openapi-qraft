@@ -1,7 +1,7 @@
 import { QraftCommand } from '@qraft/asyncapi-plugin';
 import { formatFileHeader } from '@qraft/plugin/lib/formatFileHeader';
+import { createSchemaTypesFileNameOptionParser } from '@qraft/plugin/lib/generatedFilename';
 import { QraftCommandPlugin } from '@qraft/plugin/lib/QraftCommandPlugin';
-import { InvalidArgumentError } from 'commander';
 import { generateSchemaTypes } from './generateSchemaTypes.js';
 
 export const plugin: QraftCommandPlugin<QraftCommand> = {
@@ -64,28 +64,9 @@ export const plugin: QraftCommandPlugin<QraftCommand> = {
   },
 };
 
-export function asyncapiTypesFileNameOptionParser(value: string) {
-  if (!isValidTypeScriptFileName(value)) {
-    throw new InvalidArgumentError(
-      'AsyncAPI Schema types file name must end with ".ts" or ".d.ts"'
-    );
-  }
+const parseAsyncapiTypesFileName =
+  createSchemaTypesFileNameOptionParser('AsyncAPI');
 
-  if (value.includes('/') || value.includes('\\')) {
-    throw new InvalidArgumentError(
-      'AsyncAPI Schema types file name must not include path'
-    );
-  }
-
-  if (value.startsWith('.')) {
-    throw new InvalidArgumentError(
-      'AsyncAPI Schema types file name must not start with "."'
-    );
-  }
-
-  return value;
-}
-
-function isValidTypeScriptFileName(fileName: string): boolean {
-  return fileName.endsWith('.ts') || fileName.endsWith('.d.ts');
+export function asyncapiTypesFileNameOptionParser(value: string): string {
+  return parseAsyncapiTypesFileName(value);
 }
