@@ -16,6 +16,7 @@ import {
   createAPIClient as createBrandedAPIClient,
   createAPIClientOptions as createBrandedAPIClientOptions,
 } from './branded-api/index.js';
+import { createAPIClient as createNoServiceExportsAPIClient } from './no-service-exports-api/index.js';
 
 const require = createRequire(import.meta.url);
 const tanstackQueryPkg = require('@tanstack/react-query/package.json') as {
@@ -123,6 +124,28 @@ if (
   console.log('Branded client options and client verified successfully.');
 } else {
   console.error('Branded client options verification failed.');
+  process.exit(1);
+}
+
+// Verify runtime availability and declaration emit (TS4023/TS4058) for --service-object-exports false.
+export const noServiceExportsClient = createNoServiceExportsAPIClient({
+  baseUrl: 'https://api.example.com',
+  queryClient: new QueryClient(),
+  requestFn,
+});
+
+export function createExportedNoServiceExportsClient() {
+  return createNoServiceExportsAPIClient({
+    baseUrl: 'https://api.example.com',
+    queryClient: new QueryClient(),
+    requestFn,
+  });
+}
+
+if (typeof noServiceExportsClient !== 'undefined') {
+  console.log('No-service-exports client verified successfully.');
+} else {
+  console.error('No-service-exports client verification failed.');
   process.exit(1);
 }
 

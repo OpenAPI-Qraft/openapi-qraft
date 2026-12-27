@@ -265,7 +265,12 @@ describe('resolveTanStackQueryVersion', () => {
 
     expect(() =>
       resolveTanStackQueryVersion({ explicitVersion: 'not-a-version' })
-    ).toThrow(CommanderError);
+    ).toThrow(
+      expect.objectContaining({
+        name: CommanderError.name,
+        code: 'ERR_INVALID_TANSTACK_QUERY_VERSION',
+      })
+    );
   });
 
   it('prefers node_modules in outputDir over package.json and cwd', () => {

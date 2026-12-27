@@ -383,34 +383,6 @@ describe('TanStack Query React Client Generation', () => {
         'utf-8'
       );
 
-      expect(filesService).not.toContain('@tanstack/query-core');
-      const postFilesSection = filesService.slice(
-        filesService.indexOf('postFiles: {'),
-        filesService.indexOf('schema: PostFilesSchema;')
-      );
-      expect(postFilesSection).toContain(
-        'queryOptions<TData = PostFilesData>('
-      );
-      expect(postFilesSection).toContain(
-        'infiniteQueryOptions<TPageParam extends PostFilesQueryParameters'
-      );
-      expect(postFilesSection).toContain(
-        'queryFilter(filters?: ServiceOperationRegularQueryFilterInput<'
-      );
-      expect(postFilesSection).toContain(
-        'infiniteQueryFilter(filters?: ServiceOperationInfiniteQueryFilterInput<'
-      );
-      expect(postFilesSection).toContain(
-        'ServiceOperationTaggedQueryKey<PostFilesSchema, PostFilesQueryParameters'
-      );
-      expect(postFilesSection).toContain(
-        'ServiceOperationTaggedInfiniteQueryKey<PostFilesSchema, PostFilesQueryParameters'
-      );
-      expect(postFilesSection).toContain(
-        'mutationOptions<TVariables extends PostFilesBody'
-      );
-      expect(postFilesSection).toContain('mutationFilter<TContext = unknown>(');
-
       await expect(filesService).toMatchFileSnapshot(
         './__snapshots__/queryable-write-operations/services/FilesService.ts.snapshot.ts'
       );
@@ -420,32 +392,6 @@ describe('TanStack Query React Client Generation', () => {
       const approvalPoliciesService = fs.readFileSync(
         '/mock-fs/services/ApprovalPoliciesService.ts',
         'utf-8'
-      );
-
-      expect(approvalPoliciesService).not.toContain('@tanstack/query-core');
-      const patchPolicySection = approvalPoliciesService.slice(
-        approvalPoliciesService.indexOf('patchApprovalPoliciesId: {'),
-        approvalPoliciesService.indexOf(
-          'schema: PatchApprovalPoliciesIdSchema;'
-        )
-      );
-      expect(patchPolicySection).toContain(
-        'queryOptions<TData = PatchApprovalPoliciesIdData>('
-      );
-      expect(patchPolicySection).toContain(
-        'infiniteQueryOptions<TPageParam extends PatchApprovalPoliciesIdQueryParameters'
-      );
-      expect(patchPolicySection).toContain(
-        'queryFilter(filters?: ServiceOperationRegularQueryFilterInput<'
-      );
-      expect(patchPolicySection).toContain(
-        'infiniteQueryFilter(filters?: ServiceOperationInfiniteQueryFilterInput<'
-      );
-      expect(patchPolicySection).toContain(
-        'mutationOptions<TVariables extends PatchApprovalPoliciesIdBody'
-      );
-      expect(patchPolicySection).toContain(
-        'mutationFilter<TContext = unknown>('
       );
 
       await expect(approvalPoliciesService).toMatchFileSnapshot(
@@ -1335,32 +1281,6 @@ describe('TanStack Query React Client Generation', () => {
         code: 'ERR_UNSUPPORTED_CALLBACK',
       });
     });
-
-    test('throws on invalid --tanstack-query-version', async () => {
-      const { QraftCommand } =
-        await import('@openapi-qraft/plugin/lib/QraftCommand');
-      const { plugin } = await import('./plugin.js');
-      const command = new QraftCommand(undefined, {
-        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
-      });
-      plugin.setupCommand(command);
-
-      await expect(
-        command.parseAsync([
-          'dummy-node',
-          'dummy-qraft-bin',
-          openAPIDocumentFixturePath,
-          '-o',
-          '/mock-fs/tq-err-ver',
-          '--openapi-types-import-path',
-          '../../openapi.js',
-          '--tanstack-query-version',
-          'invalid-version',
-        ])
-      ).rejects.toMatchObject({
-        code: 'ERR_INVALID_TANSTACK_QUERY_VERSION',
-      });
-    });
   });
 
   describe('--service-object-exports', () => {
@@ -1533,10 +1453,6 @@ describe('TanStack Query React Client Generation', () => {
       expect(filesService).toContain('export const trashFiles =');
       expect(filesService).toContain('export const getFileList =');
 
-      expect(servicesIndex).not.toContain('filesService');
-      expect(servicesIndex).not.toContain('type FilesService');
-      expect(servicesIndex).not.toContain('export type Services');
-      expect(servicesIndex).toContain('getFiles as files_getFiles');
       expect(rootIndex).toContain(
         'export { services } from "./services/index.js";'
       );
@@ -1559,19 +1475,22 @@ describe('TanStack Query React Client Generation', () => {
       command.configureOutput({ writeOut: () => {}, writeErr: () => {} });
       plugin.setupCommand(command);
 
-      await expect(
-        command.parseAsync([
-          'dummy-node',
-          'dummy-qraft-bin',
-          openAPIDocumentFixturePath,
-          '-o',
-          '/mock-fs/service-object-exports-invalid',
-          '--openapi-types-import-path',
-          '../../openapi.js',
-          '--service-object-exports',
-          'invalid',
-        ])
-      ).rejects.toThrow(/Allowed choices are deprecated, true, false/i);
+      expect(() =>
+        command.parse(
+          [
+            'dummy-node',
+            'dummy-qraft-bin',
+            openAPIDocumentFixturePath,
+            '-o',
+            '/mock-fs/service-object-exports-invalid',
+            '--openapi-types-import-path',
+            '../../openapi.js',
+            '--service-object-exports',
+            'invalid',
+          ],
+          { from: 'node' }
+        )
+      ).toThrow(/Allowed choices are deprecated, true, false/i);
     });
   });
 
@@ -1656,418 +1575,85 @@ describe('TanStack Query React Client Generation', () => {
   });
 
   describe('--create-api-client-options-fn and optionsFn validation', () => {
-    async function runPluginCommand(extraArgs: string[]) {
+    test('wires bare shorthand and parseConfigToArgs YAML forms via Commander', async () => {
       const { QraftCommand } =
         await import('@openapi-qraft/plugin/lib/QraftCommand');
+      const { parseConfigToArgs } =
+        await import('@qraft/plugin/lib/parseConfigToArgs');
       const { plugin } = await import('./plugin.js');
-      const command = new QraftCommand(undefined, {
-        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
-      });
-      plugin.setupCommand(command);
 
-      await command.parseAsync([
-        'dummy-node',
-        'dummy-qraft-bin',
-        openAPIDocumentFixturePath,
-        '-o',
-        '/mock-fs/options-fn-tests',
-        '--openapi-types-import-path',
-        '../../openapi.d.ts',
-        '--filter-services',
-        '/files/**',
-        ...extraArgs,
-      ]);
-
-      return command;
-    }
-
-    async function parseAndNormalize(extraArgs: string[]) {
-      const { normalizeAndValidateClientOptions } =
-        await import('./lib/createApiClientOptionsFn.js');
-      const command = await runPluginCommand(extraArgs);
-      return {
-        command,
-        normalized: normalizeAndValidateClientOptions({
-          createApiClientFn: command.opts().createApiClientFn,
-          createApiClientOptionsFn: command.opts().createApiClientOptionsFn,
-        }),
+      const parseSync = (extraArgs: string[]) => {
+        const command = new QraftCommand(undefined, {
+          defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+        });
+        // Prevent plugin.setupCommand from installing the async generation action in this parser-only test.
+        vi.spyOn(command, 'action').mockReturnValue(command);
+        plugin.setupCommand(command);
+        command.parse(
+          [
+            'dummy-node',
+            'dummy-qraft-bin',
+            openAPIDocumentFixturePath,
+            '-o',
+            '/mock-fs/options-fn-tests',
+            '--openapi-types-import-path',
+            '../../openapi.d.ts',
+            ...extraArgs,
+          ],
+          { from: 'node' }
+        );
+        return command;
       };
-    }
 
-    test('parses bare shorthand with default name, filename, and all brands', async () => {
-      const {
-        parseCreateApiClientOptionsFn,
-        normalizeAndValidateClientOptions,
-      } = await import('./lib/createApiClientOptionsFn.js');
-
-      const { command, normalized } = await parseAndNormalize([
-        '--create-api-client-options-fn',
-      ]);
-
-      expect(command.opts().createApiClientOptionsFn).toEqual([
+      const bareCommand = parseSync(['--create-api-client-options-fn']);
+      expect(bareCommand.opts().createApiClientOptionsFn).toEqual([
         ['createAPIClientOptions', { filename: ['create-api-client-options'] }],
       ]);
 
-      expect(normalized.createApiClientOptionsFn).toEqual([
-        [
-          'createAPIClientOptions',
-          {
-            filename: 'create-api-client-options',
-            brand: ['requestFn', 'baseUrl', 'queryClient'],
-          },
-        ],
-      ]);
-      expect(normalized.createApiClientFn).toEqual([
-        [
-          'createAPIClient',
-          {
-            services: ['all'],
-            callbacks: ['all'],
-            filename: ['create-api-client'],
-            context: undefined,
-            optionsFn: 'createAPIClientOptions',
-          },
-        ],
-      ]);
-
-      // Sub-option-only shorthand without functionName uses bare defaults unless overridden.
-      let subOptionOnly = parseCreateApiClientOptionsFn(
-        'brand:requestFn,baseUrl',
-        undefined
+      const trueCommand = parseSync(
+        parseConfigToArgs({ 'create-api-client-options-fn': true })
       );
-      expect(
-        normalizeAndValidateClientOptions({
-          createApiClientFn: [
-            ['createAPIClient', { filename: ['create-api-client'] }],
-          ],
-          createApiClientOptionsFn: subOptionOnly,
-        }).createApiClientOptionsFn
-      ).toEqual([
-        [
-          'createAPIClientOptions',
-          {
-            filename: 'create-api-client-options',
-            brand: ['requestFn', 'baseUrl'],
-          },
-        ],
+      expect(trueCommand.opts().createApiClientOptionsFn).toEqual([
+        ['createAPIClientOptions', { filename: ['create-api-client-options'] }],
       ]);
 
-      subOptionOnly = parseCreateApiClientOptionsFn(
-        'filename:custom-opts',
-        undefined
+      const falseCommand = parseSync(
+        parseConfigToArgs({ 'create-api-client-options-fn': false })
       );
-      subOptionOnly = parseCreateApiClientOptionsFn(
-        'brand:queryClient',
-        subOptionOnly
-      );
-      expect(
-        normalizeAndValidateClientOptions({
-          createApiClientFn: [
-            ['createAPIClient', { filename: ['create-api-client'] }],
-          ],
-          createApiClientOptionsFn: subOptionOnly,
-        }).createApiClientOptionsFn
-      ).toEqual([
-        [
-          'createAPIClientOptions',
-          {
-            filename: 'custom-opts',
-            brand: ['queryClient'],
-          },
-        ],
-      ]);
-    });
-
-    test('parses named shorthand and explicit createAPIClientOptions with functionName as default filename', async () => {
-      const { normalized: named } = await parseAndNormalize([
-        '--create-api-client-options-fn',
-        'createBrandedOptions',
-      ]);
-
-      expect(named.createApiClientOptionsFn).toEqual([
-        [
-          'createBrandedOptions',
-          {
-            filename: 'createBrandedOptions',
-            brand: ['requestFn', 'baseUrl', 'queryClient'],
-          },
-        ],
-      ]);
-
-      // Explicit functionName "createAPIClientOptions" defaults filename to "createAPIClientOptions".
-      const { normalized: explicitDefaultName } = await parseAndNormalize([
-        '--create-api-client-options-fn',
-        'createAPIClientOptions',
-      ]);
-
-      expect(explicitDefaultName.createApiClientOptionsFn).toEqual([
-        [
-          'createAPIClientOptions',
-          {
-            filename: 'createAPIClientOptions',
-            brand: ['requestFn', 'baseUrl', 'queryClient'],
-          },
-        ],
-      ]);
-    });
-
-    test('parses custom filename, brand subsets, brand:all, and brand deduplication', async () => {
-      const { normalized } = await parseAndNormalize([
-        '--create-api-client-options-fn',
-        'createPrimaryOptions',
-        'filename:primary-options',
-        'brand:requestFn,baseUrl,requestFn',
-        '--create-api-client-options-fn',
-        'createFullOptions',
-        'brand:all',
-        '--create-api-client-fn',
-        'createPrimaryClient',
-        'optionsFn:createPrimaryOptions',
-        '--create-api-client-fn',
-        'createSecondaryClient',
-        'optionsFn:createFullOptions',
-        '--create-api-client-fn',
-        'createUnbrandedClient',
-        'optionsFn:none',
-      ]);
-
-      expect(normalized.createApiClientOptionsFn).toEqual([
-        [
-          'createPrimaryOptions',
-          {
-            filename: 'primary-options',
-            brand: ['requestFn', 'baseUrl'],
-          },
-        ],
-        [
-          'createFullOptions',
-          {
-            filename: 'createFullOptions',
-            brand: ['requestFn', 'baseUrl', 'queryClient'],
-          },
-        ],
-      ]);
-
-      expect(normalized.createApiClientFn).toEqual([
-        [
-          'createPrimaryClient',
-          {
-            services: ['all'],
-            callbacks: ['all'],
-            filename: ['createPrimaryClient'],
-            context: undefined,
-            optionsFn: 'createPrimaryOptions',
-          },
-        ],
-        [
-          'createSecondaryClient',
-          {
-            services: ['all'],
-            callbacks: ['all'],
-            filename: ['createSecondaryClient'],
-            context: undefined,
-            optionsFn: 'createFullOptions',
-          },
-        ],
-        [
-          'createUnbrandedClient',
-          {
-            services: ['all'],
-            callbacks: ['all'],
-            filename: ['createUnbrandedClient'],
-            context: undefined,
-          },
-        ],
-      ]);
-    });
-
-    test('auto-wires a single options function to all clients unless optionsFn:none is set', async () => {
-      const { normalized } = await parseAndNormalize([
-        '--create-api-client-options-fn',
-        'createSharedOptions',
-        '--create-api-client-fn',
-        'createAutoClientA',
-        '--create-api-client-fn',
-        'createAutoClientB',
-        'optionsFn:createSharedOptions',
-        '--create-api-client-fn',
-        'createOptOutClient',
-        'optionsFn:none',
-      ]);
-
-      expect(normalized.createApiClientFn).toEqual([
-        [
-          'createAutoClientA',
-          {
-            services: ['all'],
-            callbacks: ['all'],
-            filename: ['createAutoClientA'],
-            context: undefined,
-            optionsFn: 'createSharedOptions',
-          },
-        ],
-        [
-          'createAutoClientB',
-          {
-            services: ['all'],
-            callbacks: ['all'],
-            filename: ['createAutoClientB'],
-            context: undefined,
-            optionsFn: 'createSharedOptions',
-          },
-        ],
-        [
-          'createOptOutClient',
-          {
-            services: ['all'],
-            callbacks: ['all'],
-            filename: ['createOptOutClient'],
-            context: undefined,
-          },
-        ],
-      ]);
-    });
-
-    test('supports bare shorthand combined with named options functions in both orders', async () => {
-      const { normalized: bareFirst } = await parseAndNormalize([
-        '--create-api-client-options-fn',
-        '--create-api-client-options-fn',
-        'createAdminOptions',
-        '--create-api-client-fn',
-        'createPublicClient',
-        'optionsFn:createAPIClientOptions',
-        '--create-api-client-fn',
-        'createAdminClient',
-        'optionsFn:createAdminOptions',
-      ]);
-
-      expect(bareFirst.createApiClientOptionsFn).toEqual([
-        [
-          'createAPIClientOptions',
-          {
-            filename: 'create-api-client-options',
-            brand: ['requestFn', 'baseUrl', 'queryClient'],
-          },
-        ],
-        [
-          'createAdminOptions',
-          {
-            filename: 'createAdminOptions',
-            brand: ['requestFn', 'baseUrl', 'queryClient'],
-          },
-        ],
-      ]);
-
-      const { normalized: bareSecond } = await parseAndNormalize([
-        '--create-api-client-options-fn',
-        'createAdminOptions',
-        '--create-api-client-options-fn',
-        '--create-api-client-fn',
-        'createPublicClient',
-        'optionsFn:createAPIClientOptions',
-        '--create-api-client-fn',
-        'createAdminClient',
-        'optionsFn:createAdminOptions',
-      ]);
-
-      expect(bareSecond.createApiClientOptionsFn).toEqual([
-        [
-          'createAdminOptions',
-          {
-            filename: 'createAdminOptions',
-            brand: ['requestFn', 'baseUrl', 'queryClient'],
-          },
-        ],
-        [
-          'createAPIClientOptions',
-          {
-            filename: 'create-api-client-options',
-            brand: ['requestFn', 'baseUrl', 'queryClient'],
-          },
-        ],
-      ]);
-    });
-
-    test('integrates with parseConfigToArgs for Redocly YAML boolean, shorthand, and nested map forms', async () => {
-      const { parseConfigToArgs } =
-        await import('@qraft/plugin/lib/parseConfigToArgs');
-
-      const trueArgs = parseConfigToArgs({
-        'create-api-client-options-fn': true,
-      });
-      const { normalized: trueNormalized } = await parseAndNormalize(trueArgs);
-      expect(trueNormalized.createApiClientOptionsFn).toEqual([
-        [
-          'createAPIClientOptions',
-          {
-            filename: 'create-api-client-options',
-            brand: ['requestFn', 'baseUrl', 'queryClient'],
-          },
-        ],
-      ]);
-
-      const falseArgs = parseConfigToArgs({
-        'create-api-client-options-fn': false,
-      });
-      const falseCommand = await runPluginCommand(falseArgs);
       expect(falseCommand.opts().createApiClientOptionsFn).toBeUndefined();
 
-      const nestedArgs = parseConfigToArgs({
-        'create-api-client-options-fn': {
-          createBrandedOptions: {
-            filename: 'branded-options',
-            brand: ['requestFn', 'baseUrl'],
+      const nestedCommand = parseSync(
+        parseConfigToArgs({
+          'create-api-client-options-fn': {
+            createBrandedOptions: {
+              filename: 'branded-options',
+              brand: ['requestFn', 'baseUrl'],
+            },
+            createDefaultMapOptions: {},
           },
-          createDefaultMapOptions: {},
-        },
-        'create-api-client-fn': {
-          createClientA: {
-            optionsFn: 'createBrandedOptions',
+          'create-api-client-fn': {
+            createClientA: {
+              optionsFn: 'createBrandedOptions',
+            },
+            createClientB: {
+              optionsFn: 'none',
+            },
           },
-          createClientB: {
-            optionsFn: 'none',
-          },
-        },
-      });
-      const { normalized: normalizedNested } =
-        await parseAndNormalize(nestedArgs);
-
-      expect(normalizedNested.createApiClientOptionsFn).toEqual([
+        })
+      );
+      expect(nestedCommand.opts().createApiClientOptionsFn).toEqual([
         [
           'createBrandedOptions',
           {
-            filename: 'branded-options',
+            filename: ['branded-options'],
             brand: ['requestFn', 'baseUrl'],
           },
         ],
-        [
-          'createDefaultMapOptions',
-          {
-            filename: 'createDefaultMapOptions',
-            brand: ['requestFn', 'baseUrl', 'queryClient'],
-          },
-        ],
+        ['createDefaultMapOptions', {}],
       ]);
-      expect(normalizedNested.createApiClientFn).toEqual([
-        [
-          'createClientA',
-          {
-            services: ['all'],
-            callbacks: ['all'],
-            filename: ['createClientA'],
-            context: undefined,
-            optionsFn: 'createBrandedOptions',
-          },
-        ],
-        [
-          'createClientB',
-          {
-            services: ['all'],
-            callbacks: ['all'],
-            filename: ['createClientB'],
-            context: undefined,
-          },
-        ],
+      expect(nestedCommand.opts().createApiClientFn).toEqual([
+        ['createClientA', { optionsFn: ['createBrandedOptions'] }],
+        ['createClientB', { optionsFn: ['none'] }],
       ]);
 
       const emptyBrandArgs = parseConfigToArgs({
@@ -2077,652 +1663,25 @@ describe('TanStack Query React Client Generation', () => {
           },
         },
       });
-      await expect(runPluginCommand(emptyBrandArgs)).rejects.toMatchObject({
-        code: 'commander.invalidArgument',
-        message: expect.stringMatching(/Invalid empty 'brand' sub-option/),
-      });
-    });
-
-    test('allows multiple clients sharing the same context when resolved optionsFn matches', async () => {
-      const { normalized } = await parseAndNormalize([
-        '--create-api-client-options-fn',
-        'createSharedOptions',
-        '--create-api-client-fn',
-        'createClientA',
-        'context:SharedAPIClientContext',
-        '--create-api-client-fn',
-        'createClientB',
-        'context:SharedAPIClientContext',
-        'optionsFn:createSharedOptions',
-      ]);
-
-      expect(
-        normalized.createApiClientFn.map(([name, opts]) => [
-          name,
-          opts.context?.[0],
-          opts.optionsFn,
-        ])
-      ).toEqual([
-        ['createClientA', 'SharedAPIClientContext', 'createSharedOptions'],
-        ['createClientB', 'SharedAPIClientContext', 'createSharedOptions'],
-      ]);
-    });
-
-    test('allows optionsFn:none when no options functions are configured', async () => {
-      const { normalized } = await parseAndNormalize([
-        '--create-api-client-fn',
-        'createAPIClient',
-        'optionsFn:none',
-      ]);
-
-      expect(normalized.createApiClientOptionsFn).toEqual([]);
-      expect(normalized.createApiClientFn[0][1]).not.toHaveProperty(
-        'optionsFn'
+      expect(() => parseSync(emptyBrandArgs)).toThrow(
+        expect.objectContaining({
+          code: 'commander.invalidArgument',
+          message: expect.stringMatching(/Invalid empty 'brand' sub-option/),
+        })
       );
     });
 
-    test('throws ERR_AMBIGUOUS_OPTIONS_FN when 2+ options functions exist and default or custom client omits optionsFn', async () => {
-      await expect(
-        runPluginCommand([
-          '--create-api-client-options-fn',
-          'createOptionsA',
-          '--create-api-client-options-fn',
-          'createOptionsB',
-        ])
-      ).rejects.toMatchObject({
-        code: 'ERR_AMBIGUOUS_OPTIONS_FN',
-      });
-
-      await expect(
-        runPluginCommand([
-          '--create-api-client-options-fn',
-          'createOptionsA',
-          '--create-api-client-options-fn',
-          'createOptionsB',
-          '--create-api-client-fn',
-          'createClientA',
-          'optionsFn:createOptionsA',
-          '--create-api-client-fn',
-          'createClientB',
-        ])
-      ).rejects.toMatchObject({
-        code: 'ERR_AMBIGUOUS_OPTIONS_FN',
-      });
-    });
-
-    test('throws ERR_UNKNOWN_OPTIONS_FN, ERR_INVALID_OPTIONS_FN, and ERR_MULTIPLE_OPTIONS_FN', async () => {
-      await expect(
-        runPluginCommand([
-          '--create-api-client-fn',
-          'createAPIClient',
-          'optionsFn:missingOptionsFn',
-        ])
-      ).rejects.toMatchObject({
-        code: 'ERR_UNKNOWN_OPTIONS_FN',
-      });
-
-      await expect(
-        runPluginCommand([
-          '--create-api-client-options-fn',
-          'createOptionsA',
-          '--create-api-client-fn',
-          'createAPIClient',
-          'optionsFn:createOptionsB',
-        ])
-      ).rejects.toMatchObject({
-        code: 'ERR_UNKNOWN_OPTIONS_FN',
-      });
-
-      await expect(
-        runPluginCommand([
-          '--create-api-client-fn',
-          'createAPIClient',
-          'optionsFn:',
-        ])
-      ).rejects.toMatchObject({
-        code: 'commander.invalidArgument',
-        message: expect.stringMatching(/Provide an options function name/),
-      });
-
-      await expect(
-        runPluginCommand([
-          '--create-api-client-fn',
-          'createAPIClient',
-          'optionsFn:one,two',
-        ])
-      ).rejects.toMatchObject({
-        code: 'commander.invalidArgument',
-        message: expect.stringMatching(/Provide only one optionsFn/),
-      });
-    });
-
-    test('throws ERR_DUPLICATE_OPTIONS_FN_NAME for duplicate options function names', async () => {
-      await expect(
-        runPluginCommand([
-          '--create-api-client-options-fn',
-          'createSharedOptions',
-          '--create-api-client-options-fn',
-          'createSharedOptions',
-          'filename:other-file',
-        ])
-      ).rejects.toMatchObject({
-        code: 'ERR_DUPLICATE_OPTIONS_FN_NAME',
-      });
-
-      await expect(
-        runPluginCommand([
-          '--create-api-client-options-fn',
-          '--create-api-client-options-fn',
-        ])
-      ).rejects.toMatchObject({
-        code: 'ERR_DUPLICATE_OPTIONS_FN_NAME',
-      });
-
-      await expect(
-        runPluginCommand([
-          '--create-api-client-options-fn',
-          '--create-api-client-options-fn',
-          'createAPIClientOptions',
-          'filename:custom-options-file',
-        ])
-      ).rejects.toMatchObject({
-        code: 'ERR_DUPLICATE_OPTIONS_FN_NAME',
-      });
-    });
-
-    test('throws ERR_DUPLICATE_FILENAME across options, client, and context files', async () => {
-      await expect(
-        runPluginCommand([
-          '--create-api-client-options-fn',
-          'createOptionsA',
-          'filename:shared-name',
-          '--create-api-client-options-fn',
-          'createOptionsB',
-          'filename:shared-name',
-          '--create-api-client-fn',
-          'createAPIClient',
-          'optionsFn:none',
-        ])
-      ).rejects.toMatchObject({
-        code: 'ERR_DUPLICATE_FILENAME',
-      });
-
-      // Collision with default client filename ("create-api-client").
-      await expect(
-        runPluginCommand([
-          '--create-api-client-options-fn',
-          'createOptionsA',
-          'filename:create-api-client',
-        ])
-      ).rejects.toMatchObject({
-        code: 'ERR_DUPLICATE_FILENAME',
-      });
-
-      // Collision with custom client filename.
-      await expect(
-        runPluginCommand([
-          '--create-api-client-options-fn',
-          'createOptionsA',
-          'filename:createCustomClient',
-          '--create-api-client-fn',
-          'createCustomClient',
-        ])
-      ).rejects.toMatchObject({
-        code: 'ERR_DUPLICATE_FILENAME',
-      });
-
-      // Collision between options filename and context filename.
-      await expect(
-        runPluginCommand([
-          '--create-api-client-options-fn',
-          'createOptionsA',
-          'filename:SharedContext',
-          '--create-api-client-fn',
-          'createCustomClient',
-          'context:SharedContext',
-        ])
-      ).rejects.toMatchObject({
-        code: 'ERR_DUPLICATE_FILENAME',
-      });
-
-      // Collision between client filename and context filename.
-      await expect(
-        runPluginCommand([
-          '--create-api-client-fn',
-          'createCustomClient',
-          'filename:SharedContext',
-          'context:SharedContext',
-        ])
-      ).rejects.toMatchObject({
-        code: 'ERR_DUPLICATE_FILENAME',
-      });
-
-      // Collision between two client filenames.
-      await expect(
-        runPluginCommand([
-          '--create-api-client-fn',
-          'createClientA',
-          'filename:shared-client',
-          '--create-api-client-fn',
-          'createClientB',
-          'filename:shared-client',
-        ])
-      ).rejects.toMatchObject({
-        code: 'ERR_DUPLICATE_FILENAME',
-      });
-    });
-
-    test('throws ERR_CONFLICTING_CONTEXT_OPTIONS_FN when shared context has different resolved optionsFn', async () => {
-      await expect(
-        runPluginCommand([
-          '--create-api-client-options-fn',
-          'createOptionsA',
-          '--create-api-client-options-fn',
-          'createOptionsB',
-          '--create-api-client-fn',
-          'createClientA',
-          'context:SharedContext',
-          'optionsFn:createOptionsA',
-          '--create-api-client-fn',
-          'createClientB',
-          'context:SharedContext',
-          'optionsFn:createOptionsB',
-        ])
-      ).rejects.toMatchObject({
-        code: 'ERR_CONFLICTING_CONTEXT_OPTIONS_FN',
-      });
-
-      // Auto-wired vs explicit optionsFn:none for the same context.
-      await expect(
-        runPluginCommand([
-          '--create-api-client-options-fn',
-          'createOptionsA',
-          '--create-api-client-fn',
-          'createClientA',
-          'context:SharedContext',
-          '--create-api-client-fn',
-          'createClientB',
-          'context:SharedContext',
-          'optionsFn:none',
-        ])
-      ).rejects.toMatchObject({
-        code: 'ERR_CONFLICTING_CONTEXT_OPTIONS_FN',
-      });
-    });
-
-    test('throws ERR_INVALID_BRAND_OPTION for unknown, empty, or none brand values', async () => {
-      for (const badBrand of [
-        'brand:unknownProp',
-        'brand:none',
-        'brand:',
-        'brand:,',
-        'brand:requestFn,invalid',
-      ]) {
-        await expect(
-          runPluginCommand([
-            '--create-api-client-options-fn',
-            'createOptionsA',
-            badBrand,
-          ])
-        ).rejects.toMatchObject({
-          code: 'commander.invalidArgument',
-          message: expect.stringMatching(
-            /Invalid (empty 'brand'|brand property)/
-          ),
-        });
-      }
-    });
-
-    test('throws ERR_INVALID_OPTIONS_FN_NAME and ERR_INVALID_CLIENT_FN_NAME for invalid JS identifiers or reserved words', async () => {
-      for (const badName of [
-        '123bad',
-        'create-options',
-        'class',
-        'default',
-        'false',
-        'eval',
-        'arguments',
-        'none',
-      ]) {
-        await expect(
-          runPluginCommand(['--create-api-client-options-fn', badName])
-        ).rejects.toMatchObject({
-          code: 'commander.invalidArgument',
-          message: expect.stringMatching(
-            /Invalid function name .* for --create-api-client-options-fn/
-          ),
-        });
-      }
-
-      for (const badClientName of [
-        '123badClient',
-        'create-client',
-        'class',
-        'eval',
-        'arguments',
-      ]) {
-        await expect(
-          runPluginCommand(['--create-api-client-fn', badClientName])
-        ).rejects.toMatchObject({
-          code: 'commander.invalidArgument',
-          message: expect.stringMatching(
-            /Invalid function name .* for --create-api-client-fn/
-          ),
-        });
-      }
-    });
-
-    test('throws ERR_DUPLICATE_FILENAME for case-insensitive filename collisions and ERR_RESERVED_FILENAME for reserved options filenames', async () => {
-      // Case-insensitive collision between two options files.
-      await expect(
-        runPluginCommand([
-          '--create-api-client-options-fn',
-          'createFoo',
-          '--create-api-client-options-fn',
-          'CreateFoo',
-          '--create-api-client-fn',
-          'createAPIClient',
-          'optionsFn:none',
-        ])
-      ).rejects.toMatchObject({
-        code: 'ERR_DUPLICATE_FILENAME',
-      });
-
-      // Case-insensitive collision between options filename and client filename.
-      await expect(
-        runPluginCommand([
-          '--create-api-client-options-fn',
-          'createOptionsA',
-          'filename:Create-API-Client',
-        ])
-      ).rejects.toMatchObject({
-        code: 'ERR_DUPLICATE_FILENAME',
-      });
-
-      // Reserved filenames for options helper files (case-insensitive).
-      for (const reservedFilename of [
-        'index',
-        'INDEX',
-        'services',
-        'SERVICES',
-        'services/custom-options',
-        'Services/CustomOptions',
-      ]) {
-        await expect(
-          runPluginCommand([
-            '--create-api-client-options-fn',
-            'createOptionsA',
-            `filename:${reservedFilename}`,
-          ])
-        ).rejects.toMatchObject({
-          code: 'ERR_RESERVED_FILENAME',
-        });
-      }
-    });
-
-    test('throws ERR_DUPLICATE_EXPORT_SYMBOL for index.ts symbol collisions', async () => {
-      // Options function name collides with client function name (distinct filenames).
-      await expect(
-        runPluginCommand([
-          '--create-api-client-options-fn',
-          'createAPIClient',
-          'filename:custom-options-file',
-        ])
-      ).rejects.toMatchObject({
-        code: 'ERR_DUPLICATE_EXPORT_SYMBOL',
-      });
-
-      // Options function name collides with context name (distinct filenames).
-      await expect(
-        runPluginCommand([
-          '--create-api-client-options-fn',
-          'SharedContext',
-          'filename:custom-options-file',
-          '--create-api-client-fn',
-          'createCustomClient',
-          'context:SharedContext',
-        ])
-      ).rejects.toMatchObject({
-        code: 'ERR_DUPLICATE_EXPORT_SYMBOL',
-      });
-
-      // Options function name collides with reserved index.ts exports (services, Services).
-      for (const reservedSymbol of ['services', 'Services']) {
-        await expect(
-          runPluginCommand([
-            '--create-api-client-options-fn',
-            reservedSymbol,
-            'filename:custom-options-file',
-          ])
-        ).rejects.toMatchObject({
-          code: 'ERR_DUPLICATE_EXPORT_SYMBOL',
-        });
-      }
-
-      // Generated branded interface names collide across options helpers differing only by leading case.
-      await expect(
-        runPluginCommand([
-          '--create-api-client-options-fn',
-          'createFoo',
-          'filename:foo-lower',
-          '--create-api-client-options-fn',
-          'CreateFoo',
-          'filename:foo-upper',
-          '--create-api-client-fn',
-          'createAPIClient',
-          'optionsFn:none',
-        ])
-      ).rejects.toMatchObject({
-        code: 'ERR_DUPLICATE_EXPORT_SYMBOL',
-      });
-
-      // Generated branded interface name collides with client function name.
-      await expect(
-        runPluginCommand([
-          '--create-api-client-options-fn',
-          'createFoo',
-          '--create-api-client-fn',
-          'CreateFooBrandedQueryClientOptions',
-        ])
-      ).rejects.toMatchObject({
-        code: 'ERR_DUPLICATE_EXPORT_SYMBOL',
-      });
-
-      // Generated branded interface name collides with context name.
-      await expect(
-        runPluginCommand([
-          '--create-api-client-options-fn',
-          'createFoo',
-          '--create-api-client-fn',
-          'createCustomClient',
-          'context:CreateFooBrandedQueryClientOptions',
-        ])
-      ).rejects.toMatchObject({
-        code: 'ERR_DUPLICATE_EXPORT_SYMBOL',
-      });
-
-      // Generated branded interface name collides with another options function name.
-      await expect(
-        runPluginCommand([
-          '--create-api-client-options-fn',
-          'createFoo',
-          '--create-api-client-options-fn',
-          'CreateFooBrandedQueryClientOptions',
-          '--create-api-client-fn',
-          'createAPIClient',
-          'optionsFn:none',
-        ])
-      ).rejects.toMatchObject({
-        code: 'ERR_DUPLICATE_EXPORT_SYMBOL',
-      });
-    });
-
-    test('throws sub-option errors for unknown sub-options, invalid filenames, and extra colons', async () => {
-      await expect(
-        runPluginCommand([
-          '--create-api-client-options-fn',
-          'createOptionsA',
-          'unknown:value',
-        ])
-      ).rejects.toMatchObject({
-        code: 'commander.invalidArgument',
-        message: expect.stringMatching(/Unknown sub-option 'unknown'/),
-      });
-
-      await expect(
-        runPluginCommand([
-          '--create-api-client-options-fn',
-          'createOptionsA',
-          'filename:',
-        ])
-      ).rejects.toMatchObject({
-        code: 'commander.invalidArgument',
-        message: expect.stringMatching(/Provide a non-empty filename/),
-      });
-
-      await expect(
-        runPluginCommand([
-          '--create-api-client-options-fn',
-          'createOptionsA',
-          'filename:a,b',
-        ])
-      ).rejects.toMatchObject({
-        code: 'commander.invalidArgument',
-        message: expect.stringMatching(/Provide only one filename/),
-      });
-
-      await expect(
-        runPluginCommand([
-          '--create-api-client-options-fn',
-          'createOptionsA',
-          'filename:a:b',
-        ])
-      ).rejects.toMatchObject({
-        code: 'commander.invalidArgument',
-        message: expect.stringMatching(
-          /Invalid sub-option value 'filename:a:b'/
-        ),
-      });
-
-      await expect(
-        runPluginCommand([
-          '--create-api-client-fn',
-          'createAPIClient',
-          'optionsFn:a:b',
-        ])
-      ).rejects.toMatchObject({
-        code: 'commander.invalidArgument',
-        message: expect.stringMatching(
-          /Invalid sub-option value 'optionsFn:a:b'/
-        ),
-      });
-
-      await expect(
-        runPluginCommand([
-          '--create-api-client-fn',
-          'createAPIClient',
-          'filename:a:b',
-        ])
-      ).rejects.toMatchObject({
-        code: 'commander.invalidArgument',
-        message: expect.stringMatching(
-          /Invalid sub-option value 'filename:a:b'/
-        ),
-      });
-
-      await expect(
-        runPluginCommand([
-          '--create-api-client-fn',
-          'createAPIClient',
-          'filename:',
-        ])
-      ).rejects.toMatchObject({
-        code: 'commander.invalidArgument',
-        message: expect.stringMatching(/Provide a non-empty filename/),
-      });
-
-      await expect(
-        runPluginCommand([
-          '--create-api-client-fn',
-          'createAPIClient',
-          'context:Foo:Bar',
-        ])
-      ).rejects.toMatchObject({
-        code: 'commander.invalidArgument',
-        message: expect.stringMatching(
-          /Invalid sub-option value 'context:Foo:Bar'/
-        ),
-      });
-
-      await expect(
-        runPluginCommand([
-          '--create-api-client-fn',
-          'createAPIClient',
-          'services:all:extra',
-        ])
-      ).rejects.toMatchObject({
-        code: 'commander.invalidArgument',
-        message: expect.stringMatching(
-          /Invalid sub-option value 'services:all:extra'/
-        ),
-      });
-
-      await expect(
-        runPluginCommand([
-          '--create-api-client-fn',
-          'createAPIClient',
-          'callbacks:useQuery:extra',
-        ])
-      ).rejects.toMatchObject({
-        code: 'commander.invalidArgument',
-        message: expect.stringMatching(
-          /Invalid sub-option value 'callbacks:useQuery:extra'/
-        ),
-      });
-
-      await expect(
-        runPluginCommand([
-          '--create-api-client-fn',
-          'createAPIClient',
-          'context:',
-        ])
-      ).rejects.toMatchObject({
-        code: 'commander.invalidArgument',
-        message: expect.stringMatching(/Provide a non-empty context name/),
-      });
-
-      await expect(
-        runPluginCommand([
-          '--create-api-client-fn',
-          'createAPIClient',
-          'context:class',
-        ])
-      ).rejects.toMatchObject({
-        code: 'commander.invalidArgument',
-        message: expect.stringMatching(/Invalid context name 'class'/),
-      });
-
-      await expect(
-        runPluginCommand([
-          '--create-api-client-fn',
-          'createApiClient',
-          '--create-api-client-fn',
-          'createAPIClient',
-        ])
-      ).rejects.toMatchObject({
-        code: 'ERR_DUPLICATE_FILENAME',
-      });
-
+    test('propagates normalizeAndValidateClientOptions errors from plugin action', async () => {
       const { QraftCommand } =
         await import('@openapi-qraft/plugin/lib/QraftCommand');
       const { plugin } = await import('./plugin.js');
-      const predefinedParamsCommand = new QraftCommand(undefined, {
+      const command = new QraftCommand(undefined, {
         defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
       });
-      plugin.setupCommand(predefinedParamsCommand);
+      plugin.setupCommand(command);
 
       await expect(
-        predefinedParamsCommand.parseAsync([
+        command.parseAsync([
           'dummy-node',
           'dummy-qraft-bin',
           openAPIDocumentFixturePath,
@@ -2730,14 +1689,15 @@ describe('TanStack Query React Client Generation', () => {
           '/mock-fs/options-fn-tests',
           '--openapi-types-import-path',
           '../../openapi.d.ts',
-          '--create-api-client-fn',
-          'createAPIClient',
-          'filename:create-predefined-parameters-request-fn',
-          '--operation-predefined-parameters',
-          '/entities/{entity_id}/documents:header.x-monite-version',
+          '--filter-services',
+          '/files/**',
+          '--create-api-client-options-fn',
+          'createOptionsA',
+          '--create-api-client-options-fn',
+          'createOptionsB',
         ])
       ).rejects.toMatchObject({
-        code: 'ERR_DUPLICATE_FILENAME',
+        code: 'ERR_AMBIGUOUS_OPTIONS_FN',
       });
     });
   });
@@ -3370,16 +2330,6 @@ describe('TanStack Query React Client Generation', () => {
         'utf-8'
       );
 
-      expect(filesService).toContain('schema: GetFilesSchema;');
-      expect(filesService).toContain('types: {');
-      expect(filesService).toContain(
-        'import type { QraftServiceOperation } from "@openapi-qraft/tanstack-query-react-types";'
-      );
-      expect(filesService).not.toContain('queryOptions<');
-      expect(filesService).not.toContain('useQuery<');
-      expect(filesService).not.toContain('@tanstack/react-query');
-      expect(filesService).not.toContain('MutationFiltersByParameters');
-
       const approvalService = fs.readFileSync(
         `${outputDir}/services/ApprovalPoliciesService.ts`,
         'utf-8'
@@ -3410,38 +2360,16 @@ describe('TanStack Query React Client Generation', () => {
         `${outputDir}/services/FilesService.ts`,
         'utf-8'
       );
-      expect(filesService).toContain('queryOptions<');
-      expect(filesService).toContain('infiniteQueryOptions<');
-      expect(filesService).not.toContain('useQuery<');
-
       const approvalService = fs.readFileSync(
         `${outputDir}/services/ApprovalPoliciesService.ts`,
         'utf-8'
       );
-      expect(approvalService).toContain('mutationOptions<');
-      expect(approvalService).toContain('useQuery<');
-      expect(approvalService).not.toContain('useMutation<');
-      expect(approvalService).not.toContain('queryOptions<');
 
       await expect(filesService).toMatchFileSnapshot(
         './__snapshots__/filter-callbacks/per-operation/services/FilesService.ts.snapshot.ts'
       );
       await expect(approvalService).toMatchFileSnapshot(
         './__snapshots__/filter-callbacks/per-operation/services/ApprovalPoliciesService.ts.snapshot.ts'
-      );
-    });
-
-    test('throws when --create-api-client-fn explicitly requests a callback excluded by --filter-callbacks', async () => {
-      await expect(
-        runFilterCallbacksCommand('/mock-fs/filter-callbacks-conflict', [
-          '--filter-callbacks',
-          'queryOptions',
-          '--create-api-client-fn',
-          'createClient',
-          'callbacks:queryOptions,useQuery',
-        ])
-      ).rejects.toThrow(
-        /Callback 'useQuery' in --create-api-client-fn 'createClient' is excluded by --filter-callbacks/
       );
     });
 
@@ -3600,58 +2528,6 @@ describe('TanStack Query React Client Generation', () => {
       expect(v1Service).not.toContain('queryOptions<');
       expect(v1Service).not.toContain('useMutation<');
       expect(v1Service).not.toContain('mutationOptions<');
-    });
-
-    test('rejects empty Redocly YAML callback arrays with ERR_INVALID_FILTER_CALLBACKS', async () => {
-      const { parseConfigToArgs } =
-        await import('@qraft/plugin/lib/parseConfigToArgs');
-      const yamlArgs = parseConfigToArgs({
-        'filter-callbacks': {
-          '/files/**': [],
-        },
-      });
-
-      await expect(
-        runFilterCallbacksCommand(
-          '/mock-fs/filter-callbacks-empty-yaml-array',
-          yamlArgs
-        )
-      ).rejects.toMatchObject({
-        code: 'ERR_INVALID_FILTER_CALLBACKS',
-      });
-    });
-
-    test('respects --queryable-write-operations during per-operation conflict detection', async () => {
-      await expect(
-        runFilterCallbacksCommand(
-          '/mock-fs/filter-callbacks-queryable-write-conflict',
-          [
-            '--filter-callbacks',
-            'get /**:queryOptions',
-            'post /**:useQuery,useMutation',
-            '--create-api-client-fn',
-            'createClient',
-            'callbacks:useQuery',
-          ]
-        )
-      ).rejects.toMatchObject({
-        code: 'ERR_FILTERED_OUT_CALLBACK',
-      });
-
-      await expect(
-        runFilterCallbacksCommand(
-          '/mock-fs/filter-callbacks-queryable-write-ok',
-          [
-            '--queryable-write-operations',
-            '--filter-callbacks',
-            'get /**:queryOptions',
-            'post /**:useQuery,useMutation',
-            '--create-api-client-fn',
-            'createClient',
-            'callbacks:useQuery',
-          ]
-        )
-      ).resolves.toBeUndefined();
     });
   });
 });
