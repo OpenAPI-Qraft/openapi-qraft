@@ -87,6 +87,53 @@ describe('service operation variable names', () => {
     expect(source).toContain('export const itemsService = {\n    listItems\n}');
   });
 
+  it('emits explicit readonly type annotations when isolatedDeclarations is true', () => {
+    const baseService = createService(['listItems', 'delete', '__proto__']);
+    const service: OpenAPIService = {
+      ...baseService,
+      operations: baseService.operations.map((operation) =>
+        operation.path === '/items/__proto__'
+          ? { ...operation, name: '__proto__' }
+          : operation
+      ),
+    };
+    const extractServiceObjectExport = (source: string) => {
+      const start = source.indexOf('export const itemsService');
+      const end = source.indexOf('} as const;', start);
+      expect(start).toBeGreaterThan(-1);
+      expect(end).toBeGreaterThan(start);
+      return source.slice(start, end + '} as const;'.length);
+    };
+
+    const source = generateService(service, {
+      openapiTypesImportPath: './openapi.js',
+      isolatedDeclarations: true,
+    });
+    expect(extractServiceObjectExport(source)).toMatchInlineSnapshot(`
+      "export const itemsService: {
+          readonly listItems: typeof listItems;
+          readonly delete: typeof deleteOperation;
+          readonly __proto__: typeof __proto__;
+      } = {
+          listItems,
+          delete: deleteOperation,
+          ["__proto__"]: __proto__
+      } as const;"
+    `);
+
+    const defaultSource = generateService(service, {
+      openapiTypesImportPath: './openapi.js',
+      isolatedDeclarations: false,
+    });
+    expect(extractServiceObjectExport(defaultSource)).toMatchInlineSnapshot(`
+      "export const itemsService = {
+          listItems,
+          delete: deleteOperation,
+          ["__proto__"]: __proto__
+      } as const;"
+    `);
+  });
+
   it('avoids existing operation names when allocating safe variable names', () => {
     const service = createService([
       'delete',

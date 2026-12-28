@@ -9,12 +9,14 @@ type Options = {
   contextName: string;
   explicitImportExtensions?: '.js' | '.ts' | undefined;
   optionsFn?: BrandedClientOptionsReference | undefined;
+  isolatedDeclarations?: boolean | undefined;
 };
 
 export const getContextFactory = ({
   contextName,
   explicitImportExtensions,
   optionsFn,
+  isolatedDeclarations,
 }: Options) => {
   const factory = ts.factory;
   const queryClientOptionsTypeName = optionsFn
@@ -27,6 +29,17 @@ export const getContextFactory = ({
         explicitImportExtensions
       )
     : '@openapi-qraft/react';
+
+  const contextTypeName =
+    contextName === 'Context' ? 'ReactContext' : 'Context';
+  const createContextValueTypeNode = () =>
+    factory.createUnionTypeNode([
+      factory.createTypeReferenceNode(
+        factory.createIdentifier(queryClientOptionsTypeName),
+        undefined
+      ),
+      factory.createKeywordTypeNode(ts.SyntaxKind.UndefinedKeyword),
+    ]);
 
   return [
     factory.createImportDeclaration(
@@ -45,6 +58,28 @@ export const getContextFactory = ({
       factory.createStringLiteral(queryClientOptionsImportPath),
       undefined
     ),
+    ...(isolatedDeclarations
+      ? [
+          factory.createImportDeclaration(
+            undefined,
+            factory.createImportClause(
+              true,
+              undefined,
+              factory.createNamedImports([
+                factory.createImportSpecifier(
+                  false,
+                  contextTypeName === 'Context'
+                    ? undefined
+                    : factory.createIdentifier('Context'),
+                  factory.createIdentifier(contextTypeName)
+                ),
+              ])
+            ),
+            factory.createStringLiteral('react'),
+            undefined
+          ),
+        ]
+      : []),
     factory.createImportDeclaration(
       undefined,
       factory.createImportClause(
@@ -68,18 +103,15 @@ export const getContextFactory = ({
           factory.createVariableDeclaration(
             factory.createIdentifier(contextName),
             undefined,
-            undefined,
+            isolatedDeclarations
+              ? factory.createTypeReferenceNode(
+                  factory.createIdentifier(contextTypeName),
+                  [createContextValueTypeNode()]
+                )
+              : undefined,
             factory.createCallExpression(
               factory.createIdentifier('createContext'),
-              [
-                factory.createUnionTypeNode([
-                  factory.createTypeReferenceNode(
-                    factory.createIdentifier(queryClientOptionsTypeName),
-                    undefined
-                  ),
-                  factory.createKeywordTypeNode(ts.SyntaxKind.UndefinedKeyword),
-                ]),
-              ],
+              [createContextValueTypeNode()],
               [factory.createIdentifier('undefined')]
             )
           ),

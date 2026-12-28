@@ -10,14 +10,17 @@
     "codegen": "openapi-qraft --plugin tanstack-query-react --plugin openapi-typescript https://raw.githubusercontent.com/swagger-api/swagger-petstore/7767363b841961221a38c0be9c6b1066a5120051/src/main/resources/openapi.yaml --clean -o src/api --openapi-types-import-path '../schema.js' --explicit-import-extensions --openapi-types-file-name schema.ts",
     "codegen:branded": "openapi-qraft --plugin tanstack-query-react https://raw.githubusercontent.com/swagger-api/swagger-petstore/7767363b841961221a38c0be9c6b1066a5120051/src/main/resources/openapi.yaml --clean -o src/branded-api --openapi-types-import-path '../../api/schema.js' --explicit-import-extensions --create-api-client-options-fn",
     "codegen:no-service-exports": "openapi-qraft --plugin tanstack-query-react https://raw.githubusercontent.com/swagger-api/swagger-petstore/7767363b841961221a38c0be9c6b1066a5120051/src/main/resources/openapi.yaml --clean -o src/no-service-exports-api --openapi-types-import-path '../../api/schema.js' --explicit-import-extensions --service-object-exports false",
-    "typecheck:strict": "tsc -p tsconfig.strict.json && tsc -p tsconfig.dts-infer.json",
-    "e2e:pre-build": "npm run codegen && npm run codegen:branded && npm run codegen:no-service-exports",
+    "codegen:isolated-declarations": "openapi-qraft --plugin tanstack-query-react https://raw.githubusercontent.com/swagger-api/swagger-petstore/7767363b841961221a38c0be9c6b1066a5120051/src/main/resources/openapi.yaml --clean -o src/isolated-declarations-api --openapi-types-import-path '../../api/schema.js' --explicit-import-extensions --isolated-declarations",
+    "codegen:isolated-declarations-edge-cases": "openapi-qraft --plugin tanstack-query-react https://raw.githubusercontent.com/swagger-api/swagger-petstore/7767363b841961221a38c0be9c6b1066a5120051/src/main/resources/openapi.yaml --clean -o src/isolated-declarations-edge-cases-api --openapi-types-import-path '../../api/schema.js' --explicit-import-extensions --isolated-declarations --service-object-exports false --create-api-client-fn createBareClient callbacks:none context:Context",
+    "typecheck:strict": "tsc -p tsconfig.strict.json && tsc -p tsconfig.dts-infer.json && tsc -p tsconfig.isolated-declarations.json",
+    "e2e:pre-build": "npm run codegen && npm run codegen:branded && npm run codegen:no-service-exports && npm run codegen:isolated-declarations && npm run codegen:isolated-declarations-edge-cases",
     "e2e:post-build": "node ./dist/index.js && npm run typecheck:strict"
   },
   "dependencies": {
     "@openapi-qraft/cli": "latest",
     "@openapi-qraft/react": "latest",
     "@types/node": "latest",
+    "@types/react": "^19.0.0",
     "typescript": "latest"
   },
   "repository": {

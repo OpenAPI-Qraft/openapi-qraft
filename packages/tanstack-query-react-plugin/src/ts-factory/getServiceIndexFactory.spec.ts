@@ -553,6 +553,95 @@ describe('getServiceIndexFactory', () => {
       expect(indexDts).not.toContain('fetchQuery');
     }
   );
+
+  it('emits explicit readonly annotations for isolatedDeclarations: true across special keys and empty services', () => {
+    const services = [
+      createService('my-service', 'MyService', 'myService', ['get-item']),
+      createService('__proto__', 'ProtoService', 'protoService', ['__proto__']),
+      {
+        name: 'empty',
+        typeName: 'EmptyService',
+        variableName: 'emptyService',
+        fileBaseName: 'EmptyService',
+        operations: [],
+      },
+    ];
+
+    const source = astToString(
+      getServiceIndexFactory(services, {
+        explicitImportExtensions: '.js',
+        isolatedDeclarations: true,
+      })
+    );
+    expect(source).toMatchInlineSnapshot(`
+      "import { type MyService, get-item as my_service_get_item } from "./MyService.js";
+      import { type ProtoService, __proto__ as proto_proto } from "./ProtoService.js";
+      import type { EmptyService } from "./EmptyService.js";
+      /** @deprecated Use \`typeof services\` or import individual service interfaces directly instead. Pass \`--service-object-exports false\` to omit this export, or \`--service-object-exports true\` to keep it without deprecation warnings. */
+      export type Services = {
+          "my-service": MyService;
+          __proto__: ProtoService;
+          empty: EmptyService;
+      };
+      export const services: {
+          readonly "my-service": {
+              readonly "get-item": typeof my_service_get_item;
+          };
+          readonly __proto__: {
+              readonly __proto__: typeof proto_proto;
+          };
+          readonly empty: {};
+      } = {
+          "my-service": {
+              "get-item": my_service_get_item
+          },
+          ["__proto__"]: {
+              ["__proto__"]: proto_proto
+          },
+          empty: {}
+      } as const;
+      "
+    `);
+
+    const emptySource = astToString(
+      getServiceIndexFactory([], {
+        explicitImportExtensions: '.js',
+        exportServiceObject: 'false',
+        isolatedDeclarations: true,
+      })
+    );
+    expect(emptySource).toMatchInlineSnapshot(`
+      "export const services: {} = {} as const;
+      "
+    `);
+
+    const defaultSource = astToString(
+      getServiceIndexFactory(services, {
+        explicitImportExtensions: '.js',
+      })
+    );
+    expect(defaultSource).toMatchInlineSnapshot(`
+      "import { type MyService, get-item as my_service_get_item } from "./MyService.js";
+      import { type ProtoService, __proto__ as proto_proto } from "./ProtoService.js";
+      import type { EmptyService } from "./EmptyService.js";
+      /** @deprecated Use \`typeof services\` or import individual service interfaces directly instead. Pass \`--service-object-exports false\` to omit this export, or \`--service-object-exports true\` to keep it without deprecation warnings. */
+      export type Services = {
+          "my-service": MyService;
+          __proto__: ProtoService;
+          empty: EmptyService;
+      };
+      export const services = {
+          "my-service": {
+              "get-item": my_service_get_item
+          },
+          ["__proto__"]: {
+              ["__proto__"]: proto_proto
+          },
+          empty: {}
+      } as const;
+      "
+    `);
+  });
 });
 
 function createService(

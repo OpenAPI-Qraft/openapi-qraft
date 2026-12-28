@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "exactOptionalPropertyTypes": true,
+    "noUncheckedIndexedAccess": true,
+    "isolatedDeclarations": true,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "outDir": "./dist-isolated-declarations"
+  },
+  "include": [
+    "src/isolated-declarations-api/**/*.ts",
+    "src/isolated-declarations-edge-cases-api/**/*.ts",
+    "src/isolated-declarations-check.ts"
+  ]
+}
