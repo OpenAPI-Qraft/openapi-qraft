@@ -3,6 +3,8 @@
   "compilerOptions": {
     "exactOptionalPropertyTypes": true,
     "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
     "isolatedDeclarations": true,
     "declaration": true,
     "emitDeclarationOnly": true,
