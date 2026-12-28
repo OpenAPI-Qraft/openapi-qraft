@@ -1,6 +1,7 @@
 import type { QueryFunctionContext } from '@tanstack/react-query';
 import type { CreateAPIBasicClientOptions } from '../qraftAPIClient.js';
 import type { ResolvedQueryKey } from './composeQueryOptions.js';
+import type { RequestFnInfo } from './requestFn.js';
 import { createQueryRequestFnInfo } from './createRequestFnInfo.js';
 import { prepareRequestFnParameters } from './prepareRequestFnParameters.js';
 import { requestFnResponseRejecter } from './requestFnResponseRejecter.js';
@@ -28,13 +29,19 @@ export function qraftQueryFn(
     Boolean('infinite' in queryKeySchema && queryKeySchema.infinite)
   );
 
+  const requestInfo: {
+    -readonly [K in keyof Omit<RequestFnInfo, 'signal'>]: Omit<
+      RequestFnInfo,
+      'signal'
+    >[K];
+  } = {};
+  if (parameters !== undefined) requestInfo.parameters = parameters;
+  if (baseUrl !== undefined) requestInfo.baseUrl = baseUrl;
+  if (body !== undefined) requestInfo.body = body;
+  if (meta !== undefined) requestInfo.meta = meta;
+
   return requestFn(
     queryKeySchema,
-    createQueryRequestFnInfo(context, {
-      ...(parameters !== undefined ? { parameters } : {}),
-      ...(baseUrl !== undefined ? { baseUrl } : {}),
-      ...(body !== undefined ? { body } : {}),
-      ...(meta !== undefined ? { meta } : {}),
-    })
+    createQueryRequestFnInfo(context, requestInfo)
   ).then(requestFnResponseResolver, requestFnResponseRejecter);
 }

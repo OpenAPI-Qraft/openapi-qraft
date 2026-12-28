@@ -92,14 +92,12 @@ export function qraftPredefinedParametersRequestFn<
         requestInfo.parameters
       );
 
-      return requestFn(
-        schema,
-        {
-          ...requestInfo,
-          ...(parameters !== undefined ? { parameters } : {}),
-        },
-        options
-      );
+      const nextRequestInfo: {
+        -readonly [K in keyof RequestFnInfo]: RequestFnInfo[K];
+      } = { ...requestInfo };
+      if (parameters !== undefined) nextRequestInfo.parameters = parameters;
+
+      return requestFn(schema, nextRequestInfo, options);
     });
   };
 }

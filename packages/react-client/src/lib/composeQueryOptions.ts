@@ -217,10 +217,12 @@ export function composeQueryOptions(
   const queryFn = resolveQueryFn(qraftOptions, options ?? undefined);
   const queryKey = resolveQueryKey(schema, parameters, infinite);
 
-  return {
+  const composedOptions: ComposedQueryOptions = {
     ...resolveInitialPageParamDefault(options, infinite),
     ...restOptions,
     queryKey,
-    ...(queryFn !== undefined ? { queryFn } : {}),
   };
+  if (queryFn !== undefined) composedOptions.queryFn = queryFn;
+
+  return composedOptions;
 }

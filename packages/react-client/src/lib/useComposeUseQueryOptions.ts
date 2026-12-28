@@ -42,15 +42,14 @@ export function useComposeUseQueryOptions(
     [schema, parameters, infinite]
   );
 
-  return [
-    {
-      ...resolveInitialPageParamDefault(options, infinite),
-      ...restOptions,
-      ...(queryFn !== undefined ? { queryFn } : {}),
-      queryKey,
-    },
-    qraftOptions.queryClient,
-  ];
+  const composedOptions: ComposedQueryOptions = {
+    ...resolveInitialPageParamDefault(options, infinite),
+    ...restOptions,
+    queryKey,
+  };
+  if (queryFn !== undefined) composedOptions.queryFn = queryFn;
+
+  return [composedOptions, qraftOptions.queryClient];
 }
 
 type UseQueryOptionsArgs = [

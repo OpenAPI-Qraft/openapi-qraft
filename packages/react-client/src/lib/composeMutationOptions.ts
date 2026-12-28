@@ -133,9 +133,11 @@ export function composeMutationOptions(
     options
   );
 
-  return {
+  const composedOptions: ComposedMutationOptions = {
     ...restOptions,
     mutationKey,
-    ...(mutationFn !== undefined ? { mutationFn } : {}),
   };
+  if (mutationFn !== undefined) composedOptions.mutationFn = mutationFn;
+
+  return composedOptions;
 }

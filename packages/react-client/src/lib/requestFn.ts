@@ -59,11 +59,8 @@ export async function baseRequestFn<TData, TError>(
 
   const baseFetch = options.fetch ?? fetch;
 
-  return baseFetch(options.urlSerializer(requestSchema, requestInfo), {
+  const fetchInit: RequestInit = {
     method: requestSchema.method.toUpperCase(),
-    ...(requestPayload?.body !== undefined
-      ? { body: requestPayload.body }
-      : {}),
     headers: mergeHeaders(
       { Accept: 'application/json' },
       requestPayload?.headers,
@@ -71,7 +68,10 @@ export async function baseRequestFn<TData, TError>(
       parameters?.header
     ),
     ...requestInfoRest,
-  })
+  };
+  if (requestPayload?.body !== undefined) fetchInit.body = requestPayload.body;
+
+  return baseFetch(options.urlSerializer(requestSchema, requestInfo), fetchInit)
     .then(processResponse as typeof processResponse<TData, TError>)
     .catch(resolveResponse as typeof resolveResponse<TData, TError>);
 }
