@@ -106,6 +106,11 @@ export const plugin: QraftCommandPlugin = {
         'Emit @deprecated JSDoc tags for methods deprecated in the target @tanstack/react-query version. Defaults to true when deprecations apply to the target version, false otherwise.',
         parseBooleanOption
       )
+      .option(
+        '--isolated-declarations [bool]',
+        'Emit explicit readonly type annotations on `services/index.ts` and deprecated `<name>Service` exports for TypeScript `--isolatedDeclarations` compatibility. Defaults to false to keep compact `as const` syntax for IDE navigation.',
+        parseBooleanOption
+      )
       .addOption(
         new Option(
           '--service-object-exports [mode]',
@@ -250,6 +255,7 @@ export const plugin: QraftCommandPlugin = {
                 ? args.operationParametersTypeWrapper[0]
                 : undefined,
               exportServiceObject: args.serviceObjectExports,
+              isolatedDeclarations: args.isolatedDeclarations,
               resolveIncludedCallbacks,
             },
             overrideImportType: Array.isArray(args.overrideImportType)

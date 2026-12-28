@@ -14,6 +14,7 @@ type Options = {
   explicitImportExtensions: '.js' | '.ts' | undefined;
   serviceOptions?: ResolveServiceOperationVariableNamesOptions;
   exportServiceObject?: ServiceObjectExportsMode;
+  isolatedDeclarations?: boolean;
 };
 
 type ServiceOperationBinding = {
@@ -47,7 +48,10 @@ export const getServiceIndexFactory = (
       : [
           getServiceIndexInterfaceFactory(serviceBindings, exportServiceObject),
         ]),
-    getServiceIndexVariableFactory(serviceBindings),
+    getServiceIndexVariableFactory(
+      serviceBindings,
+      Boolean(options.isolatedDeclarations)
+    ),
   ];
 };
 
@@ -90,8 +94,35 @@ const getServiceIndexInterfaceFactory = (
   return typeAliasNode;
 };
 
-const getServiceIndexVariableFactory = (serviceBindings: ServiceBinding[]) => {
+const getServiceIndexVariableFactory = (
+  serviceBindings: ServiceBinding[],
+  isolatedDeclarations: boolean
+) => {
   const factory = ts.factory;
+  const servicesTypeAnnotation = isolatedDeclarations
+    ? factory.createTypeLiteralNode(
+        serviceBindings.map(({ service: { name }, operations }) =>
+          factory.createPropertySignature(
+            [factory.createToken(ts.SyntaxKind.ReadonlyKeyword)],
+            createPropertyName(name),
+            undefined,
+            factory.createTypeLiteralNode(
+              operations.map(({ operationName, alias }) =>
+                factory.createPropertySignature(
+                  [factory.createToken(ts.SyntaxKind.ReadonlyKeyword)],
+                  createPropertyName(operationName),
+                  undefined,
+                  factory.createTypeQueryNode(
+                    factory.createIdentifier(alias),
+                    undefined
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
+    : undefined;
 
   return factory.createVariableStatement(
     [factory.createToken(ts.SyntaxKind.ExportKeyword)],
@@ -100,7 +131,7 @@ const getServiceIndexVariableFactory = (serviceBindings: ServiceBinding[]) => {
         factory.createVariableDeclaration(
           factory.createIdentifier('services'),
           undefined,
-          undefined,
+          servicesTypeAnnotation,
           factory.createAsExpression(
             factory.createObjectLiteralExpression(
               serviceBindings.map(({ service: { name }, operations }) =>

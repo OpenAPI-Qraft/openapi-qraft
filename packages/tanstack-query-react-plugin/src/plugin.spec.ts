@@ -1169,6 +1169,95 @@ describe('TanStack Query React Client Generation', () => {
     });
   });
 
+  describe('--isolated-declarations', () => {
+    test('emits explicit readonly annotations on services index and service objects', async () => {
+      const { QraftCommand } =
+        await import('@openapi-qraft/plugin/lib/QraftCommand');
+      const { plugin } = await import('./plugin.js');
+      const command = new QraftCommand(undefined, {
+        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+      });
+      plugin.setupCommand(command);
+
+      const outputDir = '/mock-fs/isolated-declarations';
+      await command.parseAsync([
+        'dummy-node',
+        'dummy-qraft-bin',
+        openAPIDocumentFixturePath,
+        '--clean',
+        '-o',
+        outputDir,
+        '--openapi-types-import-path',
+        '../../openapi.js',
+        '--explicit-import-extensions',
+        '--isolated-declarations',
+      ]);
+
+      await expect(
+        fs.readFileSync(`${outputDir}/services/index.ts`, 'utf-8')
+      ).toMatchFileSnapshot(
+        './__snapshots__/isolated-declarations/services/index.ts.snapshot.ts'
+      );
+      await expect(
+        fs.readFileSync(`${outputDir}/services/FilesService.ts`, 'utf-8')
+      ).toMatchFileSnapshot(
+        './__snapshots__/isolated-declarations/services/FilesService.ts.snapshot.ts'
+      );
+      await expect(
+        fs.readFileSync(
+          `${outputDir}/services/ApprovalPoliciesService.ts`,
+          'utf-8'
+        )
+      ).toMatchFileSnapshot(
+        './__snapshots__/isolated-declarations/services/ApprovalPoliciesService.ts.snapshot.ts'
+      );
+    });
+
+    test('annotates services/index.ts while omitting <name>Service when combined with --service-object-exports false', async () => {
+      const { QraftCommand } =
+        await import('@openapi-qraft/plugin/lib/QraftCommand');
+      const { plugin } = await import('./plugin.js');
+      const command = new QraftCommand(undefined, {
+        defaultFileHeader: createFileHeader('@openapi-qraft/cli'),
+      });
+      plugin.setupCommand(command);
+
+      const outputDir = '/mock-fs/isolated-declarations-no-service-exports';
+      await command.parseAsync([
+        'dummy-node',
+        'dummy-qraft-bin',
+        openAPIDocumentFixturePath,
+        '--clean',
+        '-o',
+        outputDir,
+        '--openapi-types-import-path',
+        '../../openapi.js',
+        '--explicit-import-extensions',
+        '--isolated-declarations',
+        '--service-object-exports',
+        'false',
+        '--filter-services',
+        '/files/**',
+      ]);
+
+      const filesService = fs.readFileSync(
+        `${outputDir}/services/FilesService.ts`,
+        'utf-8'
+      );
+      const servicesIndex = fs.readFileSync(
+        `${outputDir}/services/index.ts`,
+        'utf-8'
+      );
+
+      expect(filesService).not.toContain('export const filesService');
+      expect(servicesIndex).toContain('export const services: {');
+      expect(servicesIndex).toContain('readonly files: {');
+      expect(servicesIndex).toContain(
+        'readonly getFiles: typeof files_getFiles;'
+      );
+    });
+  });
+
   describe('strict boolean options', () => {
     test('accepts bare boolean flags as true while rejecting invalid values', async () => {
       const { QraftCommand } =
@@ -1187,6 +1276,7 @@ describe('TanStack Query React Client Generation', () => {
           '--export-openapi-types',
           '--queryable-write-operations',
           '--tanstack-query-deprecations',
+          '--isolated-declarations',
         ],
         { from: 'node' }
       );
@@ -1195,6 +1285,7 @@ describe('TanStack Query React Client Generation', () => {
         exportOpenapiTypes: true,
         queryableWriteOperations: true,
         tanstackQueryDeprecations: true,
+        isolatedDeclarations: true,
       });
 
       const explicitCommand = new QraftCommand();
@@ -1212,6 +1303,8 @@ describe('TanStack Query React Client Generation', () => {
           'True',
           '--tanstack-query-deprecations',
           'false',
+          '--isolated-declarations',
+          'false',
         ],
         { from: 'node' }
       );
@@ -1220,12 +1313,14 @@ describe('TanStack Query React Client Generation', () => {
         exportOpenapiTypes: false,
         queryableWriteOperations: true,
         tanstackQueryDeprecations: false,
+        isolatedDeclarations: false,
       });
 
       for (const [flag, invalidValue] of [
         ['--export-openapi-types', 'yes'],
         ['--queryable-write-operations', 'schema.json'],
         ['--tanstack-query-deprecations', 'maybe'],
+        ['--isolated-declarations', 'invalid'],
       ] as const) {
         const invalidCommand = new QraftCommand();
         invalidCommand.configureOutput({

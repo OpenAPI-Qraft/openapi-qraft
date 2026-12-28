@@ -44,6 +44,7 @@ export type ServiceFactoryOptions = {
   imperativeQuery?: boolean;
   deprecatedMethods?: ReadonlySet<DeprecatedTanStackQueryMethod>;
   exportServiceObject?: ServiceObjectExportsMode;
+  isolatedDeclarations?: boolean;
   resolveIncludedCallbacks?: CallbackFilterResolver;
 };
 
@@ -130,7 +131,8 @@ export const getServiceFactory = (
           service,
           operations,
           operationVariableNames,
-          exportServiceObject
+          exportServiceObject,
+          Boolean(options.isolatedDeclarations)
         );
 
   const mainSections: ts.Node[][] = [
@@ -637,8 +639,27 @@ const getServiceVariableFactory = (
   service: Service,
   operations: ServiceOperation[],
   operationVariableNames: Map<string, string>,
-  exportServiceObject: Exclude<ServiceObjectExportsMode, 'false'>
+  exportServiceObject: Exclude<ServiceObjectExportsMode, 'false'>,
+  isolatedDeclarations: boolean
 ) => {
+  const serviceTypeAnnotation = isolatedDeclarations
+    ? factory.createTypeLiteralNode(
+        operations.map((operation) => {
+          const variableName = operationVariableNames.get(operation.name)!;
+
+          return factory.createPropertySignature(
+            [factory.createToken(ts.SyntaxKind.ReadonlyKeyword)],
+            createPropertyName(operation.name),
+            undefined,
+            factory.createTypeQueryNode(
+              factory.createIdentifier(variableName),
+              undefined
+            )
+          );
+        })
+      )
+    : undefined;
+
   const variableNode = factory.createVariableStatement(
     [factory.createToken(ts.SyntaxKind.ExportKeyword)],
     factory.createVariableDeclarationList(
@@ -646,7 +667,7 @@ const getServiceVariableFactory = (
         factory.createVariableDeclaration(
           factory.createIdentifier(service.variableName),
           undefined,
-          undefined,
+          serviceTypeAnnotation,
           factory.createAsExpression(
             factory.createObjectLiteralExpression(
               operations.map((operation) => {

@@ -169,6 +169,7 @@ const generateServiceIndex = async (
         explicitImportExtensions: output.explicitImportExtensions,
         serviceOptions,
         exportServiceObject: serviceOptions.exportServiceObject,
+        isolatedDeclarations: serviceOptions.isolatedDeclarations,
       })
     );
 

@@ -3,5 +3,7 @@ node_modules
 /src/api
 /src/branded-api
 /src/no-service-exports-api
+/src/isolated-declarations-api
 /dist-strict
 /dist-dts-infer
+/dist-isolated-declarations
