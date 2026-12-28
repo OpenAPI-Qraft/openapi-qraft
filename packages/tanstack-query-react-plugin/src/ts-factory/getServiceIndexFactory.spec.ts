@@ -337,7 +337,7 @@ describe('getServiceIndexFactory', () => {
     expect(source).toContain('export const services = {} as const;');
   });
 
-  it('emits compact services/index.ts without unused imports across exportServiceObject modes', () => {
+  it('emits compact services/index.ts without unused imports across exportServiceObject modes', async () => {
     const schema: OpenAPISchemaType = {
       openapi: '3.1.0',
       info: { title: 'Declaration Emit Test', version: '1.0.0' },
@@ -409,76 +409,22 @@ describe('getServiceIndexFactory', () => {
       imperativeQuery: true,
     };
 
-    const deprecatedSource = astToString(
-      getServiceIndexFactory(services, {
-        explicitImportExtensions: '.js',
-        serviceOptions,
-        exportServiceObject: 'deprecated',
-      })
-    );
-    expect(deprecatedSource).toMatchInlineSnapshot(`
-      "import { type FilesService, getFiles as files_getFiles, createFile as files_createFile, getFilesSchema as files_getFilesSchema } from "./FilesService.js";
-      import type { EmptyService } from "./EmptyService.js";
-      /** @deprecated Use \`typeof services\` or import individual service interfaces directly instead. Pass \`--service-object-exports false\` to omit this export, or \`--service-object-exports true\` to keep it without deprecation warnings. */
-      export type Services = {
-          files: FilesService;
-          empty: EmptyService;
-      };
-      export const services = {
-          files: {
-              getFiles: files_getFiles,
-              createFile: files_createFile,
-              getFilesSchema: files_getFilesSchema
-          },
-          empty: {}
-      } as const;
-      "
-    `);
-
-    const trueSource = astToString(
-      getServiceIndexFactory(services, {
-        explicitImportExtensions: '.js',
-        serviceOptions,
-        exportServiceObject: 'true',
-      })
-    );
-    expect(trueSource).toMatchInlineSnapshot(`
-      "import { type FilesService, getFiles as files_getFiles, createFile as files_createFile, getFilesSchema as files_getFilesSchema } from "./FilesService.js";
-      import type { EmptyService } from "./EmptyService.js";
-      export type Services = {
-          files: FilesService;
-          empty: EmptyService;
-      };
-      export const services = {
-          files: {
-              getFiles: files_getFiles,
-              createFile: files_createFile,
-              getFilesSchema: files_getFilesSchema
-          },
-          empty: {}
-      } as const;
-      "
-    `);
-
-    const falseSource = astToString(
-      getServiceIndexFactory(services, {
-        explicitImportExtensions: '.js',
-        serviceOptions,
-        exportServiceObject: 'false',
-      })
-    );
-    expect(falseSource).toMatchInlineSnapshot(`
-      "import { getFiles as files_getFiles, createFile as files_createFile, getFilesSchema as files_getFilesSchema } from "./FilesService.js";
-      export const services = {
-          files: {
-              getFiles: files_getFiles,
-              createFile: files_createFile,
-              getFilesSchema: files_getFilesSchema
-          },
-          empty: {}
-      } as const;
-      "
-    `);
+    for (const exportServiceObject of [
+      'deprecated',
+      'true',
+      'false',
+    ] as const) {
+      const source = astToString(
+        getServiceIndexFactory(services, {
+          explicitImportExtensions: '.js',
+          serviceOptions,
+          exportServiceObject,
+        })
+      );
+      await expect(source).toMatchFileSnapshot(
+        `../__snapshots__/service-index-export-service-object/${exportServiceObject}-services-index.ts.snapshot.ts`
+      );
+    }
   });
 
   it('emits explicit readonly annotations for isolatedDeclarations: true across special keys and empty services', () => {
