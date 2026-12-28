@@ -32,7 +32,7 @@ fddbf
 Firefox
 Fns
 gimuy
-gitlab
+GITLAB
 groupnames
 hipchat
 homomorphically

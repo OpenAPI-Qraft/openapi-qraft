@@ -32,15 +32,8 @@ jobs:
       - name: Build
         run: yarn build:publishable
 
-      - name: Create dummy npmrc # Prevent creation of '.npmrc' by 'changesets-gitlab' with the 'NPM_TOKEN'
+      - name: Create dummy npmrc # Prevent creation of '.npmrc' by 'changesets/action' with the 'NPM_TOKEN'
         run: touch ".npmrc"
-
-      - name: Set token in .yarnrc.yml
-        run: |
-          yarn config set 'npmScopes["openapi-qraft"]' --home --json '{"npmAlwaysAuth":true,"npmAuthToken":"${NPM_TOKEN}"}'
-          yarn config set 'npmScopes["qraft"]' --home --json '{"npmAlwaysAuth":true,"npmAuthToken":"${NPM_TOKEN}"}'
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       - name: Create Version Packages Pull Request or Publish to npm
         id: changesets
@@ -50,5 +43,4 @@ jobs:
           version: exit 1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
           WITH_PROVENANCE: true

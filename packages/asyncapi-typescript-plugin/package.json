@@ -65,5 +65,5 @@
     "url": "git+https://github.com/OpenAPI-Qraft/openapi-qraft.git",
     "directory": "packages/asyncapi-typescript-plugin"
   },
-  "packageManager": "yarn@4.9.1"
+  "packageManager": "yarn@4.19.0"
 }
