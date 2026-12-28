@@ -8,9 +8,12 @@ export async function processResponse<TData, TError>(
   response: Response
 ): Promise<RequestFnResponse<TData, TError>> {
   if (response.status === 204 || response.headers.get('Content-Length') === '0')
-    return (
-      response.ok ? { data: null, response } : { error: null, response }
-    ) as RequestFnResponse<TData, TError>;
+    return (response.ok
+      ? { data: null, response }
+      : { error: null, response }) as unknown as RequestFnResponse<
+      TData,
+      TError
+    >;
 
   const contentType = response.headers.get('Content-Type')?.toLowerCase();
 

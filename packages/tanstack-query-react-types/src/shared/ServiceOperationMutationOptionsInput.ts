@@ -58,7 +58,7 @@ interface MutationOptionsWithRequestFnInput<
   /**
    * Custom request function to use for the mutation
    */
-  requestFn?: RequestFn<TMutationData, TError>;
+  requestFn?: RequestFn<TMutationData, TError> | undefined;
   /**
    * Base URL to use for the request (used in the `mutationFn`)
    * @example 'https://api.example.com'

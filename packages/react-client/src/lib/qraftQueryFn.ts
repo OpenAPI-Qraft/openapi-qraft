@@ -16,7 +16,7 @@ export function qraftQueryFn(
   requestFn: CreateAPIBasicClientOptions['requestFn'],
   baseUrl: CreateAPIBasicClientOptions['baseUrl'] | undefined,
   context: QueryFunctionContext<ResolvedQueryKey>
-) {
+): Promise<unknown> {
   const {
     queryKey: [queryKeySchema, queryParams],
     meta,
@@ -31,10 +31,10 @@ export function qraftQueryFn(
   return requestFn(
     queryKeySchema,
     createQueryRequestFnInfo(context, {
-      parameters,
-      baseUrl,
-      body,
-      meta,
+      ...(parameters !== undefined ? { parameters } : {}),
+      ...(baseUrl !== undefined ? { baseUrl } : {}),
+      ...(body !== undefined ? { body } : {}),
+      ...(meta !== undefined ? { meta } : {}),
     })
   ).then(requestFnResponseResolver, requestFnResponseRejecter);
 }

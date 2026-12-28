@@ -54,13 +54,20 @@ function composeUseQueriesItemOptions(
   queryOptions: UseQueriesItemOptionsInput,
   defaultQueryFn: ComposedQueryOptions<false>['queryFn']
 ): ComposedQueryOptions<false> {
-  const { parameters, queryKey, ...restOptions } = queryOptions;
+  const {
+    parameters,
+    queryKey,
+    queryFn: queryFnOption,
+    ...restOptions
+  } = queryOptions;
 
   if (queryKey !== undefined && parameters !== undefined) {
     throw new Error(
       'useComposeUseQueriesOptions: options.queryKey and options.parameters are mutually exclusive'
     );
   }
+
+  const queryFn = queryFnOption ?? defaultQueryFn;
 
   return {
     ...restOptions,
@@ -69,7 +76,7 @@ function composeUseQueriesItemOptions(
       (queryKey ?? parameters) as QueryParametersInput,
       false
     ),
-    queryFn: restOptions.queryFn ?? defaultQueryFn,
+    ...(queryFn !== undefined ? { queryFn } : {}),
   };
 }
 

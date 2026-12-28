@@ -60,7 +60,7 @@ export const useMutation: <
     {
       ...options,
       mutationKey,
-      mutationFn,
+      ...(mutationFn !== undefined ? { mutationFn } : {}),
     },
     qraftOptions.queryClient
   ) as never;

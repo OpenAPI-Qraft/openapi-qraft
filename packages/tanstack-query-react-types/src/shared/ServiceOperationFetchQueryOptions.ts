@@ -94,7 +94,7 @@ type FetchQueryOptionsQueryFn<
       /**
        * Custom request function to use for the query
        */
-      requestFn?: RequestFn<TQueryFnData, TError>;
+      requestFn?: RequestFn<TQueryFnData, TError> | undefined;
       /**
        * Base URL to use for the request (used in the `queryFn`)
        * @example 'https://api.example.com'

@@ -61,7 +61,9 @@ export async function baseRequestFn<TData, TError>(
 
   return baseFetch(options.urlSerializer(requestSchema, requestInfo), {
     method: requestSchema.method.toUpperCase(),
-    body: requestPayload?.body,
+    ...(requestPayload?.body !== undefined
+      ? { body: requestPayload.body }
+      : {}),
     headers: mergeHeaders(
       { Accept: 'application/json' },
       requestPayload?.headers,
@@ -138,7 +140,9 @@ function getQueryString(params: Record<string, any>): string {
   return searchString ? `?${searchString}` : '';
 }
 
-export function mergeHeaders(...allHeaders: (HeadersOptions | undefined)[]) {
+export function mergeHeaders(
+  ...allHeaders: (HeadersOptions | undefined)[]
+): Headers {
   const headers = new Headers();
 
   for (const headerSet of allHeaders) {
@@ -166,7 +170,14 @@ export function mergeHeaders(...allHeaders: (HeadersOptions | undefined)[]) {
 export function bodySerializer(
   schema: OperationSchema,
   body: RequestFnInfo['body']
-) {
+):
+  | {
+      body: string | FormData | Blob;
+      headers: {
+        'Content-Type': string | null;
+      };
+    }
+  | undefined {
   if (isReadOnlyOperation(schema)) return undefined;
 
   if (body === undefined || body === null) return undefined;
@@ -219,8 +230,7 @@ export function bodySerializer(
   let formDataMediaType: string | null = null;
 
   if (schema.mediaType) {
-    for (let i = 0; i < schema.mediaType.length; i++) {
-      const mediaType = schema.mediaType[i];
+    for (const mediaType of schema.mediaType) {
       if (mediaType.includes('/json')) jsonMediaType = mediaType;
       else if (mediaType.includes('/form-data')) formDataMediaType = mediaType;
     }

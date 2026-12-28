@@ -1,7 +1,7 @@
 import type { AreAllOptional } from '@openapi-qraft/tanstack-query-react-types';
 import type { DeepReadonly } from './DeepReadonly.js';
 
-interface QueryFnBaseUrlOptions<
+export interface QueryFnBaseUrlOptions<
   TMeta extends Record<string, any>,
   TSignal extends AbortSignal,
 > {

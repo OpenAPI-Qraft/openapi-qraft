@@ -2637,8 +2637,6 @@ describe('Qraft uses "fetchQuery(...) & "prefetchQuery(...)" & "ensureQueryData(
       },
       expect.objectContaining({
         baseUrl: 'https://api.sandbox.monite.com/v222',
-        body: undefined,
-        meta: undefined,
         parameters,
         signal: expect.any(AbortSignal),
       })
@@ -2669,8 +2667,6 @@ describe('Qraft uses "fetchQuery(...) & "prefetchQuery(...)" & "ensureQueryData(
       },
       expect.objectContaining({
         baseUrl: 'https://api.sandbox.monite.com/v333',
-        body: undefined,
-        meta: undefined,
         parameters,
         signal: expect.any(AbortSignal),
       })
@@ -2992,8 +2988,6 @@ describe('Qraft uses "query(...)"', () => {
       },
       expect.objectContaining({
         baseUrl: 'https://api.sandbox.monite.com/v333',
-        body: undefined,
-        meta: undefined,
         parameters,
         signal: expect.any(AbortSignal),
       })

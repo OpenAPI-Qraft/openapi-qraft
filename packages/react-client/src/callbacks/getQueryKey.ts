@@ -1,5 +1,6 @@
 import type {
   OperationSchema,
+  ServiceOperationQueryKey,
   ServiceOperationUseQuery,
 } from '@openapi-qraft/tanstack-query-react-types';
 import type { DefaultError } from '@tanstack/react-query';
@@ -17,6 +18,6 @@ export const getQueryKey = (
       DefaultError
     >['getQueryKey']
   >
-) => {
+): ServiceOperationQueryKey<OperationSchema, unknown> => {
   return composeQueryKey(schema, args[0]);
 };

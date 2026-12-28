@@ -19,8 +19,8 @@ export type ResolvedMutationKey =
   | ServiceOperationMutationKey<OperationSchema, undefined>;
 
 interface ResolveMutationFnOptions {
-  mutationFn?: MutationFunction<any, any>;
-  requestFn?: CreateAPIBasicClientOptions['requestFn'];
+  mutationFn?: MutationFunction<any, any> | undefined;
+  requestFn?: CreateAPIBasicClientOptions['requestFn'] | undefined;
   baseUrl?: string | undefined;
 }
 

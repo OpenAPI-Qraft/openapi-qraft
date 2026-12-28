@@ -86,11 +86,17 @@ export function qraftPredefinedParametersRequestFn<
         {}
       );
 
+      const parameters = shelfMerge(
+        2,
+        mergedParameters,
+        requestInfo.parameters
+      );
+
       return requestFn(
         schema,
         {
           ...requestInfo,
-          parameters: shelfMerge(2, mergedParameters, requestInfo.parameters),
+          ...(parameters !== undefined ? { parameters } : {}),
         },
         options
       );
@@ -118,12 +124,10 @@ async function resolveQraftPredefinedParameters<T>(
       )
       .reduce(
         (acc, resolvedPredefinedParameter) => {
-          acc[resolvedPredefinedParameter.in] =
-            acc[resolvedPredefinedParameter.in] ?? {};
+          const parameterGroup = (acc[resolvedPredefinedParameter.in] ??= {});
 
-          acc[resolvedPredefinedParameter.in][
-            resolvedPredefinedParameter.name
-          ] = resolvedPredefinedParameter.value;
+          parameterGroup[resolvedPredefinedParameter.name] =
+            resolvedPredefinedParameter.value;
 
           return acc;
         },

@@ -37,9 +37,9 @@ export function qraftMutationFn(
   if (parameters) {
     return requestFn(schema, {
       parameters,
-      baseUrl,
-      body: mutationVariables,
-      meta: context?.meta,
+      ...(baseUrl !== undefined ? { baseUrl } : {}),
+      ...(mutationVariables !== undefined ? { body: mutationVariables } : {}),
+      ...(context?.meta !== undefined ? { meta: context.meta } : {}),
     }).then(requestFnResponseResolver, requestFnResponseRejecter);
   }
 
@@ -53,9 +53,11 @@ export function qraftMutationFn(
   }
 
   return requestFn(schema, {
-    parameters: mutationParameters,
-    baseUrl,
-    body,
-    meta: context?.meta,
+    ...(mutationParameters !== undefined
+      ? { parameters: mutationParameters }
+      : {}),
+    ...(baseUrl !== undefined ? { baseUrl } : {}),
+    ...(body !== undefined ? { body } : {}),
+    ...(context?.meta !== undefined ? { meta: context.meta } : {}),
   }).then(requestFnResponseResolver, requestFnResponseRejecter);
 }

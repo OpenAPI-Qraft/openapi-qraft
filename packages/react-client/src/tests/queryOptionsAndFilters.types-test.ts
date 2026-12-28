@@ -1249,3 +1249,79 @@ expectTypeOf(callbacks.infiniteQueryOptions).returns.toEqualTypeOf<
 expectTypeOf<
   ReturnType<typeof callbacks.infiniteQueryOptions>['queryKey']
 >().toEqualTypeOf<ServiceOperationInfiniteQueryKey<OperationSchema, unknown>>();
+
+// exactOptionalPropertyTypes compatibility & queryFn / requestFn / baseUrl mutual exclusion
+const queryOptsWithUndefinedRequestFn =
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
+    queryFn: undefined,
+    requestFn: undefined,
+    baseUrl: undefined,
+  });
+expectTypeOf(
+  useSuspenseQuery(queryOptsWithUndefinedRequestFn).data
+).toEqualTypeOf<GetPolicyData>();
+
+const infiniteOptsWithUndefinedRequestFn =
+  fullClient.files.findAll.infiniteQueryOptions(undefined, {
+    queryFn: undefined,
+    requestFn: undefined,
+    baseUrl: undefined,
+    initialData: undefined,
+    initialPageParam: undefined,
+    getNextPageParam: () => undefined,
+  });
+expectTypeOf(
+  useSuspenseInfiniteQuery(infiniteOptsWithUndefinedRequestFn).data.pages
+).toEqualTypeOf<Array<FindAllFilesData>>();
+
+// @ts-expect-error - queryFn and requestFn are mutually exclusive
+fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
+  queryFn: () => Promise.resolve({ path: { approval_policy_id: 'policy-1' } }),
+  requestFn,
+});
+
+// @ts-expect-error - queryFn and baseUrl are mutually exclusive
+fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
+  queryFn: () => Promise.resolve({ path: { approval_policy_id: 'policy-1' } }),
+  baseUrl: 'https://api.example.com',
+});
+
+// @ts-expect-error - skipToken queryFn and requestFn are mutually exclusive
+fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
+  queryFn: skipToken,
+  requestFn,
+});
+
+// @ts-expect-error - skipToken queryFn and baseUrl are mutually exclusive
+fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
+  queryFn: skipToken,
+  baseUrl: 'https://api.example.com',
+});
+
+// @ts-expect-error - infinite queryFn and requestFn are mutually exclusive
+fullClient.files.findAll.infiniteQueryOptions(undefined, {
+  queryFn: () => Promise.resolve({ data: [] }),
+  requestFn,
+  getNextPageParam: () => undefined,
+});
+
+// @ts-expect-error - infinite queryFn and baseUrl are mutually exclusive
+fullClient.files.findAll.infiniteQueryOptions(undefined, {
+  queryFn: () => Promise.resolve({ data: [] }),
+  baseUrl: 'https://api.example.com',
+  getNextPageParam: () => undefined,
+});
+
+// @ts-expect-error - infinite skipToken queryFn and requestFn are mutually exclusive
+fullClient.files.findAll.infiniteQueryOptions(undefined, {
+  queryFn: skipToken,
+  requestFn,
+  getNextPageParam: () => undefined,
+});
+
+// @ts-expect-error - infinite skipToken queryFn and baseUrl are mutually exclusive
+fullClient.files.findAll.infiniteQueryOptions(undefined, {
+  queryFn: skipToken,
+  baseUrl: 'https://api.example.com',
+  getNextPageParam: () => undefined,
+});

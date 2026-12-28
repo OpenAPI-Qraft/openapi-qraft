@@ -3,6 +3,19 @@ import { composeBaseQueryKey } from './composeBaseQueryKey.js';
 import { composeInfiniteQueryKey } from './composeInfiniteQueryKey.js';
 import { composeQueryKey } from './composeQueryKey.js';
 
+export type ComposedQueryFilters<
+  Filters extends {
+    infinite: boolean;
+    parameters?: object;
+  } & Record<string, unknown>,
+> =
+  | {
+      queryKey: [OperationSchema, undefined];
+    }
+  | (Omit<Filters, 'infinite' | 'parameters' | 'queryKey'> & {
+      queryKey: unknown;
+    });
+
 /**
  * Replaces the `parameters` field in the filters with a `queryKey` field based on the schema.
  * If no filters are provided, a `queryKey` will be composed from the schema's base query key.
@@ -16,7 +29,10 @@ export function composeQueryFilters<
     infinite: boolean;
     parameters?: object;
   } & Record<string, unknown>,
->(schema: OperationSchema, filters: Filters | undefined) {
+>(
+  schema: OperationSchema,
+  filters: Filters | undefined
+): ComposedQueryFilters<Filters> {
   if (!filters) {
     return {
       queryKey: composeBaseQueryKey(schema, undefined, undefined),
