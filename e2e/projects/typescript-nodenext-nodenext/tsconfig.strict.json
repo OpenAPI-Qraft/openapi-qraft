@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "exactOptionalPropertyTypes": true,
+    "noUncheckedIndexedAccess": true,
+    "isolatedDeclarations": true,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "outDir": "./dist-strict"
+  },
+  "include": [
+    "src/api/**/*.ts",
+    "src/branded-api/**/*.ts",
+    "src/no-service-exports-api/**/*.ts",
+    "src/strict-types-check.ts"
+  ]
+}
