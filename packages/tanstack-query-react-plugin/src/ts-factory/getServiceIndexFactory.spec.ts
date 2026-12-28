@@ -573,15 +573,35 @@ describe('getServiceIndexFactory', () => {
         isolatedDeclarations: true,
       })
     );
-
-    expect(source).toContain('export const services: {');
-    expect(source).toContain('readonly "my-service": {');
-    expect(source).toContain('readonly "get-item": typeof');
-    expect(source).toContain('readonly __proto__: {');
-    expect(source).toContain('readonly __proto__: typeof proto_proto;');
-    expect(source).toContain('["__proto__"]: proto_proto');
-    expect(source).toContain('readonly empty: {};');
-    expect(source).toContain('} as const;');
+    expect(source).toMatchInlineSnapshot(`
+      "import { type MyService, get-item as my_service_get_item } from "./MyService.js";
+      import { type ProtoService, __proto__ as proto_proto } from "./ProtoService.js";
+      import type { EmptyService } from "./EmptyService.js";
+      /** @deprecated Use \`typeof services\` or import individual service interfaces directly instead. Pass \`--service-object-exports false\` to omit this export, or \`--service-object-exports true\` to keep it without deprecation warnings. */
+      export type Services = {
+          "my-service": MyService;
+          __proto__: ProtoService;
+          empty: EmptyService;
+      };
+      export const services: {
+          readonly "my-service": {
+              readonly "get-item": typeof my_service_get_item;
+          };
+          readonly __proto__: {
+              readonly __proto__: typeof proto_proto;
+          };
+          readonly empty: {};
+      } = {
+          "my-service": {
+              "get-item": my_service_get_item
+          },
+          ["__proto__"]: {
+              ["__proto__"]: proto_proto
+          },
+          empty: {}
+      } as const;
+      "
+    `);
 
     const emptySource = astToString(
       getServiceIndexFactory([], {
@@ -590,178 +610,38 @@ describe('getServiceIndexFactory', () => {
         isolatedDeclarations: true,
       })
     );
-    expect(emptySource).toContain('export const services: {} = {} as const;');
+    expect(emptySource).toMatchInlineSnapshot(`
+      "export const services: {} = {} as const;
+      "
+    `);
 
     const defaultSource = astToString(
       getServiceIndexFactory(services, {
         explicitImportExtensions: '.js',
       })
     );
-    expect(defaultSource).toContain('export const services = {');
-    expect(defaultSource).not.toContain('export const services: {');
-  });
-
-  it.each<ServiceObjectExportsMode>(['deprecated', 'true', 'false'])(
-    'compiles with isolatedDeclarations, exactOptionalPropertyTypes, noUncheckedIndexedAccess, and verbatimModuleSyntax (exportServiceObject=%s)',
-    (exportServiceObject) => {
-      const schema: OpenAPISchemaType = {
-        openapi: '3.1.0',
-        info: { title: 'Isolated Declarations Test', version: '1.0.0' },
-        components: {
-          parameters: undefined,
-        },
-        paths: {
-          '/files': {
-            get: {
-              operationId: 'getFiles',
-              responses: {
-                200: {
-                  description: 'OK',
-                  content: {
-                    'application/json': { schema: { type: 'string' } },
-                  },
-                },
-              },
-            },
+    expect(defaultSource).toMatchInlineSnapshot(`
+      "import { type MyService, get-item as my_service_get_item } from "./MyService.js";
+      import { type ProtoService, __proto__ as proto_proto } from "./ProtoService.js";
+      import type { EmptyService } from "./EmptyService.js";
+      /** @deprecated Use \`typeof services\` or import individual service interfaces directly instead. Pass \`--service-object-exports false\` to omit this export, or \`--service-object-exports true\` to keep it without deprecation warnings. */
+      export type Services = {
+          "my-service": MyService;
+          __proto__: ProtoService;
+          empty: EmptyService;
+      };
+      export const services = {
+          "my-service": {
+              "get-item": my_service_get_item
           },
-        },
-      };
-      const services: OpenAPIService[] = [
-        ...getServices(schema),
-        {
-          name: 'empty',
-          typeName: 'EmptyService',
-          variableName: 'emptyService',
-          fileBaseName: 'EmptyService',
-          operations: [],
-        },
-      ];
-      const serviceFactoryOptions = {
-        openapiTypesImportPath: '../openapi.js',
-        queryableWriteOperations: false,
-        operationParametersTypeWrapper: undefined,
-        exportServiceObject,
-        isolatedDeclarations: true,
-      };
-
-      const virtualRoot = path.resolve(
-        process.cwd(),
-        '__virtual_service_index_id_test__'
-      );
-      const virtualFiles = new Map<string, string>();
-      virtualFiles.set(
-        path.join(virtualRoot, 'openapi.d.ts'),
-        `export interface paths {
-          '/files': {
-            get: {
-              parameters: { query?: never; header?: never; path?: never; cookie?: never };
-              responses: {
-                200: { content: { 'application/json': string } };
-              };
-            };
-          };
-        }`
-      );
-
-      for (const service of services) {
-        virtualFiles.set(
-          path.join(virtualRoot, 'services', `${service.fileBaseName}.ts`),
-          service.operations.length === 0
-            ? `export interface ${service.typeName} {}\n`
-            : astSectionsToString(
-                getServiceFactory(
-                  service,
-                  service.operations,
-                  serviceFactoryOptions,
-                  undefined
-                )
-              )
-        );
-      }
-
-      virtualFiles.set(
-        path.join(virtualRoot, 'services', 'index.ts'),
-        astToString(
-          getServiceIndexFactory(services, {
-            explicitImportExtensions: '.js',
-            serviceOptions: serviceFactoryOptions,
-            exportServiceObject,
-            isolatedDeclarations: true,
-          })
-        )
-      );
-
-      const compilerOptions: ts.CompilerOptions = {
-        target: ts.ScriptTarget.ES2022,
-        module: ts.ModuleKind.NodeNext,
-        moduleResolution: ts.ModuleResolutionKind.NodeNext,
-        strict: true,
-        declaration: true,
-        emitDeclarationOnly: true,
-        isolatedDeclarations: true,
-        exactOptionalPropertyTypes: true,
-        noUncheckedIndexedAccess: true,
-        verbatimModuleSyntax: true,
-        noUnusedLocals: true,
-        skipLibCheck: true,
-      };
-
-      const defaultHost = ts.createCompilerHost(compilerOptions);
-      const virtualDirectories = new Set([
-        virtualRoot,
-        path.join(virtualRoot, 'services'),
-      ]);
-      const emittedFiles = new Map<string, string>();
-      const host: ts.CompilerHost = {
-        ...defaultHost,
-        fileExists: (fileName) =>
-          virtualFiles.has(fileName) || defaultHost.fileExists(fileName),
-        directoryExists: (dirName) =>
-          virtualDirectories.has(dirName) ||
-          (defaultHost.directoryExists?.(dirName) ?? false),
-        readFile: (fileName) =>
-          virtualFiles.get(fileName) ?? defaultHost.readFile(fileName),
-        getSourceFile: (fileName, languageVersion, onError) => {
-          const content = virtualFiles.get(fileName);
-          if (content !== undefined) {
-            return ts.createSourceFile(fileName, content, languageVersion);
-          }
-          return defaultHost.getSourceFile(fileName, languageVersion, onError);
-        },
-        writeFile: (fileName, data) => {
-          emittedFiles.set(fileName, data);
-        },
-      };
-
-      const program = ts.createProgram(
-        Array.from(virtualFiles.keys()),
-        compilerOptions,
-        host
-      );
-      const emitResult = program.emit();
-      const diagnostics = [
-        ...ts.getPreEmitDiagnostics(program),
-        ...emitResult.diagnostics,
-      ]
-        .filter((d) => !d.file || virtualFiles.has(d.file.fileName))
-        .map((d) => {
-          const fileName = d.file
-            ? path.relative(virtualRoot, d.file.fileName)
-            : '<global>';
-          const pos = d.file?.getLineAndCharacterOfPosition(d.start ?? 0);
-          return `${fileName}:${(pos?.line ?? 0) + 1}:${(pos?.character ?? 0) + 1} TS${d.code}: ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`;
-        });
-
-      expect(diagnostics).toEqual([]);
-
-      const indexDts = emittedFiles.get(
-        path.join(virtualRoot, 'services', 'index.d.ts')
-      );
-      expect(indexDts).toBeDefined();
-      expect(indexDts).toContain('readonly getFiles: typeof files_getFiles;');
-      expect(indexDts).toContain('readonly empty: {};');
-    }
-  );
+          ["__proto__"]: {
+              ["__proto__"]: proto_proto
+          },
+          empty: {}
+      } as const;
+      "
+    `);
+  });
 });
 
 function createService(

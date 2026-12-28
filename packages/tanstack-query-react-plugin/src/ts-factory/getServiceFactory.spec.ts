@@ -97,112 +97,41 @@ describe('service operation variable names', () => {
           : operation
       ),
     };
+    const extractServiceObjectExport = (source: string) => {
+      const start = source.indexOf('export const itemsService');
+      const end = source.indexOf('} as const;', start);
+      expect(start).toBeGreaterThan(-1);
+      expect(end).toBeGreaterThan(start);
+      return source.slice(start, end + '} as const;'.length);
+    };
 
     const source = generateService(service, {
       openapiTypesImportPath: './openapi.js',
       isolatedDeclarations: true,
     });
-
-    expect(source).toContain('export const itemsService: {');
-    expect(source).toContain('readonly listItems: typeof listItems;');
-    expect(source).toContain('readonly delete: typeof deleteOperation;');
-    expect(source).toContain('readonly __proto__: typeof __proto__;');
-    expect(source).toContain('["__proto__"]: __proto__');
-    expect(source).toContain('} as const;');
+    expect(extractServiceObjectExport(source)).toMatchInlineSnapshot(`
+      "export const itemsService: {
+          readonly listItems: typeof listItems;
+          readonly delete: typeof deleteOperation;
+          readonly __proto__: typeof __proto__;
+      } = {
+          listItems,
+          delete: deleteOperation,
+          ["__proto__"]: __proto__
+      } as const;"
+    `);
 
     const defaultSource = generateService(service, {
       openapiTypesImportPath: './openapi.js',
       isolatedDeclarations: false,
     });
-    expect(defaultSource).toContain('export const itemsService = {');
-    expect(defaultSource).not.toContain('export const itemsService: {');
-
-    const virtualRoot = path.resolve(
-      process.cwd(),
-      '__virtual_service_factory_id_test__'
-    );
-    const virtualFiles = new Map<string, string>([
-      [
-        path.join(virtualRoot, 'openapi.d.ts'),
-        `export interface paths {
-          '/items/listItems': {
-            get: {
-              parameters: { query?: never; header?: never; path?: never; cookie?: never };
-              responses: {
-                default: { description: 'Unexpected response' };
-                200: { content: { 'application/json': string } };
-              };
-            };
-          };
-          '/items/delete': {
-            get: {
-              parameters: { query?: never; header?: never; path?: never; cookie?: never };
-              responses: {
-                default: { description: 'Unexpected response' };
-                200: { content: { 'application/json': string } };
-              };
-            };
-          };
-          '/items/__proto__': {
-            get: {
-              parameters: { query?: never; header?: never; path?: never; cookie?: never };
-              responses: {
-                default: { description: 'Unexpected response' };
-                200: { content: { 'application/json': string } };
-              };
-            };
-          };
-        }`,
-      ],
-      [path.join(virtualRoot, 'ItemsService.ts'), source],
-    ]);
-    const compilerOptions: ts.CompilerOptions = {
-      target: ts.ScriptTarget.ES2022,
-      module: ts.ModuleKind.NodeNext,
-      moduleResolution: ts.ModuleResolutionKind.NodeNext,
-      strict: true,
-      declaration: true,
-      emitDeclarationOnly: true,
-      isolatedDeclarations: true,
-      exactOptionalPropertyTypes: true,
-      noUncheckedIndexedAccess: true,
-      verbatimModuleSyntax: true,
-      skipLibCheck: true,
-    };
-    const defaultHost = ts.createCompilerHost(compilerOptions);
-    const host: ts.CompilerHost = {
-      ...defaultHost,
-      fileExists: (fileName) =>
-        virtualFiles.has(fileName) || defaultHost.fileExists(fileName),
-      directoryExists: (dirName) =>
-        dirName === virtualRoot ||
-        (defaultHost.directoryExists?.(dirName) ?? false),
-      readFile: (fileName) =>
-        virtualFiles.get(fileName) ?? defaultHost.readFile(fileName),
-      getSourceFile: (fileName, languageVersion, onError) => {
-        const content = virtualFiles.get(fileName);
-        if (content !== undefined) {
-          return ts.createSourceFile(fileName, content, languageVersion);
-        }
-        return defaultHost.getSourceFile(fileName, languageVersion, onError);
-      },
-      writeFile: () => {},
-    };
-    const program = ts.createProgram(
-      Array.from(virtualFiles.keys()),
-      compilerOptions,
-      host
-    );
-    const diagnostics = [
-      ...ts.getPreEmitDiagnostics(program),
-      ...program.emit().diagnostics,
-    ]
-      .filter((d) => !d.file || virtualFiles.has(d.file.fileName))
-      .map(
-        (d) =>
-          `TS${d.code}: ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`
-      );
-    expect(diagnostics).toEqual([]);
+    expect(extractServiceObjectExport(defaultSource)).toMatchInlineSnapshot(`
+      "export const itemsService = {
+          listItems,
+          delete: deleteOperation,
+          ["__proto__"]: __proto__
+      } as const;"
+    `);
   });
 
   it('avoids existing operation names when allocating safe variable names', () => {

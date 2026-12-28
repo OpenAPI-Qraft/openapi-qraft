@@ -1263,10 +1263,8 @@ describe('TanStack Query React Client Generation', () => {
       );
 
       expect(filesService).not.toContain('export const filesService');
-      expect(servicesIndex).toContain('export const services: {');
-      expect(servicesIndex).toContain('readonly files: {');
-      expect(servicesIndex).toContain(
-        'readonly getFiles: typeof files_getFiles;'
+      await expect(servicesIndex).toMatchFileSnapshot(
+        './__snapshots__/isolated-declarations/no-service-exports-services-index.ts.snapshot.ts'
       );
     });
   });

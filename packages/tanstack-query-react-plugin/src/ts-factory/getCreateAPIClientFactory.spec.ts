@@ -283,6 +283,8 @@ describe('getCreateAPIClientFactory', () => {
   it('emits explicit readonly callback type literals when isolatedDeclarations is true', () => {
     const subset = ['useQuery', 'useMutation'];
     const available = ['operationInvokeFn', 'useMutation', 'useQuery'];
+    const extractTypeAliases = (source: string) =>
+      source.slice(source.indexOf('type ')).trimEnd();
 
     const allCode = astToString(
       getCreateAPIClientFactory({
@@ -298,16 +300,41 @@ describe('getCreateAPIClientFactory', () => {
       })
     );
 
-    expect(allCode).not.toContain('type AllCallbacks = typeof allCallbacks;');
-    expect(allCode).toContain(
-      [
-        'type AllCallbacks = {',
-        '    readonly operationInvokeFn: typeof operationInvokeFn;',
-        '    readonly useMutation: typeof useMutation;',
-        '    readonly useQuery: typeof useQuery;',
-        '};',
-      ].join('\n')
-    );
+    expect(extractTypeAliases(allCode)).toMatchInlineSnapshot(`
+      "type { APIBasicClientServices, APIBasicQueryClientServices, APIDefaultQueryClientServices, APIUtilityClientServices, CreateAPIBasicClientOptions, CreateAPIBasicQueryClientOptions, CreateAPIClientOptions, CreateAPIQueryClientOptions } from "@openapi-qraft/react";
+      import { qraftAPIClient } from "@openapi-qraft/react";
+      import { operationInvokeFn, useMutation, useQuery } from "@openapi-qraft/react/callbacks/index";
+      import { services } from "./services/index.js";
+      const allCallbacks = {
+          operationInvokeFn,
+          useMutation,
+          useQuery
+      } as const;
+      export function createAPIClient(options: CreateAPIQueryClientOptions): APIDefaultQueryClientServices<Services>;
+      export function createAPIClient(options: CreateAPIBasicQueryClientOptions & {
+          requestFn?: never;
+          baseUrl?: never;
+      }): APIBasicQueryClientServices<Services, AllCallbacks>;
+      export function createAPIClient(options: CreateAPIBasicClientOptions & {
+          queryClient?: never;
+      }): APIBasicClientServices<Services, AllCallbacks>;
+      export function createAPIClient(): APIUtilityClientServices<Services, AllCallbacks>;
+      export function createAPIClient(options?: CreateAPIClientOptions): APIDefaultQueryClientServices<Services> | APIBasicQueryClientServices<Services, AllCallbacks> | APIBasicClientServices<Services, AllCallbacks> | APIUtilityClientServices<Services, AllCallbacks> {
+          if (options) {
+              if ("requestFn" in options)
+                  return qraftAPIClient(services, allCallbacks, options);
+              if ("queryClient" in options)
+                  return qraftAPIClient(services, allCallbacks, options);
+          }
+          return qraftAPIClient(services, allCallbacks);
+      }
+      type AllCallbacks = {
+          readonly operationInvokeFn: typeof operationInvokeFn;
+          readonly useMutation: typeof useMutation;
+          readonly useQuery: typeof useQuery;
+      };
+      type Services = typeof services;"
+    `);
 
     const subsetCode = astToString(
       getCreateAPIClientFactory({
@@ -323,26 +350,46 @@ describe('getCreateAPIClientFactory', () => {
       })
     );
 
-    expect(subsetCode).not.toContain(
-      'type DefaultCallbacks = typeof defaultCallbacks;'
-    );
-    expect(subsetCode).toContain(
-      [
-        'type DefaultCallbacks = {',
-        '    readonly useQuery: typeof useQuery;',
-        '    readonly useMutation: typeof useMutation;',
-        '};',
-      ].join('\n')
-    );
-    expect(subsetCode).toContain(
-      [
-        'type AllCallbacks = {',
-        '    readonly operationInvokeFn: typeof operationInvokeFn;',
-        '    readonly useMutation: typeof useMutation;',
-        '    readonly useQuery: typeof useQuery;',
-        '};',
-      ].join('\n')
-    );
+    expect(extractTypeAliases(subsetCode)).toMatchInlineSnapshot(`
+      "type { APIBasicClientServices, APIBasicQueryClientServices, APIDefaultQueryClientServices, APIQueryClientServices, APIUtilityClientServices, CreateAPIBasicClientOptions, CreateAPIBasicQueryClientOptions, CreateAPIClientOptions, CreateAPIQueryClientOptions } from "@openapi-qraft/react";
+      import type { operationInvokeFn } from "@openapi-qraft/react/callbacks/index";
+      import { qraftAPIClient } from "@openapi-qraft/react";
+      import { useQuery, useMutation } from "@openapi-qraft/react/callbacks/index";
+      import { services } from "./services/index.js";
+      const defaultCallbacks = {
+          useQuery,
+          useMutation
+      } as const;
+      export function createAPIClient(options: CreateAPIQueryClientOptions, callbacks: AllCallbacks): APIDefaultQueryClientServices<Services>;
+      export function createAPIClient<Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(options: CreateAPIQueryClientOptions, callbacks?: Callbacks): APIQueryClientServices<Services, Callbacks>;
+      export function createAPIClient<Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(options: CreateAPIBasicQueryClientOptions & {
+          requestFn?: never;
+          baseUrl?: never;
+      }, callbacks?: Callbacks): APIBasicQueryClientServices<Services, Callbacks>;
+      export function createAPIClient<Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(options: CreateAPIBasicClientOptions & {
+          queryClient?: never;
+      }, callbacks?: Callbacks): APIBasicClientServices<Services, Callbacks>;
+      export function createAPIClient<Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(callbacks?: Callbacks): APIUtilityClientServices<Services, Callbacks>;
+      export function createAPIClient<Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(callbacksOrOptions?: CreateAPIClientOptions | Callbacks, callbacks: Callbacks = defaultCallbacks as Callbacks): APIDefaultQueryClientServices<Services> | APIQueryClientServices<Services, Callbacks> | APIBasicQueryClientServices<Services, Callbacks> | APIBasicClientServices<Services, Callbacks> | APIUtilityClientServices<Services, Callbacks> {
+          if (callbacksOrOptions) {
+              if ("requestFn" in callbacksOrOptions)
+                  return qraftAPIClient(services, callbacks, callbacksOrOptions);
+              if ("queryClient" in callbacksOrOptions)
+                  return qraftAPIClient(services, callbacks, callbacksOrOptions);
+          }
+          return qraftAPIClient(services, callbacksOrOptions ?? callbacks);
+      }
+      type DefaultCallbacks = {
+          readonly useQuery: typeof useQuery;
+          readonly useMutation: typeof useMutation;
+      };
+      type AllCallbacks = {
+          readonly operationInvokeFn: typeof operationInvokeFn;
+          readonly useMutation: typeof useMutation;
+          readonly useQuery: typeof useQuery;
+      };
+      type Services = typeof services;"
+    `);
 
     const noneCode = astToString(
       getCreateAPIClientFactory({
@@ -358,8 +405,34 @@ describe('getCreateAPIClientFactory', () => {
       })
     );
 
-    expect(noneCode).toContain('type DefaultCallbacks = {};');
-    expect(noneCode).toContain('type AllCallbacks = Record<never, never>;');
+    expect(extractTypeAliases(noneCode)).toMatchInlineSnapshot(`
+      "type { APIBasicClientServices, APIBasicQueryClientServices, APIDefaultQueryClientServices, APIQueryClientServices, APIUtilityClientServices, CreateAPIBasicClientOptions, CreateAPIBasicQueryClientOptions, CreateAPIClientOptions, CreateAPIQueryClientOptions } from "@openapi-qraft/react";
+      import { qraftAPIClient } from "@openapi-qraft/react";
+      import { services } from "./services/index.js";
+      const defaultCallbacks = {} as const;
+      export function createAPIClient(options: CreateAPIQueryClientOptions, callbacks: AllCallbacks): APIDefaultQueryClientServices<Services>;
+      export function createAPIClient<Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(options: CreateAPIQueryClientOptions, callbacks: Callbacks): APIQueryClientServices<Services, Callbacks>;
+      export function createAPIClient<Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(options: CreateAPIBasicQueryClientOptions & {
+          requestFn?: never;
+          baseUrl?: never;
+      }, callbacks: Callbacks): APIBasicQueryClientServices<Services, Callbacks>;
+      export function createAPIClient<Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(options: CreateAPIBasicClientOptions & {
+          queryClient?: never;
+      }, callbacks: Callbacks): APIBasicClientServices<Services, Callbacks>;
+      export function createAPIClient<Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(callbacks: Callbacks): APIUtilityClientServices<Services, Callbacks>;
+      export function createAPIClient<Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(callbacksOrOptions: CreateAPIClientOptions | Callbacks, callbacks: Callbacks = defaultCallbacks as Callbacks): APIDefaultQueryClientServices<Services> | APIQueryClientServices<Services, Callbacks> | APIBasicQueryClientServices<Services, Callbacks> | APIBasicClientServices<Services, Callbacks> | APIUtilityClientServices<Services, Callbacks> {
+          if (callbacksOrOptions) {
+              if ("requestFn" in callbacksOrOptions)
+                  return qraftAPIClient(services, callbacks, callbacksOrOptions);
+              if ("queryClient" in callbacksOrOptions)
+                  return qraftAPIClient(services, callbacks, callbacksOrOptions);
+          }
+          return qraftAPIClient(services, callbacksOrOptions ?? callbacks);
+      }
+      type DefaultCallbacks = {};
+      type AllCallbacks = Record<never, never>;
+      type Services = typeof services;"
+    `);
   });
 
   it('deduplicates and canonically orders required defaultClientCallbacks missing from availableCallbacks', () => {

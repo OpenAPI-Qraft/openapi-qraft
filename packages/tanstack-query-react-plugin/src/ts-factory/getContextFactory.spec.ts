@@ -10,14 +10,12 @@ describe('getContextFactory', () => {
       })
     );
 
-    expect(code).toContain(
-      'import type { CreateAPIQueryClientOptions } from "@openapi-qraft/react";'
-    );
-    expect(code).not.toContain('import type { Context } from "react";');
-    expect(code).toContain('import { createContext } from "react";');
-    expect(code).toContain(
-      'export const APIClientContext = createContext<CreateAPIQueryClientOptions | undefined>(undefined);'
-    );
+    expect(code).toMatchInlineSnapshot(`
+      "import type { CreateAPIQueryClientOptions } from "@openapi-qraft/react";
+      import { createContext } from "react";
+      export const APIClientContext = createContext<CreateAPIQueryClientOptions | undefined>(undefined);
+      "
+    `);
   });
 
   it('emits an explicit Context type annotation and type-only react import when isolatedDeclarations is true', () => {
@@ -28,14 +26,13 @@ describe('getContextFactory', () => {
       })
     );
 
-    expect(code).toContain(
-      'import type { CreateAPIQueryClientOptions } from "@openapi-qraft/react";'
-    );
-    expect(code).toContain('import type { Context } from "react";');
-    expect(code).toContain('import { createContext } from "react";');
-    expect(code).toContain(
-      'export const APIClientContext: Context<CreateAPIQueryClientOptions | undefined> = createContext<CreateAPIQueryClientOptions | undefined>(undefined);'
-    );
+    expect(code).toMatchInlineSnapshot(`
+      "import type { CreateAPIQueryClientOptions } from "@openapi-qraft/react";
+      import type { Context } from "react";
+      import { createContext } from "react";
+      export const APIClientContext: Context<CreateAPIQueryClientOptions | undefined> = createContext<CreateAPIQueryClientOptions | undefined>(undefined);
+      "
+    `);
   });
 
   it('aliases Context as ReactContext when contextName is Context and isolatedDeclarations is true', () => {
@@ -46,13 +43,13 @@ describe('getContextFactory', () => {
       })
     );
 
-    expect(code).toContain(
-      'import type { Context as ReactContext } from "react";'
-    );
-    expect(code).toContain('import { createContext } from "react";');
-    expect(code).toContain(
-      'export const Context: ReactContext<CreateAPIQueryClientOptions | undefined> = createContext<CreateAPIQueryClientOptions | undefined>(undefined);'
-    );
+    expect(code).toMatchInlineSnapshot(`
+      "import type { CreateAPIQueryClientOptions } from "@openapi-qraft/react";
+      import type { Context as ReactContext } from "react";
+      import { createContext } from "react";
+      export const Context: ReactContext<CreateAPIQueryClientOptions | undefined> = createContext<CreateAPIQueryClientOptions | undefined>(undefined);
+      "
+    `);
   });
 
   it('uses branded query client options type and preserves Context aliasing when optionsFn is provided', () => {
@@ -69,14 +66,12 @@ describe('getContextFactory', () => {
       })
     );
 
-    expect(code).toContain(
-      'import type { CreateApiOptionsBrandedQueryClientOptions } from "./create-api-options.js";'
-    );
-    expect(code).toContain(
-      'import type { Context as ReactContext } from "react";'
-    );
-    expect(code).toContain(
-      'export const Context: ReactContext<CreateApiOptionsBrandedQueryClientOptions | undefined> = createContext<CreateApiOptionsBrandedQueryClientOptions | undefined>(undefined);'
-    );
+    expect(code).toMatchInlineSnapshot(`
+      "import type { CreateApiOptionsBrandedQueryClientOptions } from "./create-api-options.js";
+      import type { Context as ReactContext } from "react";
+      import { createContext } from "react";
+      export const Context: ReactContext<CreateApiOptionsBrandedQueryClientOptions | undefined> = createContext<CreateApiOptionsBrandedQueryClientOptions | undefined>(undefined);
+      "
+    `);
   });
 });
