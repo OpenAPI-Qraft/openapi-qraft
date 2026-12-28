@@ -230,7 +230,9 @@ export function bodySerializer(
   let formDataMediaType: string | null = null;
 
   if (schema.mediaType) {
-    for (const mediaType of schema.mediaType) {
+    for (let i = 0; i < schema.mediaType.length; i++) {
+      const mediaType = schema.mediaType[i];
+      if (!mediaType) continue;
       if (mediaType.includes('/json')) jsonMediaType = mediaType;
       else if (mediaType.includes('/form-data')) formDataMediaType = mediaType;
     }
