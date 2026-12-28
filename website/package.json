@@ -69,7 +69,7 @@
     "url": "git+https://github.com/OpenAPI-Qraft/openapi-qraft.git",
     "directory": "website"
   },
-  "packageManager": "yarn@4.9.1",
+  "packageManager": "yarn@4.19.0",
   "resolutions": {
     "@babel/plugin-transform-modules-systemjs@npm:^7.28.5": "npm:^7.29.4",
     "@docusaurus/core@npm:3.10.2/tinypool": "npm:^2.1.2",
