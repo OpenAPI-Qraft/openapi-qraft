@@ -1251,6 +1251,13 @@ expectTypeOf<
 >().toEqualTypeOf<ServiceOperationInfiniteQueryKey<OperationSchema, unknown>>();
 
 // exactOptionalPropertyTypes compatibility & queryFn / requestFn / baseUrl mutual exclusion
+const validPolicyData: GetPolicyData & PatchPolicyData = {
+  id: '1',
+  name: 'Policy',
+  description: 'Updated policy',
+};
+const validFindAllFilesData: FindAllFilesData = { data: [] };
+
 const queryOptsWithUndefinedRequestFn =
   fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
     queryFn: undefined,
@@ -1274,15 +1281,38 @@ expectTypeOf(
   useSuspenseInfiniteQuery(infiniteOptsWithUndefinedRequestFn).data.pages
 ).toEqualTypeOf<Array<FindAllFilesData>>();
 
+// Positive controls: same queryFn / mutationFn callbacks compile without conflicting requestFn / baseUrl
+fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
+  queryFn: () => Promise.resolve(validPolicyData),
+});
+fullClient.files.findAll.infiniteQueryOptions(undefined, {
+  queryFn: () => Promise.resolve(validFindAllFilesData),
+  getNextPageParam: () => undefined,
+});
+fullClient.approvalPolicies.patchApprovalPoliciesId.mutationOptions(
+  policyParams,
+  {
+    mutationFn: () => Promise.resolve(validPolicyData),
+  }
+);
+void fullClient.approvalPolicies.getApprovalPoliciesId.fetchQuery({
+  parameters: policyParams,
+  queryFn: () => Promise.resolve(validPolicyData),
+});
+void fullClient.files.findAll.fetchInfiniteQuery({
+  queryFn: () => Promise.resolve(validFindAllFilesData),
+  getNextPageParam: () => undefined,
+});
+
 // @ts-expect-error - queryFn and requestFn are mutually exclusive
 fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
-  queryFn: () => Promise.resolve({ path: { approval_policy_id: 'policy-1' } }),
+  queryFn: () => Promise.resolve(validPolicyData),
   requestFn,
 });
 
 // @ts-expect-error - queryFn and baseUrl are mutually exclusive
 fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
-  queryFn: () => Promise.resolve({ path: { approval_policy_id: 'policy-1' } }),
+  queryFn: () => Promise.resolve(validPolicyData),
   baseUrl: 'https://api.example.com',
 });
 
@@ -1300,14 +1330,14 @@ fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
 
 // @ts-expect-error - infinite queryFn and requestFn are mutually exclusive
 fullClient.files.findAll.infiniteQueryOptions(undefined, {
-  queryFn: () => Promise.resolve({ data: [] }),
+  queryFn: () => Promise.resolve(validFindAllFilesData),
   requestFn,
   getNextPageParam: () => undefined,
 });
 
 // @ts-expect-error - infinite queryFn and baseUrl are mutually exclusive
 fullClient.files.findAll.infiniteQueryOptions(undefined, {
-  queryFn: () => Promise.resolve({ data: [] }),
+  queryFn: () => Promise.resolve(validFindAllFilesData),
   baseUrl: 'https://api.example.com',
   getNextPageParam: () => undefined,
 });
@@ -1340,7 +1370,7 @@ fullClient.approvalPolicies.patchApprovalPoliciesId.mutationOptions(
 fullClient.approvalPolicies.patchApprovalPoliciesId.mutationOptions(
   policyParams,
   {
-    mutationFn: () => Promise.resolve({ id: '1' }),
+    mutationFn: () => Promise.resolve(validPolicyData),
     requestFn,
   }
 );
@@ -1349,7 +1379,7 @@ fullClient.approvalPolicies.patchApprovalPoliciesId.mutationOptions(
 fullClient.approvalPolicies.patchApprovalPoliciesId.mutationOptions(
   policyParams,
   {
-    mutationFn: () => Promise.resolve({ id: '1' }),
+    mutationFn: () => Promise.resolve(validPolicyData),
     baseUrl: 'https://api.example.com',
   }
 );
@@ -1364,7 +1394,7 @@ void fullClient.approvalPolicies.getApprovalPoliciesId.fetchQuery({
 // @ts-expect-error - fetchQuery queryFn and requestFn are mutually exclusive
 void fullClient.approvalPolicies.getApprovalPoliciesId.fetchQuery({
   parameters: policyParams,
-  queryFn: () => Promise.resolve({ path: { approval_policy_id: 'policy-1' } }),
+  queryFn: () => Promise.resolve(validPolicyData),
   requestFn,
 });
 
@@ -1378,7 +1408,7 @@ void fullClient.files.findAll.fetchInfiniteQuery({
 
 // @ts-expect-error - fetchInfiniteQuery queryFn and baseUrl are mutually exclusive
 void fullClient.files.findAll.fetchInfiniteQuery({
-  queryFn: () => Promise.resolve({ data: [] }),
+  queryFn: () => Promise.resolve(validFindAllFilesData),
   baseUrl: 'https://api.example.com',
   getNextPageParam: () => undefined,
 });
