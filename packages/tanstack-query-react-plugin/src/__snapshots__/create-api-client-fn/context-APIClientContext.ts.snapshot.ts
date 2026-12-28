@@ -4,6 +4,5 @@
  */
 
 import type { CreateAPIQueryClientOptions } from "@openapi-qraft/react";
-import type { Context } from "react";
 import { createContext } from "react";
-export const APIClientContext: Context<CreateAPIQueryClientOptions | undefined> = createContext<CreateAPIQueryClientOptions | undefined>(undefined);
+export const APIClientContext = createContext<CreateAPIQueryClientOptions | undefined>(undefined);

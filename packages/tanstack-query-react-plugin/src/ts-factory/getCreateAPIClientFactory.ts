@@ -698,18 +698,41 @@ const getCreateOperationClientFunctionFactory = ({
           undefined,
           factory.createIdentifier('DefaultCallbacks'),
           undefined,
-          createCallbacksTypeLiteralNode(clientCallbacks)
+          factory.createTypeQueryNode(
+            factory.createIdentifier('defaultCallbacks'),
+            undefined
+          )
         ),
     factory.createTypeAliasDeclaration(
       undefined,
       factory.createIdentifier('AllCallbacks'),
       undefined,
-      shouldImportAllCallbacks || availableCallbacks.length > 0
-        ? createCallbacksTypeLiteralNode(availableCallbacks)
-        : factory.createTypeReferenceNode(factory.createIdentifier('Record'), [
-            factory.createKeywordTypeNode(ts.SyntaxKind.NeverKeyword),
-            factory.createKeywordTypeNode(ts.SyntaxKind.NeverKeyword),
-          ])
+      shouldImportAllCallbacks
+        ? factory.createTypeQueryNode(
+            factory.createIdentifier('allCallbacks'),
+            undefined
+          )
+        : availableCallbacks.length > 0
+          ? factory.createTypeLiteralNode(
+              availableCallbacks.map((name) =>
+                factory.createPropertySignature(
+                  undefined,
+                  factory.createIdentifier(name),
+                  undefined,
+                  factory.createTypeQueryNode(
+                    factory.createIdentifier(name),
+                    undefined
+                  )
+                )
+              )
+            )
+          : factory.createTypeReferenceNode(
+              factory.createIdentifier('Record'),
+              [
+                factory.createKeywordTypeNode(ts.SyntaxKind.NeverKeyword),
+                factory.createKeywordTypeNode(ts.SyntaxKind.NeverKeyword),
+              ]
+            )
     ),
     shouldImportAllServices
       ? factory.createTypeAliasDeclaration(
@@ -818,23 +841,6 @@ function createOverloadOptionsTypeNode(
       )
     ),
   ]);
-}
-
-function createCallbacksTypeLiteralNode(
-  callbackNames: readonly string[]
-): ts.TypeLiteralNode {
-  const factory = ts.factory;
-
-  return factory.createTypeLiteralNode(
-    callbackNames.map((name) =>
-      factory.createPropertySignature(
-        [factory.createToken(ts.SyntaxKind.ReadonlyKeyword)],
-        factory.createIdentifier(name),
-        undefined,
-        factory.createTypeQueryNode(factory.createIdentifier(name), undefined)
-      )
-    )
-  );
 }
 
 function createCallbacksObjectStatement(

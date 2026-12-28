@@ -30,12 +30,10 @@ export function createAPIClient<Callbacks extends Partial<AllCallbacks> = Defaul
     }
     return qraftAPIClient(services, callbacksOrOptions ?? callbacks);
 }
-type DefaultCallbacks = {
-    readonly queryOptions: typeof queryOptions;
-};
+type DefaultCallbacks = typeof defaultCallbacks;
 type AllCallbacks = {
-    readonly mutationOptions: typeof mutationOptions;
-    readonly queryFilter: typeof queryFilter;
-    readonly queryOptions: typeof queryOptions;
+    mutationOptions: typeof mutationOptions;
+    queryFilter: typeof queryFilter;
+    queryOptions: typeof queryOptions;
 };
 type Services = typeof services;

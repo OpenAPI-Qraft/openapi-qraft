@@ -28,17 +28,6 @@ export const getContextFactory = ({
       )
     : '@openapi-qraft/react';
 
-  const contextTypeName =
-    contextName === 'Context' ? 'ReactContext' : 'Context';
-  const createContextValueTypeNode = () =>
-    factory.createUnionTypeNode([
-      factory.createTypeReferenceNode(
-        factory.createIdentifier(queryClientOptionsTypeName),
-        undefined
-      ),
-      factory.createKeywordTypeNode(ts.SyntaxKind.UndefinedKeyword),
-    ]);
-
   return [
     factory.createImportDeclaration(
       undefined,
@@ -54,24 +43,6 @@ export const getContextFactory = ({
         ])
       ),
       factory.createStringLiteral(queryClientOptionsImportPath),
-      undefined
-    ),
-    factory.createImportDeclaration(
-      undefined,
-      factory.createImportClause(
-        true,
-        undefined,
-        factory.createNamedImports([
-          factory.createImportSpecifier(
-            false,
-            contextTypeName === 'Context'
-              ? undefined
-              : factory.createIdentifier('Context'),
-            factory.createIdentifier(contextTypeName)
-          ),
-        ])
-      ),
-      factory.createStringLiteral('react'),
       undefined
     ),
     factory.createImportDeclaration(
@@ -97,13 +68,18 @@ export const getContextFactory = ({
           factory.createVariableDeclaration(
             factory.createIdentifier(contextName),
             undefined,
-            factory.createTypeReferenceNode(
-              factory.createIdentifier(contextTypeName),
-              [createContextValueTypeNode()]
-            ),
+            undefined,
             factory.createCallExpression(
               factory.createIdentifier('createContext'),
-              [createContextValueTypeNode()],
+              [
+                factory.createUnionTypeNode([
+                  factory.createTypeReferenceNode(
+                    factory.createIdentifier(queryClientOptionsTypeName),
+                    undefined
+                  ),
+                  factory.createKeywordTypeNode(ts.SyntaxKind.UndefinedKeyword),
+                ]),
+              ],
               [factory.createIdentifier('undefined')]
             )
           ),
