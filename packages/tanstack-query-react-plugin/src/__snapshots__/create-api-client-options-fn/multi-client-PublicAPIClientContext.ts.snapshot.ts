@@ -4,5 +4,6 @@
  */
 
 import type { CreatePublicOptionsBrandedQueryClientOptions } from "./create-public-options";
+import type { Context } from "react";
 import { createContext } from "react";
-export const PublicAPIClientContext = createContext<CreatePublicOptionsBrandedQueryClientOptions | undefined>(undefined);
+export const PublicAPIClientContext: Context<CreatePublicOptionsBrandedQueryClientOptions | undefined> = createContext<CreatePublicOptionsBrandedQueryClientOptions | undefined>(undefined);

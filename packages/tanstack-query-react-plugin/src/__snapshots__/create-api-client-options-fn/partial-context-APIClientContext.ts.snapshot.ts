@@ -4,5 +4,6 @@
  */
 
 import type { CreateBaseOptionsBrandedQueryClientOptions } from "./create-base-options.ts";
+import type { Context } from "react";
 import { createContext } from "react";
-export const APIClientContext = createContext<CreateBaseOptionsBrandedQueryClientOptions | undefined>(undefined);
+export const APIClientContext: Context<CreateBaseOptionsBrandedQueryClientOptions | undefined> = createContext<CreateBaseOptionsBrandedQueryClientOptions | undefined>(undefined);

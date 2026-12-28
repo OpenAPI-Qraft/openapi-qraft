@@ -25,5 +25,5 @@ export function createAPIClient(options?: CreateAPIClientOptions): APIDefaultQue
     }
     return qraftAPIClient(services, allCallbacks);
 }
-type AllCallbacks = typeof allCallbacks;
+type AllCallbacks = {};
 type Services = typeof services;

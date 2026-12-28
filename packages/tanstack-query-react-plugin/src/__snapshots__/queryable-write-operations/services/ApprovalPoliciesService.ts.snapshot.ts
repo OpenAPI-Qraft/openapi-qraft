@@ -3472,7 +3472,11 @@ export const patchApprovalPoliciesId = {
 } as QraftServiceOperation<PatchApprovalPoliciesIdSchema, ApprovalPoliciesService, "patchApprovalPoliciesId">;
 
 /** @deprecated Import individual operations directly from this module instead. Pass `--service-object-exports false` to omit this export, or `--service-object-exports true` to keep it without deprecation warnings. */
-export const approvalPoliciesService = {
+export const approvalPoliciesService: {
+    readonly getApprovalPoliciesId: typeof getApprovalPoliciesId;
+    readonly deleteApprovalPoliciesId: typeof deleteApprovalPoliciesId;
+    readonly patchApprovalPoliciesId: typeof patchApprovalPoliciesId;
+} = {
     getApprovalPoliciesId,
     deleteApprovalPoliciesId,
     patchApprovalPoliciesId

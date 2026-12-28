@@ -168,7 +168,16 @@ describe('getCreateAPIClientFactory', () => {
         '} as const;',
       ].join('\n')
     );
-    expect(code).toContain('type AllCallbacks = typeof allCallbacks;');
+    expect(code).not.toContain('type AllCallbacks = typeof allCallbacks;');
+    expect(code).toContain(
+      [
+        'type AllCallbacks = {',
+        ...expectedCallbacks.map(
+          (name) => `    readonly ${name}: typeof ${name};`
+        ),
+        '};',
+      ].join('\n')
+    );
   });
 
   it('emits named callback imports and const allCallbacks including query/infiniteQuery when callbacks:all and availableCallbacks includes all callbacks', () => {
@@ -198,8 +207,13 @@ describe('getCreateAPIClientFactory', () => {
     expect(codeWithExplicit).toContain('const allCallbacks = {');
     expect(codeWithExplicit).toContain('    query,');
     expect(codeWithExplicit).toContain('    infiniteQuery,');
-    expect(codeWithExplicit).toContain(
+    expect(codeWithExplicit).not.toContain(
       'type AllCallbacks = typeof allCallbacks;'
+    );
+    expect(codeWithExplicit).toContain('type AllCallbacks = {');
+    expect(codeWithExplicit).toContain('    readonly query: typeof query;');
+    expect(codeWithExplicit).toContain(
+      '    readonly infiniteQuery: typeof infiniteQuery;'
     );
   });
 
@@ -232,12 +246,25 @@ describe('getCreateAPIClientFactory', () => {
     expect(subsetCode).toContain(
       'import { useQuery, useMutation } from "@openapi-qraft/react/callbacks/index";'
     );
-    expect(subsetCode).toContain('type AllCallbacks = {');
-    expect(subsetCode).toContain('    useQuery: typeof useQuery;');
-    expect(subsetCode).toContain('    useMutation: typeof useMutation;');
-    expect(subsetCode).not.toContain('    query: typeof query;');
     expect(subsetCode).not.toContain(
-      '    infiniteQuery: typeof infiniteQuery;'
+      'type DefaultCallbacks = typeof defaultCallbacks;'
+    );
+    expect(subsetCode).toContain(
+      [
+        'type DefaultCallbacks = {',
+        '    readonly useQuery: typeof useQuery;',
+        '    readonly useMutation: typeof useMutation;',
+        '};',
+      ].join('\n')
+    );
+    expect(subsetCode).toContain('type AllCallbacks = {');
+    expect(subsetCode).toContain('    readonly useQuery: typeof useQuery;');
+    expect(subsetCode).toContain(
+      '    readonly useMutation: typeof useMutation;'
+    );
+    expect(subsetCode).not.toContain('    readonly query: typeof query;');
+    expect(subsetCode).not.toContain(
+      '    readonly infiniteQuery: typeof infiniteQuery;'
     );
 
     const noneCode = astToString(
@@ -254,12 +281,18 @@ describe('getCreateAPIClientFactory', () => {
     );
 
     expect(noneCode).not.toContain('import type * as allCallbacks');
+    expect(noneCode).not.toContain(
+      'type DefaultCallbacks = typeof defaultCallbacks;'
+    );
+    expect(noneCode).toContain('type DefaultCallbacks = {};');
     expect(noneCode).toContain(
       `import type { ${callbacksWithoutImperative.join(', ')} } from "@openapi-qraft/react/callbacks/index";`
     );
     expect(noneCode).toContain('type AllCallbacks = {');
-    expect(noneCode).not.toContain('    query: typeof query;');
-    expect(noneCode).not.toContain('    infiniteQuery: typeof infiniteQuery;');
+    expect(noneCode).not.toContain('    readonly query: typeof query;');
+    expect(noneCode).not.toContain(
+      '    readonly infiniteQuery: typeof infiniteQuery;'
+    );
   });
 
   it('emits Record<never, never> without callback imports when callbacks:none and availableCallbacks is empty', () => {
@@ -277,6 +310,7 @@ describe('getCreateAPIClientFactory', () => {
     );
 
     expect(code).not.toContain('@openapi-qraft/react/callbacks/index');
+    expect(code).toContain('type DefaultCallbacks = {};');
     expect(code).toContain('type AllCallbacks = Record<never, never>;');
   });
 
@@ -303,10 +337,10 @@ describe('getCreateAPIClientFactory', () => {
     expect(code).toContain(
       [
         'type AllCallbacks = {',
-        '    operationInvokeFn: typeof operationInvokeFn;',
-        '    queryOptions: typeof queryOptions;',
-        '    useMutation: typeof useMutation;',
-        '    useQuery: typeof useQuery;',
+        '    readonly operationInvokeFn: typeof operationInvokeFn;',
+        '    readonly queryOptions: typeof queryOptions;',
+        '    readonly useMutation: typeof useMutation;',
+        '    readonly useQuery: typeof useQuery;',
         '};',
       ].join('\n')
     );

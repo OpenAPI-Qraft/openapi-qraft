@@ -646,7 +646,21 @@ const getServiceVariableFactory = (
         factory.createVariableDeclaration(
           factory.createIdentifier(service.variableName),
           undefined,
-          undefined,
+          factory.createTypeLiteralNode(
+            operations.map((operation) => {
+              const variableName = operationVariableNames.get(operation.name)!;
+
+              return factory.createPropertySignature(
+                [factory.createToken(ts.SyntaxKind.ReadonlyKeyword)],
+                createPropertyName(operation.name),
+                undefined,
+                factory.createTypeQueryNode(
+                  factory.createIdentifier(variableName),
+                  undefined
+                )
+              );
+            })
+          ),
           factory.createAsExpression(
             factory.createObjectLiteralExpression(
               operations.map((operation) => {

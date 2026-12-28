@@ -7,7 +7,15 @@ import { type FilesService, getFiles as files_getFiles, postFiles as files_postF
 export type Services = {
     files: FilesService;
 };
-export const services = {
+export const services: {
+    readonly files: {
+        readonly getFiles: typeof files_getFiles;
+        readonly postFiles: typeof files_postFiles;
+        readonly deleteFiles: typeof files_deleteFiles;
+        readonly trashFiles: typeof files_trashFiles;
+        readonly getFileList: typeof files_getFileList;
+    };
+} = {
     files: {
         getFiles: files_getFiles,
         postFiles: files_postFiles,
