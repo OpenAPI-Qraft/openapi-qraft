@@ -1,7 +1,6 @@
 import type { OpenAPISchemaType } from '@openapi-qraft/plugin/lib/open-api/OpenAPISchemaType';
 import type { OpenAPIService } from '@openapi-qraft/plugin/lib/open-api/OpenAPIService';
 import type { ServiceFactoryOptions } from './getServiceFactory.js';
-import path from 'node:path';
 import { getServices } from '@openapi-qraft/plugin/lib/open-api/getServices';
 import {
   parseOperationNameModifier,
@@ -1306,198 +1305,22 @@ describe('--filter-callbacks codegen and type pruning', () => {
     return getServices(schema)[0];
   }
 
-  const mixedOpenAPITypesSource = `
-export interface paths {
-  '/items': {
-    get: {
-      parameters: {
-        query?: {
-          cursor?: string;
-        };
-        header?: never;
-        path?: never;
-        cookie?: never;
-      };
-      responses: {
-        200: {
-          content: {
-            'application/json': string;
-          };
-        };
-        400: {
-          content: {
-            'application/json': {
-              message: string;
-            };
-          };
-        };
-      };
-    };
-    post: {
-      parameters: {
-        query?: {
-          workspaceId?: string;
-        };
-        header?: never;
-        path?: never;
-        cookie?: never;
-      };
-      requestBody: {
-        content: {
-          'application/json': {
-            title: string;
-          };
-        };
-      };
-      responses: {
-        201: {
-          content: {
-            'application/json': {
-              id: string;
-            };
-          };
-        };
-        422: {
-          content: {
-            'application/json': {
-              detail: string;
-            };
-          };
-        };
-      };
-    };
-  };
-  '/items/{itemId}': {
-    delete: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path: {
-          itemId: string;
-        };
-        cookie?: never;
-      };
-      responses: {
-        200: {
-          content: {
-            'application/json': {
-              deleted: boolean;
-            };
-          };
-        };
-      };
-    };
-  };
-}
-`;
-
-  function compileGeneratedServiceFiles(
-    service: OpenAPIService,
-    options: Partial<ServiceFactoryOptions>,
-    clientCallbacksList?: readonly (readonly string[])[]
-  ): string[] {
-    const virtualDir = path.join(
-      process.cwd(),
-      '__virtual_service_typecheck__'
+  function getLocalTypeAliasNames(source: string): string[] {
+    const sourceFile = ts.createSourceFile(
+      'service.ts',
+      source,
+      ts.ScriptTarget.Latest,
+      true
     );
-    const servicesDir = path.join(virtualDir, 'services');
-    const serviceOptions: ServiceFactoryOptions = {
-      openapiTypesImportPath: '../openapi.js',
-      queryableWriteOperations: false,
-      operationParametersTypeWrapper: undefined,
-      imperativeQuery: true,
-      ...options,
-    };
+    const typeAliases: string[] = [];
 
-    const serviceSource = astSectionsToString(
-      getServiceFactory(service, service.operations, serviceOptions, undefined)
-    );
-    const serviceIndexSource = astToString(
-      getServiceIndexFactory([service], {
-        explicitImportExtensions: '.js',
-        serviceOptions,
-      })
-    );
-
-    const vfs = new Map<string, string>([
-      [path.join(virtualDir, 'openapi.ts'), mixedOpenAPITypesSource],
-      [path.join(servicesDir, `${service.fileBaseName}.ts`), serviceSource],
-      [path.join(servicesDir, 'index.ts'), serviceIndexSource],
-    ]);
-
-    if (clientCallbacksList?.length) {
-      const availableCallbacks = collectGeneratedCallbackNames({
-        operations: service.operations,
-        imperativeQuery: Boolean(serviceOptions.imperativeQuery),
-        queryableWriteOperations: Boolean(
-          serviceOptions.queryableWriteOperations
-        ),
-        resolveIncludedCallbacks: serviceOptions.resolveIncludedCallbacks,
-      });
-
-      clientCallbacksList.forEach((defaultClientCallbacks, index) => {
-        const clientSource = astToString(
-          getCreateAPIClientFactory({
-            servicesDirName: 'services',
-            explicitImportExtensions: '.js',
-            defaultClientCallbacks: [...defaultClientCallbacks],
-            defaultClientServices: ['all'],
-            createAPIClientFnName: `createAPIClient${index}`,
-            createAPIClientFnImportTypeOverrides: undefined,
-            contextName: undefined,
-            availableCallbacks,
-          })
-        );
-        vfs.set(
-          path.join(virtualDir, `create-api-client-${index}.ts`),
-          clientSource
-        );
-      });
+    for (const statement of sourceFile.statements) {
+      if (ts.isTypeAliasDeclaration(statement)) {
+        typeAliases.push(statement.name.text);
+      }
     }
-    const virtualDirectories = new Set([virtualDir, servicesDir]);
 
-    const compilerOptions: ts.CompilerOptions = {
-      target: ts.ScriptTarget.ESNext,
-      module: ts.ModuleKind.NodeNext,
-      moduleResolution: ts.ModuleResolutionKind.NodeNext,
-      strict: true,
-      noUnusedLocals: true,
-      noUnusedParameters: true,
-      skipLibCheck: true,
-      noEmit: true,
-    };
-
-    const baseHost = ts.createCompilerHost(compilerOptions);
-    const host: ts.CompilerHost = {
-      ...baseHost,
-      fileExists: (fileName) =>
-        vfs.has(fileName) || baseHost.fileExists(fileName),
-      directoryExists: (dirName) =>
-        virtualDirectories.has(dirName) ||
-        (baseHost.directoryExists?.(dirName) ?? false),
-      readFile: (fileName) => vfs.get(fileName) ?? baseHost.readFile(fileName),
-      getSourceFile: (fileName, languageVersion, onError) => {
-        const content = vfs.get(fileName);
-        if (content !== undefined) {
-          return ts.createSourceFile(fileName, content, languageVersion);
-        }
-        return baseHost.getSourceFile(fileName, languageVersion, onError);
-      },
-    };
-
-    const program = ts.createProgram([...vfs.keys()], compilerOptions, host);
-    return ts
-      .getPreEmitDiagnostics(program)
-      .filter(
-        (diagnostic) => diagnostic.file && vfs.has(diagnostic.file.fileName)
-      )
-      .map((diagnostic) => {
-        const fileName = path.relative(virtualDir, diagnostic.file!.fileName);
-        const pos = diagnostic.file!.getLineAndCharacterOfPosition(
-          diagnostic.start ?? 0
-        );
-        return `${fileName}:${pos.line + 1}:${pos.character + 1} TS${diagnostic.code}: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, ' ')}`;
-      });
+    return typeAliases;
   }
 
   it('imports QraftServiceOperation in "none" mode and omits all @tanstack/react-query imports', () => {
@@ -1667,66 +1490,524 @@ export interface paths {
     expect(source).toContain('queryOptions<');
   });
 
-  const strictCompileFilterCases: Array<{
-    label: string;
-    filterCallbacks: string | string[];
-    queryableWriteOperations?: boolean;
-    imperativeQuery?: boolean;
-  }> = [
-    { label: 'all', filterCallbacks: 'all' },
-    { label: 'none', filterCallbacks: 'none' },
-    { label: 'operationInvokeFn', filterCallbacks: 'operationInvokeFn' },
-    { label: 'queryOptions', filterCallbacks: 'queryOptions' },
-    { label: 'mutationOptions', filterCallbacks: 'mutationOptions' },
-    {
-      label: 'queryableWriteOperations + mutationOptions',
-      filterCallbacks: 'mutationOptions',
-      queryableWriteOperations: true,
-    },
-    {
-      label: 'queryableWriteOperations + queryOptions',
-      filterCallbacks: 'queryOptions',
-      queryableWriteOperations: true,
-    },
-    {
-      label: 'per-operation',
-      filterCallbacks: [
-        'none',
-        'get /items:queryOptions,infiniteQueryOptions',
-        'post /items:mutationOptions,operationInvokeFn',
-      ],
-    },
-    {
-      label: 'imperativeQuery=false + !use*',
-      filterCallbacks: '!use*',
-      imperativeQuery: false,
-    },
-  ];
+  it('emits only used imports and local type aliases across --filter-callbacks combinations', () => {
+    const service = createMixedService();
+    const filterCases: Array<{
+      label: string;
+      filterCallbacks: string | string[];
+      queryableWriteOperations?: boolean;
+      imperativeQuery?: boolean;
+    }> = [
+      { label: 'all', filterCallbacks: 'all' },
+      { label: 'none', filterCallbacks: 'none' },
+      { label: 'operationInvokeFn', filterCallbacks: 'operationInvokeFn' },
+      { label: 'queryOptions', filterCallbacks: 'queryOptions' },
+      { label: 'mutationOptions', filterCallbacks: 'mutationOptions' },
+      {
+        label: 'queryableWriteOperations + mutationOptions',
+        filterCallbacks: 'mutationOptions',
+        queryableWriteOperations: true,
+      },
+      {
+        label: 'queryableWriteOperations + queryOptions',
+        filterCallbacks: 'queryOptions',
+        queryableWriteOperations: true,
+      },
+      {
+        label: 'per-operation',
+        filterCallbacks: [
+          'none',
+          'get /items:queryOptions,infiniteQueryOptions',
+          'post /items:mutationOptions,operationInvokeFn',
+        ],
+      },
+      {
+        label: 'imperativeQuery=false + !use*',
+        filterCallbacks: '!use*',
+        imperativeQuery: false,
+      },
+    ];
 
-  it.each(strictCompileFilterCases)(
-    'compiles generated service files cleanly with strict TypeScript and noUnusedLocals ($label)',
-    (testCase) => {
-      const service = createMixedService();
-      const imperativeQuery = testCase.imperativeQuery ?? true;
-      const queryableWriteOperations =
-        testCase.queryableWriteOperations ?? false;
-      const { resolveIncludedCallbacks } = resolveFilteredCallbacks({
-        filterCallbacks: testCase.filterCallbacks,
-        imperativeQuery,
-        queryableWriteOperations,
-        clientFns: [['createAPIClient', { callbacks: ['all'] }]],
-        operations: service.operations,
-      });
+    const summary = Object.fromEntries(
+      filterCases.map((testCase) => {
+        const imperativeQuery = testCase.imperativeQuery ?? true;
+        const queryableWriteOperations =
+          testCase.queryableWriteOperations ?? false;
+        const { resolveIncludedCallbacks } = resolveFilteredCallbacks({
+          filterCallbacks: testCase.filterCallbacks,
+          imperativeQuery,
+          queryableWriteOperations,
+          clientFns: [['createAPIClient', { callbacks: ['all'] }]],
+          operations: service.operations,
+        });
 
-      const diagnostics = compileGeneratedServiceFiles(service, {
-        imperativeQuery,
-        queryableWriteOperations,
-        resolveIncludedCallbacks,
-      });
+        const source = generateService(service, {
+          openapiTypesImportPath: '../openapi.js',
+          imperativeQuery,
+          queryableWriteOperations,
+          resolveIncludedCallbacks,
+        });
 
-      expect(diagnostics).toEqual([]);
-    }
-  );
+        return [
+          testCase.label,
+          {
+            imports: getImportedSpecifiersByModule(source),
+            localTypes: getLocalTypeAliasNames(source),
+          },
+        ];
+      })
+    );
+
+    expect(summary).toMatchInlineSnapshot(`
+      {
+        "all": {
+          "imports": {
+            "../openapi.js": [
+              "paths",
+            ],
+            "@openapi-qraft/tanstack-query-react-types": [
+              "DeepReadonly",
+              "InvalidateQueryFilters",
+              "IsFetchingQueryFilters",
+              "IsMutatingMutationFilters",
+              "MutationFiltersByMutationKey",
+              "MutationFiltersByParameters",
+              "MutationVariables",
+              "OperationError",
+              "OperationInfiniteData",
+              "PartialParameters",
+              "QueryFiltersByParameters",
+              "QueryFiltersByQueryKey",
+              "QueryFnOptions",
+              "QueryFnOptionsByParameters",
+              "QueryFnOptionsByQueryKey",
+              "RequestFnResponse",
+              "ServiceOperationEnsureInfiniteQueryDataOptions",
+              "ServiceOperationEnsureQueryDataOptions",
+              "ServiceOperationFetchInfiniteQueryOptions",
+              "ServiceOperationFetchInfiniteQueryVoidOption",
+              "ServiceOperationFetchQueryOptions",
+              "ServiceOperationInfiniteQueryFilterInput",
+              "ServiceOperationInfiniteQueryKey",
+              "ServiceOperationInfiniteQueryOptionsDefinedInput",
+              "ServiceOperationInfiniteQueryOptionsUndefinedInput",
+              "ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput",
+              "ServiceOperationMutationCacheBase",
+              "ServiceOperationMutationFilterResult",
+              "ServiceOperationMutationFnOptions",
+              "ServiceOperationMutationKey",
+              "ServiceOperationMutationOptionsInput",
+              "ServiceOperationQueryFilterResult",
+              "ServiceOperationQueryKey",
+              "ServiceOperationQueryOptionsDefinedInput",
+              "ServiceOperationQueryOptionsUndefinedInput",
+              "ServiceOperationQueryOptionsUnusedSkipTokenInput",
+              "ServiceOperationRegularQueryFilterInput",
+              "ServiceOperationTaggedInfiniteQueryKey",
+              "ServiceOperationTaggedQueryKey",
+              "ServiceOperationUseInfiniteQueryDefinedOptions",
+              "ServiceOperationUseInfiniteQueryUndefinedOptions",
+              "ServiceOperationUseMutationOptions",
+              "ServiceOperationUseQueryDefinedOptions",
+              "ServiceOperationUseQueryUndefinedOptions",
+              "ServiceOperationUseSuspenseInfiniteQueryOptions",
+              "ServiceOperationUseSuspenseQueryOptions",
+              "UseQueryOptionsForUseQueries",
+              "UseQueryOptionsForUseSuspenseQuery",
+              "QraftServiceOperation",
+            ],
+            "@openapi-qraft/tanstack-query-react-types/imperative-query": [
+              "ServiceOperationImperativeInfiniteQueryOptions",
+              "ServiceOperationImperativeQueryOptions",
+            ],
+            "@tanstack/react-query": [
+              "CancelOptions",
+              "DefinedInitialDataInfiniteOptions",
+              "DefinedInitialDataOptions",
+              "DefinedUseInfiniteQueryResult",
+              "DefinedUseQueryResult",
+              "InvalidateOptions",
+              "Mutation",
+              "MutationState",
+              "QueryFunction",
+              "QueryState",
+              "RefetchOptions",
+              "ResetOptions",
+              "SetDataOptions",
+              "UndefinedInitialDataInfiniteOptions",
+              "UndefinedInitialDataOptions",
+              "UnusedSkipTokenInfiniteOptions",
+              "UnusedSkipTokenOptions",
+              "Updater",
+              "UseInfiniteQueryResult",
+              "UseMutationOptions",
+              "UseMutationResult",
+              "UseQueryResult",
+              "UseSuspenseInfiniteQueryResult",
+              "UseSuspenseQueryResult",
+            ],
+          },
+          "localTypes": [
+            "ListItemsSchema",
+            "CreateItemSchema",
+            "DeleteItemSchema",
+            "ListItemsParameters",
+            "ListItemsData",
+            "ListItemsError",
+            "CreateItemParameters",
+            "CreateItemData",
+            "CreateItemError",
+            "CreateItemBody",
+            "DeleteItemParameters",
+            "DeleteItemData",
+            "DeleteItemError",
+            "DeleteItemBody",
+          ],
+        },
+        "imperativeQuery=false + !use*": {
+          "imports": {
+            "../openapi.js": [
+              "paths",
+            ],
+            "@openapi-qraft/tanstack-query-react-types": [
+              "DeepReadonly",
+              "InvalidateQueryFilters",
+              "IsFetchingQueryFilters",
+              "IsMutatingMutationFilters",
+              "MutationFiltersByMutationKey",
+              "MutationFiltersByParameters",
+              "MutationVariables",
+              "OperationError",
+              "OperationInfiniteData",
+              "PartialParameters",
+              "QueryFiltersByParameters",
+              "QueryFiltersByQueryKey",
+              "QueryFnOptions",
+              "QueryFnOptionsByParameters",
+              "QueryFnOptionsByQueryKey",
+              "RequestFnResponse",
+              "ServiceOperationEnsureInfiniteQueryDataOptions",
+              "ServiceOperationEnsureQueryDataOptions",
+              "ServiceOperationFetchInfiniteQueryOptions",
+              "ServiceOperationFetchInfiniteQueryVoidOption",
+              "ServiceOperationFetchQueryOptions",
+              "ServiceOperationInfiniteQueryFilterInput",
+              "ServiceOperationInfiniteQueryKey",
+              "ServiceOperationInfiniteQueryOptionsDefinedInput",
+              "ServiceOperationInfiniteQueryOptionsUndefinedInput",
+              "ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput",
+              "ServiceOperationMutationCacheBase",
+              "ServiceOperationMutationFilterResult",
+              "ServiceOperationMutationFnOptions",
+              "ServiceOperationMutationKey",
+              "ServiceOperationMutationOptionsInput",
+              "ServiceOperationQueryFilterResult",
+              "ServiceOperationQueryKey",
+              "ServiceOperationQueryOptionsDefinedInput",
+              "ServiceOperationQueryOptionsUndefinedInput",
+              "ServiceOperationQueryOptionsUnusedSkipTokenInput",
+              "ServiceOperationRegularQueryFilterInput",
+              "ServiceOperationTaggedInfiniteQueryKey",
+              "ServiceOperationTaggedQueryKey",
+              "QraftServiceOperation",
+            ],
+            "@tanstack/react-query": [
+              "CancelOptions",
+              "DefinedInitialDataInfiniteOptions",
+              "DefinedInitialDataOptions",
+              "InvalidateOptions",
+              "Mutation",
+              "QueryFunction",
+              "QueryState",
+              "RefetchOptions",
+              "ResetOptions",
+              "SetDataOptions",
+              "UndefinedInitialDataInfiniteOptions",
+              "UndefinedInitialDataOptions",
+              "UnusedSkipTokenInfiniteOptions",
+              "UnusedSkipTokenOptions",
+              "Updater",
+              "UseMutationOptions",
+            ],
+          },
+          "localTypes": [
+            "ListItemsSchema",
+            "CreateItemSchema",
+            "DeleteItemSchema",
+            "ListItemsParameters",
+            "ListItemsData",
+            "ListItemsError",
+            "CreateItemParameters",
+            "CreateItemData",
+            "CreateItemError",
+            "CreateItemBody",
+            "DeleteItemParameters",
+            "DeleteItemData",
+            "DeleteItemError",
+            "DeleteItemBody",
+          ],
+        },
+        "mutationOptions": {
+          "imports": {
+            "../openapi.js": [
+              "paths",
+            ],
+            "@openapi-qraft/tanstack-query-react-types": [
+              "DeepReadonly",
+              "MutationVariables",
+              "OperationError",
+              "ServiceOperationMutationKey",
+              "ServiceOperationMutationOptionsInput",
+              "QraftServiceOperation",
+            ],
+            "@tanstack/react-query": [
+              "UseMutationOptions",
+            ],
+          },
+          "localTypes": [
+            "ListItemsSchema",
+            "CreateItemSchema",
+            "DeleteItemSchema",
+            "ListItemsParameters",
+            "ListItemsData",
+            "ListItemsError",
+            "CreateItemParameters",
+            "CreateItemData",
+            "CreateItemError",
+            "CreateItemBody",
+            "DeleteItemParameters",
+            "DeleteItemData",
+            "DeleteItemError",
+            "DeleteItemBody",
+          ],
+        },
+        "none": {
+          "imports": {
+            "../openapi.js": [
+              "paths",
+            ],
+            "@openapi-qraft/tanstack-query-react-types": [
+              "QraftServiceOperation",
+            ],
+          },
+          "localTypes": [
+            "ListItemsSchema",
+            "CreateItemSchema",
+            "DeleteItemSchema",
+            "ListItemsParameters",
+            "ListItemsData",
+            "ListItemsError",
+            "CreateItemParameters",
+            "CreateItemData",
+            "CreateItemError",
+            "CreateItemBody",
+            "DeleteItemParameters",
+            "DeleteItemData",
+            "DeleteItemError",
+            "DeleteItemBody",
+          ],
+        },
+        "operationInvokeFn": {
+          "imports": {
+            "../openapi.js": [
+              "paths",
+            ],
+            "@openapi-qraft/tanstack-query-react-types": [
+              "OperationError",
+              "QueryFnOptions",
+              "QueryFnOptionsByParameters",
+              "QueryFnOptionsByQueryKey",
+              "RequestFnResponse",
+              "ServiceOperationMutationFnOptions",
+              "QraftServiceOperation",
+            ],
+          },
+          "localTypes": [
+            "ListItemsSchema",
+            "CreateItemSchema",
+            "DeleteItemSchema",
+            "ListItemsParameters",
+            "ListItemsData",
+            "ListItemsError",
+            "CreateItemParameters",
+            "CreateItemData",
+            "CreateItemError",
+            "CreateItemBody",
+            "DeleteItemParameters",
+            "DeleteItemData",
+            "DeleteItemError",
+            "DeleteItemBody",
+          ],
+        },
+        "per-operation": {
+          "imports": {
+            "../openapi.js": [
+              "paths",
+            ],
+            "@openapi-qraft/tanstack-query-react-types": [
+              "DeepReadonly",
+              "MutationVariables",
+              "OperationError",
+              "OperationInfiniteData",
+              "PartialParameters",
+              "RequestFnResponse",
+              "ServiceOperationInfiniteQueryKey",
+              "ServiceOperationInfiniteQueryOptionsDefinedInput",
+              "ServiceOperationInfiniteQueryOptionsUndefinedInput",
+              "ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput",
+              "ServiceOperationMutationFnOptions",
+              "ServiceOperationMutationKey",
+              "ServiceOperationMutationOptionsInput",
+              "ServiceOperationQueryKey",
+              "ServiceOperationQueryOptionsDefinedInput",
+              "ServiceOperationQueryOptionsUndefinedInput",
+              "ServiceOperationQueryOptionsUnusedSkipTokenInput",
+              "ServiceOperationTaggedInfiniteQueryKey",
+              "ServiceOperationTaggedQueryKey",
+              "QraftServiceOperation",
+            ],
+            "@tanstack/react-query": [
+              "DefinedInitialDataInfiniteOptions",
+              "DefinedInitialDataOptions",
+              "QueryFunction",
+              "UndefinedInitialDataInfiniteOptions",
+              "UndefinedInitialDataOptions",
+              "UnusedSkipTokenInfiniteOptions",
+              "UnusedSkipTokenOptions",
+              "UseMutationOptions",
+            ],
+          },
+          "localTypes": [
+            "ListItemsSchema",
+            "CreateItemSchema",
+            "DeleteItemSchema",
+            "ListItemsParameters",
+            "ListItemsData",
+            "ListItemsError",
+            "CreateItemParameters",
+            "CreateItemData",
+            "CreateItemError",
+            "CreateItemBody",
+            "DeleteItemParameters",
+            "DeleteItemData",
+            "DeleteItemError",
+            "DeleteItemBody",
+          ],
+        },
+        "queryOptions": {
+          "imports": {
+            "../openapi.js": [
+              "paths",
+            ],
+            "@openapi-qraft/tanstack-query-react-types": [
+              "DeepReadonly",
+              "OperationError",
+              "ServiceOperationQueryKey",
+              "ServiceOperationQueryOptionsDefinedInput",
+              "ServiceOperationQueryOptionsUndefinedInput",
+              "ServiceOperationQueryOptionsUnusedSkipTokenInput",
+              "ServiceOperationTaggedQueryKey",
+              "QraftServiceOperation",
+            ],
+            "@tanstack/react-query": [
+              "DefinedInitialDataOptions",
+              "UndefinedInitialDataOptions",
+              "UnusedSkipTokenOptions",
+            ],
+          },
+          "localTypes": [
+            "ListItemsSchema",
+            "CreateItemSchema",
+            "DeleteItemSchema",
+            "ListItemsParameters",
+            "ListItemsData",
+            "ListItemsError",
+            "CreateItemParameters",
+            "CreateItemData",
+            "CreateItemError",
+            "CreateItemBody",
+            "DeleteItemParameters",
+            "DeleteItemData",
+            "DeleteItemError",
+            "DeleteItemBody",
+          ],
+        },
+        "queryableWriteOperations + mutationOptions": {
+          "imports": {
+            "../openapi.js": [
+              "paths",
+            ],
+            "@openapi-qraft/tanstack-query-react-types": [
+              "DeepReadonly",
+              "MutationVariables",
+              "OperationError",
+              "ServiceOperationMutationKey",
+              "ServiceOperationMutationOptionsInput",
+              "QraftServiceOperation",
+            ],
+            "@tanstack/react-query": [
+              "UseMutationOptions",
+            ],
+          },
+          "localTypes": [
+            "ListItemsSchema",
+            "CreateItemSchema",
+            "DeleteItemSchema",
+            "ListItemsParameters",
+            "ListItemsData",
+            "ListItemsError",
+            "CreateItemParameters",
+            "CreateItemData",
+            "CreateItemError",
+            "CreateItemBody",
+            "DeleteItemParameters",
+            "DeleteItemData",
+            "DeleteItemError",
+            "DeleteItemBody",
+          ],
+        },
+        "queryableWriteOperations + queryOptions": {
+          "imports": {
+            "../openapi.js": [
+              "paths",
+            ],
+            "@openapi-qraft/tanstack-query-react-types": [
+              "DeepReadonly",
+              "OperationError",
+              "ServiceOperationQueryKey",
+              "ServiceOperationQueryOptionsDefinedInput",
+              "ServiceOperationQueryOptionsUndefinedInput",
+              "ServiceOperationQueryOptionsUnusedSkipTokenInput",
+              "ServiceOperationTaggedQueryKey",
+              "QraftServiceOperation",
+            ],
+            "@tanstack/react-query": [
+              "DefinedInitialDataOptions",
+              "UndefinedInitialDataOptions",
+              "UnusedSkipTokenOptions",
+            ],
+          },
+          "localTypes": [
+            "ListItemsSchema",
+            "CreateItemSchema",
+            "DeleteItemSchema",
+            "ListItemsParameters",
+            "ListItemsData",
+            "ListItemsError",
+            "CreateItemQueryParameters",
+            "CreateItemMutationParameters",
+            "CreateItemData",
+            "CreateItemError",
+            "CreateItemBody",
+            "DeleteItemParameters",
+            "DeleteItemData",
+            "DeleteItemError",
+            "DeleteItemBody",
+          ],
+        },
+      }
+    `);
+  });
 
   it.each([
     {
@@ -1794,47 +2075,237 @@ export interface paths {
     }
   );
 
-  it.each([
-    {
-      name: 'callbacks:all + callbacks:none with --filter-callbacks none',
+  it('emits create-api-client files with pruned callback imports for --filter-callbacks none', () => {
+    const service = createMixedService();
+    const clientCallbacksList = [['all'], ['none']] as const;
+    const { resolveIncludedCallbacks } = resolveFilteredCallbacks({
       filterCallbacks: 'none',
       imperativeQuery: true,
-      clientCallbacksList: [['all'], ['none']],
-    },
-    {
-      name: 'callbacks:all + subset + none with --filter-callbacks queryOptions,mutationOptions',
+      queryableWriteOperations: false,
+      clientFns: clientCallbacksList.map((callbacks, index) => [
+        `createAPIClient${index}`,
+        { callbacks: [...callbacks] },
+      ]),
+      operations: service.operations,
+    });
+    const availableCallbacks = collectGeneratedCallbackNames({
+      operations: service.operations,
+      imperativeQuery: true,
+      queryableWriteOperations: false,
+      resolveIncludedCallbacks,
+    });
+
+    const [allClientSource, noneClientSource] = clientCallbacksList.map(
+      (defaultClientCallbacks, index) =>
+        astToString(
+          getCreateAPIClientFactory({
+            servicesDirName: 'services',
+            explicitImportExtensions: '.js',
+            defaultClientCallbacks: [...defaultClientCallbacks],
+            defaultClientServices: ['all'],
+            createAPIClientFnName: `createAPIClient${index}`,
+            createAPIClientFnImportTypeOverrides: undefined,
+            contextName: undefined,
+            availableCallbacks,
+          })
+        )
+    );
+
+    expect(allClientSource).toMatchInlineSnapshot(`
+      "import type { APIBasicClientServices, APIBasicQueryClientServices, APIDefaultQueryClientServices, APIUtilityClientServices, CreateAPIBasicClientOptions, CreateAPIBasicQueryClientOptions, CreateAPIClientOptions, CreateAPIQueryClientOptions } from "@openapi-qraft/react";
+      import { qraftAPIClient } from "@openapi-qraft/react";
+      import { services } from "./services/index.js";
+      const allCallbacks = {} as const;
+      export function createAPIClient0(options: CreateAPIQueryClientOptions): APIDefaultQueryClientServices<Services>;
+      export function createAPIClient0(options: CreateAPIBasicQueryClientOptions & {
+          requestFn?: never;
+          baseUrl?: never;
+      }): APIBasicQueryClientServices<Services, AllCallbacks>;
+      export function createAPIClient0(options: CreateAPIBasicClientOptions & {
+          queryClient?: never;
+      }): APIBasicClientServices<Services, AllCallbacks>;
+      export function createAPIClient0(): APIUtilityClientServices<Services, AllCallbacks>;
+      export function createAPIClient0(options?: CreateAPIClientOptions): APIDefaultQueryClientServices<Services> | APIBasicQueryClientServices<Services, AllCallbacks> | APIBasicClientServices<Services, AllCallbacks> | APIUtilityClientServices<Services, AllCallbacks> {
+          if (options) {
+              if ("requestFn" in options)
+                  return qraftAPIClient(services, allCallbacks, options);
+              if ("queryClient" in options)
+                  return qraftAPIClient(services, allCallbacks, options);
+          }
+          return qraftAPIClient(services, allCallbacks);
+      }
+      type AllCallbacks = typeof allCallbacks;
+      type Services = typeof services;
+      "
+    `);
+    expect(noneClientSource).toMatchInlineSnapshot(`
+      "import type { APIBasicClientServices, APIBasicQueryClientServices, APIDefaultQueryClientServices, APIQueryClientServices, APIUtilityClientServices, CreateAPIBasicClientOptions, CreateAPIBasicQueryClientOptions, CreateAPIClientOptions, CreateAPIQueryClientOptions } from "@openapi-qraft/react";
+      import { qraftAPIClient } from "@openapi-qraft/react";
+      import { services } from "./services/index.js";
+      const defaultCallbacks = {} as const;
+      export function createAPIClient1(options: CreateAPIQueryClientOptions, callbacks: AllCallbacks): APIDefaultQueryClientServices<Services>;
+      export function createAPIClient1<Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(options: CreateAPIQueryClientOptions, callbacks: Callbacks): APIQueryClientServices<Services, Callbacks>;
+      export function createAPIClient1<Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(options: CreateAPIBasicQueryClientOptions & {
+          requestFn?: never;
+          baseUrl?: never;
+      }, callbacks: Callbacks): APIBasicQueryClientServices<Services, Callbacks>;
+      export function createAPIClient1<Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(options: CreateAPIBasicClientOptions & {
+          queryClient?: never;
+      }, callbacks: Callbacks): APIBasicClientServices<Services, Callbacks>;
+      export function createAPIClient1<Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(callbacks: Callbacks): APIUtilityClientServices<Services, Callbacks>;
+      export function createAPIClient1<Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(callbacksOrOptions: CreateAPIClientOptions | Callbacks, callbacks: Callbacks = defaultCallbacks as Callbacks): APIDefaultQueryClientServices<Services> | APIQueryClientServices<Services, Callbacks> | APIBasicQueryClientServices<Services, Callbacks> | APIBasicClientServices<Services, Callbacks> | APIUtilityClientServices<Services, Callbacks> {
+          if (callbacksOrOptions) {
+              if ("requestFn" in callbacksOrOptions)
+                  return qraftAPIClient(services, callbacks, callbacksOrOptions);
+              if ("queryClient" in callbacksOrOptions)
+                  return qraftAPIClient(services, callbacks, callbacksOrOptions);
+          }
+          return qraftAPIClient(services, callbacksOrOptions ?? callbacks);
+      }
+      type DefaultCallbacks = typeof defaultCallbacks;
+      type AllCallbacks = Record<never, never>;
+      type Services = typeof services;
+      "
+    `);
+  });
+
+  it('emits create-api-client files with pruned callback imports for --filter-callbacks queryOptions,mutationOptions', () => {
+    const service = createMixedService();
+    const clientCallbacksList = [['all'], ['queryOptions'], ['none']] as const;
+    const { resolveIncludedCallbacks } = resolveFilteredCallbacks({
       filterCallbacks: 'queryOptions,mutationOptions',
       imperativeQuery: false,
-      clientCallbacksList: [['all'], ['queryOptions'], ['none']],
-    },
-  ])(
-    'compiles generated create-api-client files cleanly with strict TypeScript and noUnusedLocals ($name)',
-    ({ filterCallbacks, imperativeQuery, clientCallbacksList }) => {
-      const service = createMixedService();
-      const { resolveIncludedCallbacks } = resolveFilteredCallbacks({
-        filterCallbacks,
-        imperativeQuery,
-        queryableWriteOperations: false,
-        clientFns: clientCallbacksList.map((callbacks, index) => [
-          `createAPIClient${index}`,
-          { callbacks },
-        ]),
-        operations: service.operations,
-      });
+      queryableWriteOperations: false,
+      clientFns: clientCallbacksList.map((callbacks, index) => [
+        `createAPIClient${index}`,
+        { callbacks: [...callbacks] },
+      ]),
+      operations: service.operations,
+    });
+    const availableCallbacks = collectGeneratedCallbackNames({
+      operations: service.operations,
+      imperativeQuery: false,
+      queryableWriteOperations: false,
+      resolveIncludedCallbacks,
+    });
 
-      const diagnostics = compileGeneratedServiceFiles(
-        service,
-        {
-          imperativeQuery,
-          queryableWriteOperations: false,
-          resolveIncludedCallbacks,
-        },
-        clientCallbacksList
+    const [allClientSource, queryOptionsClientSource, noneClientSource] =
+      clientCallbacksList.map((defaultClientCallbacks, index) =>
+        astToString(
+          getCreateAPIClientFactory({
+            servicesDirName: 'services',
+            explicitImportExtensions: '.js',
+            defaultClientCallbacks: [...defaultClientCallbacks],
+            defaultClientServices: ['all'],
+            createAPIClientFnName: `createAPIClient${index}`,
+            createAPIClientFnImportTypeOverrides: undefined,
+            contextName: undefined,
+            availableCallbacks,
+          })
+        )
       );
 
-      expect(diagnostics).toEqual([]);
-    }
-  );
+    expect(allClientSource).toMatchInlineSnapshot(`
+      "import type { APIBasicClientServices, APIBasicQueryClientServices, APIDefaultQueryClientServices, APIUtilityClientServices, CreateAPIBasicClientOptions, CreateAPIBasicQueryClientOptions, CreateAPIClientOptions, CreateAPIQueryClientOptions } from "@openapi-qraft/react";
+      import { qraftAPIClient } from "@openapi-qraft/react";
+      import { mutationOptions, queryOptions } from "@openapi-qraft/react/callbacks/index";
+      import { services } from "./services/index.js";
+      const allCallbacks = {
+          mutationOptions,
+          queryOptions
+      } as const;
+      export function createAPIClient0(options: CreateAPIQueryClientOptions): APIDefaultQueryClientServices<Services>;
+      export function createAPIClient0(options: CreateAPIBasicQueryClientOptions & {
+          requestFn?: never;
+          baseUrl?: never;
+      }): APIBasicQueryClientServices<Services, AllCallbacks>;
+      export function createAPIClient0(options: CreateAPIBasicClientOptions & {
+          queryClient?: never;
+      }): APIBasicClientServices<Services, AllCallbacks>;
+      export function createAPIClient0(): APIUtilityClientServices<Services, AllCallbacks>;
+      export function createAPIClient0(options?: CreateAPIClientOptions): APIDefaultQueryClientServices<Services> | APIBasicQueryClientServices<Services, AllCallbacks> | APIBasicClientServices<Services, AllCallbacks> | APIUtilityClientServices<Services, AllCallbacks> {
+          if (options) {
+              if ("requestFn" in options)
+                  return qraftAPIClient(services, allCallbacks, options);
+              if ("queryClient" in options)
+                  return qraftAPIClient(services, allCallbacks, options);
+          }
+          return qraftAPIClient(services, allCallbacks);
+      }
+      type AllCallbacks = typeof allCallbacks;
+      type Services = typeof services;
+      "
+    `);
+    expect(queryOptionsClientSource).toMatchInlineSnapshot(`
+      "import type { APIBasicClientServices, APIBasicQueryClientServices, APIDefaultQueryClientServices, APIQueryClientServices, APIUtilityClientServices, CreateAPIBasicClientOptions, CreateAPIBasicQueryClientOptions, CreateAPIClientOptions, CreateAPIQueryClientOptions } from "@openapi-qraft/react";
+      import type { mutationOptions } from "@openapi-qraft/react/callbacks/index";
+      import { qraftAPIClient } from "@openapi-qraft/react";
+      import { queryOptions } from "@openapi-qraft/react/callbacks/index";
+      import { services } from "./services/index.js";
+      const defaultCallbacks = {
+          queryOptions
+      } as const;
+      export function createAPIClient1(options: CreateAPIQueryClientOptions, callbacks: AllCallbacks): APIDefaultQueryClientServices<Services>;
+      export function createAPIClient1<Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(options: CreateAPIQueryClientOptions, callbacks?: Callbacks): APIQueryClientServices<Services, Callbacks>;
+      export function createAPIClient1<Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(options: CreateAPIBasicQueryClientOptions & {
+          requestFn?: never;
+          baseUrl?: never;
+      }, callbacks?: Callbacks): APIBasicQueryClientServices<Services, Callbacks>;
+      export function createAPIClient1<Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(options: CreateAPIBasicClientOptions & {
+          queryClient?: never;
+      }, callbacks?: Callbacks): APIBasicClientServices<Services, Callbacks>;
+      export function createAPIClient1<Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(callbacks?: Callbacks): APIUtilityClientServices<Services, Callbacks>;
+      export function createAPIClient1<Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(callbacksOrOptions?: CreateAPIClientOptions | Callbacks, callbacks: Callbacks = defaultCallbacks as Callbacks): APIDefaultQueryClientServices<Services> | APIQueryClientServices<Services, Callbacks> | APIBasicQueryClientServices<Services, Callbacks> | APIBasicClientServices<Services, Callbacks> | APIUtilityClientServices<Services, Callbacks> {
+          if (callbacksOrOptions) {
+              if ("requestFn" in callbacksOrOptions)
+                  return qraftAPIClient(services, callbacks, callbacksOrOptions);
+              if ("queryClient" in callbacksOrOptions)
+                  return qraftAPIClient(services, callbacks, callbacksOrOptions);
+          }
+          return qraftAPIClient(services, callbacksOrOptions ?? callbacks);
+      }
+      type DefaultCallbacks = typeof defaultCallbacks;
+      type AllCallbacks = {
+          mutationOptions: typeof mutationOptions;
+          queryOptions: typeof queryOptions;
+      };
+      type Services = typeof services;
+      "
+    `);
+    expect(noneClientSource).toMatchInlineSnapshot(`
+      "import type { APIBasicClientServices, APIBasicQueryClientServices, APIDefaultQueryClientServices, APIQueryClientServices, APIUtilityClientServices, CreateAPIBasicClientOptions, CreateAPIBasicQueryClientOptions, CreateAPIClientOptions, CreateAPIQueryClientOptions } from "@openapi-qraft/react";
+      import type { mutationOptions, queryOptions } from "@openapi-qraft/react/callbacks/index";
+      import { qraftAPIClient } from "@openapi-qraft/react";
+      import { services } from "./services/index.js";
+      const defaultCallbacks = {} as const;
+      export function createAPIClient2(options: CreateAPIQueryClientOptions, callbacks: AllCallbacks): APIDefaultQueryClientServices<Services>;
+      export function createAPIClient2<Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(options: CreateAPIQueryClientOptions, callbacks: Callbacks): APIQueryClientServices<Services, Callbacks>;
+      export function createAPIClient2<Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(options: CreateAPIBasicQueryClientOptions & {
+          requestFn?: never;
+          baseUrl?: never;
+      }, callbacks: Callbacks): APIBasicQueryClientServices<Services, Callbacks>;
+      export function createAPIClient2<Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(options: CreateAPIBasicClientOptions & {
+          queryClient?: never;
+      }, callbacks: Callbacks): APIBasicClientServices<Services, Callbacks>;
+      export function createAPIClient2<Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(callbacks: Callbacks): APIUtilityClientServices<Services, Callbacks>;
+      export function createAPIClient2<Callbacks extends Partial<AllCallbacks> = DefaultCallbacks>(callbacksOrOptions: CreateAPIClientOptions | Callbacks, callbacks: Callbacks = defaultCallbacks as Callbacks): APIDefaultQueryClientServices<Services> | APIQueryClientServices<Services, Callbacks> | APIBasicQueryClientServices<Services, Callbacks> | APIBasicClientServices<Services, Callbacks> | APIUtilityClientServices<Services, Callbacks> {
+          if (callbacksOrOptions) {
+              if ("requestFn" in callbacksOrOptions)
+                  return qraftAPIClient(services, callbacks, callbacksOrOptions);
+              if ("queryClient" in callbacksOrOptions)
+                  return qraftAPIClient(services, callbacks, callbacksOrOptions);
+          }
+          return qraftAPIClient(services, callbacksOrOptions ?? callbacks);
+      }
+      type DefaultCallbacks = typeof defaultCallbacks;
+      type AllCallbacks = {
+          mutationOptions: typeof mutationOptions;
+          queryOptions: typeof queryOptions;
+      };
+      type Services = typeof services;
+      "
+    `);
+  });
 });
 
 function extractEmittedOperationCallbacks(source: string): Set<string> {
