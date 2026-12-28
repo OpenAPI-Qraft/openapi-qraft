@@ -36,7 +36,7 @@ type ComposeMutationOptionsArgs = [
 
 export interface ComposedMutationOptions extends BaseMutationOptions {
   mutationKey: ResolvedMutationKey;
-  mutationFn: MutationFunction<any, any> | undefined;
+  mutationFn?: MutationFunction<any, any>;
 }
 
 /**
@@ -136,6 +136,6 @@ export function composeMutationOptions(
   return {
     ...restOptions,
     mutationKey,
-    mutationFn,
+    ...(mutationFn !== undefined ? { mutationFn } : {}),
   };
 }

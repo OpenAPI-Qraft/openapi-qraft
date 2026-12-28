@@ -27,7 +27,7 @@ interface InvalidateQueryFiltersByExactParameters<
     ExactParametersFilterFields<TParams>,
     InfiniteQueryFilterFlag<TInfinite> {}
 
-export interface InvalidateQueryFiltersByWeakParameters<
+interface InvalidateQueryFiltersByWeakParameters<
   TSchema extends { url: string; method: string },
   TQueryFnData,
   TInfinite extends boolean,

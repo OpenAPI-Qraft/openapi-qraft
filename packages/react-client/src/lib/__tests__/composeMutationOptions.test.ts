@@ -301,15 +301,17 @@ describe('composeMutationOptions', () => {
     );
   });
 
-  it('sets mutationFn to undefined when neither mutationFn nor requestFn is available', () => {
+  it('omits mutationFn when neither mutationFn nor requestFn is available', () => {
     const result = composeMutationOptions(undefined, schema, [
       { path: { id: '1' } },
+      { mutationFn: undefined },
     ]);
 
     expect(result.mutationKey).toEqual([
       { url: schema.url, method: schema.method },
       { path: { id: '1' } },
     ]);
+    expect('mutationFn' in result).toBe(false);
     expect(result.mutationFn).toBeUndefined();
   });
 });

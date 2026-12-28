@@ -64,7 +64,7 @@ interface QueryFiltersByExactParameters<
     ExactParametersFilterFields<TParams>,
     InfiniteQueryFilterFlag<TInfinite> {}
 
-export interface QueryFiltersByWeakParameters<
+interface QueryFiltersByWeakParameters<
   TSchema extends { url: string; method: string },
   TData,
   TInfinite extends boolean,

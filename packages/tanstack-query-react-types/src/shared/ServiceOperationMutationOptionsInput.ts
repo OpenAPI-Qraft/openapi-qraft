@@ -64,7 +64,7 @@ interface MutationOptionsWithRequestFnInput<
    * @example 'https://api.example.com'
    */
   baseUrl?: string | undefined;
-  mutationFn?: never; // Workaround to fix union type error
+  mutationFn?: undefined; // Workaround to fix union type error
 }
 
 export type ServiceOperationMutationOptionsInput<

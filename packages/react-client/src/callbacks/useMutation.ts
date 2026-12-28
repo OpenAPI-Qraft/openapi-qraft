@@ -33,8 +33,11 @@ export const useMutation: <
 ) => {
   const [parameters, options] = args;
   const { requestFn, baseUrl } = qraftOptions;
-  const optionsMutationKey = options?.mutationKey;
-  const mutationFnOption = options?.mutationFn;
+  const {
+    mutationKey: optionsMutationKey,
+    mutationFn: mutationFnOption,
+    ...restOptions
+  } = options ?? {};
   const mutationParameters = parameters as OperationParameters | void;
 
   const mutationKey = useMemo(
@@ -58,7 +61,7 @@ export const useMutation: <
 
   return useMutationBase(
     {
-      ...options,
+      ...restOptions,
       mutationKey,
       ...(mutationFn !== undefined ? { mutationFn } : {}),
     },

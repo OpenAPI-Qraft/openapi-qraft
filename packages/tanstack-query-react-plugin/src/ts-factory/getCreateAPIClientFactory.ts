@@ -704,17 +704,12 @@ const getCreateOperationClientFunctionFactory = ({
       undefined,
       factory.createIdentifier('AllCallbacks'),
       undefined,
-      shouldImportAllCallbacks
+      shouldImportAllCallbacks || availableCallbacks.length > 0
         ? createCallbacksTypeLiteralNode(availableCallbacks)
-        : availableCallbacks.length > 0
-          ? createCallbacksTypeLiteralNode(availableCallbacks)
-          : factory.createTypeReferenceNode(
-              factory.createIdentifier('Record'),
-              [
-                factory.createKeywordTypeNode(ts.SyntaxKind.NeverKeyword),
-                factory.createKeywordTypeNode(ts.SyntaxKind.NeverKeyword),
-              ]
-            )
+        : factory.createTypeReferenceNode(factory.createIdentifier('Record'), [
+            factory.createKeywordTypeNode(ts.SyntaxKind.NeverKeyword),
+            factory.createKeywordTypeNode(ts.SyntaxKind.NeverKeyword),
+          ])
     ),
     shouldImportAllServices
       ? factory.createTypeAliasDeclaration(

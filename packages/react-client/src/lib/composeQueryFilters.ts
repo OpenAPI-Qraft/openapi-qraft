@@ -3,7 +3,7 @@ import { composeBaseQueryKey } from './composeBaseQueryKey.js';
 import { composeInfiniteQueryKey } from './composeInfiniteQueryKey.js';
 import { composeQueryKey } from './composeQueryKey.js';
 
-export type ComposedQueryFilters<
+type ComposedQueryFilters<
   Filters extends {
     infinite: boolean;
     parameters?: object;

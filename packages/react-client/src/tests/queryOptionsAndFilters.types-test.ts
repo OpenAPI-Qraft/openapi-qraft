@@ -1325,3 +1325,60 @@ fullClient.files.findAll.infiniteQueryOptions(undefined, {
   baseUrl: 'https://api.example.com',
   getNextPageParam: () => undefined,
 });
+
+// exactOptionalPropertyTypes compatibility & mutual exclusion for mutationOptions / fetchQuery / fetchInfiniteQuery
+fullClient.approvalPolicies.patchApprovalPoliciesId.mutationOptions(
+  policyParams,
+  {
+    mutationFn: undefined,
+    requestFn: undefined,
+    baseUrl: undefined,
+  }
+);
+
+// @ts-expect-error - mutationFn and requestFn are mutually exclusive
+fullClient.approvalPolicies.patchApprovalPoliciesId.mutationOptions(
+  policyParams,
+  {
+    mutationFn: () => Promise.resolve({ id: '1' }),
+    requestFn,
+  }
+);
+
+// @ts-expect-error - mutationFn and baseUrl are mutually exclusive
+fullClient.approvalPolicies.patchApprovalPoliciesId.mutationOptions(
+  policyParams,
+  {
+    mutationFn: () => Promise.resolve({ id: '1' }),
+    baseUrl: 'https://api.example.com',
+  }
+);
+
+void fullClient.approvalPolicies.getApprovalPoliciesId.fetchQuery({
+  parameters: policyParams,
+  queryFn: undefined,
+  requestFn: undefined,
+  baseUrl: undefined,
+});
+
+// @ts-expect-error - fetchQuery queryFn and requestFn are mutually exclusive
+void fullClient.approvalPolicies.getApprovalPoliciesId.fetchQuery({
+  parameters: policyParams,
+  queryFn: () => Promise.resolve({ path: { approval_policy_id: 'policy-1' } }),
+  requestFn,
+});
+
+void fullClient.files.findAll.fetchInfiniteQuery({
+  queryFn: undefined,
+  requestFn: undefined,
+  baseUrl: undefined,
+  initialPageParam: undefined,
+  getNextPageParam: () => undefined,
+});
+
+// @ts-expect-error - fetchInfiniteQuery queryFn and baseUrl are mutually exclusive
+void fullClient.files.findAll.fetchInfiniteQuery({
+  queryFn: () => Promise.resolve({ data: [] }),
+  baseUrl: 'https://api.example.com',
+  getNextPageParam: () => undefined,
+});

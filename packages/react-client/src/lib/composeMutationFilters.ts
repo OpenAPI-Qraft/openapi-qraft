@@ -2,7 +2,7 @@ import type { ServiceOperationMutationKey } from '@openapi-qraft/tanstack-query-
 import type { OperationSchema } from './requestFn.js';
 import { composeMutationKey } from './composeMutationKey.js';
 
-export type ComposedMutationFilters<
+type ComposedMutationFilters<
   Filters extends object & {
     mutationKey?: unknown;
     parameters?: unknown;

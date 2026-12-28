@@ -124,5 +124,5 @@ type ImperativeInfiniteQueryOptionsQueryFn<
        * @example 'https://api.example.com'
        */
       baseUrl?: string | undefined;
-      queryFn?: never; // Workaround to fix union type error
+      queryFn?: undefined; // Workaround to fix union type error
     };
