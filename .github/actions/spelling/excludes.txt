@@ -86,7 +86,7 @@
 ^\.github/actions/spelling/
 ^\Q.github/workflows/spelling.yml\E$
 ^\Q.yarn/
-^\Q.yarn/releases/yarn-4.9.1.cjs\E$
+^\Q.yarn/releases/yarn-4.19.0.cjs\E$
 ^\Qwebsite/static/.nojekyll\E$
 ^\website/static/
 ^packages/react-client/src/tests/fixtures
