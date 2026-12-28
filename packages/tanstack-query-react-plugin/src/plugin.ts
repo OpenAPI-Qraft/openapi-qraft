@@ -108,7 +108,7 @@ export const plugin: QraftCommandPlugin = {
       )
       .option(
         '--isolated-declarations [bool]',
-        'Emit explicit readonly type annotations on `services/index.ts` and deprecated `<name>Service` exports for TypeScript `--isolatedDeclarations` compatibility. Defaults to false to keep compact `as const` syntax for IDE navigation.',
+        'Emit explicit type annotations on generated context, client factory, `services/index.ts`, and deprecated `<name>Service` exports for TypeScript `--isolatedDeclarations` compatibility. Defaults to false to keep compact output.',
         parseBooleanOption
       )
       .addOption(

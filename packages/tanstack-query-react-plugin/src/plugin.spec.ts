@@ -1190,9 +1190,22 @@ describe('TanStack Query React Client Generation', () => {
         '--openapi-types-import-path',
         '../../openapi.js',
         '--explicit-import-extensions',
+        '--create-api-client-fn',
+        'createAPIClient',
+        'context:APIClientContext',
         '--isolated-declarations',
       ]);
 
+      await expect(
+        fs.readFileSync(`${outputDir}/createAPIClient.ts`, 'utf-8')
+      ).toMatchFileSnapshot(
+        './__snapshots__/isolated-declarations/createAPIClient.ts.snapshot.ts'
+      );
+      await expect(
+        fs.readFileSync(`${outputDir}/APIClientContext.ts`, 'utf-8')
+      ).toMatchFileSnapshot(
+        './__snapshots__/isolated-declarations/APIClientContext.ts.snapshot.ts'
+      );
       await expect(
         fs.readFileSync(`${outputDir}/services/index.ts`, 'utf-8')
       ).toMatchFileSnapshot(

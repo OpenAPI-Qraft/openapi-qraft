@@ -20,6 +20,7 @@ type Options = {
   contextName: string | undefined;
   optionsFn?: BrandedClientOptionsReference | undefined;
   availableCallbacks: readonly string[];
+  isolatedDeclarations?: boolean | undefined;
 };
 
 type ClientFactoryContext = {
@@ -253,7 +254,7 @@ function getCallbacksObjectStatement({
 }
 
 const getCreateOperationClientFunctionFactory = ({
-  options: { createAPIClientFnName, contextName },
+  options: { createAPIClientFnName, contextName, isolatedDeclarations },
   brandedTypeNames,
   shouldImportAllCallbacks,
   shouldImportAllServices,
@@ -698,34 +699,20 @@ const getCreateOperationClientFunctionFactory = ({
           undefined,
           factory.createIdentifier('DefaultCallbacks'),
           undefined,
-          factory.createTypeQueryNode(
-            factory.createIdentifier('defaultCallbacks'),
-            undefined
-          )
+          isolatedDeclarations
+            ? createCallbacksTypeLiteralNode(clientCallbacks, true)
+            : factory.createTypeQueryNode(
+                factory.createIdentifier('defaultCallbacks'),
+                undefined
+              )
         ),
     factory.createTypeAliasDeclaration(
       undefined,
       factory.createIdentifier('AllCallbacks'),
       undefined,
-      shouldImportAllCallbacks
-        ? factory.createTypeQueryNode(
-            factory.createIdentifier('allCallbacks'),
-            undefined
-          )
-        : availableCallbacks.length > 0
-          ? factory.createTypeLiteralNode(
-              availableCallbacks.map((name) =>
-                factory.createPropertySignature(
-                  undefined,
-                  factory.createIdentifier(name),
-                  undefined,
-                  factory.createTypeQueryNode(
-                    factory.createIdentifier(name),
-                    undefined
-                  )
-                )
-              )
-            )
+      isolatedDeclarations
+        ? shouldImportAllCallbacks || availableCallbacks.length > 0
+          ? createCallbacksTypeLiteralNode(availableCallbacks, true)
           : factory.createTypeReferenceNode(
               factory.createIdentifier('Record'),
               [
@@ -733,6 +720,20 @@ const getCreateOperationClientFunctionFactory = ({
                 factory.createKeywordTypeNode(ts.SyntaxKind.NeverKeyword),
               ]
             )
+        : shouldImportAllCallbacks
+          ? factory.createTypeQueryNode(
+              factory.createIdentifier('allCallbacks'),
+              undefined
+            )
+          : availableCallbacks.length > 0
+            ? createCallbacksTypeLiteralNode(availableCallbacks, false)
+            : factory.createTypeReferenceNode(
+                factory.createIdentifier('Record'),
+                [
+                  factory.createKeywordTypeNode(ts.SyntaxKind.NeverKeyword),
+                  factory.createKeywordTypeNode(ts.SyntaxKind.NeverKeyword),
+                ]
+              )
     ),
     shouldImportAllServices
       ? factory.createTypeAliasDeclaration(
@@ -841,6 +842,27 @@ function createOverloadOptionsTypeNode(
       )
     ),
   ]);
+}
+
+function createCallbacksTypeLiteralNode(
+  callbackNames: readonly string[],
+  readonly: boolean
+): ts.TypeLiteralNode {
+  const factory = ts.factory;
+  const modifiers = readonly
+    ? [factory.createToken(ts.SyntaxKind.ReadonlyKeyword)]
+    : undefined;
+
+  return factory.createTypeLiteralNode(
+    callbackNames.map((name) =>
+      factory.createPropertySignature(
+        modifiers,
+        factory.createIdentifier(name),
+        undefined,
+        factory.createTypeQueryNode(factory.createIdentifier(name), undefined)
+      )
+    )
+  );
 }
 
 function createCallbacksObjectStatement(

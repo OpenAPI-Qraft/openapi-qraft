@@ -280,6 +280,88 @@ describe('getCreateAPIClientFactory', () => {
     expect(code).toContain('type AllCallbacks = Record<never, never>;');
   });
 
+  it('emits explicit readonly callback type literals when isolatedDeclarations is true', () => {
+    const subset = ['useQuery', 'useMutation'];
+    const available = ['operationInvokeFn', 'useMutation', 'useQuery'];
+
+    const allCode = astToString(
+      getCreateAPIClientFactory({
+        servicesDirName: 'services',
+        explicitImportExtensions: '.js',
+        defaultClientCallbacks: ['all'],
+        defaultClientServices: ['all'],
+        createAPIClientFnName: 'createAPIClient',
+        createAPIClientFnImportTypeOverrides: undefined,
+        contextName: undefined,
+        availableCallbacks: available,
+        isolatedDeclarations: true,
+      })
+    );
+
+    expect(allCode).not.toContain('type AllCallbacks = typeof allCallbacks;');
+    expect(allCode).toContain(
+      [
+        'type AllCallbacks = {',
+        '    readonly operationInvokeFn: typeof operationInvokeFn;',
+        '    readonly useMutation: typeof useMutation;',
+        '    readonly useQuery: typeof useQuery;',
+        '};',
+      ].join('\n')
+    );
+
+    const subsetCode = astToString(
+      getCreateAPIClientFactory({
+        servicesDirName: 'services',
+        explicitImportExtensions: '.js',
+        defaultClientCallbacks: subset,
+        defaultClientServices: ['all'],
+        createAPIClientFnName: 'createAPIClient',
+        createAPIClientFnImportTypeOverrides: undefined,
+        contextName: undefined,
+        availableCallbacks: available,
+        isolatedDeclarations: true,
+      })
+    );
+
+    expect(subsetCode).not.toContain(
+      'type DefaultCallbacks = typeof defaultCallbacks;'
+    );
+    expect(subsetCode).toContain(
+      [
+        'type DefaultCallbacks = {',
+        '    readonly useQuery: typeof useQuery;',
+        '    readonly useMutation: typeof useMutation;',
+        '};',
+      ].join('\n')
+    );
+    expect(subsetCode).toContain(
+      [
+        'type AllCallbacks = {',
+        '    readonly operationInvokeFn: typeof operationInvokeFn;',
+        '    readonly useMutation: typeof useMutation;',
+        '    readonly useQuery: typeof useQuery;',
+        '};',
+      ].join('\n')
+    );
+
+    const noneCode = astToString(
+      getCreateAPIClientFactory({
+        servicesDirName: 'services',
+        explicitImportExtensions: '.js',
+        defaultClientCallbacks: ['none'],
+        defaultClientServices: ['all'],
+        createAPIClientFnName: 'createAPIClient',
+        createAPIClientFnImportTypeOverrides: undefined,
+        contextName: undefined,
+        availableCallbacks: [],
+        isolatedDeclarations: true,
+      })
+    );
+
+    expect(noneCode).toContain('type DefaultCallbacks = {};');
+    expect(noneCode).toContain('type AllCallbacks = Record<never, never>;');
+  });
+
   it('deduplicates and canonically orders required defaultClientCallbacks missing from availableCallbacks', () => {
     const code = astToString(
       getCreateAPIClientFactory({

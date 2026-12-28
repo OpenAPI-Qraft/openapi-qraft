@@ -2,4 +2,9 @@
 '@openapi-qraft/tanstack-query-react-plugin': minor
 ---
 
-Add opt-in `--isolated-declarations [bool]` CLI option (default `false`) to emit explicit `readonly` type annotations on `services/index.ts` and deprecated `<name>Service` exports for TypeScript `--isolatedDeclarations` compatibility while preserving compact `as const` output by default for IDE `Cmd+B` / Find Usages ergonomics.
+Add opt-in `--isolated-declarations [bool]` CLI option (default `false`) to emit explicit TypeScript `--isolatedDeclarations`-compatible type annotations across all 4 affected generated surfaces while keeping default generated output completely unchanged:
+
+- `services/index.ts` (`export const services: { readonly ... }`)
+- deprecated `export const <name>Service: { readonly ... }`
+- client factory `DefaultCallbacks` and `AllCallbacks` explicit `{ readonly <cb>: typeof <cb>; ... }` type literals
+- generated React context exports (`import type { Context } from 'react'` with `Context as ReactContext` aliasing on collision, plus explicit `: Context<...>` annotation)

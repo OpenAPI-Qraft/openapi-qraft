@@ -69,7 +69,12 @@ export const generateCode = async ({
       output,
       overrideImportType
     )),
-    ...(await generateContext(reporter, output, optionsFnLookup)),
+    ...(await generateContext(
+      reporter,
+      output,
+      optionsFnLookup,
+      serviceOptions.isolatedDeclarations
+    )),
     ...(await generateOperationClient(
       reporter,
       services,
@@ -309,6 +314,7 @@ const generateOperationClient = async (
           contextName,
           optionsFn,
           availableCallbacks,
+          isolatedDeclarations: serviceOptions.isolatedDeclarations,
         })
       );
 
@@ -330,7 +336,8 @@ const generateOperationClient = async (
 const generateContext = async (
   reporter: PluginReporter,
   output: OutputOptions,
-  optionsFnLookup: ReadonlyMap<string, BrandedClientOptionsReference>
+  optionsFnLookup: ReadonlyMap<string, BrandedClientOptionsReference>,
+  isolatedDeclarations: boolean | undefined
 ) => {
   const contextFiles: GeneratorFile[] = [];
   const contextOptionsByName = new Map<
@@ -377,6 +384,7 @@ const generateContext = async (
           contextName,
           explicitImportExtensions: output.explicitImportExtensions,
           optionsFn,
+          isolatedDeclarations,
         })
       );
 
