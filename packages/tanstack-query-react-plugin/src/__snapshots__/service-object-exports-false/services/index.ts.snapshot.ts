@@ -4,15 +4,7 @@
  */
 
 import { getFiles as files_getFiles, postFiles as files_postFiles, deleteFiles as files_deleteFiles, trashFiles as files_trashFiles, getFileList as files_getFileList } from "./FilesService.js";
-export const services: {
-    readonly files: {
-        readonly getFiles: typeof files_getFiles;
-        readonly postFiles: typeof files_postFiles;
-        readonly deleteFiles: typeof files_deleteFiles;
-        readonly trashFiles: typeof files_trashFiles;
-        readonly getFileList: typeof files_getFileList;
-    };
-} = {
+export const services = {
     files: {
         getFiles: files_getFiles,
         postFiles: files_postFiles,

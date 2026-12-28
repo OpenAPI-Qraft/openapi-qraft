@@ -1061,7 +1061,7 @@ describe('TanStack Query React Client Generation', () => {
         'utf-8'
       );
 
-      expect(filesService).toContain('export const filesService: {');
+      expect(filesService).toContain('export const filesService = {');
       expect(filesService).not.toContain(
         '@deprecated Import individual operations directly from this module instead.'
       );

@@ -11,7 +11,7 @@ import { createAPIClient } from './api/index.js';
  * Verifies strict TypeScript consumer compatibility under:
  * - exactOptionalPropertyTypes: true
  * - noUncheckedIndexedAccess: true
- * - isolatedDeclarations: true (declaration: true, emitDeclarationOnly: true)
+ * - declaration: true, emitDeclarationOnly: true
  */
 export function runStrictTypeChecks(): void {
   const client = createAPIClient({

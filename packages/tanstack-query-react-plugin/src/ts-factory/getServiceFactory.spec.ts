@@ -84,15 +84,7 @@ describe('service operation variable names', () => {
     const source = generateService(service);
 
     expect(source).toContain('export const listItems =');
-    expect(source).toContain(
-      [
-        'export const itemsService: {',
-        '    readonly listItems: typeof listItems;',
-        '} = {',
-        '    listItems',
-        '} as const;',
-      ].join('\n')
-    );
+    expect(source).toContain('export const itemsService = {\n    listItems\n}');
   });
 
   it('avoids existing operation names when allocating safe variable names', () => {
@@ -142,10 +134,6 @@ describe('service operation variable names', () => {
 
     expect(source).toContain('export const itemsServiceOperation =');
     expect(source).toContain('export const pathsOperation =');
-    expect(source).toContain(
-      'readonly itemsService: typeof itemsServiceOperation;'
-    );
-    expect(source).toContain('readonly paths: typeof pathsOperation;');
     expect(source).toContain('itemsService: itemsServiceOperation');
     expect(source).toContain('paths: pathsOperation');
   });
@@ -192,16 +180,10 @@ describe('service operation variable names', () => {
     const source = generateService(service);
 
     expect(source).toContain('export const __proto__ =');
-    expect(source).toContain('readonly __proto__: typeof __proto__;');
     expect(source).toContain('["__proto__"]: __proto__,');
-    const serviceObjectLiteral = source.slice(
-      source.indexOf('export const itemsService:')
-    );
-    expect(
-      serviceObjectLiteral.slice(serviceObjectLiteral.indexOf('} = {'))
-    ).not.toContain('__proto__: __proto__');
+    expect(source).not.toContain('__proto__: __proto__');
     expect(source).not.toMatch(
-      /export const itemsService(?::[^=]+)? = \{[^}]*(?:\{|,)\s*__proto__\s*(?:,|\})/s
+      /export const itemsService = \{[^}]*(?:\{|,)\s*__proto__\s*(?:,|\})/s
     );
 
     const sourceWithoutServiceObject = generateService(service, {
@@ -1038,9 +1020,7 @@ describe('service object exports', () => {
 
     const expectedExport = [
       '/** @deprecated Import individual operations directly from this module instead. Pass `--service-object-exports false` to omit this export, or `--service-object-exports true` to keep it without deprecation warnings. */',
-      'export const itemsService: {',
-      '    readonly listItems: typeof listItems;',
-      '} = {',
+      'export const itemsService = {',
     ].join('\n');
 
     expect(defaultSource).toContain(expectedExport);
@@ -1051,42 +1031,9 @@ describe('service object exports', () => {
     const service = createService(['listItems']);
     const source = generateService(service, { exportServiceObject: 'true' });
 
-    expect(source).toContain(
-      [
-        'export const itemsService: {',
-        '    readonly listItems: typeof listItems;',
-        '} = {',
-        '    listItems',
-        '} as const;',
-      ].join('\n')
-    );
+    expect(source).toContain('export const itemsService = {\n    listItems\n}');
     expect(source).not.toContain(
       '@deprecated Import individual operations directly from this module instead.'
-    );
-  });
-
-  it('emits explicit readonly type annotations for hyphenated operation names and empty services', () => {
-    const baseService = createService(['getItem']);
-    const hyphenatedService: OpenAPIService = {
-      ...baseService,
-      operations: baseService.operations.map((operation) => ({
-        ...operation,
-        name: 'get-item',
-      })),
-    };
-    const hyphenatedSource = generateService(hyphenatedService);
-
-    expect(hyphenatedSource).toContain('readonly "get-item": typeof ');
-    expect(hyphenatedSource).toContain('"get-item": ');
-
-    const emptyService: OpenAPIService = {
-      ...baseService,
-      operations: [],
-    };
-    const emptySource = generateService(emptyService);
-
-    expect(emptySource).toContain(
-      'export const itemsService: {} = {} as const;'
     );
   });
 

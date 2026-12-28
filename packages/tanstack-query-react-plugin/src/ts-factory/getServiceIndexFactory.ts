@@ -100,28 +100,7 @@ const getServiceIndexVariableFactory = (serviceBindings: ServiceBinding[]) => {
         factory.createVariableDeclaration(
           factory.createIdentifier('services'),
           undefined,
-          factory.createTypeLiteralNode(
-            serviceBindings.map(({ service: { name }, operations }) =>
-              factory.createPropertySignature(
-                [factory.createToken(ts.SyntaxKind.ReadonlyKeyword)],
-                createPropertyName(name),
-                undefined,
-                factory.createTypeLiteralNode(
-                  operations.map(({ operationName, alias }) =>
-                    factory.createPropertySignature(
-                      [factory.createToken(ts.SyntaxKind.ReadonlyKeyword)],
-                      createPropertyName(operationName),
-                      undefined,
-                      factory.createTypeQueryNode(
-                        factory.createIdentifier(alias),
-                        undefined
-                      )
-                    )
-                  )
-                )
-              )
-            )
-          ),
+          undefined,
           factory.createAsExpression(
             factory.createObjectLiteralExpression(
               serviceBindings.map(({ service: { name }, operations }) =>

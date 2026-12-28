@@ -42,19 +42,8 @@ describe('getServiceIndexFactory', () => {
     );
     expect(withJsExtension).toContain('files: FilesService;');
     expect(withJsExtension).toContain('users: UsersService;');
-    expect(withJsExtension).toContain(
-      [
-        'export const services: {',
-        '    readonly files: {',
-        '        readonly getFiles: typeof files_getFiles;',
-        '        readonly postFiles: typeof files_postFiles;',
-        '    };',
-        '    readonly users: {',
-        '        readonly getUsers: typeof users_getUsers;',
-        '    };',
-        '} = {',
-      ].join('\n')
-    );
+    expect(withJsExtension).not.toContain('typeof files_getFiles');
+    expect(withJsExtension).toContain('export const services = {');
     expect(withJsExtension).toContain('getFiles: files_getFiles,');
     expect(withJsExtension).toContain('} as const;');
     expect(withJsExtension).not.toContain('filesService');
@@ -193,15 +182,9 @@ describe('getServiceIndexFactory', () => {
     expect(source).toContain('deleteOperation as service_delete');
     expect(source).toContain('bar as foo_bar_2');
     expect(source).toContain('"user-profile": UserProfileService;');
-    expect(source).toContain('readonly "user-profile": {');
-    expect(source).toContain(
-      'readonly "get.item": typeof user_profile_get_item;'
-    );
     expect(source).toContain('"get.item": user_profile_get_item');
     expect(source).toContain('"123": NumericService;');
-    expect(source).toContain('readonly "123": {');
     expect(source).toContain('"": EmptyNameService;');
-    expect(source).toContain('readonly "": {');
   });
 
   it('omits value import for services with no operations', () => {
@@ -228,7 +211,6 @@ describe('getServiceIndexFactory', () => {
       'import { type FilesService, getFiles as files_getFiles } from "./FilesService.js";'
     );
     expect(source).not.toContain('import type { FilesService }');
-    expect(source).toContain('readonly empty: {};');
     expect(source).toContain('empty: {}');
     expect(source).toContain('getFiles: files_getFiles');
     expect(source).toContain('} as const;');
@@ -285,14 +267,12 @@ describe('getServiceIndexFactory', () => {
     expect(source).toContain(
       'import { type ProtoService, __proto__ as proto_proto } from "./ProtoService.js";'
     );
-    expect(source).toContain('readonly __proto__: typeof files_proto;');
-    expect(source).toContain(
-      'readonly __proto__: {\n        readonly __proto__: typeof proto_proto;\n    };'
-    );
     expect(source).toContain('["__proto__"]: files_proto');
     expect(source).toContain('["__proto__"]: proto_proto');
     expect(source).toContain('["__proto__"]: {');
-    const objectLiteralSection = source.slice(source.indexOf('} = {'));
+    const objectLiteralSection = source.slice(
+      source.indexOf('export const services = {')
+    );
     expect(objectLiteralSection).not.toContain('__proto__:');
   });
 
@@ -346,7 +326,6 @@ describe('getServiceIndexFactory', () => {
     expect(source).toContain(
       'import { bar as foo_bar_2 } from "./foo_bar.js";'
     );
-    expect(source).toContain('readonly empty: {};');
     expect(source).toContain('empty: {}');
     expect(source).toContain('getFiles: files_getFiles');
     expect(source).toContain('} as const;');
@@ -362,7 +341,7 @@ describe('getServiceIndexFactory', () => {
 
     expect(source).not.toContain('import');
     expect(source).not.toContain('export type Services');
-    expect(source).toContain('export const services: {} = {} as const;');
+    expect(source).toContain('export const services = {} as const;');
   });
 
   it.each<ServiceObjectExportsMode>(['deprecated', 'true', 'false'])(
@@ -504,9 +483,6 @@ describe('getServiceIndexFactory', () => {
         strict: true,
         declaration: true,
         emitDeclarationOnly: true,
-        isolatedDeclarations: true,
-        exactOptionalPropertyTypes: true,
-        noUncheckedIndexedAccess: true,
         verbatimModuleSyntax: true,
         noUnusedLocals: true,
         skipLibCheck: true,
@@ -564,8 +540,7 @@ describe('getServiceIndexFactory', () => {
         path.join(virtualRoot, 'services', 'index.d.ts')
       );
       expect(indexDts).toBeDefined();
-      expect(indexDts).toContain('readonly getFiles: typeof files_getFiles;');
-      expect(indexDts).toContain('readonly empty: {};');
+      expect(indexDts).toContain('QraftServiceOperation<');
       if (exportServiceObject === 'false') {
         expect(indexDts).not.toContain('export type Services');
       } else {

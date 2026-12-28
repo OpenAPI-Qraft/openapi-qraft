@@ -558,13 +558,7 @@ export const getFileList = {
 } as QraftServiceOperation<GetFileListSchema, FilesService, "getFileList">;
 
 /** @deprecated Import individual operations directly from this module instead. Pass `--service-object-exports false` to omit this export, or `--service-object-exports true` to keep it without deprecation warnings. */
-export const filesService: {
-    readonly getFiles: typeof getFiles;
-    readonly postFiles: typeof postFiles;
-    readonly deleteFiles: typeof deleteFiles;
-    readonly trashFiles: typeof trashFiles;
-    readonly getFileList: typeof getFileList;
-} = {
+export const filesService = {
     getFiles,
     postFiles,
     deleteFiles,

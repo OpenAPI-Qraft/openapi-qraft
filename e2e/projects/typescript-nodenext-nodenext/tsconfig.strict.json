@@ -3,7 +3,7 @@
   "compilerOptions": {
     "exactOptionalPropertyTypes": true,
     "noUncheckedIndexedAccess": true,
-    "isolatedDeclarations": true,
+    "isolatedDeclarations": false,
     "declaration": true,
     "emitDeclarationOnly": true,
     "outDir": "./dist-strict"
