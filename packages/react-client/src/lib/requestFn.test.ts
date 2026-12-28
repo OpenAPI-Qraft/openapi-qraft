@@ -10,7 +10,7 @@ describe('requestFn', () => {
     ): OperationSchema => ({
       method,
       url: '/test',
-      mediaType,
+      ...(mediaType !== undefined ? { mediaType } : {}),
     });
 
     it('should return undefined for GET, HEAD, and OPTIONS methods', () => {

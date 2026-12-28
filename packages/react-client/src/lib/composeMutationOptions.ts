@@ -19,8 +19,8 @@ export type ResolvedMutationKey =
   | ServiceOperationMutationKey<OperationSchema, undefined>;
 
 interface ResolveMutationFnOptions {
-  mutationFn?: MutationFunction<any, any>;
-  requestFn?: CreateAPIBasicClientOptions['requestFn'];
+  mutationFn?: MutationFunction<any, any> | undefined;
+  requestFn?: CreateAPIBasicClientOptions['requestFn'] | undefined;
   baseUrl?: string | undefined;
 }
 
@@ -36,7 +36,7 @@ type ComposeMutationOptionsArgs = [
 
 export interface ComposedMutationOptions extends BaseMutationOptions {
   mutationKey: ResolvedMutationKey;
-  mutationFn: MutationFunction<any, any> | undefined;
+  mutationFn?: MutationFunction<any, any>;
 }
 
 /**
@@ -133,9 +133,11 @@ export function composeMutationOptions(
     options
   );
 
-  return {
+  const composedOptions: ComposedMutationOptions = {
     ...restOptions,
     mutationKey,
-    mutationFn,
   };
+  if (mutationFn !== undefined) composedOptions.mutationFn = mutationFn;
+
+  return composedOptions;
 }

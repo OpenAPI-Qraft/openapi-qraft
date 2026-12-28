@@ -28,7 +28,7 @@ export function useComposeUseQueryOptions(
 ): [ComposedQueryOptions, QueryClient | undefined] {
   const [parameters, options] = args;
   const { requestFn, baseUrl } = qraftOptions;
-  const queryFnOption = options?.queryFn;
+  const { queryFn: queryFnOption, ...restOptions } = options ?? {};
 
   const defaultQueryFn = useMemo(
     () => resolveQueryFn({ requestFn, baseUrl }),
@@ -42,15 +42,14 @@ export function useComposeUseQueryOptions(
     [schema, parameters, infinite]
   );
 
-  return [
-    {
-      ...resolveInitialPageParamDefault(options, infinite),
-      ...options,
-      queryFn,
-      queryKey,
-    },
-    qraftOptions.queryClient,
-  ];
+  const composedOptions: ComposedQueryOptions = {
+    ...resolveInitialPageParamDefault(options, infinite),
+    ...restOptions,
+    queryKey,
+  };
+  if (queryFn !== undefined) composedOptions.queryFn = queryFn;
+
+  return [composedOptions, qraftOptions.queryClient];
 }
 
 type UseQueryOptionsArgs = [

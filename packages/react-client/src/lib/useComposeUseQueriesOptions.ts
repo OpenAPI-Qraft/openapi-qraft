@@ -54,7 +54,12 @@ function composeUseQueriesItemOptions(
   queryOptions: UseQueriesItemOptionsInput,
   defaultQueryFn: ComposedQueryOptions<false>['queryFn']
 ): ComposedQueryOptions<false> {
-  const { parameters, queryKey, ...restOptions } = queryOptions;
+  const {
+    parameters,
+    queryKey,
+    queryFn: queryFnOption,
+    ...restOptions
+  } = queryOptions;
 
   if (queryKey !== undefined && parameters !== undefined) {
     throw new Error(
@@ -62,15 +67,19 @@ function composeUseQueriesItemOptions(
     );
   }
 
-  return {
+  const queryFn = queryFnOption ?? defaultQueryFn;
+
+  const composedOptions: ComposedQueryOptions<false> = {
     ...restOptions,
     queryKey: resolveQueryKey(
       schema,
       (queryKey ?? parameters) as QueryParametersInput,
       false
     ),
-    queryFn: restOptions.queryFn ?? defaultQueryFn,
   };
+  if (queryFn !== undefined) composedOptions.queryFn = queryFn;
+
+  return composedOptions;
 }
 
 export interface UseQueriesItemOptionsInput {

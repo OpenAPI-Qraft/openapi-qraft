@@ -1,7 +1,7 @@
 'use client';
 
 import type { QueryFunctionContext, QueryKey } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import type {
   OperationSchema,
   RequestFnInfo,
@@ -35,7 +35,7 @@ export function QraftSecureRequestFn<TRequestFn extends RequestFn>({
   requestFn,
   securitySchemes,
   queryClient: inQueryClient,
-}: QraftSecureRequestFnProps<TRequestFn>) {
+}: QraftSecureRequestFnProps<TRequestFn>): ReactElement {
   const queryClient = useMemo(
     () =>
       inQueryClient ??
@@ -80,19 +80,20 @@ export const useSecuritySchemeAuth = <TRequestFn extends RequestFn>({
 }): TRequestFn => {
   useQueries(
     {
-      queries: Object.entries(securitySchemes).map(([securitySchemeName]) => {
-        const queryKey: QueryKey = [securitySchemeName];
-        return {
-          enabled: Boolean(queryClient.getQueryData(queryKey)),
-          queryKey: queryKey as never,
-          queryFn: ({
-            signal,
-          }: QueryFunctionContext<[keyof typeof securitySchemes]>) => {
-            const securitySchemeHandler = securitySchemes[securitySchemeName];
-            return securitySchemeHandler({ signal, isRefreshing: true });
-          },
-        };
-      }),
+      queries: Object.entries(securitySchemes).map(
+        ([securitySchemeName, securitySchemeHandler]) => {
+          const queryKey: QueryKey = [securitySchemeName];
+          return {
+            enabled: Boolean(queryClient.getQueryData(queryKey)),
+            queryKey: queryKey as never,
+            queryFn: ({
+              signal,
+            }: QueryFunctionContext<[keyof typeof securitySchemes]>) => {
+              return securitySchemeHandler({ signal, isRefreshing: true });
+            },
+          };
+        }
+      ),
     },
     queryClient
   );
@@ -135,6 +136,9 @@ export function createSecureRequestFn<TRequestFn extends RequestFn>(
     }
 
     const securitySchemeHandler = securitySchemes[securitySchemeName];
+    if (!securitySchemeHandler) {
+      return requestFn(schema, requestInfo, options);
+    }
 
     return requestFn(
       schema,
@@ -289,7 +293,7 @@ function getSecurityRefreshInterval(securityResult: SecurityScheme) {
 export function shallowEqualObjects(
   newObj: Record<string, any> | string,
   prevObj: Record<string, any> | string | undefined
-) {
+): boolean {
   if (typeof newObj !== typeof prevObj) return false;
   if (typeof newObj === 'string') return newObj === prevObj;
   if (

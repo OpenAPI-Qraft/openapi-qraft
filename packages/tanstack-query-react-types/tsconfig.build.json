@@ -4,6 +4,9 @@
     "noEmit": false,
     "declarationDir": "dist/types",
     "declaration": true,
-    "declarationMap": true
+    "declarationMap": true,
+    "exactOptionalPropertyTypes": true,
+    "noUncheckedIndexedAccess": true,
+    "isolatedDeclarations": true
   }
 }

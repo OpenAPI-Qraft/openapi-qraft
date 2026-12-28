@@ -1,5 +1,6 @@
 import type {
   OperationSchema,
+  ServiceOperationMutationKey,
   ServiceOperationUseMutation,
 } from '@openapi-qraft/tanstack-query-react-types';
 import type { DefaultError } from '@tanstack/react-query';
@@ -18,6 +19,6 @@ export const getMutationKey = (
       DefaultError
     >['getMutationKey']
   >
-) => {
+): ServiceOperationMutationKey<OperationSchema, unknown> => {
   return composeMutationKey(schema, args[0]);
 };

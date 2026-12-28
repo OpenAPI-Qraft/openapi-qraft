@@ -270,10 +270,10 @@ export function qraftAPIClient<
 function assertValidCallbackName<
   Callbacks extends Record<string, (...rest: any[]) => unknown>,
 >(
-  callbackName: string | number | symbol,
+  callbackName: string | number | symbol | undefined,
   callbacks: Callbacks
 ): asserts callbackName is keyof Callbacks {
-  if (!(callbackName in callbacks)) {
+  if (callbackName === undefined || !(callbackName in callbacks)) {
     if (
       (callbackName as InvokeOperationCallback) ===
       ('operationInvokeFn' satisfies InvokeOperationCallback)

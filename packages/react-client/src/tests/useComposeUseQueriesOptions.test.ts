@@ -106,7 +106,6 @@ describe('useComposeUseQueriesOptions', () => {
       expect.objectContaining({
         baseUrl,
         parameters: { path: { id: '1' } },
-        body: undefined,
         meta,
       })
     );

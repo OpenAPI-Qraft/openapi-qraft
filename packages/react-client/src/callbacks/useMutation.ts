@@ -4,7 +4,11 @@ import type {
   OperationSchema,
   ServiceOperationUseMutationOptions,
 } from '@openapi-qraft/tanstack-query-react-types';
-import type { DefaultError, UseMutationResult } from '@tanstack/react-query';
+import type {
+  DefaultError,
+  UseMutationOptions,
+  UseMutationResult,
+} from '@tanstack/react-query';
 import type { OperationParameters } from '../lib/composeQueryOptions.js';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
 import { useMutation as useMutationBase } from '@tanstack/react-query';
@@ -33,8 +37,11 @@ export const useMutation: <
 ) => {
   const [parameters, options] = args;
   const { requestFn, baseUrl } = qraftOptions;
-  const optionsMutationKey = options?.mutationKey;
-  const mutationFnOption = options?.mutationFn;
+  const {
+    mutationKey: optionsMutationKey,
+    mutationFn: mutationFnOption,
+    ...restOptions
+  } = options ?? {};
   const mutationParameters = parameters as OperationParameters | void;
 
   const mutationKey = useMemo(
@@ -56,12 +63,11 @@ export const useMutation: <
     [requestFn, baseUrl, schema, mutationParameters, mutationFnOption]
   );
 
-  return useMutationBase(
-    {
-      ...options,
-      mutationKey,
-      mutationFn,
-    },
-    qraftOptions.queryClient
-  ) as never;
+  const mutationOptions: UseMutationOptions = {
+    ...restOptions,
+    mutationKey,
+  };
+  if (mutationFn !== undefined) mutationOptions.mutationFn = mutationFn;
+
+  return useMutationBase(mutationOptions, qraftOptions.queryClient) as never;
 };

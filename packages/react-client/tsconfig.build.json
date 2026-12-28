@@ -5,6 +5,9 @@
     "declarationDir": "dist/types",
     "declaration": true,
     "declarationMap": true,
+    "exactOptionalPropertyTypes": true,
+    "noUncheckedIndexedAccess": true,
+    "isolatedDeclarations": true,
     "paths": {}
   },
   "include": ["src/**/*"],

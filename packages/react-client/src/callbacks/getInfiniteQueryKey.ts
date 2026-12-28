@@ -1,5 +1,6 @@
 import type {
   OperationSchema,
+  ServiceOperationInfiniteQueryKey,
   ServiceOperationUseInfiniteQuery,
 } from '@openapi-qraft/tanstack-query-react-types';
 import type { DefaultError } from '@tanstack/react-query';
@@ -17,6 +18,6 @@ export const getInfiniteQueryKey = (
       DefaultError
     >['getInfiniteQueryKey']
   >
-) => {
+): ServiceOperationInfiniteQueryKey<OperationSchema, unknown> => {
   return composeInfiniteQueryKey(schema, args[0]);
 };

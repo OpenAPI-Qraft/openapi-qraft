@@ -26,7 +26,7 @@ export interface ResolveQueryFnOptions<
     | undefined,
 > {
   queryFn?: TQueryFn;
-  requestFn?: CreateAPIBasicClientOptions['requestFn'];
+  requestFn?: CreateAPIBasicClientOptions['requestFn'] | undefined;
   baseUrl?: string | undefined;
 }
 
@@ -48,11 +48,7 @@ export type ComposedQueryOptions<TInfinite extends boolean = boolean> = Record<
   unknown
 > & {
   queryKey: ResolvedQueryKey<TInfinite>;
-  queryFn:
-    | QueryFunction<any, any>
-    | QueryFunction<any, any, any>
-    | SkipToken
-    | undefined;
+  queryFn?: QueryFunction<any, any> | QueryFunction<any, any, any> | SkipToken;
 };
 
 /**
@@ -221,10 +217,12 @@ export function composeQueryOptions(
   const queryFn = resolveQueryFn(qraftOptions, options ?? undefined);
   const queryKey = resolveQueryKey(schema, parameters, infinite);
 
-  return {
+  const composedOptions: ComposedQueryOptions = {
     ...resolveInitialPageParamDefault(options, infinite),
     ...restOptions,
     queryKey,
-    queryFn,
   };
+  if (queryFn !== undefined) composedOptions.queryFn = queryFn;
+
+  return composedOptions;
 }

@@ -1,18 +1,6 @@
 import type { AreAllOptional } from '@openapi-qraft/tanstack-query-react-types';
 import type { DeepReadonly } from './DeepReadonly.js';
-
-interface QueryFnBaseUrlOptions<
-  TMeta extends Record<string, any>,
-  TSignal extends AbortSignal,
-> {
-  /**
-   * Base URL to use for the request
-   * @example 'https://api.example.com'
-   */
-  baseUrl?: string;
-  meta?: TMeta;
-  signal?: TSignal;
-}
+import type { QueryFnOptions } from './ServiceOperationQuery.js';
 
 export type ServiceOperationMutationFnOptions<
   TBody,
@@ -27,17 +15,17 @@ export type ServiceOperationMutationFnOptions<
           | ({
               parameters?: DeepReadonly<TParams>;
               body?: TBody;
-            } & QueryFnBaseUrlOptions<TMeta, TSignal>)
+            } & QueryFnOptions<TMeta, TSignal>)
       : {
           parameters: DeepReadonly<TParams>;
           body?: TBody;
-        } & QueryFnBaseUrlOptions<TMeta, TSignal>
+        } & QueryFnOptions<TMeta, TSignal>
     : AreAllOptional<TParams> extends true
       ? {
           parameters?: DeepReadonly<TParams>;
           body: TBody;
-        } & QueryFnBaseUrlOptions<TMeta, TSignal>
+        } & QueryFnOptions<TMeta, TSignal>
       : {
           parameters: DeepReadonly<TParams>;
           body: TBody;
-        } & QueryFnBaseUrlOptions<TMeta, TSignal>;
+        } & QueryFnOptions<TMeta, TSignal>;

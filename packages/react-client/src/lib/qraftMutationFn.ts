@@ -34,28 +34,23 @@ export function qraftMutationFn(
   // peerDependencies: "^5.80.0".
   context?: { readonly meta?: RequestFnInfo['meta'] }
 ): Promise<unknown> {
+  const requestInfo: {
+    -readonly [K in keyof RequestFnInfo]: RequestFnInfo[K];
+  } = {};
+  if (baseUrl !== undefined) requestInfo.baseUrl = baseUrl;
+  if (context?.meta !== undefined) requestInfo.meta = context.meta;
+
   if (parameters) {
-    return requestFn(schema, {
-      parameters,
-      baseUrl,
-      body: mutationVariables,
-      meta: context?.meta,
-    }).then(requestFnResponseResolver, requestFnResponseRejecter);
+    requestInfo.parameters = parameters;
+    if (mutationVariables !== undefined) requestInfo.body = mutationVariables;
+  } else if (isMutationParametersVariables(mutationVariables)) {
+    const { body, ...restParameters } = mutationVariables;
+    requestInfo.parameters = restParameters;
+    if (body !== undefined) requestInfo.body = body;
   }
 
-  let body: RequestFnInfo['body'];
-  let mutationParameters: RequestFnInfo['parameters'];
-
-  if (isMutationParametersVariables(mutationVariables)) {
-    const { body: extractedBody, ...restParameters } = mutationVariables;
-    body = extractedBody;
-    mutationParameters = restParameters;
-  }
-
-  return requestFn(schema, {
-    parameters: mutationParameters,
-    baseUrl,
-    body,
-    meta: context?.meta,
-  }).then(requestFnResponseResolver, requestFnResponseRejecter);
+  return requestFn(schema, requestInfo).then(
+    requestFnResponseResolver,
+    requestFnResponseRejecter
+  );
 }

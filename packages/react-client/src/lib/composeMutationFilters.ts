@@ -1,5 +1,21 @@
+import type { ServiceOperationMutationKey } from '@openapi-qraft/tanstack-query-react-types';
 import type { OperationSchema } from './requestFn.js';
 import { composeMutationKey } from './composeMutationKey.js';
+
+type ComposedMutationFilters<
+  Filters extends object & {
+    mutationKey?: unknown;
+    parameters?: unknown;
+  },
+> =
+  | {
+      exact: boolean;
+      mutationKey: ServiceOperationMutationKey<OperationSchema, undefined>;
+    }
+  | (Omit<Filters, 'mutationKey' | 'parameters'> & {
+      exact?: boolean;
+      mutationKey: unknown;
+    });
 
 /**
  * Replaces the `parameters` field in the filters with a `mutationKey` field based on the schema.
@@ -14,7 +30,10 @@ export function composeMutationFilters<
     mutationKey?: unknown;
     parameters?: unknown;
   },
->(schema: OperationSchema, filters: Filters | undefined) {
+>(
+  schema: OperationSchema,
+  filters: Filters | undefined
+): ComposedMutationFilters<Filters> {
   if (!filters) {
     return {
       exact: false,

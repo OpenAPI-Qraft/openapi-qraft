@@ -58,13 +58,13 @@ interface MutationOptionsWithRequestFnInput<
   /**
    * Custom request function to use for the mutation
    */
-  requestFn?: RequestFn<TMutationData, TError>;
+  requestFn?: RequestFn<TMutationData, TError> | undefined;
   /**
    * Base URL to use for the request (used in the `mutationFn`)
    * @example 'https://api.example.com'
    */
   baseUrl?: string | undefined;
-  mutationFn?: never; // Workaround to fix union type error
+  mutationFn?: undefined; // Workaround to fix union type error
 }
 
 export type ServiceOperationMutationOptionsInput<

@@ -1249,3 +1249,166 @@ expectTypeOf(callbacks.infiniteQueryOptions).returns.toEqualTypeOf<
 expectTypeOf<
   ReturnType<typeof callbacks.infiniteQueryOptions>['queryKey']
 >().toEqualTypeOf<ServiceOperationInfiniteQueryKey<OperationSchema, unknown>>();
+
+// exactOptionalPropertyTypes compatibility & queryFn / requestFn / baseUrl mutual exclusion
+const validPolicyData: GetPolicyData & PatchPolicyData = {
+  id: '1',
+  name: 'Policy',
+  description: 'Updated policy',
+};
+const validFindAllFilesData: FindAllFilesData = { data: [] };
+
+const queryOptsWithUndefinedRequestFn =
+  fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
+    queryFn: undefined,
+    requestFn: undefined,
+    baseUrl: undefined,
+  });
+expectTypeOf(
+  useSuspenseQuery(queryOptsWithUndefinedRequestFn).data
+).toEqualTypeOf<GetPolicyData>();
+
+const infiniteOptsWithUndefinedRequestFn =
+  fullClient.files.findAll.infiniteQueryOptions(undefined, {
+    queryFn: undefined,
+    requestFn: undefined,
+    baseUrl: undefined,
+    initialData: undefined,
+    initialPageParam: undefined,
+    getNextPageParam: () => undefined,
+  });
+expectTypeOf(
+  useSuspenseInfiniteQuery(infiniteOptsWithUndefinedRequestFn).data.pages
+).toEqualTypeOf<Array<FindAllFilesData>>();
+
+// Positive controls: same queryFn / mutationFn callbacks compile without conflicting requestFn / baseUrl
+fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
+  queryFn: () => Promise.resolve(validPolicyData),
+});
+fullClient.files.findAll.infiniteQueryOptions(undefined, {
+  queryFn: () => Promise.resolve(validFindAllFilesData),
+  getNextPageParam: () => undefined,
+});
+fullClient.approvalPolicies.patchApprovalPoliciesId.mutationOptions(
+  policyParams,
+  {
+    mutationFn: () => Promise.resolve(validPolicyData),
+  }
+);
+void fullClient.approvalPolicies.getApprovalPoliciesId.fetchQuery({
+  parameters: policyParams,
+  queryFn: () => Promise.resolve(validPolicyData),
+});
+void fullClient.files.findAll.fetchInfiniteQuery({
+  queryFn: () => Promise.resolve(validFindAllFilesData),
+  getNextPageParam: () => undefined,
+});
+
+// @ts-expect-error - queryFn and requestFn are mutually exclusive
+fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
+  queryFn: () => Promise.resolve(validPolicyData),
+  requestFn,
+});
+
+// @ts-expect-error - queryFn and baseUrl are mutually exclusive
+fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
+  queryFn: () => Promise.resolve(validPolicyData),
+  baseUrl: 'https://api.example.com',
+});
+
+// @ts-expect-error - skipToken queryFn and requestFn are mutually exclusive
+fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
+  queryFn: skipToken,
+  requestFn,
+});
+
+// @ts-expect-error - skipToken queryFn and baseUrl are mutually exclusive
+fullClient.approvalPolicies.getApprovalPoliciesId.queryOptions(policyParams, {
+  queryFn: skipToken,
+  baseUrl: 'https://api.example.com',
+});
+
+// @ts-expect-error - infinite queryFn and requestFn are mutually exclusive
+fullClient.files.findAll.infiniteQueryOptions(undefined, {
+  queryFn: () => Promise.resolve(validFindAllFilesData),
+  requestFn,
+  getNextPageParam: () => undefined,
+});
+
+// @ts-expect-error - infinite queryFn and baseUrl are mutually exclusive
+fullClient.files.findAll.infiniteQueryOptions(undefined, {
+  queryFn: () => Promise.resolve(validFindAllFilesData),
+  baseUrl: 'https://api.example.com',
+  getNextPageParam: () => undefined,
+});
+
+// @ts-expect-error - infinite skipToken queryFn and requestFn are mutually exclusive
+fullClient.files.findAll.infiniteQueryOptions(undefined, {
+  queryFn: skipToken,
+  requestFn,
+  getNextPageParam: () => undefined,
+});
+
+// @ts-expect-error - infinite skipToken queryFn and baseUrl are mutually exclusive
+fullClient.files.findAll.infiniteQueryOptions(undefined, {
+  queryFn: skipToken,
+  baseUrl: 'https://api.example.com',
+  getNextPageParam: () => undefined,
+});
+
+// exactOptionalPropertyTypes compatibility & mutual exclusion for mutationOptions / fetchQuery / fetchInfiniteQuery
+fullClient.approvalPolicies.patchApprovalPoliciesId.mutationOptions(
+  policyParams,
+  {
+    mutationFn: undefined,
+    requestFn: undefined,
+    baseUrl: undefined,
+  }
+);
+
+// @ts-expect-error - mutationFn and requestFn are mutually exclusive
+fullClient.approvalPolicies.patchApprovalPoliciesId.mutationOptions(
+  policyParams,
+  {
+    mutationFn: () => Promise.resolve(validPolicyData),
+    requestFn,
+  }
+);
+
+// @ts-expect-error - mutationFn and baseUrl are mutually exclusive
+fullClient.approvalPolicies.patchApprovalPoliciesId.mutationOptions(
+  policyParams,
+  {
+    mutationFn: () => Promise.resolve(validPolicyData),
+    baseUrl: 'https://api.example.com',
+  }
+);
+
+void fullClient.approvalPolicies.getApprovalPoliciesId.fetchQuery({
+  parameters: policyParams,
+  queryFn: undefined,
+  requestFn: undefined,
+  baseUrl: undefined,
+});
+
+// @ts-expect-error - fetchQuery queryFn and requestFn are mutually exclusive
+void fullClient.approvalPolicies.getApprovalPoliciesId.fetchQuery({
+  parameters: policyParams,
+  queryFn: () => Promise.resolve(validPolicyData),
+  requestFn,
+});
+
+void fullClient.files.findAll.fetchInfiniteQuery({
+  queryFn: undefined,
+  requestFn: undefined,
+  baseUrl: undefined,
+  initialPageParam: undefined,
+  getNextPageParam: () => undefined,
+});
+
+// @ts-expect-error - fetchInfiniteQuery queryFn and baseUrl are mutually exclusive
+void fullClient.files.findAll.fetchInfiniteQuery({
+  queryFn: () => Promise.resolve(validFindAllFilesData),
+  baseUrl: 'https://api.example.com',
+  getNextPageParam: () => undefined,
+});

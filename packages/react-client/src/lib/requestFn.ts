@@ -59,9 +59,8 @@ export async function baseRequestFn<TData, TError>(
 
   const baseFetch = options.fetch ?? fetch;
 
-  return baseFetch(options.urlSerializer(requestSchema, requestInfo), {
+  const fetchInit: RequestInit = {
     method: requestSchema.method.toUpperCase(),
-    body: requestPayload?.body,
     headers: mergeHeaders(
       { Accept: 'application/json' },
       requestPayload?.headers,
@@ -69,7 +68,10 @@ export async function baseRequestFn<TData, TError>(
       parameters?.header
     ),
     ...requestInfoRest,
-  })
+  };
+  if (requestPayload?.body !== undefined) fetchInit.body = requestPayload.body;
+
+  return baseFetch(options.urlSerializer(requestSchema, requestInfo), fetchInit)
     .then(processResponse as typeof processResponse<TData, TError>)
     .catch(resolveResponse as typeof resolveResponse<TData, TError>);
 }
@@ -138,7 +140,9 @@ function getQueryString(params: Record<string, any>): string {
   return searchString ? `?${searchString}` : '';
 }
 
-export function mergeHeaders(...allHeaders: (HeadersOptions | undefined)[]) {
+export function mergeHeaders(
+  ...allHeaders: (HeadersOptions | undefined)[]
+): Headers {
   const headers = new Headers();
 
   for (const headerSet of allHeaders) {
@@ -166,7 +170,14 @@ export function mergeHeaders(...allHeaders: (HeadersOptions | undefined)[]) {
 export function bodySerializer(
   schema: OperationSchema,
   body: RequestFnInfo['body']
-) {
+):
+  | {
+      body: string | FormData | Blob;
+      headers: {
+        'Content-Type': string | null;
+      };
+    }
+  | undefined {
   if (isReadOnlyOperation(schema)) return undefined;
 
   if (body === undefined || body === null) return undefined;
@@ -221,6 +232,7 @@ export function bodySerializer(
   if (schema.mediaType) {
     for (let i = 0; i < schema.mediaType.length; i++) {
       const mediaType = schema.mediaType[i];
+      if (!mediaType) continue;
       if (mediaType.includes('/json')) jsonMediaType = mediaType;
       else if (mediaType.includes('/form-data')) formDataMediaType = mediaType;
     }
