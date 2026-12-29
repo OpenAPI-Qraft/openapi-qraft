@@ -11,7 +11,7 @@ import { prepareInfiniteQueryParameters } from './prepareInfiniteQueryParameters
  * @returns Promise resolving to the parsed response data.
  * @internal
  */
-export function qraftInfiniteQueryFn(
+function qraftInfiniteQueryFn(
   requestFn: CreateAPIBasicClientOptions['requestFn'],
   baseUrl: CreateAPIBasicClientOptions['baseUrl'] | undefined,
   context: QueryFunctionContext<ResolvedQueryKey>
