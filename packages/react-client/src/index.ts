@@ -21,11 +21,11 @@ export {
   type APIUtilityClientMethodsServices,
 } from './qraftReactAPIClient.js';
 export { mergeHeaders } from './lib/mergeHeaders.js';
+export { baseRequestFn } from './lib/baseRequestFn.js';
+export { bodySerializer } from './lib/bodySerializer.js';
+export { urlSerializer } from './lib/urlSerializer.js';
 export {
   requestFn,
-  baseRequestFn,
-  urlSerializer,
-  bodySerializer,
   type RequestFn,
   type RequestFnResponse,
   type HeadersOptions,

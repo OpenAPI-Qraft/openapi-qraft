@@ -70,6 +70,16 @@
       "import": "./dist/esm/index.js",
       "require": "./dist/cjs/index.cjs"
     },
+    "./qraftAPIClient": {
+      "types": "./dist/types/qraftAPIClient.d.ts",
+      "import": "./dist/esm/qraftAPIClient.js",
+      "require": "./dist/cjs/qraftAPIClient.cjs"
+    },
+    "./qraftReactAPIClient": {
+      "types": "./dist/types/qraftReactAPIClient.d.ts",
+      "import": "./dist/esm/qraftReactAPIClient.js",
+      "require": "./dist/cjs/qraftReactAPIClient.cjs"
+    },
     "./callbacks": {
       "types": "./dist/types/callbacks/index.d.ts",
       "import": "./dist/esm/callbacks/index.js",

@@ -1,6 +1,6 @@
 import type { OperationSchema } from '@openapi-qraft/tanstack-query-react-types';
 import { describe, expect, it } from 'vitest';
-import { bodySerializer } from './requestFn.js';
+import { bodySerializer } from './bodySerializer.js';
 
 describe('requestFn', () => {
   describe('bodySerializer', () => {
