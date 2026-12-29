@@ -1,5 +1,19 @@
 # @qraft/cli
 
+## 1.0.0-beta.13
+
+### Patch Changes
+
+- Updated dependencies [f06dd10]
+- Updated dependencies [f643e92]
+  - @qraft/asyncapi-typescript-plugin@1.0.0-beta.13
+  - @openapi-qraft/tanstack-query-react-plugin@2.15.0-beta.14
+  - @openapi-qraft/plugin@2.15.0-beta.14
+  - @openapi-qraft/openapi-typescript-plugin@2.15.0-beta.14
+  - @qraft/cli-utils@1.0.0-beta.13
+  - @qraft/asyncapi-plugin@1.0.0-beta.13
+  - @qraft/plugin@1.0.0-beta.13
+
 ## 1.0.0-beta.12
 
 ### Minor Changes

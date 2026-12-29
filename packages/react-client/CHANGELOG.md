@@ -1,5 +1,23 @@
 # @openapi-qraft/react
 
+## 2.15.0-beta.14
+
+### Patch Changes
+
+- 79e910a: Improve infinite-query parameter/body merging and non-plain value handling:
+  - Avoid unnecessary cloning when preparing query parameters: reuse `parameters` (and untouched nested groups such as `path` or `header`) by reference when possible. Custom `requestFn` implementations should treat `requestInfo.parameters` as readonly.
+  - Treat only plain objects (`Object.prototype` or `null` prototype) as mergeable so `null`, arrays, `BodyInit` (`string`, `FormData`, `Blob`, `URLSearchParams`, `ArrayBuffer`, `ReadableStream`), and built-in instances are preserved instead of being coerced into `{}`.
+  - Ignore `undefined` overrides for `pageParam.body` and parameter groups (preserving base values), shallow-merge plain-object bodies, and let other `pageParam.body` values override cleanly.
+  - Preserve predefined headers in `qraftPredefinedParametersRequestFn` when callers pass `parameters.header` as a `Headers` instance or `[name, value]` tuple array, and support tuple-array `HeadersInit` entries in `mergeHeaders`.
+
+- f06dd10: Support stricter TypeScript compiler flags (`exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, and `isolatedDeclarations`) for published packages:
+  - Fix `exactOptionalPropertyTypes` incompatibilities in `@openapi-qraft/tanstack-query-react-types` for `initialData: undefined` in `UnusedSkipToken` options, `initialPageParam: undefined` when all parameters are optional, `requestFn: undefined`, and `queryFn: undefined` / `mutationFn: undefined` (preserving mutual exclusion with `requestFn`/`baseUrl`), and reuse the exported `QueryFnOptions` type in `ServiceOperationMutation` to avoid duplicate types.
+  - Omit own properties with `undefined` values when constructing internal request, query, and mutation option objects in `@openapi-qraft/react` (without weakening `RequestFnInfo` or `OperationSchema`), fix `noUncheckedIndexedAccess` checks (keeping the classic indexed loop in `requestFn.ts`), and add explicit return types for `isolatedDeclarations`.
+  - Enable `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, and `isolatedDeclarations` in `tsconfig.build.json` for `@openapi-qraft/react` and `@openapi-qraft/tanstack-query-react-types`.
+
+- Updated dependencies [f06dd10]
+  - @openapi-qraft/tanstack-query-react-types@2.15.0-beta.14
+
 ## 2.15.0-beta.13
 
 ### Patch Changes

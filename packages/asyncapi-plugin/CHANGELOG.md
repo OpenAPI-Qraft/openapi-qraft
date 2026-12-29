@@ -1,5 +1,11 @@
 # @qraft/asyncapi-plugin
 
+## 1.0.0-beta.13
+
+### Patch Changes
+
+- @qraft/plugin@1.0.0-beta.13
+
 ## 1.0.0-beta.12
 
 ### Minor Changes

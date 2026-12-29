@@ -1,5 +1,13 @@
 # @openapi-qraft/openapi-typescript
 
+## 2.15.0-beta.14
+
+### Patch Changes
+
+- @openapi-qraft/plugin@2.15.0-beta.14
+- @qraft/cli-utils@1.0.0-beta.13
+- @qraft/plugin@1.0.0-beta.13
+
 ## 2.15.0-beta.13
 
 ### Minor Changes

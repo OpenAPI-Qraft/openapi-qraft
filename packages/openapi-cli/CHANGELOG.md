@@ -1,5 +1,16 @@
 # @openapi-qraft/cli
 
+## 2.15.0-beta.14
+
+### Patch Changes
+
+- Updated dependencies [f643e92]
+  - @openapi-qraft/tanstack-query-react-plugin@2.15.0-beta.14
+  - @openapi-qraft/plugin@2.15.0-beta.14
+  - @openapi-qraft/openapi-typescript-plugin@2.15.0-beta.14
+  - @qraft/cli-utils@1.0.0-beta.13
+  - @qraft/plugin@1.0.0-beta.13
+
 ## 2.15.0-beta.13
 
 ### Minor Changes
