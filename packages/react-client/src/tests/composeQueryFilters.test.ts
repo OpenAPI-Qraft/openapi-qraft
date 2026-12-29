@@ -150,4 +150,25 @@ describe('composeQueryFilters', () => {
     expect('parameters' in result).toBe(false);
     expect('infinite' in result).toBe(false);
   });
+
+  it('applies infiniteOverride when filters are omitted and overrides filters.infinite when provided', () => {
+    expect(composeQueryFilters(schema, undefined, false)).toEqual({
+      queryKey: [{ ...schema, infinite: false }, {}],
+    });
+    expect(composeQueryFilters(schema, undefined, true)).toEqual({
+      queryKey: [{ ...schema, infinite: true }, {}],
+    });
+    expect(
+      composeQueryFilters(schema, { predicate, infinite: true }, false)
+    ).toEqual({
+      queryKey: [{ ...schema, infinite: false }, {}],
+      predicate,
+    });
+    expect(
+      composeQueryFilters(schema, { predicate, infinite: false }, true)
+    ).toEqual({
+      queryKey: [{ ...schema, infinite: true }, {}],
+      predicate,
+    });
+  });
 });

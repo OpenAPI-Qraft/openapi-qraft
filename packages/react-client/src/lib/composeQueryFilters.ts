@@ -1,4 +1,8 @@
-import type { OperationSchema } from '@openapi-qraft/tanstack-query-react-types';
+import type {
+  OperationSchema,
+  ServiceOperationInfiniteQueryKey,
+  ServiceOperationQueryKey,
+} from '@openapi-qraft/tanstack-query-react-types';
 import { composeBaseQueryKey } from './composeBaseQueryKey.js';
 
 type ComposedQueryFilters<
@@ -8,7 +12,10 @@ type ComposedQueryFilters<
   } & Record<string, unknown>,
 > =
   | {
-      queryKey: [OperationSchema, undefined];
+      queryKey:
+        | ServiceOperationQueryKey<OperationSchema, undefined>
+        | ServiceOperationInfiniteQueryKey<OperationSchema, undefined>
+        | [OperationSchema, undefined];
     }
   | (Omit<Filters, 'infinite' | 'parameters' | 'queryKey'> & {
       queryKey: unknown;
@@ -17,9 +24,9 @@ type ComposedQueryFilters<
 /**
  * Replaces the `parameters` field in the filters with a `queryKey` field based on the schema.
  * If no filters are provided, a `queryKey` will be composed from the schema's base query key.
- * @param schema
- * @param filters
- * @param defaultInfinite - Optional default `infinite` flag when omitted from `filters`.
+ * @param schema - Operation schema used to construct the base query key.
+ * @param filters - Optional query filters containing `parameters` or `queryKey`.
+ * @param infiniteOverride - Optional `infinite` flag that overrides `filters.infinite` (and sets `infinite` on the base key when `filters` is omitted).
  * @returns Query filters with a resolved `queryKey`.
  * @throws Error when both `queryKey` and `parameters` are defined.
  */
@@ -31,15 +38,11 @@ export function composeQueryFilters<
 >(
   schema: OperationSchema,
   filters: Filters | undefined,
-  defaultInfinite?: boolean
+  infiniteOverride?: boolean
 ): ComposedQueryFilters<Filters> {
   if (!filters) {
     return {
-      queryKey: composeBaseQueryKey(
-        schema,
-        undefined,
-        defaultInfinite as never
-      ),
+      queryKey: composeBaseQueryKey(schema, undefined, infiniteOverride),
     };
   }
 
@@ -59,7 +62,7 @@ export function composeQueryFilters<
         : composeBaseQueryKey(
             schema,
             parameters,
-            Boolean(defaultInfinite ?? infinite)
+            Boolean(infiniteOverride ?? infinite)
           ),
   };
 }
