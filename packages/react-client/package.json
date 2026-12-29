@@ -4,7 +4,7 @@
   "license": "MIT",
   "description": "OpenAPI client for React, providing type-safe requests and dynamic TanStack Query React Hooks via a modular, Proxy-based architecture.",
   "scripts": {
-    "build": "NODE_ENV=production rollup --config rollup.config.mjs && tsc --project tsconfig.build.json --emitDeclarationOnly",
+    "build": "yarn clean && NODE_ENV=production rollup --config rollup.config.mjs && tsc --project tsconfig.build.json --emitDeclarationOnly",
     "dev": "rimraf dist/ && tsc --project tsconfig.build.json --watch --outDir ./dist/esm --noEmitOnError false",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
@@ -56,7 +56,11 @@
     "dist",
     "src",
     "!dist/tests/**",
-    "!src/tests/**"
+    "!dist/**/__tests__/**",
+    "!dist/**/*.test.*",
+    "!src/tests/**",
+    "!src/**/__tests__/**",
+    "!src/**/*.test.*"
   ],
   "type": "module",
   "module": "dist/esm/index.js",

@@ -8,12 +8,14 @@ import { swc } from 'rollup-plugin-swc3';
 import preserveDirectives from 'rollup-preserve-directives';
 
 type Options = {
-  input: string;
+  input: NonNullable<RollupOptions['input']>;
   swc?: Parameters<typeof swc>[0];
   /** Dependencies to keep external (everything else will be bundled when this is set) */
   externalDependencies?: string[];
   /** Generate only ESM output (skip CommonJS) */
   esmOnly?: boolean;
+  /** Exclude `sourcesContent` from generated sourcemaps when `src/` is published alongside `dist/` */
+  sourcemapExcludeSources?: boolean;
 };
 
 /**
@@ -45,6 +47,9 @@ export const rollupConfig = (
           dir: dirname(exports.require),
           format: 'commonjs',
           sourcemap: true,
+          ...(options.sourcemapExcludeSources
+            ? { sourcemapExcludeSources: true }
+            : {}),
           interop: 'auto',
           exports: 'named',
           preserveModules: true,
@@ -57,6 +62,9 @@ export const rollupConfig = (
     dir: dirname(exports.import),
     format: 'esm',
     sourcemap: true,
+    ...(options.sourcemapExcludeSources
+      ? { sourcemapExcludeSources: true }
+      : {}),
     interop: 'auto',
     exports: 'named',
     preserveModules: true,
