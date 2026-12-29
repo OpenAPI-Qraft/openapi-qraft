@@ -1,5 +1,14 @@
 # @qraft/asyncapi-typescript-plugin
 
+## 1.0.0-beta.13
+
+### Patch Changes
+
+- f06dd10: Replace the direct `astToString` re-export from `openapi-typescript/dist/lib/ts.js` with a typed wrapper function and exported `AstToStringOptions` interface so consumers with `skipLibCheck: false` no longer hit `TS7016` in `dist/asyncapi.d.ts`.
+  - @qraft/cli-utils@1.0.0-beta.13
+  - @qraft/asyncapi-plugin@1.0.0-beta.13
+  - @qraft/plugin@1.0.0-beta.13
+
 ## 1.0.0-beta.12
 
 ### Minor Changes
