@@ -1,4 +1,4 @@
-import type { OperationSchema } from './requestFn.js';
+import type { OperationSchema } from '@openapi-qraft/tanstack-query-react-types';
 import { composeBaseQueryKey } from './composeBaseQueryKey.js';
 import { composeInfiniteQueryKey } from './composeInfiniteQueryKey.js';
 import { composeQueryKey } from './composeQueryKey.js';

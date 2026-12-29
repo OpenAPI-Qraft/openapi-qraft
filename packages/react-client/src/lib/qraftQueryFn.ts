@@ -1,7 +1,7 @@
+import type { RequestFnInfo } from '@openapi-qraft/tanstack-query-react-types';
 import type { QueryFunctionContext } from '@tanstack/react-query';
 import type { CreateAPIBasicClientOptions } from '../qraftAPIClient.js';
 import type { ResolvedQueryKey } from './composeQueryOptions.js';
-import type { RequestFnInfo } from './requestFn.js';
 import { createQueryRequestFnInfo } from './createRequestFnInfo.js';
 import { prepareRequestFnParameters } from './prepareRequestFnParameters.js';
 import { requestFnResponseRejecter } from './requestFnResponseRejecter.js';

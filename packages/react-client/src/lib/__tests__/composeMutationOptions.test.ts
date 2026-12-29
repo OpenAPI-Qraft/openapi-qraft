@@ -1,6 +1,6 @@
+import type { OperationSchema } from '@openapi-qraft/tanstack-query-react-types';
 import type { MutationFunctionContext } from '@tanstack/react-query';
 import type { ResolvedMutationKey } from '../composeMutationOptions.js';
-import type { OperationSchema } from '../requestFn.js';
 import { describe, expect, it, vi } from 'vitest';
 import {
   composeMutationOptions,

@@ -1,4 +1,4 @@
-import type { RequestFnInfo } from './requestFn.js';
+import type { RequestFnInfo } from '@openapi-qraft/tanstack-query-react-types';
 import { isPlainObject } from './isPlainObject.js';
 
 type QueryParamsWithOptionalBody = NonNullable<RequestFnInfo['parameters']> & {

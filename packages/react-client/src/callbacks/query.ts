@@ -1,4 +1,4 @@
-import type { OperationSchema } from '../lib/requestFn.js';
+import type { OperationSchema } from '@openapi-qraft/tanstack-query-react-types';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
 import { callQueryClientFetchMethod } from '../lib/callQueryClientFetchMethod.js';
 

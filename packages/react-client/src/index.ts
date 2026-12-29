@@ -1,3 +1,5 @@
+import type { RequestFnInfo } from '@openapi-qraft/tanstack-query-react-types';
+
 export {
   qraftAPIClient,
   type CreateAPIClientOptions,
@@ -24,13 +26,17 @@ export { mergeHeaders } from './lib/mergeHeaders.js';
 export { baseRequestFn } from './lib/baseRequestFn.js';
 export { bodySerializer } from './lib/bodySerializer.js';
 export { urlSerializer } from './lib/urlSerializer.js';
-export {
-  requestFn,
-  type RequestFn,
-  type RequestFnResponse,
-  type HeadersOptions,
-  type RequestFnOptions,
-  type RequestFnInfo,
-  type OperationSchema,
-  type RequestFnPayload,
-} from './lib/requestFn.js';
+export { requestFn } from './lib/requestFn.js';
+export type {
+  RequestFn,
+  RequestFnResponse,
+  HeadersOptions,
+  RequestFnOptions,
+  RequestFnInfo,
+  OperationSchema,
+} from '@openapi-qraft/tanstack-query-react-types';
+
+/**
+ * @deprecated use `RequestFnInfo` instead
+ */
+export type RequestFnPayload = RequestFnInfo;

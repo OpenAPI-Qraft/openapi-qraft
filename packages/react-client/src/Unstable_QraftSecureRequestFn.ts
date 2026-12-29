@@ -1,13 +1,13 @@
 'use client';
 
-import type { QueryFunctionContext, QueryKey } from '@tanstack/react-query';
-import type { ReactElement, ReactNode } from 'react';
 import type {
   OperationSchema,
   RequestFnInfo,
   RequestFnOptions,
   RequestFnResponse,
-} from './lib/requestFn.js';
+} from '@openapi-qraft/tanstack-query-react-types';
+import type { QueryFunctionContext, QueryKey } from '@tanstack/react-query';
+import type { ReactElement, ReactNode } from 'react';
 import { QueryClient, useQueries } from '@tanstack/react-query';
 import { createElement, Fragment, useEffect, useMemo } from 'react';
 import { jwtDecode } from './lib/jwt-decode/index.js';

@@ -1,11 +1,13 @@
-import type { ServiceOperationMutationKey } from '@openapi-qraft/tanstack-query-react-types';
+import type {
+  OperationSchema,
+  ServiceOperationMutationKey,
+} from '@openapi-qraft/tanstack-query-react-types';
 import type {
   MutationFunction,
   UseMutationOptions,
 } from '@tanstack/react-query';
 import type { CreateAPIBasicClientOptions } from '../qraftAPIClient.js';
 import type { OperationParameters } from './composeQueryOptions.js';
-import type { OperationSchema } from './requestFn.js';
 import { composeMutationKey } from './composeMutationKey.js';
 import { qraftMutationFn } from './qraftMutationFn.js';
 

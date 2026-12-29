@@ -1,5 +1,7 @@
-import type { ServiceOperationQueryKey } from '@openapi-qraft/tanstack-query-react-types';
-import type { OperationSchema } from './requestFn.js';
+import type {
+  OperationSchema,
+  ServiceOperationQueryKey,
+} from '@openapi-qraft/tanstack-query-react-types';
 import { composeBaseQueryKey } from './composeBaseQueryKey.js';
 
 export function composeQueryKey<TSchema extends OperationSchema, TParams>(

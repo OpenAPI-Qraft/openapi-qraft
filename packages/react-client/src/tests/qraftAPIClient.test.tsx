@@ -1,15 +1,15 @@
 import type {
+  OperationSchema,
+  RequestFnInfo,
+  RequestFnResponse,
+} from '@openapi-qraft/tanstack-query-react-types';
+import type {
   MutationFunctionContext,
   QueryClientConfig,
   QueryFunctionContext,
 } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import type { CreateAPIQueryClientOptions } from '../index.js';
-import type {
-  OperationSchema,
-  RequestFnInfo,
-  RequestFnResponse,
-} from '../lib/requestFn.js';
 import type { Services } from './fixtures/api/index.js';
 import {
   getQueryKey,

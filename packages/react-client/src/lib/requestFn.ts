@@ -33,17 +33,3 @@ export async function requestFn<TData, TError>(
     ...options,
   });
 }
-
-export type {
-  RequestFn,
-  RequestFnResponse,
-  HeadersOptions,
-  RequestFnOptions,
-  RequestFnInfo,
-  OperationSchema,
-} from '@openapi-qraft/tanstack-query-react-types';
-
-/**
- * @deprecated use `RequestFnInfo` instead
- */
-export type RequestFnPayload = RequestFnInfo;

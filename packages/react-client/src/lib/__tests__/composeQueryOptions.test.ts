@@ -1,4 +1,6 @@
 import type {
+  OperationSchema,
+  RequestFnInfo,
   ServiceOperationInfiniteQueryKey,
   ServiceOperationQueryKey,
 } from '@openapi-qraft/tanstack-query-react-types';
@@ -14,7 +16,6 @@ import type {
   OperationParameters,
   ResolvedQueryKey,
 } from '../composeQueryOptions.js';
-import type { OperationSchema, RequestFnInfo } from '../requestFn.js';
 import { skipToken } from '@tanstack/react-query';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import {

@@ -5,7 +5,7 @@ import type {
   RequestFnInfo,
   RequestFnOptions,
   RequestFnResponse,
-} from './lib/requestFn.js';
+} from '@openapi-qraft/tanstack-query-react-types';
 import { mergeHeaders } from './lib/mergeHeaders.js';
 import { shelfMerge } from './lib/shelfMerge.js';
 

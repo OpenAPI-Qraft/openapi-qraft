@@ -1,12 +1,12 @@
 'use client';
 
+import type { OperationSchema } from '@openapi-qraft/tanstack-query-react-types';
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
 import type {
   ComposedQueryOptions,
   QueryParametersInput,
 } from './composeQueryOptions.js';
-import type { OperationSchema } from './requestFn.js';
 import { useMemo } from 'react';
 import { resolveQueryFn, resolveQueryKey } from './composeQueryOptions.js';
 

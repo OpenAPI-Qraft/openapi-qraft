@@ -1,10 +1,10 @@
+import type { OperationSchema } from '@openapi-qraft/tanstack-query-react-types';
 import type { QueryKey } from '@tanstack/react-query';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
 import type {
   ComposeQueryOptionsInput,
   OperationParameters,
 } from './composeQueryOptions.js';
-import type { OperationSchema } from './requestFn.js';
 import { composeQueryOptions } from './composeQueryOptions.js';
 
 /**

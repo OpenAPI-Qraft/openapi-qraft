@@ -1,5 +1,7 @@
-import type { ServiceOperationInfiniteQueryKey } from '@openapi-qraft/tanstack-query-react-types';
-import type { OperationSchema } from './requestFn.js';
+import type {
+  OperationSchema,
+  ServiceOperationInfiniteQueryKey,
+} from '@openapi-qraft/tanstack-query-react-types';
 import { composeBaseQueryKey } from './composeBaseQueryKey.js';
 
 export function composeInfiniteQueryKey<

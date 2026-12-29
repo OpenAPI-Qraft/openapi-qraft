@@ -1,4 +1,4 @@
-import type { RequestFnResponse } from './requestFn.js';
+import type { RequestFnResponse } from '@openapi-qraft/tanstack-query-react-types';
 
 export function requestFnResponseRejecter<TData, TError>(
   requestFnResponseOrError: RequestFnResponse<TData, TError> | Error

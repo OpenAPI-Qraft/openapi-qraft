@@ -1,11 +1,11 @@
-import type { QraftServiceOperationsToken } from '@openapi-qraft/tanstack-query-react-types';
-import type { QueryClient } from '@tanstack/react-query';
-import type * as callbacks from './callbacks/index.js';
 import type {
   OperationSchema,
+  QraftServiceOperationsToken,
   RequestFnInfo,
   RequestFnResponse,
-} from './lib/requestFn.js';
+} from '@openapi-qraft/tanstack-query-react-types';
+import type { QueryClient } from '@tanstack/react-query';
+import type * as callbacks from './callbacks/index.js';
 import { createRecursiveProxy } from './lib/createRecursiveProxy.js';
 
 export interface CreateAPIBasicClientOptions {

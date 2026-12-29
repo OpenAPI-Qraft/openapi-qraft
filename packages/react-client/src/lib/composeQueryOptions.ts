@@ -1,10 +1,11 @@
 import type {
+  OperationSchema,
+  RequestFnInfo,
   ServiceOperationInfiniteQueryKey,
   ServiceOperationQueryKey,
 } from '@openapi-qraft/tanstack-query-react-types';
 import type { QueryFunction, QueryKey, SkipToken } from '@tanstack/react-query';
 import type { CreateAPIBasicClientOptions } from '../qraftAPIClient.js';
-import type { OperationSchema, RequestFnInfo } from './requestFn.js';
 import { composeBaseQueryKey } from './composeBaseQueryKey.js';
 import { qraftQueryFn } from './qraftQueryFn.js';
 

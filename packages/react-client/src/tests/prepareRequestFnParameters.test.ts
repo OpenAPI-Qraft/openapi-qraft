@@ -1,4 +1,4 @@
-import type { RequestFnInfo } from '../lib/requestFn.js';
+import type { RequestFnInfo } from '@openapi-qraft/tanstack-query-react-types';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { prepareRequestFnParameters } from '../lib/prepareRequestFnParameters.js';
 
