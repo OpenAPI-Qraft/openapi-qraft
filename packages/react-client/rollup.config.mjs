@@ -16,6 +16,8 @@ const config = [
   rollupConfig(moduleDist, {
     input: [
       'src/index.ts',
+      'src/qraftAPIClient.ts',
+      'src/qraftReactAPIClient.ts',
       'src/callbacks/index.ts',
       'src/Unstable_QraftSecureRequestFn.ts',
       'src/qraftPredefinedParametersRequestFn.ts',

@@ -31,6 +31,7 @@ type Options = {
  * @param options.swc - The options for the SWC plugin
  * @param options.externalDependencies - Dependencies to keep external (everything else will be bundled when this is set)
  * @param options.esmOnly - Generate only ESM output (skip CommonJS)
+ * @param options.sourcemapExcludeSources - Exclude `sourcesContent` from generated sourcemaps when `src/` is published alongside `dist/`
  * @param options
  */
 export const rollupConfig = (

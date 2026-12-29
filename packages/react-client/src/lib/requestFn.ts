@@ -28,8 +28,8 @@ export async function requestFn<TData, TError>(
   options?: RequestFnOptions
 ): Promise<RequestFnResponse<TData, TError>> {
   return baseRequestFn<TData, TError>(schema, requestInfo, {
-    urlSerializer,
-    bodySerializer,
     ...options,
+    urlSerializer: options?.urlSerializer ?? urlSerializer,
+    bodySerializer: options?.bodySerializer ?? bodySerializer,
   });
 }

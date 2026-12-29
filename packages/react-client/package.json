@@ -55,7 +55,7 @@
   "files": [
     "dist",
     "src",
-    "!dist/tests/**",
+    "!dist/**/tests/**",
     "!dist/**/__tests__/**",
     "!dist/**/*.test.*",
     "!src/tests/**",
