@@ -252,4 +252,70 @@ describe('qraftPredefinedParametersRequestFn(...)', () => {
       ],
     ]);
   });
+
+  it('merges predefined headers with a Headers instance without dropping predefined values', async () => {
+    const requestFnMock = vi.fn(requestFn);
+
+    const predefinedRequestFn = qraftPredefinedParametersRequestFn(
+      [
+        {
+          requestPattern: '/**',
+          parameters: [
+            {
+              in: 'header',
+              name: 'x-monite-version',
+              value: '1.0.0',
+            },
+            {
+              in: 'header',
+              name: 'x-entity-id',
+              value: 'predefined-entity',
+            },
+          ],
+        },
+      ],
+      [
+        {
+          requestPattern: '/**',
+          methods: ['patch'],
+          paths: ['/approval_policies/{approval_policy_id}'],
+        },
+      ],
+      requestFnMock
+    );
+
+    const emptyHeaders = new Headers();
+    await predefinedRequestFn(
+      services.approvalPolicies.patchApprovalPoliciesId.schema,
+      { parameters: { header: emptyHeaders } }
+    ).catch(() => {});
+
+    const overrideHeaders = new Headers({
+      'x-monite-version': '2.0.0',
+      'x-trace-id': 'trace-1',
+    });
+    await predefinedRequestFn(
+      services.approvalPolicies.patchApprovalPoliciesId.schema,
+      { parameters: { header: overrideHeaders } }
+    ).catch(() => {});
+
+    const firstHeader = requestFnMock.mock.calls[0]?.[1].parameters?.header;
+    expect(firstHeader).toBeInstanceOf(Headers);
+    expect(Object.fromEntries(firstHeader?.entries() ?? [])).toEqual({
+      'x-monite-version': '1.0.0',
+      'x-entity-id': 'predefined-entity',
+    });
+
+    const secondHeader = requestFnMock.mock.calls[1]?.[1].parameters?.header;
+    expect(secondHeader).toBeInstanceOf(Headers);
+    expect(Object.fromEntries(secondHeader?.entries() ?? [])).toEqual({
+      'x-monite-version': '2.0.0',
+      'x-entity-id': 'predefined-entity',
+      'x-trace-id': 'trace-1',
+    });
+    expect(Object.fromEntries(overrideHeaders.entries())).toEqual({
+      'x-monite-version': '2.0.0',
+      'x-trace-id': 'trace-1',
+    });
+  });
 });
