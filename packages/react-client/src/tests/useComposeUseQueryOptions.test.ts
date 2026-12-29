@@ -3,7 +3,8 @@ import type { QueryParametersInput } from '../lib/composeQueryOptions.js';
 import { QueryClient, skipToken } from '@tanstack/react-query';
 import { renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { infiniteQueryMode, standardQueryMode } from '../lib/qraftQueryFn.js';
+import { infiniteQueryMode } from '../lib/qraftInfiniteQueryFn.js';
+import { standardQueryMode } from '../lib/qraftQueryFn.js';
 import { useComposeUseQueryOptions } from '../lib/useComposeUseQueryOptions.js';
 
 describe('useComposeUseQueryOptions', () => {

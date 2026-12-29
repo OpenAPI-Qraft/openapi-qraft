@@ -25,11 +25,8 @@ import {
   resolveQueryFn,
   resolveQueryKey,
 } from '../composeQueryOptions.js';
-import {
-  infiniteQueryMode,
-  qraftQueryFn,
-  standardQueryMode,
-} from '../qraftQueryFn.js';
+import { infiniteQueryMode } from '../qraftInfiniteQueryFn.js';
+import { qraftQueryFn, standardQueryMode } from '../qraftQueryFn.js';
 
 describe('composeQueryOptions', () => {
   const schema = {

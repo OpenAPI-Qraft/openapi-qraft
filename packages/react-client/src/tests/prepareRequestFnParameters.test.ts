@@ -1,9 +1,7 @@
 import type { RequestFnInfo } from '@openapi-qraft/tanstack-query-react-types';
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import {
-  prepareInfiniteQueryParameters,
-  prepareQueryParameters,
-} from '../lib/prepareRequestFnParameters.js';
+import { prepareInfiniteQueryParameters } from '../lib/prepareInfiniteQueryParameters.js';
+import { prepareQueryParameters } from '../lib/prepareQueryParameters.js';
 
 describe('prepareQueryParameters and prepareInfiniteQueryParameters', () => {
   it('separates JSON object body from parameters for non-infinite queries', () => {

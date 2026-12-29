@@ -9,7 +9,7 @@ import type {
 } from '../lib/composeQueryOptions.js';
 import type { CreateAPIBasicClientOptions } from '../qraftAPIClient.js';
 import { composeQueryOptions } from '../lib/composeQueryOptions.js';
-import { infiniteQueryMode } from '../lib/qraftQueryFn.js';
+import { infiniteQueryMode } from '../lib/qraftInfiniteQueryFn.js';
 
 export function infiniteQueryOptions(
   qraftOptions: Partial<CreateAPIBasicClientOptions> | undefined,
