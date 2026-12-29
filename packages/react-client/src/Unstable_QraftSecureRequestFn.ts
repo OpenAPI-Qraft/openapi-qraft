@@ -123,20 +123,15 @@ export function createSecureRequestFn<TRequestFn extends RequestFn>(
     requestInfo: RequestFnInfo,
     options?: RequestFnOptions
   ) {
-    const availableSecuritySchemes = Object.keys(securitySchemes) as Array<
-      keyof typeof securitySchemes
-    >;
-    const securitySchemeName = schema.security?.find(
-      (security): security is keyof typeof securitySchemes =>
-        availableSecuritySchemes.includes(security)
+    const securitySchemeName = schema.security?.find((security) =>
+      Object.prototype.hasOwnProperty.call(securitySchemes, security)
     );
+    const securitySchemeHandler =
+      securitySchemeName !== undefined
+        ? securitySchemes[securitySchemeName]
+        : undefined;
 
-    if (!securitySchemeName) {
-      return requestFn(schema, requestInfo, options);
-    }
-
-    const securitySchemeHandler = securitySchemes[securitySchemeName];
-    if (!securitySchemeHandler) {
+    if (!securitySchemeName || !securitySchemeHandler) {
       return requestFn(schema, requestInfo, options);
     }
 
@@ -215,8 +210,6 @@ async function createSecureRequestInfo(
 
   const securityParameters = createSecureRequestParameters(securityResult);
 
-  if (!securityParameters) return requestInfo;
-
   return {
     ...requestInfo,
     parameters: {
@@ -237,15 +230,11 @@ function setSecurityQueryDefaults(
   // set staleTime and gcTime based on token lifetime
   queryClient.setQueryDefaults(queryKey, {
     // stale the token 90% before it expires
-    staleTime: isFinite(refreshInterval)
-      ? refreshInterval * 0.9
-      : refreshInterval,
+    staleTime: refreshInterval * 0.9,
     // garbage collect the token after it expires
-    gcTime: isFinite(refreshInterval) ? refreshInterval : refreshInterval,
+    gcTime: refreshInterval,
     // refetch the token 80% before it expires
-    refetchInterval: isFinite(refreshInterval)
-      ? refreshInterval * 0.8
-      : refreshInterval,
+    refetchInterval: refreshInterval * 0.8,
     // always refetch the token, even in the background
     refetchIntervalInBackground: true,
   });
@@ -294,21 +283,24 @@ export function shallowEqualObjects(
   newObj: Record<string, any> | string,
   prevObj: Record<string, any> | string | undefined
 ): boolean {
-  if (typeof newObj !== typeof prevObj) return false;
-  if (typeof newObj === 'string') return newObj === prevObj;
+  if (newObj === prevObj) return true;
   if (
     typeof newObj !== 'object' ||
     newObj === null ||
     typeof prevObj !== 'object' ||
-    prevObj === null ||
-    prevObj === undefined
+    prevObj === null
   )
     return false;
-  if (Object.keys(newObj).length !== Object.keys(prevObj).length) return false;
 
-  for (const key in newObj) {
-    if (!Object.prototype.hasOwnProperty.call(newObj, key)) return false;
-    if (newObj[key] !== prevObj[key]) return false;
+  const keys = Object.keys(newObj);
+  if (keys.length !== Object.keys(prevObj).length) return false;
+
+  for (const key of keys) {
+    if (
+      !Object.prototype.hasOwnProperty.call(prevObj, key) ||
+      newObj[key] !== prevObj[key]
+    )
+      return false;
   }
   return true;
 }
