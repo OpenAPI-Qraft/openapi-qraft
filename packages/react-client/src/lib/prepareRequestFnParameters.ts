@@ -1,5 +1,5 @@
 import type { RequestFnInfo } from './requestFn.js';
-import { isPlainObject, shelfMerge } from './shelfMerge.js';
+import { isPlainObject } from './isPlainObject.js';
 
 type QueryParamsWithOptionalBody = NonNullable<RequestFnInfo['parameters']> & {
   readonly body?: RequestFnInfo['body'];
@@ -11,6 +11,8 @@ type QueryParamsWithOptionalBody = NonNullable<RequestFnInfo['parameters']> & {
  * @param pageParam - The page parameter for infinite queries.
  * @param infinite - Whether this is for an infinite query.
  * @returns Object with prepared parameters and body.
+ * @remarks Returned `parameters` and untouched nested groups (e.g. `path`, `header`)
+ * may reference objects from `queryParams` or `pageParam` and should be treated as readonly.
  */
 export function prepareRequestFnParameters(
   queryParams: unknown,
@@ -42,7 +44,7 @@ export function prepareRequestFnParameters(
   if (page.body !== undefined) {
     body =
       isPlainObject(base.body) && isPlainObject(page.body)
-        ? shelfMerge(1, base.body, page.body)
+        ? { ...base.body, ...page.body }
         : page.body;
   }
 
@@ -60,32 +62,39 @@ function omitBody(
   return parameters;
 }
 
+function hasNonBodyOwnKey(value: Record<string, unknown>): boolean {
+  for (const key in value) {
+    if (key !== 'body' && Object.prototype.hasOwnProperty.call(value, key)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 function mergeParameters(
   base: QueryParamsWithOptionalBody,
   page: QueryParamsWithOptionalBody
 ): RequestFnInfo['parameters'] {
-  let merged: Record<string, unknown> | undefined;
+  if (!hasNonBodyOwnKey(page)) return omitBody(base);
+  if (!hasNonBodyOwnKey(base)) return omitBody(page);
+
+  const merged: Record<string, unknown> = {};
+
+  for (const [key, value] of Object.entries(base)) {
+    if (key === 'body' || key === '__proto__') continue;
+    merged[key] = value;
+  }
 
   for (const [key, value] of Object.entries(page)) {
-    if (key === 'body') continue;
-
-    if (!merged) {
-      let copied: Record<string, unknown> | undefined;
-      for (const [baseKey, baseValue] of Object.entries(base)) {
-        if (baseKey === 'body') continue;
-        copied ??= {};
-        copied[baseKey] = baseValue;
-      }
-      if (!copied) return omitBody(page);
-      merged = copied;
-    }
+    if (key === 'body' || key === '__proto__' || value === undefined) continue;
 
     const baseValue = merged[key];
     merged[key] =
       isPlainObject(baseValue) && isPlainObject(value)
-        ? shelfMerge(1, baseValue, value)
+        ? { ...baseValue, ...value }
         : value;
   }
 
-  return merged ?? omitBody(base);
+  return merged;
 }

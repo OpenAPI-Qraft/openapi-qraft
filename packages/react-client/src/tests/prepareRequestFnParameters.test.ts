@@ -197,6 +197,37 @@ describe('prepareRequestFnParameters', () => {
     );
     expect(fromBodyOnly.parameters).toBe(pageParam);
     expect(fromBodyOnly.body).toEqual({ filter: 'active' });
+
+    const baseParams = { query: { limit: 10 } };
+    const fromBodyOnlyPage = prepareRequestFnParameters(
+      baseParams,
+      { body: { offset: 20 } },
+      true
+    );
+    expect(fromBodyOnlyPage.parameters).toBe(baseParams);
+    expect(fromBodyOnlyPage.body).toEqual({ offset: 20 });
+
+    expect(
+      prepareRequestFnParameters({ body: { a: 1 } }, { body: { b: 2 } }, true)
+    ).toEqual({
+      parameters: {},
+      body: { a: 1, b: 2 },
+    });
+  });
+
+  it('preserves base parameter group when pageParam sets that group to undefined', () => {
+    const query = { limit: 10 };
+    const result = prepareRequestFnParameters(
+      { query },
+      { query: undefined, header: { 'x-page': '2' } },
+      true
+    );
+
+    expect(result.parameters).toEqual({
+      query: { limit: 10 },
+      header: { 'x-page': '2' },
+    });
+    expect(result.parameters?.query).toBe(query);
   });
 
   it('preserves untouched parameter groups by reference while merging overlapping groups', () => {
