@@ -1,0 +1,1 @@
+"use strict";(Array.isArray(globalThis.webpackChunkopenapi_qraft_website)?globalThis.webpackChunkopenapi_qraft_website:globalThis.webpackChunkopenapi_qraft_website=[]).push([[3616],{8552(a){a.exports=JSON.parse('{"name":"docusaurus-plugin-content-pages","id":"default"}')}}]);

@@ -1,0 +1,1 @@
+"use strict";(Array.isArray(globalThis.webpackChunkopenapi_qraft_website)?globalThis.webpackChunkopenapi_qraft_website:globalThis.webpackChunkopenapi_qraft_website=[]).push([[8913],{8913(a,e,i){i.r(e)}}]);
