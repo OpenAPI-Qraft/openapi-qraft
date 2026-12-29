@@ -19,15 +19,10 @@ export function composeMutationKey<
   TSchema extends OperationSchema,
   TParams = unknown,
 >(schema: TSchema, parameters: TParams | undefined) {
-  return parameters === undefined
-    ? [{ url: schema.url, method: schema.method }, {}]
-    : [
-        {
-          url: schema.url,
-          method: schema.method,
-        },
-        omitMutationPayload(parameters),
-      ];
+  return [
+    { url: schema.url, method: schema.method },
+    parameters === undefined ? {} : omitMutationPayload(parameters),
+  ];
 }
 
 function omitMutationPayload<T>(params: T) {

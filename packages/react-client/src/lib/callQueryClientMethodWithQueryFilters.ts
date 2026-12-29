@@ -22,7 +22,7 @@ export function callQueryClientMethodWithQueryFilters<
   // @ts-expect-error - Too complex to type
   return queryClient[queryFilterMethod](
     composeQueryFilters(schema, filters as never),
-    ...args.slice(1, args.length)
+    ...args.slice(1)
   );
 }
 

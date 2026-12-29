@@ -1,11 +1,9 @@
 import type { OperationSchema } from '@openapi-qraft/tanstack-query-react-types';
 import { composeBaseQueryKey } from './composeBaseQueryKey.js';
-import { composeInfiniteQueryKey } from './composeInfiniteQueryKey.js';
-import { composeQueryKey } from './composeQueryKey.js';
 
 type ComposedQueryFilters<
   Filters extends {
-    infinite: boolean;
+    infinite?: boolean;
     parameters?: object;
   } & Record<string, unknown>,
 > =
@@ -21,21 +19,27 @@ type ComposedQueryFilters<
  * If no filters are provided, a `queryKey` will be composed from the schema's base query key.
  * @param schema
  * @param filters
+ * @param defaultInfinite - Optional default `infinite` flag when omitted from `filters`.
  * @returns Query filters with a resolved `queryKey`.
  * @throws Error when both `queryKey` and `parameters` are defined.
  */
 export function composeQueryFilters<
   Filters extends {
-    infinite: boolean;
+    infinite?: boolean;
     parameters?: object;
   } & Record<string, unknown>,
 >(
   schema: OperationSchema,
-  filters: Filters | undefined
+  filters: Filters | undefined,
+  defaultInfinite?: boolean
 ): ComposedQueryFilters<Filters> {
   if (!filters) {
     return {
-      queryKey: composeBaseQueryKey(schema, undefined, undefined),
+      queryKey: composeBaseQueryKey(
+        schema,
+        undefined,
+        defaultInfinite as never
+      ),
     };
   }
 
@@ -47,17 +51,15 @@ export function composeQueryFilters<
     );
   }
 
-  if (queryKey !== undefined) {
-    return {
-      ...filtersRest,
-      queryKey,
-    };
-  }
-
   return {
     ...filtersRest,
-    queryKey: infinite
-      ? composeInfiniteQueryKey(schema, parameters)
-      : composeQueryKey(schema, parameters),
+    queryKey:
+      queryKey !== undefined
+        ? queryKey
+        : composeBaseQueryKey(
+            schema,
+            parameters,
+            Boolean(defaultInfinite ?? infinite)
+          ),
   };
 }

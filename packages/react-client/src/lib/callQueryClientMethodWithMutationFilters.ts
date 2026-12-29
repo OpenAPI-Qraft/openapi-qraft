@@ -23,7 +23,7 @@ export function callQueryClientMethodWithMutationFilters<
   return queryClient[queryFilterMethod](
     composeMutationFilters(schema, filters as never),
     // @ts-expect-error - Argument types are too complex
-    ...args.slice(1, args.length)
+    ...args.slice(1)
   );
 }
 

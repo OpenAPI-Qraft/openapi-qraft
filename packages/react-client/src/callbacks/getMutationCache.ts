@@ -23,7 +23,7 @@ function wrapMutationCacheMethods<
         return function (...args: any[]) {
           return Reflect.apply(target[prop], target, [
             composeMutationFilters(schema, args[0] as never),
-            ...args.slice(1, args.length),
+            ...args.slice(1),
           ]);
         };
       }

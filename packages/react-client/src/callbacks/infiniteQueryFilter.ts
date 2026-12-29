@@ -19,12 +19,5 @@ export function infiniteQueryFilter(
     >['infiniteQueryFilter']
   >
 ): ServiceOperationQueryFilterResult<OperationSchema, true, unknown> {
-  const filters = args[0];
-
-  return composeQueryFilters(
-    schema,
-    (filters?.queryKey !== undefined
-      ? filters
-      : { ...filters, infinite: true }) as never
-  ) as never;
+  return composeQueryFilters(schema, args[0] as never, true) as never;
 }

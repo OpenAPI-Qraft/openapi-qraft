@@ -36,14 +36,11 @@ export function composeMutationFilters<
   schema: OperationSchema,
   filters: Filters | undefined
 ): ComposedMutationFilters<Filters> {
-  if (!filters) {
-    return {
-      exact: false,
-      mutationKey: composeMutationKey(schema, undefined),
-    };
-  }
-
-  const { mutationKey, parameters, ...filtersRest } = filters;
+  const { mutationKey, parameters, ...filtersRest } = (filters ?? {}) as {
+    mutationKey?: unknown;
+    parameters?: unknown;
+    [key: string]: unknown;
+  };
 
   if (mutationKey !== undefined && parameters !== undefined) {
     throw new Error(
@@ -51,23 +48,14 @@ export function composeMutationFilters<
     );
   }
 
-  if (mutationKey !== undefined) {
-    return {
-      ...filtersRest,
-      mutationKey,
-    };
-  }
-
-  if (parameters !== undefined) {
-    return {
-      ...filtersRest,
-      mutationKey: composeMutationKey(schema, parameters),
-    };
-  }
-
   return {
-    exact: false,
+    ...(mutationKey === undefined && parameters === undefined
+      ? { exact: false }
+      : undefined),
     ...filtersRest,
-    mutationKey: composeMutationKey(schema, undefined),
-  };
+    mutationKey:
+      mutationKey !== undefined
+        ? mutationKey
+        : composeMutationKey(schema, parameters),
+  } as ComposedMutationFilters<Filters>;
 }

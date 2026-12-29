@@ -19,12 +19,5 @@ export function queryFilter(
     >['queryFilter']
   >
 ): ServiceOperationQueryFilterResult<OperationSchema, false, unknown> {
-  const filters = args[0];
-
-  return composeQueryFilters(
-    schema,
-    (filters?.queryKey !== undefined
-      ? filters
-      : { ...filters, infinite: false }) as never
-  ) as never;
+  return composeQueryFilters(schema, args[0] as never, false) as never;
 }
