@@ -22,26 +22,18 @@ export function urlSerializer(
   schema: OperationSchema,
   info: Pick<RequestFnInfo, 'baseUrl' | 'parameters'>
 ): string {
-  const path = schema.url.replace(
-    /{(.*?)}/g,
-    (substring: string, group: string) => {
-      if (
-        info.parameters?.path &&
-        Object.prototype.hasOwnProperty.call(info.parameters.path, group)
-      ) {
-        return encodeURIComponent(String(info.parameters?.path[group]));
-      }
-      return substring;
-    }
-  );
+  const pathParams = info.parameters?.path;
+  const path = pathParams
+    ? schema.url.replace(/{(.*?)}/g, (substring: string, group: string) =>
+        Object.prototype.hasOwnProperty.call(pathParams, group)
+          ? encodeURIComponent(String(pathParams[group]))
+          : substring
+      )
+    : schema.url;
 
-  const baseUrl = info.baseUrl ?? '';
+  const query = info.parameters?.query;
 
-  if (info.parameters?.query) {
-    return `${baseUrl}${path}${getQueryString(info.parameters.query)}`;
-  }
-
-  return `${baseUrl}${path}`;
+  return `${info.baseUrl ?? ''}${path}${query ? getQueryString(query) : ''}`;
 }
 
 function getQueryString(params: Record<string, any>): string {
