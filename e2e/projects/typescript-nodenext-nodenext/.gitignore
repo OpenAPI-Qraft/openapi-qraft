@@ -5,6 +5,17 @@ node_modules
 /src/no-service-exports-api
 /src/isolated-declarations-api
 /src/isolated-declarations-edge-cases-api
+/src/filtered-none-api
+/src/filtered-invoke-only-api
+/src/filtered-query-options-api
+/src/filtered-mutation-options-api
+/src/filtered-queryable-write-mutation-api
+/src/filtered-queryable-write-query-api
+/src/filtered-per-operation-api
+/src/filtered-no-imperative-no-hooks-api
+/src/filtered-no-imperative-clients-api
+/src/name-collision-api
+/src/name-collision-isolated-declarations-api
 /dist-strict
 /dist-dts-infer
 /dist-isolated-declarations

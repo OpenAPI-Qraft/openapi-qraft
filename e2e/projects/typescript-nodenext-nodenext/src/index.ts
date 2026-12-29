@@ -1,5 +1,6 @@
 import type { MutationFunctionContext } from '@tanstack/react-query';
 import type { components, paths } from './api/index.js';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { requestFn } from '@openapi-qraft/react';
 import * as callbacksIndex from '@openapi-qraft/react/callbacks';
@@ -148,6 +149,53 @@ if (typeof noServiceExportsClient !== 'undefined') {
   console.error('No-service-exports client verification failed.');
   process.exit(1);
 }
+
+// Verify compact services/index.d.ts declaration emit across all --service-object-exports modes.
+function verifyCompactServicesIndexDts(
+  relativePath: string,
+  expectServicesType: boolean
+): void {
+  const dts = readFileSync(new URL(relativePath, import.meta.url), 'utf8');
+  const forbiddenTokens = [
+    'useQuery',
+    'useMutation',
+    'queryOptions',
+    'mutationOptions',
+    'fetchQuery',
+  ];
+
+  if (!dts.includes('QraftServiceOperation<')) {
+    console.error(`${relativePath} is missing QraftServiceOperation<`);
+    process.exit(1);
+  }
+
+  const hasServicesType = dts.includes('export type Services = {');
+  if (expectServicesType && !hasServicesType) {
+    console.error(`${relativePath} is missing "export type Services = {"`);
+    process.exit(1);
+  }
+  if (!expectServicesType && dts.includes('export type Services')) {
+    console.error(`${relativePath} unexpectedly exports type Services`);
+    process.exit(1);
+  }
+
+  for (const token of forbiddenTokens) {
+    if (dts.includes(token)) {
+      console.error(
+        `${relativePath} unexpectedly expanded callback token "${token}"`
+      );
+      process.exit(1);
+    }
+  }
+}
+
+verifyCompactServicesIndexDts('./api/services/index.d.ts', true);
+verifyCompactServicesIndexDts('./filtered-none-api/services/index.d.ts', true);
+verifyCompactServicesIndexDts(
+  './no-service-exports-api/services/index.d.ts',
+  false
+);
+console.log('Compact services/index.d.ts declarations verified successfully.');
 
 function useTsCheck() {
   // @ts-expect-error - branded client rejects unbranded options

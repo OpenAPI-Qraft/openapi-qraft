@@ -3,6 +3,8 @@
   "compilerOptions": {
     "exactOptionalPropertyTypes": true,
     "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
     "isolatedDeclarations": false,
     "declaration": true,
     "emitDeclarationOnly": true,
@@ -12,6 +14,16 @@
     "src/api/**/*.ts",
     "src/branded-api/**/*.ts",
     "src/no-service-exports-api/**/*.ts",
+    "src/filtered-none-api/**/*.ts",
+    "src/filtered-invoke-only-api/**/*.ts",
+    "src/filtered-query-options-api/**/*.ts",
+    "src/filtered-mutation-options-api/**/*.ts",
+    "src/filtered-queryable-write-mutation-api/**/*.ts",
+    "src/filtered-queryable-write-query-api/**/*.ts",
+    "src/filtered-per-operation-api/**/*.ts",
+    "src/filtered-no-imperative-no-hooks-api/**/*.ts",
+    "src/filtered-no-imperative-clients-api/**/*.ts",
+    "src/name-collision-api/**/*.ts",
     "src/strict-types-check.ts"
   ]
 }

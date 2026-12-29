@@ -1,16 +1,9 @@
 import type { OpenAPISchemaType } from '@openapi-qraft/plugin/lib/open-api/OpenAPISchemaType';
 import type { OpenAPIService } from '@openapi-qraft/plugin/lib/open-api/OpenAPIService';
-import type {
-  ServiceFactoryOptions,
-  ServiceObjectExportsMode,
-} from './getServiceFactory.js';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import type { ServiceFactoryOptions } from './getServiceFactory.js';
 import { getServices } from '@openapi-qraft/plugin/lib/open-api/getServices';
-import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import { astSectionsToString, astToString } from './astToString.js';
-import { getServiceFactory } from './getServiceFactory.js';
+import { astToString } from './astToString.js';
 import { getServiceIndexFactory } from './getServiceIndexFactory.js';
 
 describe('getServiceIndexFactory', () => {
@@ -344,215 +337,95 @@ describe('getServiceIndexFactory', () => {
     expect(source).toContain('export const services = {} as const;');
   });
 
-  it.each<ServiceObjectExportsMode>(['deprecated', 'true', 'false'])(
-    'compiles with declaration, verbatimModuleSyntax, and noUnusedLocals (exportServiceObject=%s) and emits compact services/index.d.ts',
-    (exportServiceObject) => {
-      const schema: OpenAPISchemaType = {
-        openapi: '3.1.0',
-        info: { title: 'Declaration Emit Test', version: '1.0.0' },
-        components: {
-          parameters: undefined,
-        },
-        paths: {
-          '/files': {
-            get: {
-              operationId: 'getFiles',
-              security: [{ bearerAuth: [] }],
-              responses: {
-                200: {
-                  description: 'OK',
-                  content: {
-                    'application/json': { schema: { type: 'string' } },
-                  },
-                },
-              },
-            },
-            post: {
-              operationId: 'createFile',
-              requestBody: {
-                required: true,
+  it('emits compact services/index.ts without unused imports across exportServiceObject modes', async () => {
+    const schema: OpenAPISchemaType = {
+      openapi: '3.1.0',
+      info: { title: 'Declaration Emit Test', version: '1.0.0' },
+      components: {
+        parameters: undefined,
+      },
+      paths: {
+        '/files': {
+          get: {
+            operationId: 'getFiles',
+            security: [{ bearerAuth: [] }],
+            responses: {
+              200: {
+                description: 'OK',
                 content: {
                   'application/json': { schema: { type: 'string' } },
                 },
               },
-              responses: {
-                201: {
-                  description: 'Created',
-                  content: {
-                    'application/json': { schema: { type: 'string' } },
-                  },
-                },
-              },
             },
           },
-          '/files/collision': {
-            get: {
-              operationId: 'getFilesSchema',
-              responses: {
-                200: {
-                  description: 'OK',
-                  content: {
-                    'application/json': { schema: { type: 'string' } },
-                  },
+          post: {
+            operationId: 'createFile',
+            requestBody: {
+              required: true,
+              content: {
+                'application/json': { schema: { type: 'string' } },
+              },
+            },
+            responses: {
+              201: {
+                description: 'Created',
+                content: {
+                  'application/json': { schema: { type: 'string' } },
                 },
               },
             },
           },
         },
-      };
-
-      const services: OpenAPIService[] = [
-        ...getServices(schema),
-        {
-          name: 'empty',
-          variableName: 'emptyService',
-          typeName: 'EmptyService',
-          fileBaseName: 'EmptyService',
-          operations: [],
+        '/files/collision': {
+          get: {
+            operationId: 'getFilesSchema',
+            responses: {
+              200: {
+                description: 'OK',
+                content: {
+                  'application/json': { schema: { type: 'string' } },
+                },
+              },
+            },
+          },
         },
-      ];
-      const serviceFactoryOptions: ServiceFactoryOptions = {
-        openapiTypesImportPath: '../openapi.js',
-        queryableWriteOperations: false,
-        operationParametersTypeWrapper: undefined,
-        imperativeQuery: true,
-        exportServiceObject,
-      };
-
-      const openapiSource = `export interface paths {
-  "/files": {
-    get: {
-      parameters: { query?: never; header?: never; path?: never };
-      responses: { 200: { content: { "application/json": string } } };
+      },
     };
-    post: {
-      parameters: { query?: never; header?: never; path?: never };
-      requestBody: { content: { "application/json": string } };
-      responses: { 201: { content: { "application/json": string } } };
+
+    const services: OpenAPIService[] = [
+      ...getServices(schema),
+      {
+        name: 'empty',
+        variableName: 'emptyService',
+        typeName: 'EmptyService',
+        fileBaseName: 'EmptyService',
+        operations: [],
+      },
+    ];
+
+    const serviceOptions: Partial<ServiceFactoryOptions> = {
+      queryableWriteOperations: false,
+      operationParametersTypeWrapper: undefined,
+      imperativeQuery: true,
     };
-  };
-  "/files/collision": {
-    get: {
-      parameters: { query?: never; header?: never; path?: never };
-      responses: { 200: { content: { "application/json": string } } };
-    };
-  };
-}
-`;
 
-      const virtualFiles = new Map<string, string>();
-      const pluginDir = path.resolve(
-        path.dirname(fileURLToPath(import.meta.url)),
-        '../..'
-      );
-      const virtualRoot = path.join(pluginDir, '__virtual_declaration_test__');
-
-      virtualFiles.set(path.join(virtualRoot, 'openapi.ts'), openapiSource);
-      for (const service of services) {
-        const serviceSource =
-          service.operations.length === 0
-            ? `export interface ${service.typeName} {}\n`
-            : astSectionsToString(
-                getServiceFactory(
-                  service,
-                  service.operations,
-                  serviceFactoryOptions,
-                  undefined
-                )
-              );
-        virtualFiles.set(
-          path.join(virtualRoot, 'services', `${service.fileBaseName}.ts`),
-          serviceSource
-        );
-      }
-
-      const indexSource = astToString(
+    for (const exportServiceObject of [
+      'deprecated',
+      'true',
+      'false',
+    ] as const) {
+      const source = astToString(
         getServiceIndexFactory(services, {
           explicitImportExtensions: '.js',
-          serviceOptions: serviceFactoryOptions,
+          serviceOptions,
           exportServiceObject,
         })
       );
-      const indexFilePath = path.join(virtualRoot, 'services', 'index.ts');
-      virtualFiles.set(indexFilePath, indexSource);
-
-      const compilerOptions: ts.CompilerOptions = {
-        target: ts.ScriptTarget.ES2022,
-        module: ts.ModuleKind.NodeNext,
-        moduleResolution: ts.ModuleResolutionKind.NodeNext,
-        strict: true,
-        declaration: true,
-        emitDeclarationOnly: true,
-        verbatimModuleSyntax: true,
-        noUnusedLocals: true,
-        skipLibCheck: true,
-      };
-
-      const defaultHost = ts.createCompilerHost(compilerOptions);
-      const virtualDirectories = new Set([
-        virtualRoot,
-        path.join(virtualRoot, 'services'),
-      ]);
-      const emittedFiles = new Map<string, string>();
-      const host: ts.CompilerHost = {
-        ...defaultHost,
-        fileExists: (fileName) =>
-          virtualFiles.has(fileName) || defaultHost.fileExists(fileName),
-        directoryExists: (dirName) =>
-          virtualDirectories.has(dirName) ||
-          (defaultHost.directoryExists?.(dirName) ?? false),
-        readFile: (fileName) =>
-          virtualFiles.get(fileName) ?? defaultHost.readFile(fileName),
-        getSourceFile: (fileName, languageVersion, onError) => {
-          const content = virtualFiles.get(fileName);
-          if (content !== undefined) {
-            return ts.createSourceFile(fileName, content, languageVersion);
-          }
-          return defaultHost.getSourceFile(fileName, languageVersion, onError);
-        },
-        writeFile: (fileName, data) => {
-          emittedFiles.set(fileName, data);
-        },
-      };
-
-      const program = ts.createProgram(
-        Array.from(virtualFiles.keys()),
-        compilerOptions,
-        host
+      await expect(source).toMatchFileSnapshot(
+        `../__snapshots__/service-index-export-service-object/${exportServiceObject}-services-index.ts.snapshot.ts`
       );
-      const emitResult = program.emit();
-      const diagnostics = [
-        ...ts.getPreEmitDiagnostics(program),
-        ...emitResult.diagnostics,
-      ]
-        .filter((d) => !d.file || virtualFiles.has(d.file.fileName))
-        .map((d) => {
-          const fileName = d.file
-            ? path.relative(virtualRoot, d.file.fileName)
-            : '<global>';
-          const pos = d.file?.getLineAndCharacterOfPosition(d.start ?? 0);
-          return `${fileName}:${(pos?.line ?? 0) + 1}:${(pos?.character ?? 0) + 1} TS${d.code}: ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`;
-        });
-
-      expect(diagnostics).toEqual([]);
-
-      const indexDts = emittedFiles.get(
-        path.join(virtualRoot, 'services', 'index.d.ts')
-      );
-      expect(indexDts).toBeDefined();
-      expect(indexDts).toContain('QraftServiceOperation<');
-      if (exportServiceObject === 'false') {
-        expect(indexDts).not.toContain('export type Services');
-      } else {
-        expect(indexDts).toContain('export type Services = {');
-      }
-      expect(indexDts).not.toContain('useQuery');
-      expect(indexDts).not.toContain('useMutation');
-      expect(indexDts).not.toContain('queryOptions');
-      expect(indexDts).not.toContain('mutationOptions');
-      expect(indexDts).not.toContain('fetchQuery');
     }
-  );
+  });
 
   it('emits explicit readonly annotations for isolatedDeclarations: true across special keys and empty services', () => {
     const services = [

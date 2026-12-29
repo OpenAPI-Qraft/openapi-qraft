@@ -1,7 +1,6 @@
 import type { OpenAPISchemaType } from '@openapi-qraft/plugin/lib/open-api/OpenAPISchemaType';
 import type { OpenAPIService } from '@openapi-qraft/plugin/lib/open-api/OpenAPIService';
 import type { ServiceFactoryOptions } from './getServiceFactory.js';
-import path from 'node:path';
 import { getServices } from '@openapi-qraft/plugin/lib/open-api/getServices';
 import {
   parseOperationNameModifier,
@@ -1306,200 +1305,6 @@ describe('--filter-callbacks codegen and type pruning', () => {
     return getServices(schema)[0];
   }
 
-  const mixedOpenAPITypesSource = `
-export interface paths {
-  '/items': {
-    get: {
-      parameters: {
-        query?: {
-          cursor?: string;
-        };
-        header?: never;
-        path?: never;
-        cookie?: never;
-      };
-      responses: {
-        200: {
-          content: {
-            'application/json': string;
-          };
-        };
-        400: {
-          content: {
-            'application/json': {
-              message: string;
-            };
-          };
-        };
-      };
-    };
-    post: {
-      parameters: {
-        query?: {
-          workspaceId?: string;
-        };
-        header?: never;
-        path?: never;
-        cookie?: never;
-      };
-      requestBody: {
-        content: {
-          'application/json': {
-            title: string;
-          };
-        };
-      };
-      responses: {
-        201: {
-          content: {
-            'application/json': {
-              id: string;
-            };
-          };
-        };
-        422: {
-          content: {
-            'application/json': {
-              detail: string;
-            };
-          };
-        };
-      };
-    };
-  };
-  '/items/{itemId}': {
-    delete: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path: {
-          itemId: string;
-        };
-        cookie?: never;
-      };
-      responses: {
-        200: {
-          content: {
-            'application/json': {
-              deleted: boolean;
-            };
-          };
-        };
-      };
-    };
-  };
-}
-`;
-
-  function compileGeneratedServiceFiles(
-    service: OpenAPIService,
-    options: Partial<ServiceFactoryOptions>,
-    clientCallbacksList?: readonly (readonly string[])[]
-  ): string[] {
-    const virtualDir = path.join(
-      process.cwd(),
-      '__virtual_service_typecheck__'
-    );
-    const servicesDir = path.join(virtualDir, 'services');
-    const serviceOptions: ServiceFactoryOptions = {
-      openapiTypesImportPath: '../openapi.js',
-      queryableWriteOperations: false,
-      operationParametersTypeWrapper: undefined,
-      imperativeQuery: true,
-      ...options,
-    };
-
-    const serviceSource = astSectionsToString(
-      getServiceFactory(service, service.operations, serviceOptions, undefined)
-    );
-    const serviceIndexSource = astToString(
-      getServiceIndexFactory([service], {
-        explicitImportExtensions: '.js',
-        serviceOptions,
-      })
-    );
-
-    const vfs = new Map<string, string>([
-      [path.join(virtualDir, 'openapi.ts'), mixedOpenAPITypesSource],
-      [path.join(servicesDir, `${service.fileBaseName}.ts`), serviceSource],
-      [path.join(servicesDir, 'index.ts'), serviceIndexSource],
-    ]);
-
-    if (clientCallbacksList?.length) {
-      const availableCallbacks = collectGeneratedCallbackNames({
-        operations: service.operations,
-        imperativeQuery: Boolean(serviceOptions.imperativeQuery),
-        queryableWriteOperations: Boolean(
-          serviceOptions.queryableWriteOperations
-        ),
-        resolveIncludedCallbacks: serviceOptions.resolveIncludedCallbacks,
-      });
-
-      clientCallbacksList.forEach((defaultClientCallbacks, index) => {
-        const clientSource = astToString(
-          getCreateAPIClientFactory({
-            servicesDirName: 'services',
-            explicitImportExtensions: '.js',
-            defaultClientCallbacks: [...defaultClientCallbacks],
-            defaultClientServices: ['all'],
-            createAPIClientFnName: `createAPIClient${index}`,
-            createAPIClientFnImportTypeOverrides: undefined,
-            contextName: undefined,
-            availableCallbacks,
-          })
-        );
-        vfs.set(
-          path.join(virtualDir, `create-api-client-${index}.ts`),
-          clientSource
-        );
-      });
-    }
-    const virtualDirectories = new Set([virtualDir, servicesDir]);
-
-    const compilerOptions: ts.CompilerOptions = {
-      target: ts.ScriptTarget.ESNext,
-      module: ts.ModuleKind.NodeNext,
-      moduleResolution: ts.ModuleResolutionKind.NodeNext,
-      strict: true,
-      noUnusedLocals: true,
-      noUnusedParameters: true,
-      skipLibCheck: true,
-      noEmit: true,
-    };
-
-    const baseHost = ts.createCompilerHost(compilerOptions);
-    const host: ts.CompilerHost = {
-      ...baseHost,
-      fileExists: (fileName) =>
-        vfs.has(fileName) || baseHost.fileExists(fileName),
-      directoryExists: (dirName) =>
-        virtualDirectories.has(dirName) ||
-        (baseHost.directoryExists?.(dirName) ?? false),
-      readFile: (fileName) => vfs.get(fileName) ?? baseHost.readFile(fileName),
-      getSourceFile: (fileName, languageVersion, onError) => {
-        const content = vfs.get(fileName);
-        if (content !== undefined) {
-          return ts.createSourceFile(fileName, content, languageVersion);
-        }
-        return baseHost.getSourceFile(fileName, languageVersion, onError);
-      },
-    };
-
-    const program = ts.createProgram([...vfs.keys()], compilerOptions, host);
-    return ts
-      .getPreEmitDiagnostics(program)
-      .filter(
-        (diagnostic) => diagnostic.file && vfs.has(diagnostic.file.fileName)
-      )
-      .map((diagnostic) => {
-        const fileName = path.relative(virtualDir, diagnostic.file!.fileName);
-        const pos = diagnostic.file!.getLineAndCharacterOfPosition(
-          diagnostic.start ?? 0
-        );
-        return `${fileName}:${pos.line + 1}:${pos.character + 1} TS${diagnostic.code}: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, ' ')}`;
-      });
-  }
-
   it('imports QraftServiceOperation in "none" mode and omits all @tanstack/react-query imports', () => {
     const service = createMixedService();
     const { resolveIncludedCallbacks } = resolveFilteredCallbacks({
@@ -1667,29 +1472,54 @@ export interface paths {
     expect(source).toContain('queryOptions<');
   });
 
-  const strictCompileFilterCases: Array<{
+  it.each<{
     label: string;
+    snapshotFile: string;
     filterCallbacks: string | string[];
     queryableWriteOperations?: boolean;
     imperativeQuery?: boolean;
-  }> = [
-    { label: 'all', filterCallbacks: 'all' },
-    { label: 'none', filterCallbacks: 'none' },
-    { label: 'operationInvokeFn', filterCallbacks: 'operationInvokeFn' },
-    { label: 'queryOptions', filterCallbacks: 'queryOptions' },
-    { label: 'mutationOptions', filterCallbacks: 'mutationOptions' },
+  }>([
+    {
+      label: 'all',
+      snapshotFile: 'all.ts.snapshot.ts',
+      filterCallbacks: 'all',
+    },
+    {
+      label: 'none',
+      snapshotFile: 'none.ts.snapshot.ts',
+      filterCallbacks: 'none',
+    },
+    {
+      label: 'operationInvokeFn',
+      snapshotFile: 'operation-invoke-fn.ts.snapshot.ts',
+      filterCallbacks: 'operationInvokeFn',
+    },
+    {
+      label: 'queryOptions',
+      snapshotFile: 'query-options.ts.snapshot.ts',
+      filterCallbacks: 'queryOptions',
+    },
+    {
+      label: 'mutationOptions',
+      snapshotFile: 'mutation-options.ts.snapshot.ts',
+      filterCallbacks: 'mutationOptions',
+    },
     {
       label: 'queryableWriteOperations + mutationOptions',
+      snapshotFile:
+        'queryable-write-operations-mutation-options.ts.snapshot.ts',
       filterCallbacks: 'mutationOptions',
       queryableWriteOperations: true,
     },
     {
       label: 'queryableWriteOperations + queryOptions',
+      snapshotFile: 'queryable-write-operations-query-options.ts.snapshot.ts',
       filterCallbacks: 'queryOptions',
       queryableWriteOperations: true,
     },
     {
       label: 'per-operation',
+      snapshotFile: 'per-operation.ts.snapshot.ts',
       filterCallbacks: [
         'none',
         'get /items:queryOptions,infiniteQueryOptions',
@@ -1698,33 +1528,37 @@ export interface paths {
     },
     {
       label: 'imperativeQuery=false + !use*',
+      snapshotFile: 'no-imperative-query-exclude-hooks.ts.snapshot.ts',
       filterCallbacks: '!use*',
       imperativeQuery: false,
     },
-  ];
-
-  it.each(strictCompileFilterCases)(
-    'compiles generated service files cleanly with strict TypeScript and noUnusedLocals ($label)',
-    (testCase) => {
+  ])(
+    'emits full service file with only used imports and local types for --filter-callbacks ($label)',
+    async ({
+      snapshotFile,
+      filterCallbacks,
+      queryableWriteOperations = false,
+      imperativeQuery = true,
+    }) => {
       const service = createMixedService();
-      const imperativeQuery = testCase.imperativeQuery ?? true;
-      const queryableWriteOperations =
-        testCase.queryableWriteOperations ?? false;
       const { resolveIncludedCallbacks } = resolveFilteredCallbacks({
-        filterCallbacks: testCase.filterCallbacks,
+        filterCallbacks,
         imperativeQuery,
         queryableWriteOperations,
         clientFns: [['createAPIClient', { callbacks: ['all'] }]],
         operations: service.operations,
       });
 
-      const diagnostics = compileGeneratedServiceFiles(service, {
+      const source = generateService(service, {
+        openapiTypesImportPath: '../openapi.js',
         imperativeQuery,
         queryableWriteOperations,
         resolveIncludedCallbacks,
       });
 
-      expect(diagnostics).toEqual([]);
+      await expect(source).toMatchFileSnapshot(
+        `../__snapshots__/service-filter-callbacks/${snapshotFile}`
+      );
     }
   );
 
@@ -1794,47 +1628,96 @@ export interface paths {
     }
   );
 
-  it.each([
-    {
-      name: 'callbacks:all + callbacks:none with --filter-callbacks none',
+  it('emits create-api-client files with pruned callback imports for --filter-callbacks none', async () => {
+    const service = createMixedService();
+    const clientCallbacksList = [['all'], ['none']] as const;
+    const { resolveIncludedCallbacks } = resolveFilteredCallbacks({
       filterCallbacks: 'none',
       imperativeQuery: true,
-      clientCallbacksList: [['all'], ['none']],
-    },
-    {
-      name: 'callbacks:all + subset + none with --filter-callbacks queryOptions,mutationOptions',
+      queryableWriteOperations: false,
+      clientFns: clientCallbacksList.map((callbacks, index) => [
+        `createAPIClient${index}`,
+        { callbacks: [...callbacks] },
+      ]),
+      operations: service.operations,
+    });
+    const availableCallbacks = collectGeneratedCallbackNames({
+      operations: service.operations,
+      imperativeQuery: true,
+      queryableWriteOperations: false,
+      resolveIncludedCallbacks,
+    });
+
+    const [allClientSource, noneClientSource] = clientCallbacksList.map(
+      (defaultClientCallbacks, index) =>
+        astToString(
+          getCreateAPIClientFactory({
+            servicesDirName: 'services',
+            explicitImportExtensions: '.js',
+            defaultClientCallbacks: [...defaultClientCallbacks],
+            defaultClientServices: ['all'],
+            createAPIClientFnName: `createAPIClient${index}`,
+            createAPIClientFnImportTypeOverrides: undefined,
+            contextName: undefined,
+            availableCallbacks,
+          })
+        )
+    );
+
+    await expect(allClientSource).toMatchFileSnapshot(
+      '../__snapshots__/service-filter-callbacks/create-api-client-none-all.ts.snapshot.ts'
+    );
+    await expect(noneClientSource).toMatchFileSnapshot(
+      '../__snapshots__/service-filter-callbacks/create-api-client-none-none.ts.snapshot.ts'
+    );
+  });
+
+  it('emits create-api-client files with pruned callback imports for --filter-callbacks queryOptions,mutationOptions', async () => {
+    const service = createMixedService();
+    const clientCallbacksList = [['all'], ['queryOptions'], ['none']] as const;
+    const { resolveIncludedCallbacks } = resolveFilteredCallbacks({
       filterCallbacks: 'queryOptions,mutationOptions',
       imperativeQuery: false,
-      clientCallbacksList: [['all'], ['queryOptions'], ['none']],
-    },
-  ])(
-    'compiles generated create-api-client files cleanly with strict TypeScript and noUnusedLocals ($name)',
-    ({ filterCallbacks, imperativeQuery, clientCallbacksList }) => {
-      const service = createMixedService();
-      const { resolveIncludedCallbacks } = resolveFilteredCallbacks({
-        filterCallbacks,
-        imperativeQuery,
-        queryableWriteOperations: false,
-        clientFns: clientCallbacksList.map((callbacks, index) => [
-          `createAPIClient${index}`,
-          { callbacks },
-        ]),
-        operations: service.operations,
-      });
+      queryableWriteOperations: false,
+      clientFns: clientCallbacksList.map((callbacks, index) => [
+        `createAPIClient${index}`,
+        { callbacks: [...callbacks] },
+      ]),
+      operations: service.operations,
+    });
+    const availableCallbacks = collectGeneratedCallbackNames({
+      operations: service.operations,
+      imperativeQuery: false,
+      queryableWriteOperations: false,
+      resolveIncludedCallbacks,
+    });
 
-      const diagnostics = compileGeneratedServiceFiles(
-        service,
-        {
-          imperativeQuery,
-          queryableWriteOperations: false,
-          resolveIncludedCallbacks,
-        },
-        clientCallbacksList
+    const [allClientSource, queryOptionsClientSource, noneClientSource] =
+      clientCallbacksList.map((defaultClientCallbacks, index) =>
+        astToString(
+          getCreateAPIClientFactory({
+            servicesDirName: 'services',
+            explicitImportExtensions: '.js',
+            defaultClientCallbacks: [...defaultClientCallbacks],
+            defaultClientServices: ['all'],
+            createAPIClientFnName: `createAPIClient${index}`,
+            createAPIClientFnImportTypeOverrides: undefined,
+            contextName: undefined,
+            availableCallbacks,
+          })
+        )
       );
 
-      expect(diagnostics).toEqual([]);
-    }
-  );
+    await expect(allClientSource).toMatchFileSnapshot(
+      '../__snapshots__/service-filter-callbacks/create-api-client-query-mutation-options-all.ts.snapshot.ts'
+    );
+    await expect(queryOptionsClientSource).toMatchFileSnapshot(
+      '../__snapshots__/service-filter-callbacks/create-api-client-query-mutation-options-query-options.ts.snapshot.ts'
+    );
+    await expect(noneClientSource).toMatchFileSnapshot(
+      '../__snapshots__/service-filter-callbacks/create-api-client-query-mutation-options-none.ts.snapshot.ts'
+    );
+  });
 });
 
 function extractEmittedOperationCallbacks(source: string): Set<string> {
