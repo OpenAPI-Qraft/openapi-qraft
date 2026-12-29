@@ -4,7 +4,7 @@ import type { ResolvedMutationKey } from '../resolveMutationOptions.js';
 import { describe, expect, it, vi } from 'vitest';
 import { composeMutationOptions } from '../composeMutationOptions.js';
 import {
-  resolveMutationFn,
+  bindMutationFn,
   resolveMutationKey,
 } from '../resolveMutationOptions.js';
 
@@ -341,10 +341,10 @@ describe('resolveMutationKey', () => {
   });
 });
 
-describe('resolveMutationFn', () => {
-  it('returns undefined when qraftOptions is an empty object without requestFn', () => {
+describe('bindMutationFn', () => {
+  it('returns undefined when requestFn is undefined', () => {
     expect(
-      resolveMutationFn({}, schema, { path: { id: '1' } })
+      bindMutationFn(undefined, baseUrl, schema, { path: { id: '1' } })
     ).toBeUndefined();
   });
 
@@ -354,7 +354,7 @@ describe('resolveMutationFn', () => {
       response: new Response(),
     }));
 
-    const boundFn = resolveMutationFn({ requestFn, baseUrl }, schema, {});
+    const boundFn = bindMutationFn(requestFn, baseUrl, schema, {});
     expect(typeof boundFn).toBe('function');
 
     await boundFn?.(

@@ -1,34 +1,27 @@
 import type { OperationSchema } from '@openapi-qraft/tanstack-query-react-types';
-import type { QueryFunction, SkipToken } from '@tanstack/react-query';
 import type { CreateAPIBasicClientOptions } from '../qraftAPIClient.js';
 import type { QueryMode } from './qraftQueryFn.js';
 import type {
+  ComposedQueryOptions,
   QueryParametersInput,
   ResolvedQueryKey,
-  ResolveQueryFnOptions,
 } from './resolveQueryOptions.js';
 import {
-  assertExclusiveQueryFnOptions,
+  bindQueryFn,
   resolveInitialPageParamDefault,
-  resolveQueryFn,
   resolveQueryKey,
 } from './resolveQueryOptions.js';
 
-export type ComposeQueryOptionsInput = Record<string, any> &
-  ResolveQueryFnOptions;
+export type ComposeQueryOptionsInput = Record<string, any> & {
+  queryFn?: ComposedQueryOptions['queryFn'];
+  requestFn?: CreateAPIBasicClientOptions['requestFn'] | undefined;
+  baseUrl?: string | undefined;
+};
 
 export type ComposeQueryOptionsArgs = [
   parameters?: QueryParametersInput,
   options?: ComposeQueryOptionsInput | void,
 ];
-
-export type ComposedQueryOptions<TInfinite extends boolean = boolean> = Record<
-  string,
-  unknown
-> & {
-  queryKey: ResolvedQueryKey<TInfinite>;
-  queryFn?: QueryFunction<any, any> | QueryFunction<any, any, any> | SkipToken;
-};
 
 /**
  * Composes TanStack Query options for `queryOptions`, `infiniteQueryOptions`, and imperative fetch methods.
@@ -45,20 +38,26 @@ export function composeQueryOptions<TInfinite extends boolean>(
 ): ComposedQueryOptions<TInfinite> {
   const [parameters, options] = args;
 
-  assertExclusiveQueryFnOptions(options);
-
   const {
-    requestFn: _requestFn,
-    baseUrl: _baseUrl,
-    queryFn: _queryFn,
+    requestFn: requestFnOption,
+    baseUrl: baseUrlOption,
+    queryFn: queryFnOption,
     ...restOptions
   } = options ?? {};
 
-  const queryFn = resolveQueryFn(
-    qraftOptions,
-    options ?? undefined,
-    mode.queryFn
-  );
+  if (queryFnOption && requestFnOption) {
+    throw new Error(
+      'composeQueryOptions: options.queryFn and options.requestFn are mutually exclusive'
+    );
+  }
+
+  const queryFn =
+    queryFnOption ??
+    bindQueryFn(
+      requestFnOption ?? qraftOptions?.requestFn,
+      baseUrlOption ?? qraftOptions?.baseUrl,
+      mode.queryFn
+    );
   const queryKey = resolveQueryKey(
     schema,
     parameters,

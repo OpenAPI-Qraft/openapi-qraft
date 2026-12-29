@@ -4,13 +4,10 @@ import type {
   UseMutationOptions,
 } from '@tanstack/react-query';
 import type { CreateAPIBasicClientOptions } from '../qraftAPIClient.js';
-import type {
-  ResolvedMutationKey,
-  ResolveMutationFnOptions,
-} from './resolveMutationOptions.js';
+import type { ResolvedMutationKey } from './resolveMutationOptions.js';
 import type { OperationParameters } from './resolveQueryOptions.js';
 import {
-  resolveMutationFn,
+  bindMutationFn,
   resolveMutationKey,
 } from './resolveMutationOptions.js';
 
@@ -19,9 +16,11 @@ type BaseMutationOptions = Omit<
   'mutationKey' | 'mutationFn'
 >;
 
-interface ComposeMutationOptionsInput
-  extends BaseMutationOptions, ResolveMutationFnOptions {
+interface ComposeMutationOptionsInput extends BaseMutationOptions {
   mutationKey?: ResolvedMutationKey;
+  mutationFn?: MutationFunction<any, any> | undefined;
+  requestFn?: CreateAPIBasicClientOptions['requestFn'] | undefined;
+  baseUrl?: string | undefined;
 }
 
 type ComposeMutationOptionsArgs = [
@@ -50,7 +49,7 @@ export function composeMutationOptions(
 
   const {
     requestFn: requestFnOption,
-    baseUrl: _baseUrl,
+    baseUrl: baseUrlOption,
     mutationFn: mutationFnOption,
     mutationKey: optionsMutationKey,
     ...restOptions
@@ -69,12 +68,14 @@ export function composeMutationOptions(
     );
   }
 
-  const mutationFn = resolveMutationFn(
-    qraftOptions,
-    schema,
-    parameters,
-    options
-  );
+  const mutationFn =
+    mutationFnOption ??
+    bindMutationFn(
+      requestFnOption ?? qraftOptions?.requestFn,
+      baseUrlOption ?? qraftOptions?.baseUrl,
+      schema,
+      parameters
+    );
 
   const composedOptions: ComposedMutationOptions = {
     ...restOptions,

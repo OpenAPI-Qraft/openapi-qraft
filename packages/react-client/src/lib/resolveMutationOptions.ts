@@ -12,12 +12,6 @@ export type ResolvedMutationKey =
   | ServiceOperationMutationKey<OperationSchema, unknown>
   | ServiceOperationMutationKey<OperationSchema, undefined>;
 
-export interface ResolveMutationFnOptions {
-  mutationFn?: MutationFunction<any, any> | undefined;
-  requestFn?: CreateAPIBasicClientOptions['requestFn'] | undefined;
-  baseUrl?: string | undefined;
-}
-
 /**
  * Resolves a mutation key from an operation schema and parameters, or an explicit `options.mutationKey`.
  * Pure non-hook helper safe for RSC and non-React environments.
@@ -41,31 +35,18 @@ export function resolveMutationKey(
 }
 
 /**
- * Resolves the TanStack Query `mutationFn` from client defaults and per-call options.
+ * Binds `qraftMutationFn` to `requestFn`, `baseUrl`, `schema`, and predefined `parameters`.
  * Pure non-hook helper safe for RSC and non-React environments.
- * @returns The resolved `mutationFn`, `options.mutationFn` when explicitly provided, or `undefined` when no request function is configured.
- * @remarks Does not validate mutual exclusivity between `options.mutationFn` and `options.requestFn`; validate that at the composition boundary when both options are accepted.
+ * @returns The bound `mutationFn`, or `undefined` when `requestFn` is not provided.
  * @internal
  */
-export function resolveMutationFn(
-  qraftOptions: Partial<CreateAPIBasicClientOptions> | undefined,
+export function bindMutationFn(
+  requestFn: CreateAPIBasicClientOptions['requestFn'] | undefined,
+  baseUrl: string | undefined,
   schema: OperationSchema,
-  parameters: OperationParameters | void,
-  options?: ResolveMutationFnOptions | void
+  parameters: OperationParameters | void
 ): MutationFunction<any, any> | undefined {
-  const {
-    requestFn: requestFnOption,
-    baseUrl: baseUrlOption,
-    mutationFn: mutationFnOption,
-  } = options ?? {};
-
-  const requestFn = requestFnOption ?? qraftOptions?.requestFn;
-  const baseUrl = baseUrlOption ?? qraftOptions?.baseUrl;
-
-  return (
-    mutationFnOption ??
-    (requestFn
-      ? qraftMutationFn.bind(null, requestFn, baseUrl, schema, parameters)
-      : undefined)
-  );
+  return requestFn
+    ? qraftMutationFn.bind(null, requestFn, baseUrl, schema, parameters)
+    : undefined;
 }

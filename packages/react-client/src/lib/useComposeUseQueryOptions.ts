@@ -3,16 +3,15 @@
 import type { OperationSchema } from '@openapi-qraft/tanstack-query-react-types';
 import type { QueryClient } from '@tanstack/react-query';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
+import type { QueryMode } from './qraftQueryFn.js';
 import type {
   ComposedQueryOptions,
-  ComposeQueryOptionsInput,
-} from './composeQueryOptions.js';
-import type { QueryMode } from './qraftQueryFn.js';
-import type { QueryParametersInput } from './resolveQueryOptions.js';
+  QueryParametersInput,
+} from './resolveQueryOptions.js';
 import { useMemo } from 'react';
 import {
+  bindQueryFn,
   resolveInitialPageParamDefault,
-  resolveQueryFn,
   resolveQueryKey,
 } from './resolveQueryOptions.js';
 
@@ -32,7 +31,7 @@ export function useComposeUseQueryOptions(
   const { queryFn: queryFnOption, ...restOptions } = options ?? {};
 
   const defaultQueryFn = useMemo(
-    () => resolveQueryFn({ requestFn, baseUrl }, undefined, mode.queryFn),
+    () => bindQueryFn(requestFn, baseUrl, mode.queryFn),
     [requestFn, baseUrl, mode.queryFn]
   );
 
@@ -60,6 +59,7 @@ export function useComposeUseQueryOptions(
 
 type UseQueryOptionsArgs = [
   parameters?: unknown,
-  options?: ComposeQueryOptionsInput | void,
-  queryClient?: QueryClient,
+  options?:
+    | (Record<string, any> & { queryFn?: ComposedQueryOptions['queryFn'] })
+    | void,
 ];

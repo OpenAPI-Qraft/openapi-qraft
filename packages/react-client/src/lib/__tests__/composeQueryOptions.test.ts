@@ -7,13 +7,10 @@ import type {
 import type {
   QueryFunction,
   QueryFunctionContext,
-  QueryKey,
-  SkipToken,
-  UseQueryOptions,
 } from '@tanstack/react-query';
-import type { ComposedQueryOptions } from '../composeQueryOptions.js';
 import type { QueryMode } from '../qraftQueryFn.js';
 import type {
+  ComposedQueryOptions,
   OperationParameters,
   ResolvedQueryKey,
 } from '../resolveQueryOptions.js';
@@ -22,11 +19,7 @@ import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { composeQueryOptions } from '../composeQueryOptions.js';
 import { infiniteQueryMode } from '../qraftInfiniteQueryFn.js';
 import { qraftQueryFn, standardQueryMode } from '../qraftQueryFn.js';
-import {
-  assertExclusiveQueryFnOptions,
-  resolveQueryFn,
-  resolveQueryKey,
-} from '../resolveQueryOptions.js';
+import { bindQueryFn, resolveQueryKey } from '../resolveQueryOptions.js';
 
 describe('composeQueryOptions', () => {
   const schema = {
@@ -496,7 +489,9 @@ describe('composeQueryOptions', () => {
         ],
         standardQueryMode
       )
-    ).toThrow(/options\.queryFn and options\.requestFn are mutually exclusive/);
+    ).toThrow(
+      'composeQueryOptions: options.queryFn and options.requestFn are mutually exclusive'
+    );
 
     expect(() =>
       composeQueryOptions(
@@ -508,7 +503,9 @@ describe('composeQueryOptions', () => {
         ],
         standardQueryMode
       )
-    ).toThrow(/options\.queryFn and options\.requestFn are mutually exclusive/);
+    ).toThrow(
+      'composeQueryOptions: options.queryFn and options.requestFn are mutually exclusive'
+    );
   });
 
   it('rejects when requestFn resolves with error response or rejects', async () => {
@@ -729,92 +726,23 @@ describe('resolveQueryKey', () => {
   });
 });
 
-describe('assertExclusiveQueryFnOptions', () => {
+describe('bindQueryFn', () => {
   const baseUrl = 'https://api.example.com';
 
-  it('allows valid option combinations without throwing', () => {
-    const requestFn = vi.fn(async () => ({
-      data: {},
-      response: new Response(),
-    }));
-    const customQueryFn = vi.fn(async () => ({}));
-
-    expect(() => assertExclusiveQueryFnOptions()).not.toThrow();
-    expect(() => assertExclusiveQueryFnOptions(undefined)).not.toThrow();
-    expect(() => assertExclusiveQueryFnOptions({})).not.toThrow();
-    expect(() =>
-      assertExclusiveQueryFnOptions({ queryFn: customQueryFn })
-    ).not.toThrow();
-    expect(() =>
-      assertExclusiveQueryFnOptions({ queryFn: skipToken })
-    ).not.toThrow();
-    expect(() => assertExclusiveQueryFnOptions({ requestFn })).not.toThrow();
-    expect(() =>
-      assertExclusiveQueryFnOptions({ requestFn, baseUrl })
-    ).not.toThrow();
-    expect(() => assertExclusiveQueryFnOptions({ baseUrl })).not.toThrow();
+  it('returns undefined when requestFn is undefined', () => {
+    expect(bindQueryFn(undefined, baseUrl, qraftQueryFn)).toBeUndefined();
+    expect(bindQueryFn(undefined, undefined, qraftQueryFn)).toBeUndefined();
   });
 
-  it('throws when options.queryFn and options.requestFn are both provided', () => {
-    const requestFn = vi.fn(async () => ({
-      data: {},
-      response: new Response(),
-    }));
-    const customQueryFn = vi.fn(async () => ({}));
-
-    expect(() =>
-      assertExclusiveQueryFnOptions({ queryFn: customQueryFn, requestFn })
-    ).toThrow(
-      'assertExclusiveQueryFnOptions: options.queryFn and options.requestFn are mutually exclusive'
-    );
-
-    expect(() =>
-      assertExclusiveQueryFnOptions({ queryFn: skipToken, requestFn })
-    ).toThrow(
-      'assertExclusiveQueryFnOptions: options.queryFn and options.requestFn are mutually exclusive'
-    );
-  });
-});
-
-describe('resolveQueryFn', () => {
-  const baseUrl = 'https://api.example.com';
-
-  it('returns custom queryFn or skipToken from options, or undefined when no requestFn exists', () => {
-    const requestFn = vi.fn(async () => ({
-      data: {},
-      response: new Response(),
-    }));
-    const customQueryFn = vi.fn(async () => ({}));
-
-    expect(
-      resolveQueryFn(
-        { requestFn, baseUrl },
-        { queryFn: customQueryFn },
-        qraftQueryFn
-      )
-    ).toBe(customQueryFn);
-    expect(
-      resolveQueryFn(
-        { requestFn, baseUrl },
-        { queryFn: skipToken },
-        qraftQueryFn
-      )
-    ).toBe(skipToken);
-    expect(resolveQueryFn(undefined, undefined, qraftQueryFn)).toBeUndefined();
-  });
-
-  it('binds qraftQueryFn with client defaults when options are omitted', async () => {
+  it('binds qraftQueryFn with requestFn and baseUrl', async () => {
     const requestFn = vi.fn(async () => ({
       data: { source: 'default' },
       response: new Response(),
     }));
 
-    const boundFn = resolveQueryFn(
-      { requestFn, baseUrl },
-      undefined,
-      qraftQueryFn
-    );
+    const boundFn = bindQueryFn(requestFn, baseUrl, qraftQueryFn);
     expect(typeof boundFn).toBe('function');
+    expectTypeOf(boundFn).toEqualTypeOf<QueryFunction<any, any> | undefined>();
 
     const queryKey = [
       { url: '/users/{id}', method: 'get', infinite: false },
@@ -838,21 +766,13 @@ describe('resolveQueryFn', () => {
     );
   });
 
-  it('binds qraftQueryFn with overridden requestFn and baseUrl including empty string', async () => {
-    const defaultRequestFn = vi.fn(async () => ({
-      data: { source: 'default' },
-      response: new Response(),
-    }));
-    const customRequestFn = vi.fn(async () => ({
-      data: { source: 'custom' },
+  it('preserves empty string baseUrl when binding qraftQueryFn', async () => {
+    const requestFn = vi.fn(async () => ({
+      data: { source: 'empty-base-url' },
       response: new Response(),
     }));
 
-    const boundFn = resolveQueryFn(
-      { requestFn: defaultRequestFn, baseUrl },
-      { requestFn: customRequestFn, baseUrl: '' },
-      qraftQueryFn
-    );
+    const boundFn = bindQueryFn(requestFn, '', qraftQueryFn);
     expect(typeof boundFn).toBe('function');
 
     const queryKey = [
@@ -867,63 +787,13 @@ describe('resolveQueryFn', () => {
       client: {} as QueryFunctionContext['client'],
     });
 
-    expect(data).toEqual({ source: 'custom' });
-    expect(defaultRequestFn).not.toHaveBeenCalled();
-    expect(customRequestFn).toHaveBeenCalledWith(
+    expect(data).toEqual({ source: 'empty-base-url' });
+    expect(requestFn).toHaveBeenCalledWith(
       queryKey[0],
       expect.objectContaining({
         baseUrl: '',
         parameters: { path: { id: '1' } },
       })
     );
-  });
-
-  it('omits SkipToken from return type unless options.queryFn can include SkipToken', () => {
-    const requestFn = vi.fn(async () => ({
-      data: {},
-      response: new Response(),
-    }));
-    const qraftOptions = { requestFn, baseUrl };
-    const typedQueryFn: QueryFunction<any, any> = async () => ({});
-    const infiniteQueryFn = async (
-      _context: QueryFunctionContext<QueryKey, { cursor: string }>
-    ) => ({});
-    const resolveFromUseQueryOptions = (options?: UseQueryOptions) =>
-      resolveQueryFn(qraftOptions, { queryFn: options?.queryFn }, qraftQueryFn);
-
-    expectTypeOf(
-      resolveQueryFn(qraftOptions, undefined, qraftQueryFn)
-    ).toEqualTypeOf<QueryFunction<any, any> | undefined>();
-    expectTypeOf(
-      resolveQueryFn(qraftOptions, { requestFn, baseUrl: '' }, qraftQueryFn)
-    ).toEqualTypeOf<QueryFunction<any, any> | undefined>();
-    expectTypeOf(
-      resolveQueryFn(qraftOptions, { queryFn: typedQueryFn }, qraftQueryFn)
-    ).toEqualTypeOf<QueryFunction<any, any> | undefined>();
-    expectTypeOf(
-      resolveQueryFn(qraftOptions, { queryFn: infiniteQueryFn }, qraftQueryFn)
-    ).toEqualTypeOf<
-      typeof infiniteQueryFn | QueryFunction<any, any> | undefined
-    >();
-    expectTypeOf(
-      resolveQueryFn(qraftOptions, { queryFn: skipToken }, qraftQueryFn)
-    ).toEqualTypeOf<QueryFunction<any, any> | SkipToken | undefined>();
-    const conditionalQueryFn = (enabled: boolean) =>
-      resolveQueryFn(
-        qraftOptions,
-        {
-          queryFn: enabled ? undefined : skipToken,
-        },
-        qraftQueryFn
-      );
-
-    expect(typeof conditionalQueryFn(true)).toBe('function');
-    expect(conditionalQueryFn(false)).toBe(skipToken);
-    expectTypeOf(conditionalQueryFn).returns.toEqualTypeOf<
-      QueryFunction<any, any> | SkipToken | undefined
-    >();
-    expectTypeOf(resolveFromUseQueryOptions).returns.toEqualTypeOf<
-      UseQueryOptions['queryFn'] | QueryFunction<any, any> | undefined
-    >();
   });
 });
