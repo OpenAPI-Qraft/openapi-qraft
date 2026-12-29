@@ -15,10 +15,11 @@ export async function processResponse<TData, TError>(
       TError
     >;
 
-  const contentType = response.headers.get('Content-Type');
+  const contentType = response.headers.get('Content-Type')?.toLowerCase();
   // clone response before parsing every time to allow multiple reads
   const parsedResponse = (
-    contentType && /[+/]json/i.test(contentType)
+    contentType &&
+    (contentType.includes('/json') || contentType.includes('+json'))
       ? response.clone().json()
       : response.clone().text()
   ) as Promise<TData>;
