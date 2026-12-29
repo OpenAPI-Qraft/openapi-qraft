@@ -14,6 +14,8 @@ node_modules
 /src/filtered-per-operation-api
 /src/filtered-no-imperative-no-hooks-api
 /src/filtered-no-imperative-clients-api
+/src/name-collision-api
+/src/name-collision-isolated-declarations-api
 /dist-strict
 /dist-dts-infer
 /dist-isolated-declarations

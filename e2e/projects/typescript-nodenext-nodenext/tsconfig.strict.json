@@ -23,6 +23,7 @@
     "src/filtered-per-operation-api/**/*.ts",
     "src/filtered-no-imperative-no-hooks-api/**/*.ts",
     "src/filtered-no-imperative-clients-api/**/*.ts",
+    "src/name-collision-api/**/*.ts",
     "src/strict-types-check.ts"
   ]
 }
