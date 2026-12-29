@@ -7,7 +7,7 @@ import type {
 import type { QueryFunction, QueryKey, SkipToken } from '@tanstack/react-query';
 import type { CreateAPIBasicClientOptions } from '../qraftAPIClient.js';
 import { composeBaseQueryKey } from './composeBaseQueryKey.js';
-import { qraftQueryFn } from './qraftQueryFn.js';
+import { qraftInfiniteQueryFn, qraftQueryFn } from './qraftQueryFn.js';
 
 export type OperationParameters = NonNullable<RequestFnInfo['parameters']> & {
   readonly body?: RequestFnInfo['body'];
@@ -127,7 +127,8 @@ export function resolveQueryFn<
     | undefined = undefined,
 >(
   qraftOptions: Partial<CreateAPIBasicClientOptions> | undefined,
-  options?: ResolveQueryFnOptions<TQueryFn>
+  options?: ResolveQueryFnOptions<TQueryFn>,
+  queryFnImpl: typeof qraftQueryFn = qraftQueryFn
 ): TQueryFn | QueryFunction<any, any> | undefined {
   const {
     requestFn: requestFnOption,
@@ -140,7 +141,7 @@ export function resolveQueryFn<
 
   return (
     queryFnOption ??
-    (requestFn ? qraftQueryFn.bind(null, requestFn, baseUrl) : undefined)
+    (requestFn ? queryFnImpl.bind(null, requestFn, baseUrl) : undefined)
   );
 }
 
@@ -204,6 +205,50 @@ export function composeQueryOptions(
   args: ComposeQueryOptionsArgs,
   infinite: boolean
 ): ComposedQueryOptions {
+  return composeQueryOptionsWithFn(
+    qraftOptions,
+    schema,
+    args,
+    infinite,
+    infinite ? qraftInfiniteQueryFn : qraftQueryFn
+  );
+}
+
+/**
+ * Composes TanStack Query options using an explicit `queryFn` implementation
+ * so non-infinite callers do not pull in infinite `pageParam` merging code.
+ * @returns TanStack Query options with a resolved standard or infinite `queryKey` and `queryFn`, omitting Qraft-only fields.
+ * @throws {Error} When both `options.queryFn` and `options.requestFn` are provided.
+ * @internal
+ */
+export function composeQueryOptionsWithFn(
+  qraftOptions: Partial<CreateAPIBasicClientOptions> | undefined,
+  schema: OperationSchema,
+  args: ComposeQueryOptionsArgs,
+  infinite: true,
+  queryFnImpl: typeof qraftQueryFn
+): ComposedQueryOptions<true>;
+export function composeQueryOptionsWithFn(
+  qraftOptions: Partial<CreateAPIBasicClientOptions> | undefined,
+  schema: OperationSchema,
+  args: ComposeQueryOptionsArgs,
+  infinite: false,
+  queryFnImpl: typeof qraftQueryFn
+): ComposedQueryOptions<false>;
+export function composeQueryOptionsWithFn(
+  qraftOptions: Partial<CreateAPIBasicClientOptions> | undefined,
+  schema: OperationSchema,
+  args: ComposeQueryOptionsArgs,
+  infinite: boolean,
+  queryFnImpl: typeof qraftQueryFn
+): ComposedQueryOptions;
+export function composeQueryOptionsWithFn(
+  qraftOptions: Partial<CreateAPIBasicClientOptions> | undefined,
+  schema: OperationSchema,
+  args: ComposeQueryOptionsArgs,
+  infinite: boolean,
+  queryFnImpl: typeof qraftQueryFn
+): ComposedQueryOptions {
   const [parameters, options] = args;
 
   assertExclusiveQueryFnOptions(options);
@@ -215,7 +260,11 @@ export function composeQueryOptions(
     ...restOptions
   } = options ?? {};
 
-  const queryFn = resolveQueryFn(qraftOptions, options ?? undefined);
+  const queryFn = resolveQueryFn(
+    qraftOptions,
+    options ?? undefined,
+    queryFnImpl
+  );
   const queryKey = resolveQueryKey(schema, parameters, infinite);
 
   const composedOptions: ComposedQueryOptions = {

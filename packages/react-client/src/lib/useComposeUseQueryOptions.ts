@@ -14,6 +14,7 @@ import {
   resolveQueryFn,
   resolveQueryKey,
 } from './composeQueryOptions.js';
+import { qraftQueryFn } from './qraftQueryFn.js';
 
 /**
  * Composes the options for useQuery, useInfiniteQuery, useSuspenseQuery, and useSuspenseInfiniteQuery.
@@ -24,15 +25,16 @@ export function useComposeUseQueryOptions(
   qraftOptions: CreateAPIQueryClientOptions,
   schema: OperationSchema,
   args: UseQueryOptionsArgs,
-  infinite: boolean
+  infinite: boolean,
+  queryFnImpl: typeof qraftQueryFn = qraftQueryFn
 ): [ComposedQueryOptions, QueryClient | undefined] {
   const [parameters, options] = args;
   const { requestFn, baseUrl } = qraftOptions;
   const { queryFn: queryFnOption, ...restOptions } = options ?? {};
 
   const defaultQueryFn = useMemo(
-    () => resolveQueryFn({ requestFn, baseUrl }),
-    [requestFn, baseUrl]
+    () => resolveQueryFn({ requestFn, baseUrl }, undefined, queryFnImpl),
+    [requestFn, baseUrl, queryFnImpl]
   );
 
   const queryFn = queryFnOption ?? defaultQueryFn;

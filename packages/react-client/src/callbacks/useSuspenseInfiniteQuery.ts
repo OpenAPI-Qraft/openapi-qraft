@@ -11,6 +11,7 @@ import type {
 } from '@tanstack/react-query';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
 import { useSuspenseInfiniteQuery as useSuspenseInfiniteQueryTanstack } from '@tanstack/react-query';
+import { qraftInfiniteQueryFn } from '../lib/qraftQueryFn.js';
 import { useComposeUseQueryOptions } from '../lib/useComposeUseQueryOptions.js';
 
 export const useSuspenseInfiniteQuery: <
@@ -37,7 +38,8 @@ export const useSuspenseInfiniteQuery: <
     qraftOptions,
     schema,
     args,
-    true
+    true,
+    qraftInfiniteQueryFn
   );
   return useSuspenseInfiniteQueryTanstack(
     queryOptions as never,

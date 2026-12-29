@@ -6,7 +6,8 @@ import type {
   OperationParameters,
 } from './composeQueryOptions.js';
 import { assertQueryClient } from './assertQueryClient.js';
-import { composeQueryOptions } from './composeQueryOptions.js';
+import { composeQueryOptionsWithFn } from './composeQueryOptions.js';
+import { qraftQueryFn } from './qraftQueryFn.js';
 
 /**
  * Calls a query client fetch method with parameters and options,
@@ -19,7 +20,8 @@ export function callQueryClientFetchMethod<QFMethod extends QueryKeyMethods>(
   queryFilterMethod: QFMethod,
   schema: OperationSchema,
   infinite: boolean,
-  args: QueryClientMethodArgs
+  args: QueryClientMethodArgs,
+  queryFnImpl: typeof qraftQueryFn = qraftQueryFn
 ): Promise<unknown> {
   const queryClient = assertQueryClient(qraftOptions, queryFilterMethod);
   const { parameters, queryKey, ...restOptions } = args[0] ?? {};
@@ -30,11 +32,12 @@ export function callQueryClientFetchMethod<QFMethod extends QueryKeyMethods>(
     );
   }
 
-  const queryOptions = composeQueryOptions(
+  const queryOptions = composeQueryOptionsWithFn(
     qraftOptions,
     schema,
     [queryKey ?? parameters, restOptions],
-    infinite
+    infinite,
+    queryFnImpl
   );
 
   // @ts-expect-error - Too complex union to type

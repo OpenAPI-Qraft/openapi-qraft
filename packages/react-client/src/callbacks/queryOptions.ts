@@ -8,7 +8,8 @@ import type {
   ComposeQueryOptionsArgs,
 } from '../lib/composeQueryOptions.js';
 import type { CreateAPIBasicClientOptions } from '../qraftAPIClient.js';
-import { composeQueryOptions } from '../lib/composeQueryOptions.js';
+import { composeQueryOptionsWithFn } from '../lib/composeQueryOptions.js';
+import { qraftQueryFn } from '../lib/qraftQueryFn.js';
 
 export function queryOptions(
   qraftOptions: Partial<CreateAPIBasicClientOptions> | undefined,
@@ -22,10 +23,11 @@ export function queryOptions(
     >['queryOptions']
   >
 ): ComposedQueryOptions<false> {
-  return composeQueryOptions(
+  return composeQueryOptionsWithFn(
     qraftOptions,
     schema,
     args as ComposeQueryOptionsArgs,
-    false
+    false,
+    qraftQueryFn
   );
 }

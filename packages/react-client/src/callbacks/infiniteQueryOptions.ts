@@ -8,7 +8,8 @@ import type {
   ComposeQueryOptionsArgs,
 } from '../lib/composeQueryOptions.js';
 import type { CreateAPIBasicClientOptions } from '../qraftAPIClient.js';
-import { composeQueryOptions } from '../lib/composeQueryOptions.js';
+import { composeQueryOptionsWithFn } from '../lib/composeQueryOptions.js';
+import { qraftInfiniteQueryFn } from '../lib/qraftQueryFn.js';
 
 export function infiniteQueryOptions(
   qraftOptions: Partial<CreateAPIBasicClientOptions> | undefined,
@@ -22,10 +23,11 @@ export function infiniteQueryOptions(
     >['infiniteQueryOptions']
   >
 ): ComposedQueryOptions<true> {
-  return composeQueryOptions(
+  return composeQueryOptionsWithFn(
     qraftOptions,
     schema,
     args as ComposeQueryOptionsArgs,
-    true
+    true,
+    qraftInfiniteQueryFn
   );
 }

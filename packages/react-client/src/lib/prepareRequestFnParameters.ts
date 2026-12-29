@@ -22,13 +22,53 @@ export function prepareRequestFnParameters(
   parameters: RequestFnInfo['parameters'];
   body: RequestFnInfo['body'];
 } {
+  return infinite
+    ? prepareInfiniteQueryParameters(queryParams, pageParam)
+    : prepareQueryParameters(queryParams);
+}
+
+/**
+ * Prepares parameters and body for non-infinite query requestFn calls.
+ * @param queryParams - The query parameters that may contain body.
+ * @returns Object with prepared parameters and body.
+ */
+export function prepareQueryParameters(queryParams: unknown): {
+  parameters: RequestFnInfo['parameters'];
+  body: RequestFnInfo['body'];
+} {
+  if (!isPlainObject(queryParams)) {
+    return { parameters: {}, body: undefined };
+  }
+
+  const base: QueryParamsWithOptionalBody = queryParams;
+
+  return {
+    parameters: omitBody(base),
+    body: base.body,
+  };
+}
+
+/**
+ * Prepares parameters and body for infinite query requestFn calls, merging `pageParam`.
+ * @param queryParams - The query parameters that may contain body.
+ * @param pageParam - The page parameter for infinite queries.
+ * @returns Object with prepared parameters and body.
+ */
+export function prepareInfiniteQueryParameters(
+  queryParams: unknown,
+  pageParam: unknown
+): {
+  parameters: RequestFnInfo['parameters'];
+  body: RequestFnInfo['body'];
+} {
   const base: QueryParamsWithOptionalBody | undefined = isPlainObject(
     queryParams
   )
     ? queryParams
     : undefined;
-  const page: QueryParamsWithOptionalBody | undefined =
-    infinite && isPlainObject(pageParam) ? pageParam : undefined;
+  const page: QueryParamsWithOptionalBody | undefined = isPlainObject(pageParam)
+    ? pageParam
+    : undefined;
 
   if (!base) {
     return page
@@ -63,13 +103,7 @@ function omitBody(
 }
 
 function hasNonBodyOwnKey(value: Record<string, unknown>): boolean {
-  for (const key in value) {
-    if (key !== 'body' && Object.prototype.hasOwnProperty.call(value, key)) {
-      return true;
-    }
-  }
-
-  return false;
+  return Object.keys(value).some((key) => key !== 'body');
 }
 
 function mergeParameters(

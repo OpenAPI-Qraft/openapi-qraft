@@ -2,6 +2,7 @@ import type { ServiceOperationFetchInfiniteQuery } from '@openapi-qraft/tanstack
 import type { DefaultError } from '@tanstack/react-query';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
 import { callQueryClientFetchMethod } from '../lib/callQueryClientFetchMethod.js';
+import { qraftInfiniteQueryFn } from '../lib/qraftQueryFn.js';
 
 export const fetchInfiniteQuery: <
   TSchema extends { url: string; method: 'get' | 'head' | 'options' },
@@ -24,6 +25,7 @@ export const fetchInfiniteQuery: <
     'fetchInfiniteQuery',
     schema,
     true,
-    args as never
+    args as never,
+    qraftInfiniteQueryFn
   ) as never;
 };

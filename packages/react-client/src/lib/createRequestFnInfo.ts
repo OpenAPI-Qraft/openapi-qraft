@@ -5,14 +5,8 @@ export function createQueryRequestFnInfo(
   context: QueryFunctionContext,
   requestInfo: Omit<RequestFnInfo, 'signal'>
 ): RequestFnInfo {
-  return Object.defineProperty(
-    {
-      ...requestInfo,
-    } satisfies Omit<RequestFnInfo, 'signal'>,
-    'signal',
-    {
-      enumerable: true,
-      get: () => context.signal,
-    }
-  );
+  return Object.defineProperty(requestInfo, 'signal', {
+    enumerable: true,
+    get: () => context.signal,
+  });
 }
