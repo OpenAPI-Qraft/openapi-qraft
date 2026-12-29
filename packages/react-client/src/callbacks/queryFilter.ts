@@ -5,7 +5,7 @@ import type {
 } from '@openapi-qraft/tanstack-query-react-types';
 import type { DefaultError } from '@tanstack/react-query';
 import type { CreateAPIClientOptions } from '../qraftAPIClient.js';
-import { composeQueryFilters } from '../lib/composeQueryFilters.js';
+import { composeBaseQueryFilters } from '../lib/composeBaseQueryFilters.js';
 
 export function queryFilter(
   _qraftOptions: CreateAPIClientOptions | undefined,
@@ -19,5 +19,5 @@ export function queryFilter(
     >['queryFilter']
   >
 ): ServiceOperationQueryFilterResult<OperationSchema, false, unknown> {
-  return composeQueryFilters(schema, args[0] as never, false) as never;
+  return composeBaseQueryFilters(schema, args[0] as never, false) as never;
 }

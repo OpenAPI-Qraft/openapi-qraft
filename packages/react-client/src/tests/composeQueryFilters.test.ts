@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { composeBaseQueryFilters } from '../lib/composeBaseQueryFilters.js';
 import { composeQueryFilters } from '../lib/composeQueryFilters.js';
 
 describe('composeQueryFilters', () => {
@@ -151,24 +152,74 @@ describe('composeQueryFilters', () => {
     expect('infinite' in result).toBe(false);
   });
 
-  it('applies infiniteOverride when filters are omitted and overrides filters.infinite when provided', () => {
-    expect(composeQueryFilters(schema, undefined, false)).toEqual({
-      queryKey: [{ ...schema, infinite: false }, {}],
-    });
-    expect(composeQueryFilters(schema, undefined, true)).toEqual({
-      queryKey: [{ ...schema, infinite: true }, {}],
-    });
-    expect(
-      composeQueryFilters(schema, { predicate, infinite: true }, false)
-    ).toEqual({
-      queryKey: [{ ...schema, infinite: false }, {}],
-      predicate,
-    });
-    expect(
-      composeQueryFilters(schema, { predicate, infinite: false }, true)
-    ).toEqual({
-      queryKey: [{ ...schema, infinite: true }, {}],
-      predicate,
+  describe('composeBaseQueryFilters', () => {
+    it.each([
+      {
+        label: 'infinite: false',
+        infinite: false,
+        expectedSchema: { ...schema, infinite: false },
+      },
+      {
+        label: 'infinite: true',
+        infinite: true,
+        expectedSchema: { ...schema, infinite: true },
+      },
+      {
+        label: 'infinite: undefined',
+        infinite: undefined,
+        expectedSchema: schema,
+      },
+    ])(
+      'composes base queryKey when filters are undefined ($label)',
+      ({ infinite, expectedSchema }) => {
+        expect(composeBaseQueryFilters(schema, undefined, infinite)).toEqual({
+          queryKey: [expectedSchema, {}],
+        });
+      }
+    );
+
+    it.each([
+      {
+        label: 'infinite: false',
+        infinite: false,
+        expectedSchema: { ...schema, infinite: false },
+      },
+      {
+        label: 'infinite: true',
+        infinite: true,
+        expectedSchema: { ...schema, infinite: true },
+      },
+      {
+        label: 'infinite: undefined',
+        infinite: undefined,
+        expectedSchema: schema,
+      },
+    ])(
+      'composes parameterized queryKey when parameters are provided ($label)',
+      ({ infinite, expectedSchema }) => {
+        const parameters = { path: { id: 1 } };
+
+        expect(
+          composeBaseQueryFilters(schema, { parameters, predicate }, infinite)
+        ).toEqual({
+          queryKey: [expectedSchema, parameters],
+          predicate,
+        });
+      }
+    );
+
+    it('preserves explicit queryKey regardless of infinite flag', () => {
+      const queryKey = [{ url: '/posts', method: 'get' }, {}];
+
+      expect(
+        composeBaseQueryFilters(schema, { queryKey, predicate }, false)
+      ).toEqual({ queryKey, predicate });
+      expect(
+        composeBaseQueryFilters(schema, { queryKey, predicate }, true)
+      ).toEqual({ queryKey, predicate });
+      expect(
+        composeBaseQueryFilters(schema, { queryKey, predicate }, undefined)
+      ).toEqual({ queryKey, predicate });
     });
   });
 });
