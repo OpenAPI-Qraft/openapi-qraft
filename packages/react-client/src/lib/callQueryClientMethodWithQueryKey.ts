@@ -1,6 +1,7 @@
 import type { OperationSchema } from '@openapi-qraft/tanstack-query-react-types';
 import type { QueryClient } from '@tanstack/react-query';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
+import { assertQueryClient } from './assertQueryClient.js';
 import { composeInfiniteQueryKey } from './composeInfiniteQueryKey.js';
 import { composeQueryKey } from './composeQueryKey.js';
 
@@ -17,6 +18,12 @@ export function callQueryClientMethodWithQueryKey<
   infinite: boolean,
   args: [...Parameters<(typeof QueryClient.prototype)[QFMethod]>, QueryClient]
 ): ReturnType<(typeof QueryClient.prototype)[QFMethod]> {
+  const queryClient = assertQueryClient(
+    qraftOptions,
+    infinite
+      ? queryClientMethod.replace('Query', 'InfiniteQuery')
+      : queryClientMethod
+  );
   const parameters = args[0];
 
   const queryKey = Array.isArray(parameters)
@@ -24,8 +31,6 @@ export function callQueryClientMethodWithQueryKey<
     : infinite
       ? composeInfiniteQueryKey(schema, parameters)
       : composeQueryKey(schema, parameters);
-
-  const queryClient = qraftOptions.queryClient;
 
   // @ts-expect-error - Too complex to type
   return queryClient[queryClientMethod](

@@ -5,6 +5,7 @@ import type {
   ComposeQueryOptionsInput,
   OperationParameters,
 } from './composeQueryOptions.js';
+import { assertQueryClient } from './assertQueryClient.js';
 import { composeQueryOptions } from './composeQueryOptions.js';
 
 /**
@@ -20,6 +21,7 @@ export function callQueryClientFetchMethod<QFMethod extends QueryKeyMethods>(
   infinite: boolean,
   args: QueryClientMethodArgs
 ): Promise<unknown> {
+  const queryClient = assertQueryClient(qraftOptions, queryFilterMethod);
   const { parameters, queryKey, ...restOptions } = args[0] ?? {};
 
   if (queryKey && parameters) {
@@ -36,7 +38,7 @@ export function callQueryClientFetchMethod<QFMethod extends QueryKeyMethods>(
   );
 
   // @ts-expect-error - Too complex union to type
-  return qraftOptions.queryClient[queryFilterMethod](queryOptions);
+  return queryClient[queryFilterMethod](queryOptions);
 }
 
 // Keep option/method types decoupled from QueryClient.prototype so emitted .d.ts

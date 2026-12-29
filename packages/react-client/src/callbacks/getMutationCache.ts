@@ -1,13 +1,15 @@
 import type { OperationSchema } from '@openapi-qraft/tanstack-query-react-types';
 import type { MutationCache } from '@tanstack/react-query';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
+import { assertQueryClient } from '../lib/assertQueryClient.js';
 import { composeMutationFilters } from '../lib/composeMutationFilters.js';
 
 export function getMutationCache(
   qraftOptions: CreateAPIQueryClientOptions,
   schema: OperationSchema
 ): MutationCache {
-  const mutationCache = qraftOptions.queryClient.getMutationCache();
+  const queryClient = assertQueryClient(qraftOptions, 'getMutationCache');
+  const mutationCache = queryClient.getMutationCache();
 
   return wrapMutationCacheMethods(schema, mutationCache);
 }
