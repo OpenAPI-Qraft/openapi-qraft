@@ -6,6 +6,7 @@ import type {
   ServiceOperationQueryFn,
 } from '@openapi-qraft/tanstack-query-react-types';
 import type { CreateAPIBasicClientOptions } from '../qraftAPIClient.js';
+import { prepareQueryParameters } from '../lib/prepareQueryParameters.js';
 
 /**
  * Called when <service>.<operation>(...) is invoked.
@@ -31,22 +32,24 @@ export const operationInvokeFn: <
 ) => {
   const [options, requestFn = qraftOptions.requestFn] = args;
 
-  const queryKey =
-    options &&
-    /^(?:get|head|options)$/.test(schema.method) &&
-    'queryKey' in options
-      ? options.queryKey
-      : undefined;
+  if (options && 'queryKey' in options && options.queryKey) {
+    const { queryKey, ...restOptions } = options;
+    const { parameters, body } = prepareQueryParameters(queryKey[1]);
 
-  return requestFn(queryKey ? queryKey[0] : schema, {
+    return requestFn(queryKey[0], {
+      ...restOptions,
+      baseUrl: restOptions.baseUrl ?? qraftOptions.baseUrl,
+      parameters,
+      ...(body !== undefined ? { body } : undefined),
+    } as never);
+  }
+
+  return requestFn(schema, {
     ...options,
     baseUrl:
       (options && 'baseUrl' in options ? options.baseUrl : undefined) ??
       qraftOptions.baseUrl,
-    parameters: queryKey
-      ? queryKey[1]
-      : options && 'parameters' in options
-        ? options.parameters
-        : undefined,
+    parameters:
+      options && 'parameters' in options ? options.parameters : undefined,
   } as never);
 };
