@@ -29,31 +29,24 @@ export const operationInvokeFn: <
   schema,
   args
 ) => {
-  const queryOperationMethods = ['get', 'head', 'options'] as const; // todo::make it shared
-
-  const isQueryOperationType = queryOperationMethods.includes(
-    schema.method as (typeof queryOperationMethods)[number]
-  );
-
   const [options, requestFn = qraftOptions.requestFn] = args;
 
-  const invokeSchema =
-    options && isQueryOperationType && 'queryKey' in options
-      ? options.queryKey![0]
-      : schema;
+  const queryKey =
+    options &&
+    /^(?:get|head|options)$/.test(schema.method) &&
+    'queryKey' in options
+      ? options.queryKey
+      : undefined;
 
-  const invokeParameters =
-    options && isQueryOperationType && 'queryKey' in options
-      ? options.queryKey![1]
+  return requestFn(queryKey ? queryKey[0] : schema, {
+    ...options,
+    baseUrl:
+      (options && 'baseUrl' in options ? options.baseUrl : undefined) ??
+      qraftOptions.baseUrl,
+    parameters: queryKey
+      ? queryKey[1]
       : options && 'parameters' in options
         ? options.parameters
-        : undefined;
-
-  const baseUrl = options && 'baseUrl' in options ? options.baseUrl : undefined;
-
-  return requestFn(invokeSchema, {
-    ...options,
-    baseUrl: baseUrl ?? qraftOptions.baseUrl,
-    parameters: invokeParameters,
+        : undefined,
   } as never);
 };
