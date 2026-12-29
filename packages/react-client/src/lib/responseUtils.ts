@@ -26,7 +26,9 @@ export async function processResponse<TData, TError>(
 
   return resolveResponse(
     response,
-    response.ok ? parsedResponse : Promise.reject(await parsedResponse)
+    response.ok
+      ? parsedResponse
+      : parsedResponse.then((error) => Promise.reject(error))
   );
 }
 

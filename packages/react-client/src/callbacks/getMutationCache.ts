@@ -18,7 +18,7 @@ function wrapMutationCacheMethods<
   T extends Record<'find' | 'findAll', (...args: any[]) => any>,
 >(schema: OperationSchema, original: T): T {
   return new Proxy(original, {
-    get(target, prop, receiver) {
+    get(target, prop) {
       if (prop === 'find' || prop === 'findAll') {
         return function (...args: any[]) {
           return Reflect.apply(target[prop], target, [
@@ -28,7 +28,8 @@ function wrapMutationCacheMethods<
         };
       }
 
-      return Reflect.get(target, prop, receiver);
+      const value = Reflect.get(target, prop, target);
+      return typeof value === 'function' ? value.bind(target) : value;
     },
   });
 }
