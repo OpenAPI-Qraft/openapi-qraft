@@ -2,13 +2,17 @@ import type { RequestFnInfo } from '@openapi-qraft/tanstack-query-react-types';
 import type { QueryFunctionContext } from '@tanstack/react-query';
 import type { CreateAPIBasicClientOptions } from '../qraftAPIClient.js';
 import type { ResolvedQueryKey } from './composeQueryOptions.js';
-import { createQueryRequestFnInfo } from './createRequestFnInfo.js';
 import {
   prepareInfiniteQueryParameters,
   prepareQueryParameters,
 } from './prepareRequestFnParameters.js';
 import { requestFnResponseRejecter } from './requestFnResponseRejecter.js';
 import { requestFnResponseResolver } from './requestFnResponseResolver.js';
+
+export type QueryMode<TInfinite extends boolean = boolean> = {
+  readonly infinite: TInfinite;
+  readonly queryFn: typeof qraftQueryFn;
+};
 
 /**
  * Shared TanStack Query `queryFn` adapter for non-infinite queries backed by Qraft's `requestFn`.
@@ -48,6 +52,16 @@ export function qraftInfiniteQueryFn(
   );
 }
 
+export const standardQueryMode: QueryMode<false> = {
+  infinite: false,
+  queryFn: qraftQueryFn,
+};
+
+export const infiniteQueryMode: QueryMode<true> = {
+  infinite: true,
+  queryFn: qraftInfiniteQueryFn,
+};
+
 function executeQraftQuery(
   requestFn: CreateAPIBasicClientOptions['requestFn'],
   baseUrl: CreateAPIBasicClientOptions['baseUrl'] | undefined,
@@ -71,8 +85,13 @@ function executeQraftQuery(
   if (body !== undefined) requestInfo.body = body;
   if (context.meta !== undefined) requestInfo.meta = context.meta;
 
-  return requestFn(
-    context.queryKey[0],
-    createQueryRequestFnInfo(context, requestInfo)
-  ).then(requestFnResponseResolver, requestFnResponseRejecter);
+  Object.defineProperty(requestInfo, 'signal', {
+    enumerable: true,
+    get: () => context.signal,
+  });
+
+  return requestFn(context.queryKey[0], requestInfo).then(
+    requestFnResponseResolver,
+    requestFnResponseRejecter
+  );
 }

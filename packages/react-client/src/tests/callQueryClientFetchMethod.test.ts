@@ -1,6 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
 import { callQueryClientFetchMethod } from '../lib/callQueryClientFetchMethod.js';
+import { standardQueryMode } from '../lib/qraftQueryFn.js';
 
 describe('callQueryClientFetchMethod', () => {
   it('should throw and error when parameters and queryKey are both provided', () => {
@@ -15,7 +16,7 @@ describe('callQueryClientFetchMethod', () => {
         },
         'fetchQuery',
         { url: 'https://example.com', method: 'get' },
-        false,
+        standardQueryMode,
         [
           {
             parameters: { query: { key: 'value' } },
@@ -47,7 +48,7 @@ describe('callQueryClientFetchMethod', () => {
         },
         'fetchQuery',
         { url: 'https://example.com', method: 'get' },
-        false,
+        standardQueryMode,
         [
           {
             queryKey: ['key'],
@@ -84,7 +85,7 @@ describe('callQueryClientFetchMethod', () => {
       },
       'fetchQuery',
       schema,
-      false,
+      standardQueryMode,
       [
         {
           parameters,

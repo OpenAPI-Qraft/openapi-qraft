@@ -6,31 +6,10 @@ type QueryParamsWithOptionalBody = NonNullable<RequestFnInfo['parameters']> & {
 };
 
 /**
- * Prepares parameters and body for requestFn calls, handling infinite query logic.
- * @param queryParams - The query parameters that may contain body.
- * @param pageParam - The page parameter for infinite queries.
- * @param infinite - Whether this is for an infinite query.
- * @returns Object with prepared parameters and body.
- * @remarks Returned `parameters` and untouched nested groups (e.g. `path`, `header`)
- * may reference objects from `queryParams` or `pageParam` and should be treated as readonly.
- */
-export function prepareRequestFnParameters(
-  queryParams: unknown,
-  pageParam: unknown,
-  infinite: boolean
-): {
-  parameters: RequestFnInfo['parameters'];
-  body: RequestFnInfo['body'];
-} {
-  return infinite
-    ? prepareInfiniteQueryParameters(queryParams, pageParam)
-    : prepareQueryParameters(queryParams);
-}
-
-/**
  * Prepares parameters and body for non-infinite query requestFn calls.
  * @param queryParams - The query parameters that may contain body.
  * @returns Object with prepared parameters and body.
+ * @remarks Returned `parameters` may reference `queryParams` directly when no `body` key is present and should be treated as readonly.
  */
 export function prepareQueryParameters(queryParams: unknown): {
   parameters: RequestFnInfo['parameters'];

@@ -9,6 +9,7 @@ import type {
 } from './composeQueryOptions.js';
 import { useMemo } from 'react';
 import { resolveQueryFn, resolveQueryKey } from './composeQueryOptions.js';
+import { qraftQueryFn } from './qraftQueryFn.js';
 
 /**
  * Composes the options for `useQueries` and `useSuspenseQueries`.
@@ -28,7 +29,7 @@ export function useComposeUseQueriesOptions<
   const { requestFn, baseUrl } = qraftOptions;
 
   const defaultQueryFn = useMemo(
-    () => resolveQueryFn({ requestFn, baseUrl }),
+    () => resolveQueryFn({ requestFn, baseUrl }, undefined, qraftQueryFn),
     [requestFn, baseUrl]
   );
 

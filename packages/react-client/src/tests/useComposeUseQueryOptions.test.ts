@@ -3,6 +3,7 @@ import type { QueryParametersInput } from '../lib/composeQueryOptions.js';
 import { QueryClient, skipToken } from '@tanstack/react-query';
 import { renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { infiniteQueryMode, standardQueryMode } from '../lib/qraftQueryFn.js';
 import { useComposeUseQueryOptions } from '../lib/useComposeUseQueryOptions.js';
 
 describe('useComposeUseQueryOptions', () => {
@@ -33,7 +34,7 @@ describe('useComposeUseQueryOptions', () => {
           { requestFn, baseUrl, queryClient },
           schema,
           [parameters, options],
-          false
+          standardQueryMode
         ),
       { initialProps }
     );
@@ -116,7 +117,7 @@ describe('useComposeUseQueryOptions', () => {
           { requestFn, baseUrl, queryClient },
           schema,
           [undefined, options],
-          true
+          infiniteQueryMode
         ),
       { initialProps }
     );
@@ -164,7 +165,7 @@ describe('useComposeUseQueryOptions', () => {
               queryFn: enabled ? undefined : skipToken,
             },
           ],
-          true
+          infiniteQueryMode
         ),
       { initialProps: { enabled: true } }
     );

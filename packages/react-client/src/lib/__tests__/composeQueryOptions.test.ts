@@ -16,6 +16,7 @@ import type {
   OperationParameters,
   ResolvedQueryKey,
 } from '../composeQueryOptions.js';
+import type { QueryMode } from '../qraftQueryFn.js';
 import { skipToken } from '@tanstack/react-query';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import {
@@ -24,6 +25,11 @@ import {
   resolveQueryFn,
   resolveQueryKey,
 } from '../composeQueryOptions.js';
+import {
+  infiniteQueryMode,
+  qraftQueryFn,
+  standardQueryMode,
+} from '../qraftQueryFn.js';
 
 describe('composeQueryOptions', () => {
   const schema = {
@@ -69,7 +75,7 @@ describe('composeQueryOptions', () => {
       { requestFn, baseUrl },
       schema,
       [parameters, { staleTime: 5000, select }],
-      false
+      standardQueryMode
     );
 
     expect(result.queryKey).toEqual([
@@ -110,7 +116,7 @@ describe('composeQueryOptions', () => {
       { requestFn, baseUrl },
       schema,
       [],
-      false
+      standardQueryMode
     );
 
     expect(result.queryKey).toEqual([{ ...schema, infinite: false }, {}]);
@@ -135,7 +141,7 @@ describe('composeQueryOptions', () => {
       { requestFn, baseUrl },
       postSchema,
       [parameters, { initialPageParam: { query: { cursor: 'p1' } } }],
-      true
+      infiniteQueryMode
     );
 
     expect(result.queryKey).toEqual([
@@ -187,7 +193,7 @@ describe('composeQueryOptions', () => {
           baseUrl: 'https://override.example.com',
         },
       ],
-      false
+      standardQueryMode
     );
 
     expect(result).toEqual({
@@ -211,7 +217,7 @@ describe('composeQueryOptions', () => {
       { requestFn, baseUrl },
       schema,
       [parameters, { queryFn: skipToken, initialPageParam: undefined }],
-      true
+      infiniteQueryMode
     );
 
     expect(result).toEqual({
@@ -230,15 +236,15 @@ describe('composeQueryOptions', () => {
     }));
     const parameters = { path: { id: '42' } };
 
-    const composeConditional = (enabled: boolean, infinite: boolean) =>
+    const composeConditional = (enabled: boolean, mode: QueryMode) =>
       composeQueryOptions(
         { requestFn, baseUrl },
         schema,
         [parameters, { queryFn: enabled ? undefined : skipToken }],
-        infinite
+        mode
       );
 
-    const enabledStandard = composeConditional(true, false);
+    const enabledStandard = composeConditional(true, standardQueryMode);
     expect(enabledStandard.queryKey).toEqual([
       { ...schema, infinite: false },
       parameters,
@@ -252,13 +258,13 @@ describe('composeQueryOptions', () => {
     ).resolves.toEqual({ ok: true });
     expect(requestFn).toHaveBeenCalledTimes(1);
 
-    const disabledStandard = composeConditional(false, false);
+    const disabledStandard = composeConditional(false, standardQueryMode);
     expect(disabledStandard).toEqual({
       queryKey: [{ ...schema, infinite: false }, parameters],
       queryFn: skipToken,
     });
 
-    const enabledInfinite = composeConditional(true, true);
+    const enabledInfinite = composeConditional(true, infiniteQueryMode);
     expect(enabledInfinite.queryKey).toEqual([
       { ...schema, infinite: true },
       parameters,
@@ -266,7 +272,7 @@ describe('composeQueryOptions', () => {
     expect(enabledInfinite.initialPageParam).toEqual({});
     expect(typeof enabledInfinite.queryFn).toBe('function');
 
-    const disabledInfinite = composeConditional(false, true);
+    const disabledInfinite = composeConditional(false, infiniteQueryMode);
     expect(disabledInfinite).toEqual({
       initialPageParam: {},
       queryKey: [{ ...schema, infinite: true }, parameters],
@@ -285,7 +291,7 @@ describe('composeQueryOptions', () => {
       { requestFn, baseUrl },
       schema,
       [undefined, { getNextPageParam }],
-      true
+      infiniteQueryMode
     );
     expect(omittedWithOptions).toEqual({
       initialPageParam: {},
@@ -298,7 +304,7 @@ describe('composeQueryOptions', () => {
       { requestFn, baseUrl },
       schema,
       [],
-      true
+      infiniteQueryMode
     );
     expect(omittedWithoutOptions).toEqual({
       initialPageParam: {},
@@ -313,7 +319,7 @@ describe('composeQueryOptions', () => {
       { requestFn, baseUrl },
       schema,
       [undefined, { queryFn: skipToken, getNextPageParam }],
-      true
+      infiniteQueryMode
     );
     expect(omittedWithSkipToken).toEqual({
       initialPageParam: {},
@@ -326,7 +332,7 @@ describe('composeQueryOptions', () => {
       { requestFn, baseUrl },
       schema,
       [undefined, { initialPageParam: undefined, getNextPageParam }],
-      true
+      infiniteQueryMode
     );
     expect('initialPageParam' in explicitUndefined).toBe(true);
     expect(explicitUndefined.initialPageParam).toBeUndefined();
@@ -335,7 +341,7 @@ describe('composeQueryOptions', () => {
       { requestFn, baseUrl },
       schema,
       [undefined, { staleTime: 1000 }],
-      false
+      standardQueryMode
     );
     expect('initialPageParam' in nonInfiniteWithOptions).toBe(false);
 
@@ -343,7 +349,7 @@ describe('composeQueryOptions', () => {
       { requestFn, baseUrl },
       schema,
       [],
-      false
+      standardQueryMode
     );
     expect('initialPageParam' in nonInfiniteWithoutOptions).toBe(false);
   });
@@ -362,7 +368,7 @@ describe('composeQueryOptions', () => {
       { requestFn, baseUrl },
       schema,
       [existingQueryKey],
-      false
+      standardQueryMode
     );
 
     expect(result.queryKey).toBe(existingQueryKey);
@@ -404,7 +410,7 @@ describe('composeQueryOptions', () => {
           retry: false,
         },
       ],
-      false
+      standardQueryMode
     );
 
     expect('requestFn' in result).toBe(false);
@@ -438,7 +444,7 @@ describe('composeQueryOptions', () => {
       { requestFn, baseUrl },
       schema,
       [{ path: { id: '1' } }, { baseUrl: '' }],
-      false
+      standardQueryMode
     );
 
     expect('baseUrl' in result).toBe(false);
@@ -467,7 +473,7 @@ describe('composeQueryOptions', () => {
       { requestFn, baseUrl },
       schema,
       [{ path: { id: '1' } }, { queryFn: customQueryFn }],
-      false
+      standardQueryMode
     );
 
     expect(result.queryFn).toBe(customQueryFn);
@@ -491,7 +497,7 @@ describe('composeQueryOptions', () => {
           { path: { id: '1' } },
           { queryFn: customQueryFn, requestFn: customRequestFn },
         ],
-        false
+        standardQueryMode
       )
     ).toThrow(/options\.queryFn and options\.requestFn are mutually exclusive/);
 
@@ -503,7 +509,7 @@ describe('composeQueryOptions', () => {
           { path: { id: '1' } },
           { queryFn: skipToken, requestFn: customRequestFn },
         ],
-        false
+        standardQueryMode
       )
     ).toThrow(/options\.queryFn and options\.requestFn are mutually exclusive/);
   });
@@ -519,7 +525,7 @@ describe('composeQueryOptions', () => {
       { requestFn: errorResponseRequestFn, baseUrl },
       schema,
       [{ path: { id: '1' } }],
-      false
+      standardQueryMode
     );
     const queryFn1 = opts1.queryFn as (
       ctx: QueryFunctionContext<any>
@@ -537,7 +543,7 @@ describe('composeQueryOptions', () => {
       { requestFn: rejectingRequestFn, baseUrl },
       schema,
       [{ path: { id: '1' } }],
-      false
+      standardQueryMode
     );
     const queryFn2 = opts2.queryFn as (
       ctx: QueryFunctionContext<any>
@@ -561,7 +567,7 @@ describe('composeQueryOptions', () => {
       { requestFn, baseUrl },
       schema,
       [{ path: { id: '1' } }],
-      false
+      standardQueryMode
     );
 
     const queryFn = result.queryFn as (
@@ -579,7 +585,7 @@ describe('composeQueryOptions', () => {
       undefined,
       schema,
       [{ path: { id: '1' } }],
-      false
+      standardQueryMode
     );
 
     expect(result.queryKey).toEqual([
@@ -601,16 +607,16 @@ describe('composeQueryOptions', () => {
       undefined,
       schema,
       [validParams],
-      true
+      infiniteQueryMode
     );
     const standardResult = composeQueryOptions(
       undefined,
       schema,
       [validParams],
-      false
+      standardQueryMode
     );
-    const composeWithDynamicInfinite = (infinite: boolean) =>
-      composeQueryOptions(undefined, schema, [validParams], infinite);
+    const composeWithDynamicMode = (mode: QueryMode) =>
+      composeQueryOptions(undefined, schema, [validParams], mode);
 
     expectTypeOf(infiniteResult).toEqualTypeOf<ComposedQueryOptions<true>>();
     expectTypeOf(infiniteResult.queryKey).toEqualTypeOf<
@@ -620,13 +626,15 @@ describe('composeQueryOptions', () => {
     expectTypeOf(standardResult.queryKey).toEqualTypeOf<
       ServiceOperationQueryKey<OperationSchema, unknown>
     >();
-    expectTypeOf(composeWithDynamicInfinite).returns.toEqualTypeOf<
+    expectTypeOf(composeWithDynamicMode).returns.toEqualTypeOf<
       ComposedQueryOptions<boolean>
     >();
     expectTypeOf(
-      composeWithDynamicInfinite
+      composeWithDynamicMode
     ).returns.toEqualTypeOf<ComposedQueryOptions>();
-    expectTypeOf(composeWithDynamicInfinite(false).queryKey).toEqualTypeOf<
+    expectTypeOf(
+      composeWithDynamicMode(standardQueryMode).queryKey
+    ).toEqualTypeOf<
       | ServiceOperationQueryKey<OperationSchema, unknown>
       | ServiceOperationInfiniteQueryKey<OperationSchema, unknown>
     >();
@@ -637,12 +645,17 @@ describe('composeQueryOptions', () => {
     >();
 
     const _assertTypeErrors = () => {
-      // @ts-expect-error - arbitrary non-OpenAPI parameter keys are rejected
-      composeQueryOptions(undefined, schema, [{ key: 'value' }], false);
+      composeQueryOptions(
+        undefined,
+        schema,
+        // @ts-expect-error - arbitrary non-OpenAPI parameter keys are rejected
+        [{ key: 'value' }],
+        standardQueryMode
+      );
       // @ts-expect-error - skipToken is not accepted as parameters
-      composeQueryOptions(undefined, schema, [skipToken], false);
+      composeQueryOptions(undefined, schema, [skipToken], standardQueryMode);
       // @ts-expect-error - skipToken is not accepted as parameters for infinite queries
-      composeQueryOptions(undefined, schema, [skipToken], true);
+      composeQueryOptions(undefined, schema, [skipToken], infiniteQueryMode);
     };
     void _assertTypeErrors;
 
@@ -777,12 +790,20 @@ describe('resolveQueryFn', () => {
     const customQueryFn = vi.fn(async () => ({}));
 
     expect(
-      resolveQueryFn({ requestFn, baseUrl }, { queryFn: customQueryFn })
+      resolveQueryFn(
+        { requestFn, baseUrl },
+        { queryFn: customQueryFn },
+        qraftQueryFn
+      )
     ).toBe(customQueryFn);
-    expect(resolveQueryFn({ requestFn, baseUrl }, { queryFn: skipToken })).toBe(
-      skipToken
-    );
-    expect(resolveQueryFn(undefined)).toBeUndefined();
+    expect(
+      resolveQueryFn(
+        { requestFn, baseUrl },
+        { queryFn: skipToken },
+        qraftQueryFn
+      )
+    ).toBe(skipToken);
+    expect(resolveQueryFn(undefined, undefined, qraftQueryFn)).toBeUndefined();
   });
 
   it('binds qraftQueryFn with client defaults when options are omitted', async () => {
@@ -791,7 +812,11 @@ describe('resolveQueryFn', () => {
       response: new Response(),
     }));
 
-    const boundFn = resolveQueryFn({ requestFn, baseUrl });
+    const boundFn = resolveQueryFn(
+      { requestFn, baseUrl },
+      undefined,
+      qraftQueryFn
+    );
     expect(typeof boundFn).toBe('function');
 
     const queryKey = [
@@ -828,7 +853,8 @@ describe('resolveQueryFn', () => {
 
     const boundFn = resolveQueryFn(
       { requestFn: defaultRequestFn, baseUrl },
-      { requestFn: customRequestFn, baseUrl: '' }
+      { requestFn: customRequestFn, baseUrl: '' },
+      qraftQueryFn
     );
     expect(typeof boundFn).toBe('function');
 
@@ -866,29 +892,33 @@ describe('resolveQueryFn', () => {
       _context: QueryFunctionContext<QueryKey, { cursor: string }>
     ) => ({});
     const resolveFromUseQueryOptions = (options?: UseQueryOptions) =>
-      resolveQueryFn(qraftOptions, { queryFn: options?.queryFn });
+      resolveQueryFn(qraftOptions, { queryFn: options?.queryFn }, qraftQueryFn);
 
-    expectTypeOf(resolveQueryFn(qraftOptions)).toEqualTypeOf<
-      QueryFunction<any, any> | undefined
-    >();
     expectTypeOf(
-      resolveQueryFn(qraftOptions, { requestFn, baseUrl: '' })
+      resolveQueryFn(qraftOptions, undefined, qraftQueryFn)
     ).toEqualTypeOf<QueryFunction<any, any> | undefined>();
     expectTypeOf(
-      resolveQueryFn(qraftOptions, { queryFn: typedQueryFn })
+      resolveQueryFn(qraftOptions, { requestFn, baseUrl: '' }, qraftQueryFn)
     ).toEqualTypeOf<QueryFunction<any, any> | undefined>();
     expectTypeOf(
-      resolveQueryFn(qraftOptions, { queryFn: infiniteQueryFn })
+      resolveQueryFn(qraftOptions, { queryFn: typedQueryFn }, qraftQueryFn)
+    ).toEqualTypeOf<QueryFunction<any, any> | undefined>();
+    expectTypeOf(
+      resolveQueryFn(qraftOptions, { queryFn: infiniteQueryFn }, qraftQueryFn)
     ).toEqualTypeOf<
       typeof infiniteQueryFn | QueryFunction<any, any> | undefined
     >();
     expectTypeOf(
-      resolveQueryFn(qraftOptions, { queryFn: skipToken })
+      resolveQueryFn(qraftOptions, { queryFn: skipToken }, qraftQueryFn)
     ).toEqualTypeOf<QueryFunction<any, any> | SkipToken | undefined>();
     const conditionalQueryFn = (enabled: boolean) =>
-      resolveQueryFn(qraftOptions, {
-        queryFn: enabled ? undefined : skipToken,
-      });
+      resolveQueryFn(
+        qraftOptions,
+        {
+          queryFn: enabled ? undefined : skipToken,
+        },
+        qraftQueryFn
+      );
 
     expect(typeof conditionalQueryFn(true)).toBe('function');
     expect(conditionalQueryFn(false)).toBe(skipToken);
