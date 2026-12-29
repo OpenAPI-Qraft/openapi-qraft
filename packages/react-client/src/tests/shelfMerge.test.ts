@@ -92,4 +92,64 @@ describe('shelfMerge', () => {
       header: 3,
     });
   });
+
+  it('preserves null and non-plain object property values instead of coercing to {}', () => {
+    const date = new Date('2026-01-01T00:00:00.000Z');
+    const headers = new Headers({ 'x-test': '1' });
+    const formData = new FormData();
+    formData.append('field', 'value');
+
+    const result = shelfMerge<Record<string, unknown>>(
+      2,
+      {
+        query: { page: 1 },
+        header: { 'x-old': '1' },
+        date: { old: true },
+        body: { old: true },
+      },
+      {
+        query: null,
+        header: headers,
+        date,
+        body: formData,
+      }
+    );
+
+    expect(result.query).toBeNull();
+    expect(result.header).toBe(headers);
+    expect(result.date).toBe(date);
+    expect(result.body).toBe(formData);
+  });
+
+  it('ignores non-plain top-level arguments', () => {
+    class CustomBox {
+      value = 1;
+    }
+    const formData = new FormData();
+    formData.append('field', 'value');
+
+    expect(
+      shelfMerge<unknown>(
+        2,
+        { query: { page: 1 } },
+        ['ignored'],
+        formData,
+        new CustomBox(),
+        'ignored',
+        null,
+        undefined
+      )
+    ).toEqual({ query: { page: 1 } });
+  });
+
+  it('merges null-prototype plain objects', () => {
+    const base = Object.create(null) as Record<string, unknown>;
+    base.query = { limit: 10 };
+    const override = Object.create(null) as Record<string, unknown>;
+    override.query = { cursor: 'p2' };
+
+    expect(shelfMerge(2, base, override)).toEqual({
+      query: { limit: 10, cursor: 'p2' },
+    });
+  });
 });

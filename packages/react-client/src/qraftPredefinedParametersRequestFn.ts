@@ -1,10 +1,12 @@
 import type {
+  HeadersOptions,
   OperationSchema,
   RequestFn,
   RequestFnInfo,
   RequestFnOptions,
   RequestFnResponse,
 } from './lib/requestFn.js';
+import { mergeHeaders } from './lib/mergeHeaders.js';
 import { shelfMerge } from './lib/shelfMerge.js';
 
 export type QraftPredefinedParameterValue<TValue> =
@@ -78,24 +80,30 @@ export function qraftPredefinedParametersRequestFn<
         resolveQraftPredefinedParameters(item.parameters)
       )
     ).then((resolvedPredefinedParameters) => {
-      const mergedParameters = resolvedPredefinedParameters.reduce(
-        (acc, item) => {
-          acc = shelfMerge(2, acc, item);
-          return acc;
-        },
-        {}
-      );
+      const mergedParameters = shelfMerge<
+        Record<string, Record<string, unknown>>
+      >(2, ...resolvedPredefinedParameters);
 
-      const parameters = shelfMerge(
+      const parameters = shelfMerge<Record<string, unknown> | undefined>(
         2,
         mergedParameters,
         requestInfo.parameters
       );
 
+      const requestHeader = requestInfo.parameters?.header;
+      if (
+        mergedParameters.header !== undefined &&
+        (requestHeader instanceof Headers || Array.isArray(requestHeader))
+      ) {
+        parameters.header = mergeHeaders(
+          mergedParameters.header as HeadersOptions,
+          requestHeader
+        );
+      }
+
       const nextRequestInfo: {
         -readonly [K in keyof RequestFnInfo]: RequestFnInfo[K];
-      } = { ...requestInfo };
-      if (parameters !== undefined) nextRequestInfo.parameters = parameters;
+      } = { ...requestInfo, parameters };
 
       return requestFn(schema, nextRequestInfo, options);
     });

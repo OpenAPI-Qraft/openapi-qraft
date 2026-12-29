@@ -1,6 +1,6 @@
 import type { HeadersOptions } from '../lib/requestFn.js';
 import { describe, expect, it } from 'vitest';
-import { mergeHeaders } from '../lib/requestFn.js';
+import { mergeHeaders } from '../lib/mergeHeaders.js';
 
 describe('mergeHeaders', () => {
   it('returns an empty Headers instance when no arguments are provided', () => {
@@ -33,12 +33,17 @@ describe('mergeHeaders', () => {
     expect(result.get('X-Test')).toBe('test2');
   });
 
+  it('merges headers from tuple arrays', () => {
+    const result = mergeHeaders({ 'X-Base': 'base' }, [['X-Test', 'test']]);
+    expect(result.get('X-Base')).toBe('base');
+    expect(result.get('X-Test')).toBe('test');
+  });
+
   it('removes headers with a null value', () => {
-    const headersObject: HeadersOptions = {
-      'X-Test': 'test',
-      'X-Remove': null,
-    };
-    const result = mergeHeaders(headersObject);
+    const result = mergeHeaders(
+      { 'X-Test': 'test', 'X-Remove': 'initial' },
+      { 'X-Remove': null }
+    );
     expect(result.get('X-Test')).toBe('test');
     expect(result.get('X-Remove')).toBeNull();
   });

@@ -252,4 +252,128 @@ describe('qraftPredefinedParametersRequestFn(...)', () => {
       ],
     ]);
   });
+
+  it('merges predefined headers with Headers instances and tuple arrays without dropping predefined values', async () => {
+    const requestFnMock = vi.fn().mockResolvedValue({
+      data: {},
+      response: new Response(),
+    });
+
+    const predefinedRequestFn = qraftPredefinedParametersRequestFn(
+      [
+        {
+          requestPattern: '/**',
+          parameters: [
+            {
+              in: 'header',
+              name: 'x-monite-version',
+              value: '1.0.0',
+            },
+            {
+              in: 'header',
+              name: 'x-entity-id',
+              value: 'predefined-entity',
+            },
+          ],
+        },
+      ],
+      [
+        {
+          requestPattern: '/**',
+          methods: ['patch'],
+          paths: ['/approval_policies/{approval_policy_id}'],
+        },
+      ],
+      requestFnMock
+    );
+
+    const emptyHeaders = new Headers();
+    await predefinedRequestFn(
+      services.approvalPolicies.patchApprovalPoliciesId.schema,
+      { parameters: { header: emptyHeaders } }
+    );
+
+    const overrideHeaders = new Headers({
+      'X-Monite-Version': '2.0.0',
+      'x-trace-id': 'trace-1',
+    });
+    await predefinedRequestFn(
+      services.approvalPolicies.patchApprovalPoliciesId.schema,
+      { parameters: { header: overrideHeaders } }
+    );
+
+    await predefinedRequestFn(
+      services.approvalPolicies.patchApprovalPoliciesId.schema,
+      {
+        parameters: {
+          header: [
+            ['X-Monite-Version', '3.0.0'],
+            ['x-array-header', 'from-tuple'],
+          ],
+        },
+      }
+    );
+
+    const firstHeader = requestFnMock.mock.calls[0]?.[1].parameters?.header;
+    expect(firstHeader).toBeInstanceOf(Headers);
+    expect(Object.fromEntries(firstHeader?.entries() ?? [])).toEqual({
+      'x-monite-version': '1.0.0',
+      'x-entity-id': 'predefined-entity',
+    });
+
+    const secondHeader = requestFnMock.mock.calls[1]?.[1].parameters?.header;
+    expect(secondHeader).toBeInstanceOf(Headers);
+    expect(Object.fromEntries(secondHeader?.entries() ?? [])).toEqual({
+      'x-monite-version': '2.0.0',
+      'x-entity-id': 'predefined-entity',
+      'x-trace-id': 'trace-1',
+    });
+    expect(Object.fromEntries(overrideHeaders.entries())).toEqual({
+      'x-monite-version': '2.0.0',
+      'x-trace-id': 'trace-1',
+    });
+
+    const thirdHeader = requestFnMock.mock.calls[2]?.[1].parameters?.header;
+    expect(thirdHeader).toBeInstanceOf(Headers);
+    expect(Object.fromEntries(thirdHeader?.entries() ?? [])).toEqual({
+      'x-monite-version': '3.0.0',
+      'x-entity-id': 'predefined-entity',
+      'x-array-header': 'from-tuple',
+    });
+  });
+
+  it('keeps caller Headers instance when predefined parameters define only query values', async () => {
+    const requestFnMock = vi.fn().mockResolvedValue({
+      data: {},
+      response: new Response(),
+    });
+
+    const predefinedRequestFn = qraftPredefinedParametersRequestFn(
+      [
+        {
+          requestPattern: '/**',
+          parameters: [{ in: 'query', name: 'tenant', value: 'acme' }],
+        },
+      ],
+      [
+        {
+          requestPattern: '/**',
+          methods: ['patch'],
+          paths: ['/approval_policies/{approval_policy_id}'],
+        },
+      ],
+      requestFnMock
+    );
+
+    const callerHeaders = new Headers({ 'x-trace-id': 'trace-1' });
+    await predefinedRequestFn(
+      services.approvalPolicies.patchApprovalPoliciesId.schema,
+      { parameters: { header: callerHeaders } }
+    );
+
+    expect(requestFnMock.mock.calls[0]?.[1].parameters).toEqual({
+      query: { tenant: 'acme' },
+      header: callerHeaders,
+    });
+  });
 });

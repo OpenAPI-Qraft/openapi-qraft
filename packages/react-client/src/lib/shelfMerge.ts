@@ -1,35 +1,27 @@
+import { isPlainObject } from './isPlainObject.js';
+
 /**
- * Merges objects with provided depth
- * @param depth
- * @param args
+ * Merges plain objects up to the provided depth.
+ * Non-plain values overwrite earlier values instead of being recursed into.
+ * @param depth - Maximum nesting depth to merge.
+ * @param args - Objects to merge from left to right.
+ * @returns A new plain object containing the merged properties.
  */
-export function shelfMerge<T>(depth = 2, ...args: T[]): T {
-  return args.reduce((acc, arg) => {
-    if (!arg || typeof arg !== 'object') return acc;
+export function shelfMerge<T>(depth = 2, ...args: T[]): NonNullable<T> {
+  const merged = args.reduce<Record<string, unknown>>((acc, arg) => {
+    if (!isPlainObject(arg)) return acc;
 
-    Object.entries(arg).forEach(([key, value]) => {
-      if (typeof value !== 'object') {
-        acc[key as never] = value as never;
-        return;
-      }
+    for (const [key, value] of Object.entries(arg)) {
+      if (key === '__proto__') continue;
 
-      if (Array.isArray(value)) {
-        acc[key as never] = value as never;
-        return;
-      }
-
-      if (depth > 1) {
-        acc[key as never] = shelfMerge(
-          depth - 1,
-          acc[key as never],
-          value
-        ) as never;
-        return;
-      }
-
-      acc[key as never] = value as never;
-    });
+      acc[key] =
+        depth > 1 && isPlainObject(value)
+          ? shelfMerge(depth - 1, acc[key], value)
+          : value;
+    }
 
     return acc;
-  }, {} as T);
+  }, {});
+
+  return merged as NonNullable<T>;
 }
