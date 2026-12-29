@@ -1,9 +1,7 @@
 import type { RequestFnInfo } from './requestFn.js';
-import { shelfMerge } from './shelfMerge.js';
+import { isPlainObject, shelfMerge } from './shelfMerge.js';
 
-type RequestFnParameters = NonNullable<RequestFnInfo['parameters']>;
-
-type QueryParamsWithOptionalBody = RequestFnParameters & {
+type QueryParamsWithOptionalBody = NonNullable<RequestFnInfo['parameters']> & {
   readonly body?: RequestFnInfo['body'];
 };
 
@@ -22,60 +20,72 @@ export function prepareRequestFnParameters(
   parameters: RequestFnInfo['parameters'];
   body: RequestFnInfo['body'];
 } {
-  const queryRequestParameters: QueryParamsWithOptionalBody =
-    typeof queryParams === 'object' && queryParams !== null ? queryParams : {};
-  const { body, ...parameters } = queryRequestParameters;
+  const base: QueryParamsWithOptionalBody | undefined = isPlainObject(
+    queryParams
+  )
+    ? queryParams
+    : undefined;
+  const page: QueryParamsWithOptionalBody | undefined =
+    infinite && isPlainObject(pageParam) ? pageParam : undefined;
 
-  if (!infinite) {
-    return {
-      parameters,
-      body,
-    };
+  if (!base) {
+    return page
+      ? { parameters: omitBody(page), body: page.body }
+      : { parameters: {}, body: undefined };
   }
 
-  const pageRequestParameters: QueryParamsWithOptionalBody | undefined =
-    typeof pageParam === 'object' && pageParam !== null ? pageParam : undefined;
+  if (!page) {
+    return { parameters: omitBody(base), body: base.body };
+  }
+
+  let body = base.body;
+  if (page.body !== undefined) {
+    body =
+      isPlainObject(base.body) && isPlainObject(page.body)
+        ? shelfMerge(1, base.body, page.body)
+        : page.body;
+  }
 
   return {
-    parameters: shelfMerge<RequestFnInfo['parameters']>(
-      2,
-      parameters,
-      omitBodyFromPageParam(pageRequestParameters)
-    ),
-    body: mergeBodyWithPageParam(body, pageRequestParameters),
+    parameters: mergeParameters(base, page),
+    body,
   };
 }
 
-/**
- * Removes body from pageParam if it exists.
- * @returns Page parameters without body, or undefined when pageParam is undefined.
- */
-function omitBodyFromPageParam(
-  pageParam: QueryParamsWithOptionalBody | undefined
+function omitBody(
+  params: QueryParamsWithOptionalBody
 ): RequestFnInfo['parameters'] {
-  if (!pageParam) {
-    return undefined;
-  }
-
-  if ('body' in pageParam) {
-    const { body: _body, ...pageParameters } = pageParam;
-    return pageParameters;
-  }
-
-  return pageParam;
+  if (!Object.prototype.hasOwnProperty.call(params, 'body')) return params;
+  const { body: _body, ...parameters } = params;
+  return parameters;
 }
 
-/**
- * Merges body with pageParam.body if pageParam contains body.
- * @returns Merged request body or the original body when pageParam has no body.
- */
-function mergeBodyWithPageParam(
-  body: RequestFnInfo['body'],
-  pageParam: QueryParamsWithOptionalBody | undefined
-): RequestFnInfo['body'] {
-  if (pageParam && 'body' in pageParam) {
-    return shelfMerge<RequestFnInfo['body']>(1, body, pageParam.body);
+function mergeParameters(
+  base: QueryParamsWithOptionalBody,
+  page: QueryParamsWithOptionalBody
+): RequestFnInfo['parameters'] {
+  let merged: Record<string, unknown> | undefined;
+
+  for (const [key, value] of Object.entries(page)) {
+    if (key === 'body') continue;
+
+    if (!merged) {
+      let copied: Record<string, unknown> | undefined;
+      for (const [baseKey, baseValue] of Object.entries(base)) {
+        if (baseKey === 'body') continue;
+        copied ??= {};
+        copied[baseKey] = baseValue;
+      }
+      if (!copied) return omitBody(page);
+      merged = copied;
+    }
+
+    const baseValue = merged[key];
+    merged[key] =
+      isPlainObject(baseValue) && isPlainObject(value)
+        ? shelfMerge(1, baseValue, value)
+        : value;
   }
 
-  return body;
+  return merged ?? omitBody(base);
 }
