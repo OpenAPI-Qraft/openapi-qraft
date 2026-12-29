@@ -1,6 +1,6 @@
 import type { APIBasicClientServices, APIBasicQueryClientServices, APIDefaultQueryClientServices, APIQueryClientServices, APIUtilityClientServices, CreateAPIBasicClientOptions, CreateAPIBasicQueryClientOptions, CreateAPIClientOptions, CreateAPIQueryClientOptions } from "@openapi-qraft/react";
 import type { mutationOptions, queryOptions } from "@openapi-qraft/react/callbacks/index";
-import { qraftAPIClient } from "@openapi-qraft/react";
+import { qraftAPIClient } from "@openapi-qraft/react/qraftAPIClient";
 import { services } from "./services/index.js";
 const defaultCallbacks = {} as const;
 export function createAPIClient2(options: CreateAPIQueryClientOptions, callbacks: AllCallbacks): APIDefaultQueryClientServices<Services>;

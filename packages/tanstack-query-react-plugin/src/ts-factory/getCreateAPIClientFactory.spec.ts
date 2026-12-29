@@ -49,7 +49,14 @@ describe('getCreateAPIClientFactory', () => {
     );
 
     expect(code).toContain(
-      'import { queryOptions, infiniteQueryOptions, mutationOptions, queryFilter, infiniteQueryFilter, mutationFilter } from "@openapi-qraft/react/callbacks/index";'
+      [
+        'import { queryOptions } from "@openapi-qraft/react/callbacks/queryOptions";',
+        'import { infiniteQueryOptions } from "@openapi-qraft/react/callbacks/infiniteQueryOptions";',
+        'import { mutationOptions } from "@openapi-qraft/react/callbacks/mutationOptions";',
+        'import { queryFilter } from "@openapi-qraft/react/callbacks/queryFilter";',
+        'import { infiniteQueryFilter } from "@openapi-qraft/react/callbacks/infiniteQueryFilter";',
+        'import { mutationFilter } from "@openapi-qraft/react/callbacks/mutationFilter";',
+      ].join('\n')
     );
     expect(code).toContain(
       [
@@ -87,7 +94,11 @@ describe('getCreateAPIClientFactory', () => {
     );
 
     expect(code).toContain(
-      'import { queryOptions, mutationOptions, queryFilter } from "@openapi-qraft/react/callbacks/index";'
+      [
+        'import { queryOptions } from "@openapi-qraft/react/callbacks/queryOptions";',
+        'import { mutationOptions } from "@openapi-qraft/react/callbacks/mutationOptions";',
+        'import { queryFilter } from "@openapi-qraft/react/callbacks/queryFilter";',
+      ].join('\n')
     );
     expect(code).toContain(
       [
@@ -157,7 +168,12 @@ describe('getCreateAPIClientFactory', () => {
     expect(code).not.toContain('import * as allCallbacks');
     expect(code).not.toContain('import type * as allCallbacks');
     expect(code).toContain(
-      `import { ${expectedCallbacks.join(', ')} } from "@openapi-qraft/react/callbacks/index";`
+      expectedCallbacks
+        .map(
+          (name) =>
+            `import { ${name} } from "@openapi-qraft/react/callbacks/${name}";`
+        )
+        .join('\n')
     );
     expect(code).toContain(
       [
@@ -193,7 +209,12 @@ describe('getCreateAPIClientFactory', () => {
     expect(expectedCallbacks).toContain('infiniteQuery');
     expect(codeWithExplicit).not.toContain('import * as allCallbacks');
     expect(codeWithExplicit).toContain(
-      `import { ${expectedCallbacks.join(', ')} } from "@openapi-qraft/react/callbacks/index";`
+      expectedCallbacks
+        .map(
+          (name) =>
+            `import { ${name} } from "@openapi-qraft/react/callbacks/${name}";`
+        )
+        .join('\n')
     );
     expect(codeWithExplicit).toContain('const allCallbacks = {');
     expect(codeWithExplicit).toContain('    query,');
@@ -230,7 +251,10 @@ describe('getCreateAPIClientFactory', () => {
       `import type { ${remaining.join(', ')} } from "@openapi-qraft/react/callbacks/index";`
     );
     expect(subsetCode).toContain(
-      'import { useQuery, useMutation } from "@openapi-qraft/react/callbacks/index";'
+      [
+        'import { useQuery } from "@openapi-qraft/react/callbacks/useQuery";',
+        'import { useMutation } from "@openapi-qraft/react/callbacks/useMutation";',
+      ].join('\n')
     );
     expect(subsetCode).toContain('type AllCallbacks = {');
     expect(subsetCode).toContain('    useQuery: typeof useQuery;');
@@ -302,8 +326,10 @@ describe('getCreateAPIClientFactory', () => {
 
     expect(extractTypeAliases(allCode)).toMatchInlineSnapshot(`
       "type { APIBasicClientServices, APIBasicQueryClientServices, APIDefaultQueryClientServices, APIUtilityClientServices, CreateAPIBasicClientOptions, CreateAPIBasicQueryClientOptions, CreateAPIClientOptions, CreateAPIQueryClientOptions } from "@openapi-qraft/react";
-      import { qraftAPIClient } from "@openapi-qraft/react";
-      import { operationInvokeFn, useMutation, useQuery } from "@openapi-qraft/react/callbacks/index";
+      import { qraftAPIClient } from "@openapi-qraft/react/qraftAPIClient";
+      import { operationInvokeFn } from "@openapi-qraft/react/callbacks/operationInvokeFn";
+      import { useMutation } from "@openapi-qraft/react/callbacks/useMutation";
+      import { useQuery } from "@openapi-qraft/react/callbacks/useQuery";
       import { services } from "./services/index.js";
       const allCallbacks = {
           operationInvokeFn,
@@ -353,8 +379,9 @@ describe('getCreateAPIClientFactory', () => {
     expect(extractTypeAliases(subsetCode)).toMatchInlineSnapshot(`
       "type { APIBasicClientServices, APIBasicQueryClientServices, APIDefaultQueryClientServices, APIQueryClientServices, APIUtilityClientServices, CreateAPIBasicClientOptions, CreateAPIBasicQueryClientOptions, CreateAPIClientOptions, CreateAPIQueryClientOptions } from "@openapi-qraft/react";
       import type { operationInvokeFn } from "@openapi-qraft/react/callbacks/index";
-      import { qraftAPIClient } from "@openapi-qraft/react";
-      import { useQuery, useMutation } from "@openapi-qraft/react/callbacks/index";
+      import { qraftAPIClient } from "@openapi-qraft/react/qraftAPIClient";
+      import { useQuery } from "@openapi-qraft/react/callbacks/useQuery";
+      import { useMutation } from "@openapi-qraft/react/callbacks/useMutation";
       import { services } from "./services/index.js";
       const defaultCallbacks = {
           useQuery,
@@ -407,7 +434,7 @@ describe('getCreateAPIClientFactory', () => {
 
     expect(extractTypeAliases(noneCode)).toMatchInlineSnapshot(`
       "type { APIBasicClientServices, APIBasicQueryClientServices, APIDefaultQueryClientServices, APIQueryClientServices, APIUtilityClientServices, CreateAPIBasicClientOptions, CreateAPIBasicQueryClientOptions, CreateAPIClientOptions, CreateAPIQueryClientOptions } from "@openapi-qraft/react";
-      import { qraftAPIClient } from "@openapi-qraft/react";
+      import { qraftAPIClient } from "@openapi-qraft/react/qraftAPIClient";
       import { services } from "./services/index.js";
       const defaultCallbacks = {} as const;
       export function createAPIClient(options: CreateAPIQueryClientOptions, callbacks: AllCallbacks): APIDefaultQueryClientServices<Services>;
@@ -453,7 +480,10 @@ describe('getCreateAPIClientFactory', () => {
       'import type { operationInvokeFn, useQuery } from "@openapi-qraft/react/callbacks/index";'
     );
     expect(code).toContain(
-      'import { useMutation, queryOptions } from "@openapi-qraft/react/callbacks/index";'
+      [
+        'import { useMutation } from "@openapi-qraft/react/callbacks/useMutation";',
+        'import { queryOptions } from "@openapi-qraft/react/callbacks/queryOptions";',
+      ].join('\n')
     );
     expect(code).toContain(
       [

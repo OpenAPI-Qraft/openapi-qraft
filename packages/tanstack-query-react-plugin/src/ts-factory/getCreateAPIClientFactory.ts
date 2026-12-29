@@ -204,7 +204,9 @@ const getOperationClientImportsFactory = ({
           ),
         ])
       ),
-      factory.createStringLiteral('@openapi-qraft/react'),
+      factory.createStringLiteral(
+        `@openapi-qraft/react/${qraftClientFactoryName}`
+      ),
       undefined
     )
   );
@@ -214,7 +216,11 @@ const getOperationClientImportsFactory = ({
     : clientCallbacks;
 
   if (importedCallbacks.length) {
-    imports.push(createCallbacksImportDeclaration(importedCallbacks, false));
+    imports.push(
+      ...importedCallbacks.map((callbackName) =>
+        createDirectCallbackImportDeclaration(callbackName)
+      )
+    );
   }
 
   if (shouldImportAllServices) {
@@ -791,6 +797,31 @@ function createClientFactoryContext(options: Options): ClientFactoryContext {
       ? 'APIBasicClientMethodsServices'
       : 'APIBasicClientServices',
   };
+}
+
+function createDirectCallbackImportDeclaration(
+  callbackName: string
+): ts.ImportDeclaration {
+  const factory = ts.factory;
+
+  return factory.createImportDeclaration(
+    undefined,
+    factory.createImportClause(
+      false,
+      undefined,
+      factory.createNamedImports([
+        factory.createImportSpecifier(
+          false,
+          undefined,
+          factory.createIdentifier(callbackName)
+        ),
+      ])
+    ),
+    factory.createStringLiteral(
+      `@openapi-qraft/react/callbacks/${callbackName}`
+    ),
+    undefined
+  );
 }
 
 function createCallbacksImportDeclaration(
