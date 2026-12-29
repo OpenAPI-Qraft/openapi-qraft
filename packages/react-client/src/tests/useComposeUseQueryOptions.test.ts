@@ -1,5 +1,5 @@
 import type { UseQueryOptions } from '@tanstack/react-query';
-import type { QueryParametersInput } from '../lib/composeQueryOptions.js';
+import type { QueryParametersInput } from '../lib/resolveQueryOptions.js';
 import { QueryClient, skipToken } from '@tanstack/react-query';
 import { renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';

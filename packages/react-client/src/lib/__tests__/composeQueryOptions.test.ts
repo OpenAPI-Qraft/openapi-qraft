@@ -11,22 +11,22 @@ import type {
   SkipToken,
   UseQueryOptions,
 } from '@tanstack/react-query';
+import type { ComposedQueryOptions } from '../composeQueryOptions.js';
+import type { QueryMode } from '../qraftQueryFn.js';
 import type {
-  ComposedQueryOptions,
   OperationParameters,
   ResolvedQueryKey,
-} from '../composeQueryOptions.js';
-import type { QueryMode } from '../qraftQueryFn.js';
+} from '../resolveQueryOptions.js';
 import { skipToken } from '@tanstack/react-query';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
-import {
-  assertExclusiveQueryFnOptions,
-  composeQueryOptions,
-  resolveQueryFn,
-  resolveQueryKey,
-} from '../composeQueryOptions.js';
+import { composeQueryOptions } from '../composeQueryOptions.js';
 import { infiniteQueryMode } from '../qraftInfiniteQueryFn.js';
 import { qraftQueryFn, standardQueryMode } from '../qraftQueryFn.js';
+import {
+  assertExclusiveQueryFnOptions,
+  resolveQueryFn,
+  resolveQueryKey,
+} from '../resolveQueryOptions.js';
 
 describe('composeQueryOptions', () => {
   const schema = {

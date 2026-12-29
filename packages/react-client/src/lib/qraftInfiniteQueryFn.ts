@@ -1,7 +1,7 @@
 import type { QueryFunctionContext } from '@tanstack/react-query';
 import type { CreateAPIBasicClientOptions } from '../qraftAPIClient.js';
-import type { ResolvedQueryKey } from './composeQueryOptions.js';
 import type { QueryMode } from './qraftQueryFn.js';
+import type { ResolvedQueryKey } from './resolveQueryOptions.js';
 import { executeQraftQuery } from './executeQraftQuery.js';
 import { prepareInfiniteQueryParameters } from './prepareInfiniteQueryParameters.js';
 

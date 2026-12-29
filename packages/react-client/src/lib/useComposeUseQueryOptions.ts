@@ -6,15 +6,15 @@ import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
 import type {
   ComposedQueryOptions,
   ComposeQueryOptionsInput,
-  QueryParametersInput,
 } from './composeQueryOptions.js';
 import type { QueryMode } from './qraftQueryFn.js';
+import type { QueryParametersInput } from './resolveQueryOptions.js';
 import { useMemo } from 'react';
 import {
   resolveInitialPageParamDefault,
   resolveQueryFn,
   resolveQueryKey,
-} from './composeQueryOptions.js';
+} from './resolveQueryOptions.js';
 
 /**
  * Composes the options for useQuery, useInfiniteQuery, useSuspenseQuery, and useSuspenseInfiniteQuery.

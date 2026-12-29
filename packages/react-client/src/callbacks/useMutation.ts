@@ -9,14 +9,14 @@ import type {
   UseMutationOptions,
   UseMutationResult,
 } from '@tanstack/react-query';
-import type { OperationParameters } from '../lib/composeQueryOptions.js';
+import type { OperationParameters } from '../lib/resolveQueryOptions.js';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
 import { useMutation as useMutationBase } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import {
   resolveMutationFn,
   resolveMutationKey,
-} from '../lib/composeMutationOptions.js';
+} from '../lib/resolveMutationOptions.js';
 
 export const useMutation: <
   TData = unknown,
