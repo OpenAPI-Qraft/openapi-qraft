@@ -68,7 +68,6 @@ const getOperationClientImportsFactory = ({
   basicQueryClientServicesTypeName,
   basicClientServicesTypeName,
 }: ClientFactoryContext) => {
-  const factory = ts.factory;
   const qraftImportTypeOverrides =
     createAPIClientFnImportTypeOverrides?.['@openapi-qraft/react'];
 
@@ -96,23 +95,10 @@ const getOperationClientImportsFactory = ({
 
   if (qraftTypesToImport.length) {
     imports.push(
-      factory.createImportDeclaration(
-        undefined,
-        factory.createImportClause(
-          true,
-          undefined,
-          factory.createNamedImports(
-            qraftTypesToImport.map((name) =>
-              factory.createImportSpecifier(
-                false,
-                undefined,
-                factory.createIdentifier(name)
-              )
-            )
-          )
-        ),
-        factory.createStringLiteral('@openapi-qraft/react'),
-        undefined
+      createNamedImportDeclaration(
+        '@openapi-qraft/react',
+        qraftTypesToImport,
+        true
       )
     );
   }
@@ -128,53 +114,22 @@ const getOperationClientImportsFactory = ({
 
   if (optionsFn && brandedTypeNames) {
     imports.push(
-      factory.createImportDeclaration(
-        undefined,
-        factory.createImportClause(
-          true,
-          undefined,
-          factory.createNamedImports(
-            [...brandedTypeNames.exportedInterfaceNames]
-              .sort()
-              .map((typeName) =>
-                factory.createImportSpecifier(
-                  false,
-                  undefined,
-                  factory.createIdentifier(typeName)
-                )
-              )
-          )
+      createNamedImportDeclaration(
+        getBrandedClientOptionsImportPath(
+          optionsFn.filename,
+          explicitImportExtensions
         ),
-        factory.createStringLiteral(
-          getBrandedClientOptionsImportPath(
-            optionsFn.filename,
-            explicitImportExtensions
-          )
-        ),
-        undefined
+        [...brandedTypeNames.exportedInterfaceNames].sort(),
+        true
       )
     );
   }
 
   if (contextName) {
     imports.push(
-      factory.createImportDeclaration(
-        undefined,
-        factory.createImportClause(
-          false,
-          undefined,
-          factory.createNamedImports([
-            factory.createImportSpecifier(
-              false,
-              undefined,
-              factory.createIdentifier(contextName)
-            ),
-          ])
-        ),
-        factory.createStringLiteral(
-          `./${contextName}${explicitImportExtensions ?? ''}`
-        ),
-        undefined
+      createNamedImportDeclaration(
+        `./${contextName}${explicitImportExtensions ?? ''}`,
+        [contextName]
       )
     );
   }
@@ -186,28 +141,20 @@ const getOperationClientImportsFactory = ({
     );
 
     if (typeOnlyCallbacks.length) {
-      imports.push(createCallbacksImportDeclaration(typeOnlyCallbacks, true));
+      imports.push(
+        createNamedImportDeclaration(
+          '@openapi-qraft/react/callbacks/index',
+          typeOnlyCallbacks,
+          true
+        )
+      );
     }
   }
 
   imports.push(
-    factory.createImportDeclaration(
-      undefined,
-      factory.createImportClause(
-        false,
-        undefined,
-        factory.createNamedImports([
-          factory.createImportSpecifier(
-            false,
-            undefined,
-            factory.createIdentifier(qraftClientFactoryName)
-          ),
-        ])
-      ),
-      factory.createStringLiteral(
-        `@openapi-qraft/react/${qraftClientFactoryName}`
-      ),
-      undefined
+    createNamedImportDeclaration(
+      `@openapi-qraft/react/${qraftClientFactoryName}`,
+      [qraftClientFactoryName]
     )
   );
 
@@ -218,30 +165,19 @@ const getOperationClientImportsFactory = ({
   if (importedCallbacks.length) {
     imports.push(
       ...importedCallbacks.map((callbackName) =>
-        createDirectCallbackImportDeclaration(callbackName)
+        createNamedImportDeclaration(
+          `@openapi-qraft/react/callbacks/${callbackName}`,
+          [callbackName]
+        )
       )
     );
   }
 
   if (shouldImportAllServices) {
     imports.push(
-      factory.createImportDeclaration(
-        undefined,
-        factory.createImportClause(
-          false,
-          undefined,
-          factory.createNamedImports([
-            factory.createImportSpecifier(
-              false,
-              undefined,
-              factory.createIdentifier('services')
-            ),
-          ])
-        ),
-        factory.createStringLiteral(
-          `./${servicesDirName}/index${explicitImportExtensions ?? ''}`
-        ),
-        undefined
+      createNamedImportDeclaration(
+        `./${servicesDirName}/index${explicitImportExtensions ?? ''}`,
+        ['services']
       )
     );
   }
@@ -799,34 +735,10 @@ function createClientFactoryContext(options: Options): ClientFactoryContext {
   };
 }
 
-function createDirectCallbackImportDeclaration(
-  callbackName: string
-): ts.ImportDeclaration {
-  const factory = ts.factory;
-
-  return factory.createImportDeclaration(
-    undefined,
-    factory.createImportClause(
-      false,
-      undefined,
-      factory.createNamedImports([
-        factory.createImportSpecifier(
-          false,
-          undefined,
-          factory.createIdentifier(callbackName)
-        ),
-      ])
-    ),
-    factory.createStringLiteral(
-      `@openapi-qraft/react/callbacks/${callbackName}`
-    ),
-    undefined
-  );
-}
-
-function createCallbacksImportDeclaration(
-  callbackNames: readonly string[],
-  isTypeOnly: boolean
+function createNamedImportDeclaration(
+  moduleSpecifier: string,
+  importNames: readonly string[],
+  isTypeOnly = false
 ): ts.ImportDeclaration {
   const factory = ts.factory;
 
@@ -836,7 +748,7 @@ function createCallbacksImportDeclaration(
       isTypeOnly,
       undefined,
       factory.createNamedImports(
-        callbackNames.map((name) =>
+        importNames.map((name) =>
           factory.createImportSpecifier(
             false,
             undefined,
@@ -845,7 +757,7 @@ function createCallbacksImportDeclaration(
         )
       )
     ),
-    factory.createStringLiteral('@openapi-qraft/react/callbacks/index'),
+    factory.createStringLiteral(moduleSpecifier),
     undefined
   );
 }
