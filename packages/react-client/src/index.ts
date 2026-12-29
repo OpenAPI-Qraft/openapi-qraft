@@ -20,12 +20,12 @@ export {
   type APIBasicClientMethodsServices,
   type APIUtilityClientMethodsServices,
 } from './qraftReactAPIClient.js';
+export { mergeHeaders } from './lib/mergeHeaders.js';
 export {
   requestFn,
   baseRequestFn,
   urlSerializer,
   bodySerializer,
-  mergeHeaders,
   type RequestFn,
   type RequestFnResponse,
   type HeadersOptions,

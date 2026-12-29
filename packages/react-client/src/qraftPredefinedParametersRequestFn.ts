@@ -6,7 +6,7 @@ import type {
   RequestFnOptions,
   RequestFnResponse,
 } from './lib/requestFn.js';
-import { mergeHeaders } from './lib/requestFn.js';
+import { mergeHeaders } from './lib/mergeHeaders.js';
 import { shelfMerge } from './lib/shelfMerge.js';
 
 export type QraftPredefinedParameterValue<TValue> =

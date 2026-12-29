@@ -1,10 +1,10 @@
 import type {
-  HeadersOptions,
   OperationSchema,
   RequestFnInfo,
   RequestFnOptions,
   RequestFnResponse,
 } from '@openapi-qraft/tanstack-query-react-types';
+import { mergeHeaders } from './mergeHeaders.js';
 import { processResponse, resolveResponse } from './responseUtils.js';
 
 /**
@@ -138,33 +138,6 @@ function getQueryString(params: Record<string, any>): string {
   const searchString = search.toString();
 
   return searchString ? `?${searchString}` : '';
-}
-
-export function mergeHeaders(
-  ...allHeaders: (HeadersOptions | undefined)[]
-): Headers {
-  const headers = new Headers();
-
-  for (const headerSet of allHeaders) {
-    if (!headerSet || typeof headerSet !== 'object') {
-      continue;
-    }
-
-    const headersIterator =
-      headerSet instanceof Headers
-        ? headerSet.entries()
-        : Object.entries(headerSet);
-
-    for (const [headerKey, headerValue] of headersIterator) {
-      if (headerValue === null) {
-        headers.delete(headerKey);
-      } else if (headerValue !== undefined) {
-        headers.set(headerKey, headerValue);
-      }
-    }
-  }
-
-  return headers;
 }
 
 export function bodySerializer(
