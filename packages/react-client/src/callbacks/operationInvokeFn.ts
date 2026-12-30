@@ -3,6 +3,7 @@ import type {
   OperationSchema,
   RequestFnResponse,
   ServiceOperationMutationFn,
+  ServiceOperationQueryableMutationFn,
   ServiceOperationQueryFn,
 } from '@openapi-qraft/tanstack-query-react-types';
 import type { CreateAPIBasicClientOptions } from '../qraftAPIClient.js';
@@ -24,6 +25,16 @@ export const operationInvokeFn: <
     | Parameters<ServiceOperationQueryFn<TSchema, TData, TParams, TError>>
     | Parameters<
         ServiceOperationMutationFn<TSchema, TBody, TData, TParams, TError>
+      >
+    | Parameters<
+        ServiceOperationQueryableMutationFn<
+          TSchema,
+          TBody,
+          TData,
+          TParams,
+          TParams & { body?: TBody },
+          TError
+        >
       >
 ) => Promise<RequestFnResponse<TData, OperationError<TError>>> = (
   qraftOptions,

@@ -3,8 +3,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { operationInvokeFn } from '../callbacks/operationInvokeFn.js';
 import { requestFn } from '../index.js';
+import { createAPIClient as createNonQueryableAPIClient } from './fixtures/api/index.js';
 import { createAPIClient } from './fixtures/queryable-write-operations-api/index.js';
 
 const baseUrl = 'https://api.sandbox.monite.com/v1';
@@ -577,7 +577,7 @@ describe('Queryable write operations', () => {
     state?.data satisfies never;
   });
 
-  it('invokes writable operations via operationInvokeFn with queryKey, extracting body and omitting queryKey from requestInfo', async () => {
+  it('invokes writable operations directly with queryKey, extracting body and omitting queryKey from requestInfo', async () => {
     const mockRequestFn = vi.fn().mockResolvedValue({
       data: {
         id: '2',
@@ -609,18 +609,24 @@ describe('Queryable write operations', () => {
       }
     );
 
-    await operationInvokeFn(
-      { requestFn: mockRequestFn, baseUrl },
-      qraft.approvalPolicies.patchApprovalPoliciesId.schema,
-      [{ queryKey, headers: { 'x-custom': 'value' } }] as never
-    );
+    const controller = new AbortController();
+    const response = await qraft.approvalPolicies.patchApprovalPoliciesId({
+      queryKey,
+      signal: controller.signal,
+      meta: { source: 'test' },
+    });
+
+    response.data satisfies
+      | undefined
+      | paths['/approval_policies/{approval_policy_id}']['patch']['responses']['200']['content']['application/json'];
 
     expect(mockRequestFn).toHaveBeenCalledTimes(1);
     const [calledSchema, calledRequestInfo] = mockRequestFn.mock.calls[0]!;
     expect(calledSchema).toEqual(queryKey[0]);
     expect(calledRequestInfo).toEqual({
       baseUrl,
-      headers: { 'x-custom': 'value' },
+      signal: controller.signal,
+      meta: { source: 'test' },
       parameters: {
         header: {
           'x-monite-version': '1',
@@ -637,5 +643,92 @@ describe('Queryable write operations', () => {
     });
     expect('queryKey' in calledRequestInfo).toBe(false);
     expect('body' in calledRequestInfo.parameters).toBe(false);
+  });
+
+  it('invokes writable operations with queryKey end-to-end and enforces type constraints', async () => {
+    const queryClient = new QueryClient();
+    const qraft = createAPIClient({
+      requestFn,
+      baseUrl,
+      queryClient,
+    });
+
+    const patchQueryKey =
+      qraft.approvalPolicies.patchApprovalPoliciesId.getQueryKey({
+        header: {
+          'x-monite-version': '1',
+          'x-monite-entity-id': '2',
+        },
+        path: {
+          approval_policy_id: '2',
+        },
+        body: {
+          name: 'New Name',
+          description: 'New Description',
+        },
+      });
+
+    const patchResult = await qraft.approvalPolicies.patchApprovalPoliciesId({
+      queryKey: patchQueryKey,
+    });
+
+    expect(patchResult.data).toEqual({
+      id: '2',
+      name: 'New Name',
+      description: 'New Description',
+    });
+
+    const deleteQueryKey = qraft.files.deleteFiles.getQueryKey({
+      query: { all: true },
+    });
+
+    const deleteResult = await qraft.files.deleteFiles({
+      queryKey: deleteQueryKey,
+    });
+
+    expect(deleteResult.data).toEqual({ query: { all: 'true' } });
+
+    // Type-level assertions (not executed at runtime)
+    if (false as boolean) {
+      const otherQueryKey =
+        qraft.approvalPolicies.getApprovalPoliciesId.getQueryKey({
+          header: { 'x-monite-version': '1' },
+          path: { approval_policy_id: '2' },
+        });
+
+      await qraft.approvalPolicies.patchApprovalPoliciesId({
+        // @ts-expect-error - queryKey from a different operation must be rejected
+        queryKey: otherQueryKey,
+      });
+
+      const queryKeyWithBody = {
+        queryKey: patchQueryKey,
+        body: { name: 'Conflict', description: 'Conflict' },
+      };
+      // @ts-expect-error - queryKey and body cannot be passed together
+      await qraft.approvalPolicies.patchApprovalPoliciesId(queryKeyWithBody);
+
+      const queryKeyWithParameters = {
+        queryKey: patchQueryKey,
+        parameters: {
+          header: { 'x-monite-version': '1' },
+          path: { approval_policy_id: '2' },
+        },
+      };
+      await qraft.approvalPolicies.patchApprovalPoliciesId(
+        // @ts-expect-error - queryKey and parameters cannot be passed together
+        queryKeyWithParameters
+      );
+
+      const nonQueryableQraft = createNonQueryableAPIClient({
+        requestFn,
+        baseUrl,
+        queryClient,
+      });
+      await nonQueryableQraft.approvalPolicies.patchApprovalPoliciesId({
+        // @ts-expect-error - non-queryable write operations must not accept queryKey
+        queryKey: patchQueryKey,
+      });
+    }
   });
 });

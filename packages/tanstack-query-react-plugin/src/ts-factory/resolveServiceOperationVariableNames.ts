@@ -287,7 +287,15 @@ export const getModuleTypeImports = (
     );
   }
 
-  if (hasQueryableWrite || hasMutation) {
+  if (hasQueryableWrite) {
+    nodes.push(
+      ...createServicesMutationOperationNodes({
+        queryableWriteOperations: true,
+      })
+    );
+  }
+
+  if (hasMutation) {
     nodes.push(...createServicesMutationOperationNodes());
   }
 

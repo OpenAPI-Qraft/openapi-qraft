@@ -1431,7 +1431,32 @@ describe('--filter-callbacks codegen and type pruning', () => {
         operations: service.operations,
       }).resolveIncludedCallbacks,
     });
-    expect(invokeOnlySource).not.toContain('CreateItemQueryParameters');
+    expect(invokeOnlySource).toContain('CreateItemQueryParameters');
+    expect(invokeOnlySource).toContain('CreateItemMutationParameters');
+    expect(invokeOnlySource).toContain(
+      'QueryFnOptionsByQueryKey<CreateItemSchema, CreateItemQueryParameters, TMeta, TSignal>'
+    );
+
+    const nonQueryableInvokeOnlySource = generateService(service, {
+      queryableWriteOperations: false,
+      imperativeQuery: true,
+      resolveIncludedCallbacks: resolveFilteredCallbacks({
+        filterCallbacks: 'operationInvokeFn',
+        imperativeQuery: true,
+        queryableWriteOperations: false,
+        clientFns: [['createAPIClient', { callbacks: ['all'] }]],
+        operations: service.operations,
+      }).resolveIncludedCallbacks,
+    });
+    expect(nonQueryableInvokeOnlySource).not.toContain(
+      'CreateItemQueryParameters'
+    );
+    expect(nonQueryableInvokeOnlySource).not.toContain(
+      'QueryFnOptionsByQueryKey<CreateItemSchema'
+    );
+    expect(nonQueryableInvokeOnlySource).not.toContain(
+      'QueryFnOptionsByQueryKey<DeleteItemSchema'
+    );
 
     const withQueryOptionsSource = generateService(service, {
       queryableWriteOperations: true,

@@ -15,17 +15,21 @@ export type ServiceOperationMutationFnOptions<
           | ({
               parameters?: DeepReadonly<TParams>;
               body?: TBody;
+              queryKey?: never;
             } & QueryFnOptions<TMeta, TSignal>)
       : {
           parameters: DeepReadonly<TParams>;
           body?: TBody;
+          queryKey?: never;
         } & QueryFnOptions<TMeta, TSignal>
     : AreAllOptional<TParams> extends true
       ? {
           parameters?: DeepReadonly<TParams>;
           body: TBody;
+          queryKey?: never;
         } & QueryFnOptions<TMeta, TSignal>
       : {
           parameters: DeepReadonly<TParams>;
           body: TBody;
+          queryKey?: never;
         } & QueryFnOptions<TMeta, TSignal>;

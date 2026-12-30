@@ -16,6 +16,7 @@ import { createServiceOperationIsMutatingQueriesNodes } from './service-operatio
 import { createServiceOperationMutationFilterNodes } from './service-operation.generated/ServiceOperationMutationFilter.js';
 import { createServiceOperationMutationFnNodes } from './service-operation.generated/ServiceOperationMutationFn.js';
 import { createServiceOperationMutationOptionsNodes } from './service-operation.generated/ServiceOperationMutationOptions.js';
+import { createServiceOperationQueryableMutationFnNodes } from './service-operation.generated/ServiceOperationQueryableMutationFn.js';
 import { createServiceOperationQueryFilterNodes } from './service-operation.generated/ServiceOperationQueryFilter.js';
 import { createServiceOperationQueryFnNodes } from './service-operation.generated/ServiceOperationQueryFn.js';
 import { createServiceOperationQueryOptionsNodes } from './service-operation.generated/ServiceOperationQueryOptions.js';
@@ -97,9 +98,15 @@ export const createServicesQueryOperationNodes = ({
 /**
  * Creates AST nodes for all mutation operation methods
  */
-export const createServicesMutationOperationNodes = () => [
+export const createServicesMutationOperationNodes = ({
+  queryableWriteOperations = false,
+}: {
+  queryableWriteOperations?: boolean;
+} = {}) => [
   // Core methods
-  ...createServiceOperationMutationFnNodes(),
+  ...(queryableWriteOperations
+    ? createServiceOperationQueryableMutationFnNodes()
+    : createServiceOperationMutationFnNodes()),
 
   // Options & filter factories
   ...createServiceOperationMutationOptionsNodes(),

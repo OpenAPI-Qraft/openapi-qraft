@@ -20,6 +20,7 @@ const serviceOperationFiles = [
   'service-operation/ServiceOperationMutationFilter.ts',
   'service-operation/ServiceOperationMutationFn.ts',
   'service-operation/ServiceOperationMutationOptions.ts',
+  'service-operation/ServiceOperationQueryableMutationFn.ts',
   'service-operation/ServiceOperationQueryFilter.ts',
   'service-operation/ServiceOperationQueryFn.ts',
   'service-operation/ServiceOperationQueryOptions.ts',

@@ -17,7 +17,10 @@ import {
   isValidIdentifierName,
 } from './createPropertyName.js';
 import { filterUnusedTypes } from './filterUnusedTypes.js';
-import { getAvailableQueryCallbackNameSet } from './getCallbackNames.js';
+import {
+  getAvailableQueryCallbackNameSet,
+  OPERATION_INVOKE_CALLBACK_NAME,
+} from './getCallbackNames.js';
 import { getOverriddenImportDeclarationsFactory } from './getOverriddenImportDeclarationsFactory.js';
 import {
   getModuleTypeImports,
@@ -880,6 +883,10 @@ const hasIncludedQueryMethods = (
     return true;
   }
 
+  if (includedCallbacks.has(OPERATION_INVOKE_CALLBACK_NAME)) {
+    return true;
+  }
+
   for (const callbackName of availableQueryCallbacks) {
     if (includedCallbacks.has(callbackName)) {
       return true;
@@ -910,7 +917,9 @@ const getOperationNodes = (
           omitOperationQueryFnNodes: true,
           imperativeQuery: options.imperativeQuery,
         }),
-        ...createServicesMutationOperationNodes(),
+        ...createServicesMutationOperationNodes({
+          queryableWriteOperations: true,
+        }),
       ];
     case 'mutation':
       return createServicesMutationOperationNodes();

@@ -14,6 +14,7 @@ export type * from './ServiceOperationIsMutatingQueries.js';
 export type * from './ServiceOperationMutationFilter.js';
 export type * from './ServiceOperationMutationFn.js';
 export type * from './ServiceOperationMutationOptions.js';
+export type * from './ServiceOperationQueryableMutationFn.js';
 export type * from './ServiceOperationQueryFilter.js';
 export type * from './ServiceOperationQueryFn.js';
 export type * from './ServiceOperationQueryOptions.js';
