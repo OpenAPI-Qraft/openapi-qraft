@@ -12,6 +12,7 @@ import {
 } from '@qraft/plugin';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { main } from './bin.js';
+import { runAsyncAPI } from './commands/runAsyncAPI.js';
 import { runOpenAPI } from './commands/runOpenAPI.js';
 
 const execFileAsync = promisify(execFile);
@@ -369,6 +370,10 @@ describe('CLI binary help output', { timeout: 30_000 }, () => {
                                              set to all properties by default
           --alphabetize                      Sort object keys alphabetically
           --exclude-deprecated               Exclude deprecated fields from types
+          --ref-metadata [bool]              Emit readonly \`$refs\` key metadata on
+                                             \`operations\` and \`channels\` to preserve
+                                             channel, message, and server keys from
+                                             \`$ref\` pointers. (default: true)
           -h, --help                         display help for command"
       `);
     });
@@ -758,6 +763,139 @@ describe(
       );
 
       expect(fs.existsSync(outputDir)).toBe(false);
+    });
+  }
+);
+
+describe(
+  'asyncapi --ref-metadata option end-to-end',
+  { timeout: 30_000 },
+  () => {
+    const tempDirs: string[] = [];
+
+    afterEach(() => {
+      for (const dir of tempDirs.splice(0)) {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    function createAsyncApiFixture(): {
+      tempDir: string;
+      schemaPath: string;
+      outputDir: string;
+    } {
+      const tempDir = fs.mkdtempSync(
+        join(os.tmpdir(), 'qraft-cli-asyncapi-ref-metadata-')
+      );
+      tempDirs.push(tempDir);
+
+      const schemaPath = join(tempDir, 'asyncapi.json');
+      const outputDir = join(tempDir, 'events');
+      fs.writeFileSync(
+        schemaPath,
+        JSON.stringify({
+          asyncapi: '3.0.0',
+          info: { title: 'Events API', version: '1.0.0' },
+          servers: {
+            prod: { host: 'events.example.com', protocol: 'wss' },
+          },
+          channels: {
+            userEvents: {
+              address: 'users/events',
+              servers: [{ $ref: '#/servers/prod' }],
+              messages: {
+                userCreated: {
+                  $ref: '#/components/messages/userCreated',
+                },
+              },
+            },
+          },
+          operations: {
+            receiveUserCreated: {
+              action: 'receive',
+              channel: { $ref: '#/channels/userEvents' },
+              messages: [
+                { $ref: '#/channels/userEvents/messages/userCreated' },
+              ],
+            },
+          },
+          components: {
+            messages: {
+              userCreated: {
+                payload: {
+                  type: 'object',
+                  properties: { id: { type: 'string' } },
+                },
+              },
+            },
+          },
+        })
+      );
+
+      return { tempDir, schemaPath, outputDir };
+    }
+
+    it('emits readonly $refs metadata by default', async () => {
+      const { schemaPath, outputDir } = createAsyncApiFixture();
+
+      await runAsyncAPI(
+        ['--plugin', 'asyncapi-typescript', schemaPath, '-o', outputDir],
+        { from: 'user' },
+        createNoopTaskReporter()
+      );
+
+      const generated = fs.readFileSync(join(outputDir, 'schema.ts'), 'utf-8');
+      expect(generated).toContain('readonly $refs?: {');
+      expect(generated).toContain('readonly channel: "userEvents";');
+      expect(generated).toContain('readonly servers: readonly [');
+    });
+
+    it.each([
+      ['--ref-metadata=false', ['--ref-metadata=false']],
+      ['--ref-metadata false', ['--ref-metadata', 'false']],
+    ])('omits $refs when invoked with %s', async (_label, flagArgs) => {
+      const { schemaPath, outputDir } = createAsyncApiFixture();
+
+      await runAsyncAPI(
+        [
+          '--plugin',
+          'asyncapi-typescript',
+          schemaPath,
+          '-o',
+          outputDir,
+          ...flagArgs,
+        ],
+        { from: 'user' },
+        createNoopTaskReporter()
+      );
+
+      const generated = fs.readFileSync(join(outputDir, 'schema.ts'), 'utf-8');
+      expect(generated).not.toContain('$refs');
+    });
+
+    it('omits $refs when configured with ref-metadata: false in redocly.yaml', async () => {
+      const { tempDir, schemaPath, outputDir } = createAsyncApiFixture();
+      const redoclyConfigPath = join(tempDir, 'redocly.yaml');
+
+      fs.writeFileSync(
+        redoclyConfigPath,
+        [
+          'apis:',
+          '  events:',
+          `    root: ${JSON.stringify(schemaPath)}`,
+          '    x-asyncapi-qraft:',
+          `      output-dir: ${JSON.stringify(outputDir)}`,
+          '      ref-metadata: false',
+          '      plugin:',
+          '        asyncapi-typescript: true',
+        ].join('\n')
+      );
+
+      const result = await executeBinResult(['redocly', 'events'], tempDir);
+      expect(result.exitCode).toBe(0);
+
+      const generated = fs.readFileSync(join(outputDir, 'schema.ts'), 'utf-8');
+      expect(generated).not.toContain('$refs');
     });
   }
 );
