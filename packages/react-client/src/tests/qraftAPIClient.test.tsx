@@ -2399,6 +2399,53 @@ describe('Qraft uses getMutationCache', () => {
       });
     });
   });
+
+  it('supports proxied MutationCache methods that access ES private fields (getAll, subscribe, clear)', async () => {
+    const { qraft, queryClient } = createClient();
+
+    const { result: mutationResult } = renderHook(
+      () => qraft.entities.postEntitiesIdDocuments.useMutation(parameters),
+      {
+        wrapper: (props) => <Providers {...props} queryClient={queryClient} />,
+      }
+    );
+
+    act(() => {
+      mutationResult.current.mutate({
+        verification_document_back: 'back',
+        verification_document_front: 'front',
+      });
+    });
+
+    await waitFor(() => {
+      expect(mutationResult.current.data).toBeDefined();
+    });
+
+    const mutationCache =
+      qraft.entities.postEntitiesIdDocuments.getMutationCache();
+
+    const allMutations = mutationCache.getAll();
+    expect(allMutations).toHaveLength(1);
+    expect(allMutations[0]?.state.data).toEqual({
+      body: {
+        verification_document_back: 'back',
+        verification_document_front: 'front',
+      },
+      ...parameters,
+    });
+
+    const listener = vi.fn();
+    const unsubscribe = mutationCache.subscribe(listener);
+
+    mutationCache.clear();
+    expect(mutationCache.getAll()).toEqual([]);
+    expect(listener).toHaveBeenCalled();
+
+    listener.mockClear();
+    unsubscribe();
+    mutationCache.clear();
+    expect(listener).not.toHaveBeenCalled();
+  });
 });
 
 describe('Qraft uses Operation Query Function', () => {
