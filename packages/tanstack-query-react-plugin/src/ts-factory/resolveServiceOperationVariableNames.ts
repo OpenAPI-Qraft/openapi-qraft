@@ -1,4 +1,5 @@
 import type { ServiceOperation } from '@openapi-qraft/plugin/lib/open-api/OpenAPIService';
+import type { OperationCallbackKind } from '../lib/operationCallbacks.js';
 import { createServicePathMatch } from '@openapi-qraft/plugin/lib/createServicePathMatch';
 import { parseOperationGlobs } from '@openapi-qraft/plugin/lib/parseOperationGlobs';
 import { splitCommaSeparatedGlobs } from '@openapi-qraft/plugin/lib/splitCommaSeparatedGlobs';
@@ -9,10 +10,7 @@ import {
   getOperationVariableNames,
   reservedBindingNames,
 } from './getOperationVariableNames.js';
-import {
-  createServicesMutationOperationNodes,
-  createServicesQueryOperationNodes,
-} from './serviceOperationNodes.js';
+import { createServicesOperationNodesByKind } from './serviceOperationNodes.js';
 
 export type ParametersWrapperConfig = {
   type: string;
@@ -250,54 +248,28 @@ export const getModuleTypeImports = (
     'queryableWriteOperations' | 'imperativeQuery'
   >
 ): Record<string, string[]> => {
-  let hasReadOnly = false;
-  let hasQueryableWrite = false;
-  let hasMutation = false;
+  const operationKinds = new Set<OperationCallbackKind>();
   const queryableWriteOperations = Boolean(options.queryableWriteOperations);
 
   for (const operation of operations) {
-    switch (getOperationCallbackKind(operation, queryableWriteOperations)) {
-      case 'read-only':
-        hasReadOnly = true;
-        break;
-      case 'queryable-write':
-        hasQueryableWrite = true;
-        break;
-      case 'mutation':
-        hasMutation = true;
-        break;
-    }
+    operationKinds.add(
+      getOperationCallbackKind(operation, queryableWriteOperations)
+    );
   }
 
-  const cacheKey = `${hasReadOnly}:${hasQueryableWrite}:${hasMutation}:${Boolean(options.imperativeQuery)}`;
+  const sortedKinds = [...operationKinds].sort();
+  const cacheKey = `${sortedKinds.join(',')}:${Boolean(options.imperativeQuery)}`;
   const cached = moduleTypeImportsCache.get(cacheKey);
 
   if (cached) {
     return cloneModuleTypeImports(cached);
   }
 
-  const nodes = [];
-
-  if (hasReadOnly || hasQueryableWrite) {
-    nodes.push(
-      ...createServicesQueryOperationNodes({
-        omitOperationQueryFnNodes: !hasReadOnly,
-        imperativeQuery: options.imperativeQuery,
-      })
-    );
-  }
-
-  if (hasQueryableWrite) {
-    nodes.push(
-      ...createServicesMutationOperationNodes({
-        queryableWriteOperations: true,
-      })
-    );
-  }
-
-  if (hasMutation) {
-    nodes.push(...createServicesMutationOperationNodes());
-  }
+  const nodes = sortedKinds.flatMap((kind) =>
+    createServicesOperationNodesByKind(kind, {
+      imperativeQuery: options.imperativeQuery,
+    })
+  );
 
   const result = nodes
     .map((node) =>

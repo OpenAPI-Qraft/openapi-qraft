@@ -1,3 +1,5 @@
+import type ts from 'typescript';
+import type { OperationCallbackKind } from '../lib/operationCallbacks.js';
 import { createServiceOperationCancelQueriesNodes } from './service-operation.generated/ServiceOperationCancelQueries.js';
 import { createServiceOperationFetchInfiniteQueryNodes } from './service-operation.generated/ServiceOperationFetchInfiniteQuery.js';
 import { createServiceOperationFetchQueryNodes } from './service-operation.generated/ServiceOperationFetchQuery.js';
@@ -121,3 +123,37 @@ export const createServicesMutationOperationNodes = ({
   ...createServiceOperationIsMutatingQueriesNodes(),
   ...createServiceOperationGetMutationCacheNodes(),
 ];
+
+/**
+ * Creates AST nodes for all operation methods matching the given callback kind.
+ *
+ * @returns Combined AST nodes for the specified operation callback kind.
+ */
+export function createServicesOperationNodesByKind(
+  kind: OperationCallbackKind,
+  {
+    imperativeQuery = false,
+  }: {
+    imperativeQuery?: boolean;
+  } = {}
+): ts.Node[] {
+  switch (kind) {
+    case 'read-only':
+      return createServicesQueryOperationNodes({
+        omitOperationQueryFnNodes: false,
+        imperativeQuery,
+      });
+    case 'queryable-write':
+      return [
+        ...createServicesQueryOperationNodes({
+          omitOperationQueryFnNodes: true,
+          imperativeQuery,
+        }),
+        ...createServicesMutationOperationNodes({
+          queryableWriteOperations: true,
+        }),
+      ];
+    case 'mutation':
+      return createServicesMutationOperationNodes();
+  }
+}
