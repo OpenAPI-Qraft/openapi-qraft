@@ -194,3 +194,299 @@ describe('message name and trait inheritance', () => {
       /fromEscapedTrait:\s*\{[\s\S]*?name: "FromEscapedTrait";[\s\S]*?headers: components\["messageTraits"\]\["escaped\/trait"\]\["headers"\];/
     );
     expect(code).toMatch(/unresolvedTrait:\s*\{\s*payload\?: string;\s*\};/);
+  });
+});
+
+describe('$refs key metadata on operations and channels', () => {
+  const richSchema = {
+    asyncapi: '3.0.0',
+    info: { title: 'T', version: '1.0.0' },
+    servers: {
+      public: { host: 'public.example.com', protocol: 'wss' },
+      'prod/eu': { host: 'eu.example.com', protocol: 'wss' },
+    },
+    channels: {
+      orders: {
+        address: '/orders',
+        messages: {
+          orderCreated: { $ref: '#/components/messages/orderCreated' },
+          orderAck: { $ref: '#/components/messages/orderAck' },
+        },
+        servers: [{ $ref: '#/servers/public' }, { $ref: '#/servers/prod~1eu' }],
+      },
+      noServersChannel: {
+        address: '/internal',
+        messages: {
+          ping: { $ref: '#/components/messages/orderCreated' },
+        },
+      },
+      emptyServersChannel: {
+        address: '/empty-servers',
+        servers: [],
+      },
+      'user/signedup': {
+        address: '/users/signedup',
+        messages: {
+          'evt/v1~beta': { $ref: '#/components/messages/orderCreated' },
+        },
+        servers: [{ $ref: '#/servers/prod~1eu' }],
+      },
+    },
+    operations: {
+      fullReplyOp: {
+        action: 'receive',
+        channel: { $ref: '#/channels/orders' },
+        messages: [{ $ref: '#/channels/orders/messages/orderCreated' }],
+        reply: {
+          address: { $ref: '#/components/replyAddresses/replyAddr' },
+          channel: { $ref: '#/channels/orders' },
+          messages: [{ $ref: '#/channels/orders/messages/orderAck' }],
+        },
+      },
+      replyMessagesOnlyOp: {
+        action: 'send',
+        channel: { $ref: '#/channels/orders' },
+        messages: [{ $ref: '#/channels/orders/messages/orderCreated' }],
+        reply: {
+          messages: [{ $ref: '#/channels/orders/messages/orderAck' }],
+        },
+      },
+      replyAddressOnlyOp: {
+        action: 'send',
+        channel: { $ref: '#/channels/orders' },
+        reply: {
+          address: { location: '$message.header#/replyTo' },
+        },
+      },
+      noMessagesOp: {
+        action: 'send',
+        channel: { $ref: '#/channels/orders' },
+      },
+      emptyMessagesOp: {
+        action: 'send',
+        channel: { $ref: '#/channels/orders' },
+        messages: [],
+      },
+      escapedKeysOp: {
+        action: 'send',
+        channel: { $ref: '#/channels/user~1signedup' },
+        messages: [
+          { $ref: '#/channels/user~1signedup/messages/evt~1v1~0beta' },
+        ],
+      },
+      nonMatchingRefsOp: {
+        action: 'send',
+        channel: { $ref: 'external.yaml#/channels/orders' },
+        messages: [
+          { $ref: '#/components/messages/orderCreated' },
+          { payload: { type: 'string' } },
+        ],
+        reply: {
+          channel: { $ref: '#/components/channels/orders' },
+          messages: [{ $ref: 'external.yaml#/channels/orders/messages/ack' }],
+        },
+      },
+    },
+    components: {
+      messages: {
+        orderCreated: { payload: { type: 'string' } },
+        orderAck: { payload: { type: 'boolean' } },
+      },
+      replyAddresses: {
+        replyAddr: { location: '$message.header#/replyTo' },
+      },
+    },
+  };
+
+  it('emits readonly $refs metadata by default even when immutable is false', () => {
+    const code = renderAsyncAPI(richSchema, { immutable: false });
+
+    // Channel with servers emits readonly $refs with decoded server keys
+    expect(code).toContain(
+      `    orders: {
+        address: "/orders";
+        messages: {
+            orderCreated: components["messages"]["orderCreated"];
+            orderAck: components["messages"]["orderAck"];
+        };
+        servers: [
+            servers["public"],
+            servers["prod/eu"]
+        ];
+        readonly $refs?: {
+            readonly servers: readonly [
+                "public",
+                "prod/eu"
+            ];
+        };
+    };`
+    );
+
+    // Channels without servers or with empty servers omit $refs completely
+    expect(code).toMatch(
+      /noServersChannel:\s*\{[\s\S]*?messages:\s*\{[\s\S]*?\};\s*\};/
+    );
+    expect(code).toMatch(
+      /emptyServersChannel:\s*\{\s*address: "\/empty-servers";\s*\};/
+    );
+
+    // Operation with full channel + messages + reply (reply.address excluded from $refs)
+    expect(code).toContain(
+      `    fullReplyOp: {
+        action: "receive";
+        channel: channels["orders"];
+        messages: [
+            channels["orders"]["messages"]["orderCreated"]
+        ];
+        reply: {
+            address: components["replyAddresses"]["replyAddr"];
+            channel: channels["orders"];
+            messages: [
+                channels["orders"]["messages"]["orderAck"]
+            ];
+        };
+        readonly $refs?: {
+            readonly channel: "orders";
+            readonly messages: readonly [
+                "orderCreated"
+            ];
+            readonly reply: {
+                readonly channel: "orders";
+                readonly messages: readonly [
+                    "orderAck"
+                ];
+            };
+        };
+    };`
+    );
+
+    // Operation with reply.messages but no reply.channel does NOT infer reply.channel
+    expect(code).toContain(
+      `    replyMessagesOnlyOp: {
+        action: "send";
+        channel: channels["orders"];
+        messages: [
+            channels["orders"]["messages"]["orderCreated"]
+        ];
+        reply: {
+            messages: [
+                channels["orders"]["messages"]["orderAck"]
+            ];
+        };
+        readonly $refs?: {
+            readonly channel: "orders";
+            readonly messages: readonly [
+                "orderCreated"
+            ];
+            readonly reply: {
+                readonly messages: readonly [
+                    "orderAck"
+                ];
+            };
+        };
+    };`
+    );
+
+    // Operation with reply containing only inline address omits reply from $refs
+    expect(code).toContain(
+      `    replyAddressOnlyOp: {
+        action: "send";
+        channel: channels["orders"];
+        reply: {
+            address: {
+                location: "$message.header#/replyTo";
+            };
+        };
+        readonly $refs?: {
+            readonly channel: "orders";
+        };
+    };`
+    );
+
+    // Operation with omitted or empty messages omits messages from $refs (does NOT infer from channel)
+    expect(code).toContain(
+      `    noMessagesOp: {
+        action: "send";
+        channel: channels["orders"];
+        readonly $refs?: {
+            readonly channel: "orders";
+        };
+    };`
+    );
+    expect(code).toContain(
+      `    emptyMessagesOp: {
+        action: "send";
+        channel: channels["orders"];
+        readonly $refs?: {
+            readonly channel: "orders";
+        };
+    };`
+    );
+
+    // RFC 6901 escaped channel/message/server keys decode properly in both indexed access and $refs
+    expect(code).toContain(
+      `    escapedKeysOp: {
+        action: "send";
+        channel: channels["user/signedup"];
+        messages: [
+            channels["user/signedup"]["messages"]["evt/v1~beta"]
+        ];
+        readonly $refs?: {
+            readonly channel: "user/signedup";
+            readonly messages: readonly [
+                "evt/v1~beta"
+            ];
+        };
+    };`
+    );
+
+    // Operation with no matching local refs omits $refs completely (never emits $refs?: {})
+    expect(code).not.toContain('$refs?: {}');
+    expect(code).toMatch(
+      /nonMatchingRefsOp:\s*\{[\s\S]*?action: "send";[\s\S]*?\};\s*\n\}/
+    );
+    expect(code.slice(code.indexOf('nonMatchingRefsOp:'))).not.toContain(
+      '$refs'
+    );
+  });
+
+  it('keeps $refs readonly when immutable is true', () => {
+    const code = renderAsyncAPI(richSchema, { immutable: true });
+
+    expect(code).toContain('readonly $refs?: {');
+    expect(code).toContain('readonly servers: readonly [');
+    expect(code).toContain('readonly channel: "orders";');
+    expect(code).toContain('readonly messages: readonly [');
+  });
+
+  it('disables $refs on both operations and channels when refMetadata is false', () => {
+    const code = renderAsyncAPI(richSchema, { refMetadata: false });
+
+    expect(code).not.toContain('$refs');
+    expect(code).toContain('channel: channels["user/signedup"];');
+    expect(code).toContain('servers["prod/eu"]');
+  });
+
+  it('resolves RFC 6901 escaped $ref targets in resolveRef', () => {
+    const code = renderAsyncAPI({
+      asyncapi: '3.0.0',
+      info: { title: 'T', version: '1.0.0' },
+      channels: {
+        'a/b': {
+          parameters: {
+            env: { $ref: '#/components/parameters/env~1param' },
+          },
+        },
+      },
+      components: {
+        parameters: {
+          'env/param': {
+            enum: ['dev', 'prod'],
+          },
+        },
+      },
+    });
+
+    expect(code).toContain('env: "dev" | "prod";');
+  });
+});

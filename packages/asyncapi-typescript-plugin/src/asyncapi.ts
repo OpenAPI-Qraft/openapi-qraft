@@ -82,6 +82,7 @@ export default function asyncapiTS(
     exportType: options.exportType ?? false,
     immutable: options.immutable ?? false,
     propertiesRequiredByDefault: options.propertiesRequiredByDefault ?? false,
+    refMetadata: options.refMetadata ?? true,
     silent: options.silent ?? false,
     transform:
       typeof options.transform === 'function' ? options.transform : undefined,

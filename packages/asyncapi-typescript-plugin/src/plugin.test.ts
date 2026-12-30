@@ -3,7 +3,10 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { createFileHeader } from '@qraft/cli-utils';
 import { describe, expect, it, test } from 'vitest';
-import { asyncapiTypesFileNameOptionParser } from './plugin.js';
+import {
+  asyncapiTypesFileNameOptionParser,
+  parseBooleanOption,
+} from './plugin.js';
 
 describe('asyncapi-typescript types generation', () => {
   const asyncAPIDocumentFixturePath = createRequire(process.cwd()).resolve(
@@ -121,6 +124,112 @@ describe('asyncapi-typescript types generation', () => {
       fs.readFileSync('/mock-fs/schema.ts', 'utf-8')
     ).toMatchFileSnapshot('./__snapshots__/with-immutable.ts.snapshot.ts');
   });
+
+  test('with --ref-metadata=false omits $refs on operations and channels', async () => {
+    const { QraftCommand } = await import('@qraft/asyncapi-plugin');
+    const { plugin } = await import('./plugin.js');
+    const command = new QraftCommand(undefined, {
+      defaultFileHeader: createFileHeader('@qraft/cli'),
+    });
+    plugin.setupCommand(command);
+
+    await command.parseAsync([
+      'dummy-node',
+      'dummy-qraft-bin',
+      asyncAPIDocumentFixturePath,
+      '-o',
+      '/mock-fs',
+      '--ref-metadata=false',
+    ]);
+
+    const output = fs.readFileSync('/mock-fs/schema.ts', 'utf-8');
+    expect(output).not.toContain('$refs');
+    expect(output).toContain('channel: channels["lightingMeasured"];');
+    expect(output).toContain('servers["events-test"]');
+  });
+
+  test('with --ref-metadata false (space-separated) omits $refs', async () => {
+    const { QraftCommand } = await import('@qraft/asyncapi-plugin');
+    const { plugin } = await import('./plugin.js');
+    const command = new QraftCommand(undefined, {
+      defaultFileHeader: createFileHeader('@qraft/cli'),
+    });
+    plugin.setupCommand(command);
+
+    await command.parseAsync([
+      'dummy-node',
+      'dummy-qraft-bin',
+      asyncAPIDocumentFixturePath,
+      '-o',
+      '/mock-fs',
+      '--ref-metadata',
+      'false',
+    ]);
+
+    expect(fs.readFileSync('/mock-fs/schema.ts', 'utf-8')).not.toContain(
+      '$refs'
+    );
+  });
+
+  test('with bare --ref-metadata and --ref-metadata=true emits $refs', async () => {
+    const { QraftCommand } = await import('@qraft/asyncapi-plugin');
+    const { plugin } = await import('./plugin.js');
+
+    for (const extraArgs of [['--ref-metadata'], ['--ref-metadata=true']]) {
+      const command = new QraftCommand(undefined, {
+        defaultFileHeader: createFileHeader('@qraft/cli'),
+      });
+      plugin.setupCommand(command);
+
+      await command.parseAsync([
+        'dummy-node',
+        'dummy-qraft-bin',
+        asyncAPIDocumentFixturePath,
+        '-o',
+        '/mock-fs',
+        ...extraArgs,
+      ]);
+
+      expect(fs.readFileSync('/mock-fs/schema.ts', 'utf-8')).toContain(
+        'readonly $refs?:'
+      );
+    }
+  });
+});
+
+describe('parseBooleanOption (--ref-metadata)', () => {
+  it('parses true and false case-insensitively', () => {
+    expect(parseBooleanOption('true')).toBe(true);
+    expect(parseBooleanOption('TRUE')).toBe(true);
+    expect(parseBooleanOption('false')).toBe(false);
+    expect(parseBooleanOption('False')).toBe(false);
+  });
+
+  it('throws on invalid boolean values', () => {
+    expect(() => parseBooleanOption('yes')).toThrowError(
+      'Expected "true" or "false", received "yes".'
+    );
+  });
+
+  it('rejects invalid CLI values via QraftCommand', async () => {
+    const { QraftCommand } = await import('@qraft/asyncapi-plugin');
+    const { plugin } = await import('./plugin.js');
+    const command = new QraftCommand();
+    plugin.setupCommand(command);
+
+    await expect(
+      command.parseAsync([
+        'dummy-node',
+        'dummy-qraft-bin',
+        './asyncapi.json',
+        '-o',
+        '/mock-fs',
+        '--ref-metadata=invalid',
+      ])
+    ).rejects.toMatchObject({
+      code: 'commander.invalidArgument',
+    });
+  });
 });
 
 describe('asyncapiTypesFileNameOptionParser', () => {
@@ -183,6 +292,7 @@ describe('AsyncAPI error classification', () => {
       immutable: false,
       injectFooter: [],
       propertiesRequiredByDefault: false,
+      refMetadata: true,
       silent: true,
       transform: undefined,
       postTransform: undefined,

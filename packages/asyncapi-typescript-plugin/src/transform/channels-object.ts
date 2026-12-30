@@ -14,6 +14,13 @@ import {
 } from 'openapi-typescript/dist/lib/ts.js';
 import { getEntries } from 'openapi-typescript/dist/lib/utils.js';
 import ts from 'typescript';
+import { extractServerKeyFromRef } from '../utils/json-pointer.js';
+import {
+  createReadonlyProperty,
+  createReadonlyRefsProperty,
+  createReadonlyStringTuple,
+  createStringLiteralType,
+} from '../utils/ref-metadata.js';
 
 export default function transformChannelsObject(
   ctx: AsyncAPIContext
@@ -113,19 +120,19 @@ export default function transformChannelsObject(
 
     if (channel.servers && Array.isArray(channel.servers)) {
       const serverTypes: ts.TypeNode[] = [];
+      const refServerIds: string[] = [];
 
       for (const serverRef of channel.servers) {
         if (serverRef && '$ref' in serverRef) {
           const ref = (serverRef as ReferenceObject).$ref;
-          const serverId = ref.split('/').pop();
+          const serverId = extractServerKeyFromRef(ref);
 
           if (serverId) {
+            refServerIds.push(serverId);
             serverTypes.push(
               ts.factory.createIndexedAccessTypeNode(
                 ts.factory.createTypeReferenceNode('servers'),
-                ts.factory.createLiteralTypeNode(
-                  ts.factory.createStringLiteral(serverId)
-                )
+                createStringLiteralType(serverId)
               )
             );
           }
@@ -140,6 +147,17 @@ export default function transformChannelsObject(
             undefined,
             ts.factory.createTupleTypeNode(serverTypes)
           )
+        );
+      }
+
+      if (ctx.refMetadata && refServerIds.length > 0) {
+        channelMembers.push(
+          createReadonlyRefsProperty([
+            createReadonlyProperty(
+              'servers',
+              createReadonlyStringTuple(refServerIds)
+            ),
+          ])
         );
       }
     }

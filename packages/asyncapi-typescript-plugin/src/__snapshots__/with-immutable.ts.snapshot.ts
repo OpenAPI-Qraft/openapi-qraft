@@ -31,6 +31,12 @@ export interface channels {
             servers["events-test"],
             servers["events-prod"]
         ];
+        readonly $refs?: {
+            readonly servers: readonly [
+                "events-test",
+                "events-prod"
+            ];
+        };
     };
     readonly lightTurnOn: {
         readonly address: "/commands/streetlights/{streetlightId}/turn/on";
@@ -45,6 +51,12 @@ export interface channels {
             servers["commands-test"],
             servers["commands-prod"]
         ];
+        readonly $refs?: {
+            readonly servers: readonly [
+                "commands-test",
+                "commands-prod"
+            ];
+        };
     };
     readonly lightTurnOff: {
         readonly address: "/commands/streetlights/{streetlightId}/turn/off";
@@ -59,6 +71,12 @@ export interface channels {
             servers["commands-test"],
             servers["commands-prod"]
         ];
+        readonly $refs?: {
+            readonly servers: readonly [
+                "commands-test",
+                "commands-prod"
+            ];
+        };
     };
     readonly lightsDim: {
         readonly address: "/commands/streetlights/{streetlightId}/dim";
@@ -73,6 +91,12 @@ export interface channels {
             servers["commands-test"],
             servers["commands-prod"]
         ];
+        readonly $refs?: {
+            readonly servers: readonly [
+                "commands-test",
+                "commands-prod"
+            ];
+        };
     };
     readonly lightTurnOnDynamicReply: {
         readonly address: null;
@@ -83,6 +107,12 @@ export interface channels {
             servers["commands-test"],
             servers["commands-prod"]
         ];
+        readonly $refs?: {
+            readonly servers: readonly [
+                "commands-test",
+                "commands-prod"
+            ];
+        };
     };
     readonly lightTurnOffDynamicReply: {
         readonly address: null;
@@ -93,6 +123,12 @@ export interface channels {
             servers["commands-test"],
             servers["commands-prod"]
         ];
+        readonly $refs?: {
+            readonly servers: readonly [
+                "commands-test",
+                "commands-prod"
+            ];
+        };
     };
     readonly lightsDimDynamicReply: {
         readonly address: null;
@@ -103,6 +139,12 @@ export interface channels {
             servers["commands-test"],
             servers["commands-prod"]
         ];
+        readonly $refs?: {
+            readonly servers: readonly [
+                "commands-test",
+                "commands-prod"
+            ];
+        };
     };
     readonly heartbeat: {
         readonly address: "/system/heartbeat";
@@ -115,6 +157,14 @@ export interface channels {
             servers["commands-test"],
             servers["commands-prod"]
         ];
+        readonly $refs?: {
+            readonly servers: readonly [
+                "events-test",
+                "events-prod",
+                "commands-test",
+                "commands-prod"
+            ];
+        };
     };
 }
 export interface operations {
@@ -125,6 +175,12 @@ export interface operations {
             channels["lightingMeasured"]["messages"]["lightMeasured"]
         ];
         readonly summary: "Server sends environmental lighting conditions of a particular streetlight to subscribers.";
+        readonly $refs?: {
+            readonly channel: "lightingMeasured";
+            readonly messages: readonly [
+                "lightMeasured"
+            ];
+        };
     };
     readonly receiveLightMeasurement: {
         readonly action: "receive";
@@ -139,6 +195,18 @@ export interface operations {
             ];
         };
         readonly summary: "Server receives light measurement data from a sensor and responds with acknowledgment.";
+        readonly $refs?: {
+            readonly channel: "lightingMeasured";
+            readonly messages: readonly [
+                "lightMeasured"
+            ];
+            readonly reply: {
+                readonly channel: "lightingMeasured";
+                readonly messages: readonly [
+                    "lightMeasuredResponse"
+                ];
+            };
+        };
     };
     readonly sendLightMeasurementForAnalytics: {
         readonly action: "send";
@@ -147,6 +215,12 @@ export interface operations {
             channels["lightingMeasured"]["messages"]["lightMeasured"]
         ];
         readonly summary: "Server sends light measurement data for analytics processing.";
+        readonly $refs?: {
+            readonly channel: "lightingMeasured";
+            readonly messages: readonly [
+                "lightMeasured"
+            ];
+        };
     };
     readonly sendLightMeasurementWithAck: {
         readonly action: "send";
@@ -160,6 +234,17 @@ export interface operations {
             ];
         };
         readonly summary: "Server sends light measurement data and expects acknowledgment from the client.";
+        readonly $refs?: {
+            readonly channel: "lightingMeasured";
+            readonly messages: readonly [
+                "lightMeasured"
+            ];
+            readonly reply: {
+                readonly messages: readonly [
+                    "lightMeasuredResponse"
+                ];
+            };
+        };
     };
     readonly sendTurnOnWithDynamicReply: {
         readonly action: "send";
@@ -175,6 +260,18 @@ export interface operations {
             ];
         };
         readonly summary: "Server sends turn on command and expects response on a dynamic address from message header.";
+        readonly $refs?: {
+            readonly channel: "lightTurnOn";
+            readonly messages: readonly [
+                "turnOn"
+            ];
+            readonly reply: {
+                readonly channel: "lightTurnOnDynamicReply";
+                readonly messages: readonly [
+                    "turnOnDynamicResponse"
+                ];
+            };
+        };
     };
     readonly receiveTurnOn: {
         readonly action: "receive";
@@ -190,6 +287,18 @@ export interface operations {
             ];
         };
         readonly summary: "Server receives command to turn on a streetlight and responds with execution result.";
+        readonly $refs?: {
+            readonly channel: "lightTurnOn";
+            readonly messages: readonly [
+                "turnOn"
+            ];
+            readonly reply: {
+                readonly channel: "lightTurnOnDynamicReply";
+                readonly messages: readonly [
+                    "turnOnDynamicResponse"
+                ];
+            };
+        };
     };
     readonly receiveTurnOff: {
         readonly action: "receive";
@@ -208,6 +317,18 @@ export interface operations {
             ];
         };
         readonly summary: "Server receives command to turn off a streetlight and responds with execution result.";
+        readonly $refs?: {
+            readonly channel: "lightTurnOff";
+            readonly messages: readonly [
+                "turnOff"
+            ];
+            readonly reply: {
+                readonly channel: "lightTurnOffDynamicReply";
+                readonly messages: readonly [
+                    "turnOffDynamicResponse"
+                ];
+            };
+        };
     };
     readonly receiveDimLight: {
         readonly action: "receive";
@@ -223,6 +344,18 @@ export interface operations {
             ];
         };
         readonly summary: "Server receives command to dim a streetlight and responds with execution result.";
+        readonly $refs?: {
+            readonly channel: "lightsDim";
+            readonly messages: readonly [
+                "dimLight"
+            ];
+            readonly reply: {
+                readonly channel: "lightsDimDynamicReply";
+                readonly messages: readonly [
+                    "dimDynamicResponse"
+                ];
+            };
+        };
     };
     readonly sendHeartbeat: {
         readonly action: "send";
@@ -231,6 +364,12 @@ export interface operations {
             channels["heartbeat"]["messages"]["heartbeat"]
         ];
         readonly summary: "Server periodically sends heartbeat messages to all connected clients to verify connection health.";
+        readonly $refs?: {
+            readonly channel: "heartbeat";
+            readonly messages: readonly [
+                "heartbeat"
+            ];
+        };
     };
     readonly receiveHeartbeat: {
         readonly action: "receive";
@@ -239,6 +378,12 @@ export interface operations {
             channels["heartbeat"]["messages"]["heartbeat"]
         ];
         readonly summary: "Server receives heartbeat messages from clients to confirm they are still connected.";
+        readonly $refs?: {
+            readonly channel: "heartbeat";
+            readonly messages: readonly [
+                "heartbeat"
+            ];
+        };
     };
 }
 export interface components {

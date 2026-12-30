@@ -1,4 +1,5 @@
 import { QraftCommand } from '@qraft/asyncapi-plugin';
+import { QraftCliError } from '@qraft/plugin';
 import { formatFileHeader } from '@qraft/plugin/lib/formatFileHeader';
 import { createSchemaTypesFileNameOptionParser } from '@qraft/plugin/lib/generatedFilename';
 import { QraftCommandPlugin } from '@qraft/plugin/lib/QraftCommandPlugin';
@@ -40,6 +41,12 @@ export const plugin: QraftCommandPlugin<QraftCommand> = {
       )
       .option('--alphabetize', 'Sort object keys alphabetically')
       .option('--exclude-deprecated', 'Exclude deprecated fields from types')
+      .option(
+        '--ref-metadata [bool]',
+        'Emit readonly `$refs` key metadata on `operations` and `channels` to preserve channel, message, and server keys from `$ref` pointers.',
+        parseBooleanOption,
+        true
+      )
       .action(
         'asyncapi-typescript',
         async ({ output, args, reporter, document, rawSchema }) => {
@@ -69,4 +76,26 @@ const parseAsyncapiTypesFileName =
 
 export function asyncapiTypesFileNameOptionParser(value: string): string {
   return parseAsyncapiTypesFileName(value);
+}
+
+/**
+ * Parses an optional CLI boolean argument (`"true"` or `"false"`, case-insensitive).
+ *
+ * @returns The parsed boolean value.
+ * @throws {QraftCliError} When the argument is neither `"true"` nor `"false"`.
+ */
+export function parseBooleanOption(arg: string): boolean {
+  const normalized = arg.toLowerCase();
+
+  if (normalized === 'true') {
+    return true;
+  }
+
+  if (normalized === 'false') {
+    return false;
+  }
+
+  throw new QraftCliError(`Expected "true" or "false", received "${arg}".`, {
+    code: 'commander.invalidArgument',
+  });
 }
