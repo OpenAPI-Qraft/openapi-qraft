@@ -33,3 +33,18 @@ export type ServiceOperationMutationFnOptions<
           body: TBody;
           queryKey?: never;
         } & QueryFnOptions<TMeta, TSignal>;
+
+export type ServiceOperationMutationFnClientOptions<
+  TBody,
+  TParams,
+  TMeta extends Record<string, any>,
+  TSignal extends AbortSignal = AbortSignal,
+> = (NonNullable<TBody> extends never
+  ? { body?: never }
+  : AreAllOptional<TBody> extends true
+    ? { body?: TBody }
+    : { body: TBody }) &
+  (AreAllOptional<TParams> extends true
+    ? { parameters?: DeepReadonly<TParams> }
+    : { parameters: DeepReadonly<TParams> }) &
+  QueryFnOptions<TMeta, TSignal>;

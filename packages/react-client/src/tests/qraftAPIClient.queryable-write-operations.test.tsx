@@ -688,8 +688,83 @@ describe('Queryable write operations', () => {
 
     expect(deleteResult.data).toEqual({ query: { all: 'true' } });
 
+    const deleteWithoutArgs = await qraft.files.deleteFiles();
+    expect(deleteWithoutArgs.data).toEqual({});
+
+    const deleteWithExplicitClient = await qraft.files.deleteFiles(
+      { queryKey: deleteQueryKey },
+      requestFn
+    );
+    expect(deleteWithExplicitClient.data).toEqual({ query: { all: 'true' } });
+
+    const mockNoBodyRequestFn = vi.fn().mockResolvedValue({
+      data: { query: { all: 'true' } },
+      response: new Response(),
+    });
+    const customBaseUrl = 'https://override.example.com/v2';
+    await qraft.files.deleteFiles(
+      {
+        queryKey: deleteQueryKey,
+        baseUrl: customBaseUrl,
+      },
+      mockNoBodyRequestFn
+    );
+    expect(mockNoBodyRequestFn).toHaveBeenCalledTimes(1);
+    const [noBodySchema, noBodyRequestInfo] =
+      mockNoBodyRequestFn.mock.calls[0]!;
+    expect(noBodySchema).toEqual(deleteQueryKey[0]);
+    expect(noBodyRequestInfo).toEqual({
+      baseUrl: customBaseUrl,
+      parameters: { query: { all: true } },
+    });
+    expect('body' in noBodyRequestInfo).toBe(false);
+    expect('queryKey' in noBodyRequestInfo).toBe(false);
+
     // Type-level assertions (not executed at runtime)
     if (false as boolean) {
+      await qraft.files.deleteFiles(
+        { queryKey: deleteQueryKey },
+        (schema, opts) => {
+          const _params = opts.parameters;
+          void _params;
+          return requestFn(schema, opts);
+        }
+      );
+
+      const postFilesKey = qraft.files.postFiles.getQueryKey({
+        body: new FormData(),
+      });
+      await qraft.files.postFiles({ queryKey: postFilesKey }, requestFn);
+
+      const deletePolicyKey =
+        qraft.approvalPolicies.deleteApprovalPoliciesId.getQueryKey({
+          header: { 'x-monite-version': '1' },
+          path: { approval_policy_id: '2' },
+        });
+      await qraft.approvalPolicies.deleteApprovalPoliciesId(
+        { queryKey: deletePolicyKey },
+        requestFn
+      );
+
+      const infinitePatchQueryKey =
+        qraft.approvalPolicies.patchApprovalPoliciesId.getInfiniteQueryKey({
+          header: {
+            'x-monite-version': '1',
+            'x-monite-entity-id': '2',
+          },
+          path: {
+            approval_policy_id: '2',
+          },
+          body: {
+            name: 'New Name',
+            description: 'New Description',
+          },
+        });
+      await qraft.approvalPolicies.patchApprovalPoliciesId({
+        // @ts-expect-error - infinite query keys must not be accepted in direct invoke
+        queryKey: infinitePatchQueryKey,
+      });
+
       const otherQueryKey =
         qraft.approvalPolicies.getApprovalPoliciesId.getQueryKey({
           header: { 'x-monite-version': '1' },

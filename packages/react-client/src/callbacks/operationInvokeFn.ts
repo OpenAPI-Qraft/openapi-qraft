@@ -44,7 +44,12 @@ export const operationInvokeFn: <
   const [options, requestFn = qraftOptions.requestFn] = args;
 
   if (options && 'queryKey' in options && options.queryKey) {
-    const { queryKey, ...restOptions } = options;
+    const {
+      queryKey,
+      body: _body,
+      parameters: _parameters,
+      ...restOptions
+    } = options;
     const { parameters, body } = prepareQueryParameters(queryKey[1]);
 
     return requestFn(queryKey[0], {
@@ -55,12 +60,20 @@ export const operationInvokeFn: <
     } as never);
   }
 
+  const restOptions =
+    options && 'queryKey' in options
+      ? (({ queryKey: _queryKey, ...rest }) => rest)(options)
+      : options;
+
   return requestFn(schema, {
-    ...options,
+    ...restOptions,
     baseUrl:
-      (options && 'baseUrl' in options ? options.baseUrl : undefined) ??
-      qraftOptions.baseUrl,
+      (restOptions && 'baseUrl' in restOptions
+        ? restOptions.baseUrl
+        : undefined) ?? qraftOptions.baseUrl,
     parameters:
-      options && 'parameters' in options ? options.parameters : undefined,
+      restOptions && 'parameters' in restOptions
+        ? restOptions.parameters
+        : undefined,
   } as never);
 };
