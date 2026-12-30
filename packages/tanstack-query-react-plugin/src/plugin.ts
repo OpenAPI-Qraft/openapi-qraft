@@ -7,6 +7,7 @@ import {
 import { QraftCommand } from '@openapi-qraft/plugin/lib/QraftCommand';
 import { QraftCommandPlugin } from '@openapi-qraft/plugin/lib/QraftCommandPlugin';
 import { QraftCliError } from '@qraft/plugin';
+import { parseBooleanOption } from '@qraft/plugin/lib/parseBooleanOption';
 import { InvalidArgumentError, Option } from 'commander';
 import { generateCode } from './generateCode.js';
 import { applyRootSecurityToServices } from './lib/applyRootSecurityToServices.js';
@@ -276,22 +277,6 @@ export const plugin: QraftCommandPlugin = {
       );
   },
 };
-
-function parseBooleanOption(arg: string): boolean {
-  const normalized = arg.toLowerCase();
-
-  if (normalized === 'true') {
-    return true;
-  }
-
-  if (normalized === 'false') {
-    return false;
-  }
-
-  throw new InvalidArgumentError(
-    `Expected "true" or "false", received "${arg}".`
-  );
-}
 
 type ParsedOverrideImportTypeOption = [
   overrides: OverrideImportType,

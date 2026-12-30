@@ -3,10 +3,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { createFileHeader } from '@qraft/cli-utils';
 import { describe, expect, it, test } from 'vitest';
-import {
-  asyncapiTypesFileNameOptionParser,
-  parseBooleanOption,
-} from './plugin.js';
+import { asyncapiTypesFileNameOptionParser } from './plugin.js';
 
 describe('asyncapi-typescript types generation', () => {
   const asyncAPIDocumentFixturePath = createRequire(process.cwd()).resolve(
@@ -197,20 +194,7 @@ describe('asyncapi-typescript types generation', () => {
   });
 });
 
-describe('parseBooleanOption (--ref-metadata)', () => {
-  it('parses true and false case-insensitively', () => {
-    expect(parseBooleanOption('true')).toBe(true);
-    expect(parseBooleanOption('TRUE')).toBe(true);
-    expect(parseBooleanOption('false')).toBe(false);
-    expect(parseBooleanOption('False')).toBe(false);
-  });
-
-  it('throws on invalid boolean values', () => {
-    expect(() => parseBooleanOption('yes')).toThrowError(
-      'Expected "true" or "false", received "yes".'
-    );
-  });
-
+describe('--ref-metadata validation', () => {
   it('rejects invalid CLI values via QraftCommand', async () => {
     const { QraftCommand } = await import('@qraft/asyncapi-plugin');
     const { plugin } = await import('./plugin.js');
