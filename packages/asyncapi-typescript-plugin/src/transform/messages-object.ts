@@ -15,6 +15,7 @@ import {
 } from 'openapi-typescript/dist/lib/ts.js';
 import { createRef } from 'openapi-typescript/dist/lib/utils.js';
 import ts from 'typescript';
+import { extractMessageTraitKeyFromRef } from '../utils/json-pointer.js';
 import {
   createLocationDescriptionType,
   transformLocationDescriptionValue,
@@ -24,6 +25,44 @@ import transformSchemaObject from './schema-object.js';
 interface HeadersSource {
   headers: SchemaObject | ReferenceObject;
   traitRef?: string;
+}
+
+function resolveMessageTrait(
+  trait: ReferenceObject | AsyncAPIMessageTraitObject | undefined,
+  ctx: AsyncAPIContext
+): AsyncAPIMessageTraitObject | undefined {
+  if (!trait || typeof trait !== 'object') {
+    return undefined;
+  }
+
+  if ('$ref' in trait) {
+    return ctx.resolve<AsyncAPIMessageTraitObject>(trait.$ref);
+  }
+
+  return trait;
+}
+
+function getMessageName(
+  message: AsyncAPIMessageObject,
+  ctx: AsyncAPIContext
+): string | undefined {
+  if (message.name) {
+    return message.name;
+  }
+
+  if (!message.traits || !Array.isArray(message.traits)) {
+    return undefined;
+  }
+
+  let result: string | undefined;
+  for (const trait of message.traits) {
+    const resolvedTrait = resolveMessageTrait(trait, ctx);
+    if (resolvedTrait?.name) {
+      result = resolvedTrait.name;
+    }
+  }
+
+  return result;
 }
 
 function getHeadersSource(
@@ -175,14 +214,15 @@ export default function transformMessageObject(
   const { path, ctx } = options;
   const members: ts.TypeElement[] = [];
 
-  if (message.name) {
+  const messageName = getMessageName(message, ctx);
+  if (messageName) {
     members.push(
       ts.factory.createPropertySignature(
         tsModifiers({ readonly: ctx.immutable }),
         tsPropertyIndex('name'),
         undefined,
         ts.factory.createLiteralTypeNode(
-          ts.factory.createStringLiteral(message.name)
+          ts.factory.createStringLiteral(messageName)
         )
       )
     );
@@ -219,7 +259,7 @@ export default function transformMessageObject(
     let headersType: ts.TypeNode;
 
     if (headersSource.traitRef) {
-      const traitName = headersSource.traitRef.split('/').pop();
+      const traitName = extractMessageTraitKeyFromRef(headersSource.traitRef);
       if (traitName) {
         headersType = ts.factory.createIndexedAccessTypeNode(
           ts.factory.createIndexedAccessTypeNode(

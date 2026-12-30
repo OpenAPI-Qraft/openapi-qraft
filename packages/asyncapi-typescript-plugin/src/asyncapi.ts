@@ -5,6 +5,7 @@ import { performance } from 'node:perf_hooks';
 import { astToString as openapiAstToString } from 'openapi-typescript/dist/lib/ts.js';
 import { debug } from 'openapi-typescript/dist/lib/utils.js';
 import transformAsyncAPISchema from './transform/index.js';
+import { parseLocalJsonPointer } from './utils/json-pointer.js';
 
 export * from './types.js';
 
@@ -41,15 +42,19 @@ function resolveRef<T>(
   schema: Record<string, unknown>,
   $ref: string
 ): T | undefined {
-  if (!$ref || !$ref.startsWith('#/')) {
+  const parts = parseLocalJsonPointer($ref);
+  if (!parts) {
     return undefined;
   }
 
-  const parts = $ref.slice(2).split('/');
   let current: unknown = schema;
 
   for (const part of parts) {
-    if (current && typeof current === 'object' && part in current) {
+    if (
+      current &&
+      typeof current === 'object' &&
+      Object.prototype.hasOwnProperty.call(current, part)
+    ) {
       current = (current as Record<string, unknown>)[part];
     } else {
       return undefined;

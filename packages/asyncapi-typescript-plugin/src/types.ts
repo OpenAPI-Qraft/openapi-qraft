@@ -155,7 +155,7 @@ export interface AsyncAPIMessageObject {
   payload?: SchemaObject | ReferenceObject;
   headers?: SchemaObject | ReferenceObject;
   correlationId?: AsyncAPICorrelationIdObject | ReferenceObject;
-  traits?: ReferenceObject[];
+  traits?: (ReferenceObject | AsyncAPIMessageTraitObject)[];
   bindings?: Record<string, unknown>;
   [key: `x-${string}`]: unknown;
 }
