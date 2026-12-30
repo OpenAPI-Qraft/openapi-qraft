@@ -75,23 +75,35 @@ export function extractServerKeyFromRef(ref: string): string | undefined {
 }
 
 /**
- * Extracts a message trait key from a local `#/components/messageTraits/<traitId>` JSON Pointer.
+ * Extracts a component key from a local `#/components/<section>/<key>` JSON Pointer.
  *
- * @returns The decoded message trait key, or `undefined` if `ref` does not match `#/components/messageTraits/<traitId>`.
+ * @returns The decoded component key, or `undefined` if `ref` does not match `#/components/<section>/<key>`.
  */
-export function extractMessageTraitKeyFromRef(ref: string): string | undefined {
+export function extractComponentKeyFromRef(
+  ref: string,
+  section: string
+): string | undefined {
   const segments = parseLocalJsonPointer(ref);
   if (
     !segments ||
     segments.length !== 3 ||
     segments[0] !== 'components' ||
-    segments[1] !== 'messageTraits' ||
+    segments[1] !== section ||
     !segments[2]
   ) {
     return undefined;
   }
 
   return segments[2];
+}
+
+/**
+ * Extracts a message trait key from a local `#/components/messageTraits/<traitId>` JSON Pointer.
+ *
+ * @returns The decoded message trait key, or `undefined` if `ref` does not match `#/components/messageTraits/<traitId>`.
+ */
+export function extractMessageTraitKeyFromRef(ref: string): string | undefined {
+  return extractComponentKeyFromRef(ref, 'messageTraits');
 }
 
 function decodeJsonPointerSegment(segment: string): string {

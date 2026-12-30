@@ -5,6 +5,7 @@ import asyncapiTS, { astToString } from './asyncapi.js';
 import {
   extractChannelKeyFromRef,
   extractChannelMessageKeyFromRef,
+  extractComponentKeyFromRef,
   extractMessageTraitKeyFromRef,
   extractServerKeyFromRef,
   parseLocalJsonPointer,
@@ -81,6 +82,22 @@ describe('RFC 6901 JSON Pointer helpers', () => {
     ).toBe('common/headers');
     expect(
       extractMessageTraitKeyFromRef('#/messageTraits/common')
+    ).toBeUndefined();
+
+    expect(
+      extractComponentKeyFromRef(
+        '#/components/replyAddresses/reply~1addr',
+        'replyAddresses'
+      )
+    ).toBe('reply/addr');
+    expect(
+      extractComponentKeyFromRef(
+        '#/components/correlationIds/corr~0id',
+        'correlationIds'
+      )
+    ).toBe('corr~id');
+    expect(
+      extractComponentKeyFromRef('#/components/schemas/User~1V1', 'servers')
     ).toBeUndefined();
   });
 });
@@ -194,6 +211,63 @@ describe('message name and trait inheritance', () => {
       /fromEscapedTrait:\s*\{[\s\S]*?name: "FromEscapedTrait";[\s\S]*?headers: components\["messageTraits"\]\["escaped\/trait"\]\["headers"\];/
     );
     expect(code).toMatch(/unresolvedTrait:\s*\{\s*payload\?: string;\s*\};/);
+  });
+
+  it('inherits headers, contentType, and correlationId from inline message traits', () => {
+    const code = renderAsyncAPI({
+      asyncapi: '3.0.0',
+      info: { title: 'T', version: '1.0.0' },
+      components: {
+        messageTraits: {
+          baseTrait: {
+            contentType: 'text/plain',
+            headers: {
+              type: 'object',
+              properties: { baseHeader: { type: 'string' } },
+              required: ['baseHeader'],
+            },
+            correlationId: { location: '$message.header#/baseId' },
+          },
+        },
+        correlationIds: {
+          'trace/id': { location: '$message.header#/traceId' },
+        },
+        messages: {
+          overriddenByInlineTrait: {
+            traits: [
+              { $ref: '#/components/messageTraits/baseTrait' },
+              {
+                contentType: 'application/json',
+                headers: {
+                  type: 'object',
+                  properties: { inlineHeader: { type: 'number' } },
+                  required: ['inlineHeader'],
+                },
+                correlationId: {
+                  $ref: '#/components/correlationIds/trace~1id',
+                },
+              },
+            ],
+            payload: { type: 'string' },
+          },
+          inlineCorrelationOnly: {
+            traits: [
+              {
+                correlationId: { location: '$message.header#/inlineCorr' },
+              },
+            ],
+            payload: { type: 'string' },
+          },
+        },
+      },
+    });
+
+    expect(code).toMatch(
+      /overriddenByInlineTrait:\s*\{[\s\S]*?headers:\s*\{\s*inlineHeader: number;\s*\};[\s\S]*?contentType: "application\/json";[\s\S]*?correlationId: components\["correlationIds"\]\["trace\/id"\];/
+    );
+    expect(code).toMatch(
+      /inlineCorrelationOnly:\s*\{[\s\S]*?correlationId:\s*\{\s*location: "\$message\.header#\/inlineCorr";\s*\};/
+    );
   });
 });
 
@@ -488,5 +562,58 @@ describe('$refs key metadata on operations and channels', () => {
     });
 
     expect(code).toContain('env: "dev" | "prod";');
+  });
+
+  it('decodes RFC 6901 escaped component $refs in replyAddresses, correlationIds, parameter schemas, and component servers', () => {
+    const code = renderAsyncAPI({
+      asyncapi: '3.0.0',
+      info: { title: 'T', version: '1.0.0' },
+      channels: {
+        events: { address: '/events' },
+      },
+      operations: {
+        sendEvent: {
+          action: 'send',
+          channel: { $ref: '#/channels/events' },
+          reply: {
+            address: { $ref: '#/components/replyAddresses/reply~1addr' },
+          },
+        },
+      },
+      components: {
+        schemas: {
+          'User/Id': { type: 'string' },
+        },
+        parameters: {
+          userId: {
+            schema: { $ref: '#/components/schemas/User~1Id' },
+          },
+        },
+        servers: {
+          'prod/eu': { host: 'eu.example.com', protocol: 'wss' },
+          euAlias: { $ref: '#/components/servers/prod~1eu' },
+        },
+        replyAddresses: {
+          'reply/addr': { location: '$message.header#/replyTo' },
+        },
+        correlationIds: {
+          'corr~id': { location: '$message.header#/corrId' },
+        },
+        messages: {
+          evt: {
+            correlationId: { $ref: '#/components/correlationIds/corr~0id' },
+          },
+        },
+      },
+    });
+
+    expect(code).toContain(
+      'address: components["replyAddresses"]["reply/addr"];'
+    );
+    expect(code).toContain(
+      'correlationId: components["correlationIds"]["corr~id"];'
+    );
+    expect(code).toContain('schema: components["schemas"]["User/Id"];');
+    expect(code).toContain('euAlias: components["servers"]["prod/eu"];');
   });
 });
