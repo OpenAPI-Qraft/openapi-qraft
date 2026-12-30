@@ -124,8 +124,7 @@ export default function transformChannelsObject(
 
       for (const serverRef of channel.servers) {
         if (serverRef && '$ref' in serverRef) {
-          const ref = (serverRef as ReferenceObject).$ref;
-          const serverId = extractServerKeyFromRef(ref);
+          const serverId = extractServerKeyFromRef(serverRef.$ref);
 
           if (serverId) {
             refServerIds.push(serverId);
