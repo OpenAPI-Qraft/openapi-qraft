@@ -55,6 +55,12 @@ export interface channels {
             servers["events-test"],
             servers["events-prod"]
         ];
+        readonly $refs?: {
+            readonly servers: readonly [
+                "events-test",
+                "events-prod"
+            ];
+        };
     };
 }
 
@@ -72,6 +78,18 @@ export interface operations {
             ];
         };
         summary: "Server receives light measurement data from a sensor and responds with acknowledgment.";
+        readonly $refs?: {
+            readonly channel: "lightingMeasured";
+            readonly messages: readonly [
+                "lightMeasured"
+            ];
+            readonly reply: {
+                readonly channel: "lightingMeasured";
+                readonly messages: readonly [
+                    "lightMeasuredResponse"
+                ];
+            };
+        };
     };
 }
 ```
@@ -125,6 +143,7 @@ Plugin must be provided with the `--plugin <name>` option.
 - **`--properties-required-by-default`**: Treat schema objects as if `required` is set to all properties by default.
 - **`--alphabetize`**: Sort object keys alphabetically.
 - **`--exclude-deprecated`**: Exclude deprecated fields from types.
+- **`--ref-metadata [bool]`**: Emit readonly `$refs` key metadata on `operations` and `channels` to preserve channel, message, and server keys from `$ref` pointers. Defaults to `true`. Disable with `--ref-metadata false` / `--ref-metadata=false`, or `ref-metadata: false` in Redocly config.
 
 ## Redocly config support
 
