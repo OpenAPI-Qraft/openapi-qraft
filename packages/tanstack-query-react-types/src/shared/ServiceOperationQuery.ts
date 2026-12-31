@@ -33,4 +33,5 @@ export interface QueryFnOptionsByQueryKey<
   queryKey: ServiceOperationQueryKey<TSchema, TParams>;
 
   parameters?: never;
+  body?: never;
 }

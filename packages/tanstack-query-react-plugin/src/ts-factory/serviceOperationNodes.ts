@@ -1,3 +1,5 @@
+import type ts from 'typescript';
+import type { OperationCallbackKind } from '../lib/operationCallbacks.js';
 import { createServiceOperationCancelQueriesNodes } from './service-operation.generated/ServiceOperationCancelQueries.js';
 import { createServiceOperationFetchInfiniteQueryNodes } from './service-operation.generated/ServiceOperationFetchInfiniteQuery.js';
 import { createServiceOperationFetchQueryNodes } from './service-operation.generated/ServiceOperationFetchQuery.js';
@@ -16,6 +18,7 @@ import { createServiceOperationIsMutatingQueriesNodes } from './service-operatio
 import { createServiceOperationMutationFilterNodes } from './service-operation.generated/ServiceOperationMutationFilter.js';
 import { createServiceOperationMutationFnNodes } from './service-operation.generated/ServiceOperationMutationFn.js';
 import { createServiceOperationMutationOptionsNodes } from './service-operation.generated/ServiceOperationMutationOptions.js';
+import { createServiceOperationQueryableMutationFnNodes } from './service-operation.generated/ServiceOperationQueryableMutationFn.js';
 import { createServiceOperationQueryFilterNodes } from './service-operation.generated/ServiceOperationQueryFilter.js';
 import { createServiceOperationQueryFnNodes } from './service-operation.generated/ServiceOperationQueryFn.js';
 import { createServiceOperationQueryOptionsNodes } from './service-operation.generated/ServiceOperationQueryOptions.js';
@@ -97,9 +100,15 @@ export const createServicesQueryOperationNodes = ({
 /**
  * Creates AST nodes for all mutation operation methods
  */
-export const createServicesMutationOperationNodes = () => [
+export const createServicesMutationOperationNodes = ({
+  queryableWriteOperations = false,
+}: {
+  queryableWriteOperations?: boolean;
+} = {}) => [
   // Core methods
-  ...createServiceOperationMutationFnNodes(),
+  ...(queryableWriteOperations
+    ? createServiceOperationQueryableMutationFnNodes()
+    : createServiceOperationMutationFnNodes()),
 
   // Options & filter factories
   ...createServiceOperationMutationOptionsNodes(),
@@ -114,3 +123,37 @@ export const createServicesMutationOperationNodes = () => [
   ...createServiceOperationIsMutatingQueriesNodes(),
   ...createServiceOperationGetMutationCacheNodes(),
 ];
+
+/**
+ * Creates AST nodes for all operation methods matching the given callback kind.
+ *
+ * @returns Combined AST nodes for the specified operation callback kind.
+ */
+export function createServicesOperationNodesByKind(
+  kind: OperationCallbackKind,
+  {
+    imperativeQuery = false,
+  }: {
+    imperativeQuery?: boolean;
+  } = {}
+): ts.Node[] {
+  switch (kind) {
+    case 'read-only':
+      return createServicesQueryOperationNodes({
+        omitOperationQueryFnNodes: false,
+        imperativeQuery,
+      });
+    case 'queryable-write':
+      return [
+        ...createServicesQueryOperationNodes({
+          omitOperationQueryFnNodes: true,
+          imperativeQuery,
+        }),
+        ...createServicesMutationOperationNodes({
+          queryableWriteOperations: true,
+        }),
+      ];
+    case 'mutation':
+      return createServicesMutationOperationNodes();
+  }
+}

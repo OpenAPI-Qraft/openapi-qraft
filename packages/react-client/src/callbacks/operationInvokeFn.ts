@@ -3,6 +3,7 @@ import type {
   OperationSchema,
   RequestFnResponse,
   ServiceOperationMutationFn,
+  ServiceOperationQueryableMutationFn,
   ServiceOperationQueryFn,
 } from '@openapi-qraft/tanstack-query-react-types';
 import type { CreateAPIBasicClientOptions } from '../qraftAPIClient.js';
@@ -25,31 +26,38 @@ export const operationInvokeFn: <
     | Parameters<
         ServiceOperationMutationFn<TSchema, TBody, TData, TParams, TError>
       >
+    | Parameters<
+        ServiceOperationQueryableMutationFn<
+          TSchema,
+          TBody,
+          TData,
+          TParams,
+          TParams & { body?: TBody },
+          TError
+        >
+      >
 ) => Promise<RequestFnResponse<TData, OperationError<TError>>> = (
   qraftOptions,
   schema,
   args
 ) => {
   const [options, requestFn = qraftOptions.requestFn] = args;
+  const { queryKey, body, parameters, baseUrl, ...restOptions } = (options ??
+    {}) as {
+    queryKey?: readonly [typeof schema, unknown];
+    body?: unknown;
+    parameters?: unknown;
+    baseUrl?: string;
+    [key: string]: unknown;
+  };
+  const resolved = queryKey
+    ? prepareQueryParameters(queryKey[1])
+    : { parameters, body };
 
-  if (options && 'queryKey' in options && options.queryKey) {
-    const { queryKey, ...restOptions } = options;
-    const { parameters, body } = prepareQueryParameters(queryKey[1]);
-
-    return requestFn(queryKey[0], {
-      ...restOptions,
-      baseUrl: restOptions.baseUrl ?? qraftOptions.baseUrl,
-      parameters,
-      ...(body !== undefined ? { body } : undefined),
-    } as never);
-  }
-
-  return requestFn(schema, {
-    ...options,
-    baseUrl:
-      (options && 'baseUrl' in options ? options.baseUrl : undefined) ??
-      qraftOptions.baseUrl,
-    parameters:
-      options && 'parameters' in options ? options.parameters : undefined,
+  return requestFn(queryKey ? queryKey[0] : schema, {
+    ...restOptions,
+    baseUrl: baseUrl ?? qraftOptions.baseUrl,
+    parameters: resolved.parameters,
+    ...(resolved.body !== undefined ? { body: resolved.body } : undefined),
   } as never);
 };

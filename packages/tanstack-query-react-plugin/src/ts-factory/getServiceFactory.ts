@@ -17,7 +17,10 @@ import {
   isValidIdentifierName,
 } from './createPropertyName.js';
 import { filterUnusedTypes } from './filterUnusedTypes.js';
-import { getAvailableQueryCallbackNameSet } from './getCallbackNames.js';
+import {
+  getAvailableQueryCallbackNameSet,
+  OPERATION_INVOKE_CALLBACK_NAME,
+} from './getCallbackNames.js';
 import { getOverriddenImportDeclarationsFactory } from './getOverriddenImportDeclarationsFactory.js';
 import {
   getModuleTypeImports,
@@ -26,10 +29,7 @@ import {
   resolveServiceOperationVariableNames,
   shouldUseParametersWrapper,
 } from './resolveServiceOperationVariableNames.js';
-import {
-  createServicesMutationOperationNodes,
-  createServicesQueryOperationNodes,
-} from './serviceOperationNodes.js';
+import { createServicesOperationNodesByKind } from './serviceOperationNodes.js';
 import { createMultilineComment } from './tsdoc/createMultilineComment.js';
 import { createOperationMethodTSDocExample } from './tsdoc/createOperationMethodTSDocExample.js';
 
@@ -880,6 +880,10 @@ const hasIncludedQueryMethods = (
     return true;
   }
 
+  if (includedCallbacks.has(OPERATION_INVOKE_CALLBACK_NAME)) {
+    return true;
+  }
+
   for (const callbackName of availableQueryCallbacks) {
     if (includedCallbacks.has(callbackName)) {
       return true;
@@ -895,27 +899,11 @@ const getOperationNodes = (
     ServiceFactoryOptions,
     'queryableWriteOperations' | 'imperativeQuery'
   >
-): ts.Node[] => {
-  switch (
-    getOperationCallbackKind(operation, options.queryableWriteOperations)
-  ) {
-    case 'read-only':
-      return createServicesQueryOperationNodes({
-        omitOperationQueryFnNodes: false,
-        imperativeQuery: options.imperativeQuery,
-      });
-    case 'queryable-write':
-      return [
-        ...createServicesQueryOperationNodes({
-          omitOperationQueryFnNodes: true,
-          imperativeQuery: options.imperativeQuery,
-        }),
-        ...createServicesMutationOperationNodes(),
-      ];
-    case 'mutation':
-      return createServicesMutationOperationNodes();
-  }
-};
+): ts.Node[] =>
+  createServicesOperationNodesByKind(
+    getOperationCallbackKind(operation, options.queryableWriteOperations),
+    { imperativeQuery: options.imperativeQuery }
+  );
 
 const isSeparateParametersOperation = (
   operation: ServiceOperation,
@@ -1098,7 +1086,7 @@ const filterOperationMethodNodes = (
 
   return nodes.filter((node) => {
     if (ts.isCallSignatureDeclaration(node)) {
-      return includedCallbacks.has('operationInvokeFn');
+      return includedCallbacks.has(OPERATION_INVOKE_CALLBACK_NAME);
     }
     if (ts.isMethodSignature(node) && ts.isIdentifier(node.name)) {
       return includedCallbacks.has(node.name.text);
