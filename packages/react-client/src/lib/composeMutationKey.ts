@@ -1,5 +1,7 @@
-import type { ServiceOperationMutationKey } from '@openapi-qraft/tanstack-query-react-types';
-import type { OperationSchema } from './requestFn.js';
+import type {
+  OperationSchema,
+  ServiceOperationMutationKey,
+} from '@openapi-qraft/tanstack-query-react-types';
 
 /**
  * Omit `body` or `requestBody` from mutation parameters if exists
@@ -17,15 +19,10 @@ export function composeMutationKey<
   TSchema extends OperationSchema,
   TParams = unknown,
 >(schema: TSchema, parameters: TParams | undefined) {
-  return parameters === undefined
-    ? [{ url: schema.url, method: schema.method }, {}]
-    : [
-        {
-          url: schema.url,
-          method: schema.method,
-        },
-        omitMutationPayload(parameters),
-      ];
+  return [
+    { url: schema.url, method: schema.method },
+    parameters === undefined ? {} : omitMutationPayload(parameters),
+  ];
 }
 
 function omitMutationPayload<T>(params: T) {

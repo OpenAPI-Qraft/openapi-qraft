@@ -7,6 +7,7 @@ import type {
 import type { DefaultError, UseQueryResult } from '@tanstack/react-query';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
 import { useQuery as useQueryTanstack } from '@tanstack/react-query';
+import { standardQueryMode } from '../lib/qraftQueryFn.js';
 import { useComposeUseQueryOptions } from '../lib/useComposeUseQueryOptions.js';
 
 export const useQuery: <TData = unknown, TError = DefaultError>(
@@ -25,7 +26,7 @@ export const useQuery: <TData = unknown, TError = DefaultError>(
     qraftOptions,
     schema,
     args,
-    false
+    standardQueryMode
   );
   return useQueryTanstack(queryOptions, queryClient) as never;
 };

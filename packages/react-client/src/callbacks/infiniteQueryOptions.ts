@@ -3,12 +3,11 @@ import type {
   ServiceOperationInfiniteQueryOptions,
 } from '@openapi-qraft/tanstack-query-react-types';
 import type { DefaultError } from '@tanstack/react-query';
-import type {
-  ComposedQueryOptions,
-  ComposeQueryOptionsArgs,
-} from '../lib/composeQueryOptions.js';
+import type { ComposeQueryOptionsArgs } from '../lib/composeQueryOptions.js';
+import type { ComposedQueryOptions } from '../lib/resolveQueryOptions.js';
 import type { CreateAPIBasicClientOptions } from '../qraftAPIClient.js';
 import { composeQueryOptions } from '../lib/composeQueryOptions.js';
+import { infiniteQueryMode } from '../lib/qraftInfiniteQueryFn.js';
 
 export function infiniteQueryOptions(
   qraftOptions: Partial<CreateAPIBasicClientOptions> | undefined,
@@ -26,6 +25,6 @@ export function infiniteQueryOptions(
     qraftOptions,
     schema,
     args as ComposeQueryOptionsArgs,
-    true
+    infiniteQueryMode
   );
 }

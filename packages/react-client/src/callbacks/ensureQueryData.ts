@@ -2,6 +2,7 @@ import type { ServiceOperationFetchQuery } from '@openapi-qraft/tanstack-query-r
 import type { DefaultError } from '@tanstack/react-query';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
 import { callQueryClientFetchMethod } from '../lib/callQueryClientFetchMethod.js';
+import { standardQueryMode } from '../lib/qraftQueryFn.js';
 
 export const ensureQueryData: <
   TSchema extends { url: string; method: 'get' | 'head' | 'options' },
@@ -23,7 +24,7 @@ export const ensureQueryData: <
     qraftOptions,
     'ensureQueryData',
     schema,
-    false,
+    standardQueryMode,
     args as never
   ) as never;
 };

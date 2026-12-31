@@ -1,12 +1,12 @@
+import type { OperationSchema } from '@openapi-qraft/tanstack-query-react-types';
 import type { MutationFunctionContext } from '@tanstack/react-query';
-import type { ResolvedMutationKey } from '../composeMutationOptions.js';
-import type { OperationSchema } from '../requestFn.js';
+import type { ResolvedMutationKey } from '../resolveMutationOptions.js';
 import { describe, expect, it, vi } from 'vitest';
+import { composeMutationOptions } from '../composeMutationOptions.js';
 import {
-  composeMutationOptions,
-  resolveMutationFn,
+  bindMutationFn,
   resolveMutationKey,
-} from '../composeMutationOptions.js';
+} from '../resolveMutationOptions.js';
 
 const schema = {
   url: '/users/{id}',
@@ -341,10 +341,10 @@ describe('resolveMutationKey', () => {
   });
 });
 
-describe('resolveMutationFn', () => {
-  it('returns undefined when qraftOptions is an empty object without requestFn', () => {
+describe('bindMutationFn', () => {
+  it('returns undefined when requestFn is undefined', () => {
     expect(
-      resolveMutationFn({}, schema, { path: { id: '1' } })
+      bindMutationFn(undefined, baseUrl, schema, { path: { id: '1' } })
     ).toBeUndefined();
   });
 
@@ -354,7 +354,7 @@ describe('resolveMutationFn', () => {
       response: new Response(),
     }));
 
-    const boundFn = resolveMutationFn({ requestFn, baseUrl }, schema, {});
+    const boundFn = bindMutationFn(requestFn, baseUrl, schema, {});
     expect(typeof boundFn).toBe('function');
 
     await boundFn?.(

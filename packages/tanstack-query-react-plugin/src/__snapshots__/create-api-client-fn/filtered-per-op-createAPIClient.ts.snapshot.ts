@@ -5,8 +5,8 @@
 
 import type { APIBasicClientServices, APIBasicQueryClientServices, APIDefaultQueryClientServices, APIQueryClientServices, APIUtilityClientServices, CreateAPIBasicClientOptions, CreateAPIBasicQueryClientOptions, CreateAPIClientOptions, CreateAPIQueryClientOptions } from "@openapi-qraft/react";
 import type { mutationOptions, queryFilter } from "@openapi-qraft/react/callbacks/index";
-import { qraftAPIClient } from "@openapi-qraft/react";
-import { queryOptions } from "@openapi-qraft/react/callbacks/index";
+import { qraftAPIClient } from "@openapi-qraft/react/qraftAPIClient";
+import { queryOptions } from "@openapi-qraft/react/callbacks/queryOptions";
 import { services } from "./services/index";
 const defaultCallbacks = {
     queryOptions

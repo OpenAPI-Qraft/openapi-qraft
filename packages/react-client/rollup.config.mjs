@@ -13,13 +13,18 @@ const moduleDist = {
 };
 
 const config = [
-  rollupConfig(moduleDist, { input: 'src/index.ts' }),
-  rollupConfig(moduleDist, { input: 'src/callbacks/index.ts' }),
-  rollupConfig(moduleDist, { input: 'src/Unstable_QraftSecureRequestFn.ts' }),
   rollupConfig(moduleDist, {
-    input: 'src/qraftPredefinedParametersRequestFn.ts',
+    input: [
+      'src/index.ts',
+      'src/qraftAPIClient.ts',
+      'src/qraftReactAPIClient.ts',
+      'src/callbacks/index.ts',
+      'src/Unstable_QraftSecureRequestFn.ts',
+      'src/qraftPredefinedParametersRequestFn.ts',
+      'src/unstable__responseUtils.ts',
+    ],
+    sourcemapExcludeSources: true,
   }),
-  rollupConfig(moduleDist, { input: 'src/unstable__responseUtils.ts' }),
   codemodRollupConfig({
     input:
       require.resolve('@openapi-qraft/react-client-codemod/transforms/migrate-to-options-and-filters'),

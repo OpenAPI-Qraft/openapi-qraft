@@ -3,7 +3,8 @@ import type {
   ServiceOperationGetQueryData,
 } from '@openapi-qraft/tanstack-query-react-types';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
-import { callQueryClientMethodWithQueryKey } from '../lib/callQueryClientMethodWithQueryKey.js';
+import { assertQueryClient } from '../lib/assertQueryClient.js';
+import { resolveQueryKey } from '../lib/resolveQueryOptions.js';
 
 export function getQueryData<TData>(
   qraftOptions: CreateAPIQueryClientOptions,
@@ -16,12 +17,7 @@ export function getQueryData<TData>(
     >['getQueryData']
   >
 ): TData | undefined {
-  return callQueryClientMethodWithQueryKey(
-    qraftOptions,
-    'getQueryData',
-    schema,
-    false,
-    // @ts-expect-error - Too complex to type
-    args
-  ) as never;
+  return assertQueryClient(qraftOptions, 'getQueryData').getQueryData(
+    resolveQueryKey(schema, args[0] as never, false)
+  );
 }

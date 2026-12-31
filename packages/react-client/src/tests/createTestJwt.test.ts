@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { InvalidTokenError, jwtDecode } from '../lib/jwt-decode/index.js';
 import { createTestJwt } from './createTestJwt.js';
 
@@ -7,10 +7,6 @@ function encodeWithBuffer(value: unknown): string {
 }
 
 describe('createTestJwt', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
   it('creates valid jwt', () => {
     expect(jwtDecode(createTestJwt({ exp: 123, iat: 100 }))).toEqual({
       exp: 123,
@@ -31,113 +27,94 @@ describe('createTestJwt', () => {
     ).toEqual(payload);
   });
 
-  describe.each([
-    { label: 'with TextDecoder', disableTextDecoder: false },
-    { label: 'without TextDecoder', disableTextDecoder: true },
-  ])(
-    'Buffer cross-compatibility and corner cases ($label)',
-    ({ disableTextDecoder }) => {
-      function setupDecoderMode() {
-        if (disableTextDecoder) {
-          vi.stubGlobal('TextDecoder', undefined);
-        }
+  describe('Buffer cross-compatibility and corner cases', () => {
+    it('decodes Buffer-encoded corner-case JSON payloads identically', () => {
+      const payloads: unknown[] = [
+        {},
+        { exp: 0, iat: -1, float: 3.14159, max: Number.MAX_SAFE_INTEGER },
+        { nested: { arr: [true, false, null, ''] } },
+        {
+          escaped: 'quote" backslash\\ slash/ nl\n cr\r tab\t nul\u0000',
+        },
+        // Boundary between 0x7f (last ASCII) and 0x80 (first 2-byte UTF-8)
+        { asciiEnd: '\u007f', nonAsciiStart: '\u0080' },
+        {
+          cyrillic: 'Привет мир',
+          cjk: '你好世界',
+          rtl: 'مرحبا بالعالم',
+          combining: 'e\u0301',
+          zwjEmoji: '👨‍👩‍👧‍👦🏳️‍🌈🚀',
+          math: '𝔘𝔫𝔦𝔠𝔬𝔡𝔢',
+        },
+        { large: 'a'.repeat(10_000) },
+        { largeUtf8: 'я🚀'.repeat(2_500) },
+      ];
+
+      for (const payload of payloads) {
+        const header = { alg: 'HS256', typ: 'JWT', kid: 'k-1' };
+        const token = `${encodeWithBuffer(header)}.${encodeWithBuffer(payload)}.sig`;
+
+        expect(jwtDecode(token, { header: true })).toEqual(header);
+        expect(jwtDecode(token)).toEqual(payload);
       }
+    });
 
-      it('decodes Buffer-encoded corner-case JSON payloads identically', () => {
-        setupDecoderMode();
+    it('handles Buffer-encoded tokens with 2 parts, 5 parts, and trailing dot', () => {
+      const header = encodeWithBuffer({ alg: 'none' });
+      const payload = encodeWithBuffer({ sub: 'edge' });
 
-        const payloads: unknown[] = [
-          {},
-          { exp: 0, iat: -1, float: 3.14159, max: Number.MAX_SAFE_INTEGER },
-          { nested: { arr: [true, false, null, ''] } },
-          {
-            escaped: 'quote" backslash\\ slash/ nl\n cr\r tab\t nul\u0000',
-          },
-          // Boundary between 0x7f (last ASCII) and 0x80 (first 2-byte UTF-8)
-          { asciiEnd: '\u007f', nonAsciiStart: '\u0080' },
-          {
-            cyrillic: 'Привет мир',
-            cjk: '你好世界',
-            rtl: 'مرحبا بالعالم',
-            combining: 'e\u0301',
-            zwjEmoji: '👨‍👩‍👧‍👦🏳️‍🌈🚀',
-            math: '𝔘𝔫𝔦𝔠𝔬𝔡𝔢',
-          },
-          { large: 'a'.repeat(10_000) },
-          { largeUtf8: 'я🚀'.repeat(2_500) },
-        ];
-
-        for (const payload of payloads) {
-          const header = { alg: 'HS256', typ: 'JWT', kid: 'k-1' };
-          const token = `${encodeWithBuffer(header)}.${encodeWithBuffer(payload)}.sig`;
-
-          expect(jwtDecode(token, { header: true })).toEqual(header);
-          expect(jwtDecode(token)).toEqual(payload);
-        }
+      expect(jwtDecode(`${header}.${payload}`)).toEqual({ sub: 'edge' });
+      expect(jwtDecode(`${header}.${payload}.`)).toEqual({ sub: 'edge' });
+      expect(jwtDecode(`${header}.${payload}.a.b.c`)).toEqual({
+        sub: 'edge',
       });
+    });
 
-      it('handles Buffer-encoded tokens with 2 parts, 5 parts, and trailing dot', () => {
-        setupDecoderMode();
-        const header = encodeWithBuffer({ alg: 'none' });
-        const payload = encodeWithBuffer({ sub: 'edge' });
+    it('matches Buffer latin1 decoding for legacy non-UTF-8 and invalid UTF-8 bytes inside JSON strings', () => {
+      // Raw bytes for {"s":"<bytes>"} containing 0x80, 0xa0, 0xe9, 0xff and truncated UTF-8 0xe2 0x82
+      const rawBytes = Buffer.from([
+        0x7b, 0x22, 0x73, 0x22, 0x3a, 0x22, 0x80, 0xa0, 0xe9, 0xff, 0xe2, 0x82,
+        0x22, 0x7d,
+      ]);
+      const token = `${encodeWithBuffer({ alg: 'HS256' })}.${rawBytes.toString('base64url')}.sig`;
 
-        expect(jwtDecode(`${header}.${payload}`)).toEqual({ sub: 'edge' });
-        expect(jwtDecode(`${header}.${payload}.`)).toEqual({ sub: 'edge' });
-        expect(jwtDecode(`${header}.${payload}.a.b.c`)).toEqual({
-          sub: 'edge',
-        });
-      });
+      const expected = JSON.parse(rawBytes.toString('latin1')) as {
+        s: string;
+      };
+      expect(jwtDecode<{ s: string }>(token)).toEqual(expected);
+    });
 
-      it('matches Buffer latin1 decoding for legacy non-UTF-8 and invalid UTF-8 bytes inside JSON strings', () => {
-        setupDecoderMode();
+    it('accepts padded and standard Base64 payloads consistently', () => {
+      const validHeader = encodeWithBuffer({ alg: 'HS256' });
+      const payload = { a: '??>>??', b: '12' };
+      const standardBase64 = Buffer.from(
+        JSON.stringify(payload),
+        'utf-8'
+      ).toString('base64');
 
-        // Raw bytes for {"s":"<bytes>"} containing 0x80, 0xa0, 0xe9, 0xff and truncated UTF-8 0xe2 0x82
-        const rawBytes = Buffer.from([
-          0x7b, 0x22, 0x73, 0x22, 0x3a, 0x22, 0x80, 0xa0, 0xe9, 0xff, 0xe2,
-          0x82, 0x22, 0x7d,
-        ]);
-        const token = `${encodeWithBuffer({ alg: 'HS256' })}.${rawBytes.toString('base64url')}.sig`;
+      expect(standardBase64).toContain('+');
+      expect(standardBase64).toContain('/');
+      expect(standardBase64.endsWith('=')).toBe(true);
+      expect(
+        jwtDecode<{ a: string; b: string }>(
+          `${validHeader}.${standardBase64}.sig`
+        )
+      ).toEqual(payload);
+    });
 
-        const expected = JSON.parse(rawBytes.toString('latin1')) as {
-          s: string;
-        };
-        expect(jwtDecode<{ s: string }>(token)).toEqual(expected);
-      });
+    it('rejects invalid Base64 characters and invalid lengths consistently', () => {
+      const validHeader = encodeWithBuffer({ alg: 'HS256' });
 
-      it('accepts padded and standard Base64 payloads consistently', () => {
-        setupDecoderMode();
-        const validHeader = encodeWithBuffer({ alg: 'HS256' });
-        const payload = { a: '??>>??', b: '12' };
-        const standardBase64 = Buffer.from(
-          JSON.stringify(payload),
-          'utf-8'
-        ).toString('base64');
+      const invalidParts = ['a', 'abcde', 'ab=d', 'ab!d', 'abéd', 'abécd'];
 
-        expect(standardBase64).toContain('+');
-        expect(standardBase64).toContain('/');
-        expect(standardBase64.endsWith('=')).toBe(true);
-        expect(
-          jwtDecode<{ a: string; b: string }>(
-            `${validHeader}.${standardBase64}.sig`
-          )
-        ).toEqual(payload);
-      });
-
-      it('rejects invalid Base64 characters and invalid lengths consistently', () => {
-        setupDecoderMode();
-        const validHeader = encodeWithBuffer({ alg: 'HS256' });
-
-        const invalidParts = ['a', 'abcde', 'ab=d', 'ab!d', 'abéd', 'abécd'];
-
-        for (const badPart of invalidParts) {
-          expect(() => jwtDecode(`${validHeader}.${badPart}.sig`)).toThrow(
-            InvalidTokenError
-          );
-          expect(() => jwtDecode(`${validHeader}.${badPart}.sig`)).toThrow(
-            /Invalid token specified: invalid base64 for part #2/
-          );
-        }
-      });
-    }
-  );
+      for (const badPart of invalidParts) {
+        expect(() => jwtDecode(`${validHeader}.${badPart}.sig`)).toThrow(
+          InvalidTokenError
+        );
+        expect(() => jwtDecode(`${validHeader}.${badPart}.sig`)).toThrow(
+          /Invalid token specified: invalid base64 for part #2/
+        );
+      }
+    });
+  });
 });

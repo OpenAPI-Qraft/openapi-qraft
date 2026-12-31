@@ -7,8 +7,9 @@ import type { APIBasicClientMethodsServices, APIBasicQueryClientMethodsServices,
 import type { CreateBaseOptionsBrandedBasicClientOptions, CreateBaseOptionsBrandedQueryClientOptions } from "./create-base-options.ts";
 import { APIClientContext } from "./APIClientContext.ts";
 import type { operationInvokeFn, cancelQueries, ensureInfiniteQueryData, ensureQueryData, fetchInfiniteQuery, fetchQuery, getInfiniteQueryData, getInfiniteQueryKey, getInfiniteQueryState, getMutationCache, getMutationKey, getQueriesData, getQueryData, getQueryKey, getQueryState, infiniteQuery, infiniteQueryFilter, infiniteQueryOptions, invalidateQueries, isFetching, isMutating, mutationFilter, mutationOptions, prefetchInfiniteQuery, prefetchQuery, query, queryFilter, queryOptions, refetchQueries, removeQueries, resetQueries, setInfiniteQueryData, setQueriesData, setQueryData, useInfiniteQuery, useIsFetching, useIsMutating, useMutationState, useQueries, useSuspenseInfiniteQuery, useSuspenseQueries, useSuspenseQuery } from "@openapi-qraft/react/callbacks/index";
-import { qraftReactAPIClient } from "@openapi-qraft/react";
-import { useQuery, useMutation } from "@openapi-qraft/react/callbacks/index";
+import { qraftReactAPIClient } from "@openapi-qraft/react/qraftReactAPIClient";
+import { useQuery } from "@openapi-qraft/react/callbacks/useQuery";
+import { useMutation } from "@openapi-qraft/react/callbacks/useMutation";
 import { services } from "./services/index.ts";
 const defaultCallbacks = {
     useQuery,

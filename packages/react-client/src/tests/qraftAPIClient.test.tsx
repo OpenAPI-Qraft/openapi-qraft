@@ -1,15 +1,15 @@
 import type {
+  OperationSchema,
+  RequestFnInfo,
+  RequestFnResponse,
+} from '@openapi-qraft/tanstack-query-react-types';
+import type {
   MutationFunctionContext,
   QueryClientConfig,
   QueryFunctionContext,
 } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import type { CreateAPIQueryClientOptions } from '../index.js';
-import type {
-  OperationSchema,
-  RequestFnInfo,
-  RequestFnResponse,
-} from '../lib/requestFn.js';
 import type { Services } from './fixtures/api/index.js';
 import {
   getQueryKey,
@@ -27,7 +27,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { qraftAPIClient, requestFn } from '../index.js';
-import { createQueryRequestFnInfo } from '../lib/createRequestFnInfo.js';
+import { qraftQueryFn } from '../lib/qraftQueryFn.js';
 import { createPredefinedParametersRequestFn } from './fixtures/api/create-predefined-parameters-request-fn.js';
 import { createAPIClient, services } from './fixtures/api/index.js';
 import { getApprovalPoliciesId } from './fixtures/api/services/ApprovalPoliciesService.js';
@@ -61,34 +61,43 @@ const createClient = ({
   };
 };
 
-describe('createQueryRequestFnInfo', () => {
-  it('keeps query request signal lazy', () => {
+describe('qraftQueryFn', () => {
+  it('keeps query request signal lazy', async () => {
     let signalReads = 0;
     const signal = new AbortController().signal;
     const client = new QueryClient();
+    const schema = { url: '/test', method: 'get' } as const;
     const contextBase = {
       client,
       meta: undefined,
-      queryKey: ['test'],
-    } satisfies Omit<QueryFunctionContext, 'signal'>;
+      queryKey: [{ ...schema, infinite: false }, {}] as const,
+    };
     const context = Object.defineProperty(contextBase, 'signal', {
       enumerable: true,
       get() {
         signalReads += 1;
         return signal;
       },
-    }) as unknown as QueryFunctionContext;
+    }) as unknown as QueryFunctionContext<
+      [OperationSchema & { infinite: false }, unknown]
+    >;
 
-    const requestInfo = createQueryRequestFnInfo(context, {
-      baseUrl: 'https://api.sandbox.monite.com/v1',
-    });
-
-    expect(signalReads).toBe(0);
-    expect(Object.prototype.hasOwnProperty.call(requestInfo, 'source')).toBe(
-      false
+    let capturedRequestInfo: RequestFnInfo | undefined;
+    const customRequestFn = vi.fn(
+      async (_schema, requestInfo: RequestFnInfo) => {
+        capturedRequestInfo = requestInfo;
+        return { data: {}, response: new Response() };
+      }
     );
+
+    await qraftQueryFn(customRequestFn, baseUrl, context);
+
     expect(signalReads).toBe(0);
-    expect(requestInfo.signal).toBe(signal);
+    expect(
+      Object.prototype.hasOwnProperty.call(capturedRequestInfo, 'source')
+    ).toBe(false);
+    expect(signalReads).toBe(0);
+    expect(capturedRequestInfo?.signal).toBe(signal);
     expect(signalReads).toBe(1);
   });
 });
@@ -2389,6 +2398,53 @@ describe('Qraft uses getMutationCache', () => {
         ...parameters,
       });
     });
+  });
+
+  it('supports proxied MutationCache methods that access ES private fields (getAll, subscribe, clear)', async () => {
+    const { qraft, queryClient } = createClient();
+
+    const { result: mutationResult } = renderHook(
+      () => qraft.entities.postEntitiesIdDocuments.useMutation(parameters),
+      {
+        wrapper: (props) => <Providers {...props} queryClient={queryClient} />,
+      }
+    );
+
+    act(() => {
+      mutationResult.current.mutate({
+        verification_document_back: 'back',
+        verification_document_front: 'front',
+      });
+    });
+
+    await waitFor(() => {
+      expect(mutationResult.current.data).toBeDefined();
+    });
+
+    const mutationCache =
+      qraft.entities.postEntitiesIdDocuments.getMutationCache();
+
+    const allMutations = mutationCache.getAll();
+    expect(allMutations).toHaveLength(1);
+    expect(allMutations[0]?.state.data).toEqual({
+      body: {
+        verification_document_back: 'back',
+        verification_document_front: 'front',
+      },
+      ...parameters,
+    });
+
+    const listener = vi.fn();
+    const unsubscribe = mutationCache.subscribe(listener);
+
+    mutationCache.clear();
+    expect(mutationCache.getAll()).toEqual([]);
+    expect(listener).toHaveBeenCalled();
+
+    listener.mockClear();
+    unsubscribe();
+    mutationCache.clear();
+    expect(listener).not.toHaveBeenCalled();
   });
 });
 

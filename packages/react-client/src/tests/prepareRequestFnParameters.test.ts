@@ -1,23 +1,17 @@
-import type { RequestFnInfo } from '../lib/requestFn.js';
+import type { RequestFnInfo } from '@openapi-qraft/tanstack-query-react-types';
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { prepareRequestFnParameters } from '../lib/prepareRequestFnParameters.js';
+import { prepareInfiniteQueryParameters } from '../lib/prepareInfiniteQueryParameters.js';
+import { prepareQueryParameters } from '../lib/prepareQueryParameters.js';
 
-describe('prepareRequestFnParameters', () => {
-  it('separates JSON object body from parameters for non-infinite queries and ignores pageParam', () => {
+describe('prepareQueryParameters and prepareInfiniteQueryParameters', () => {
+  it('separates JSON object body from parameters for non-infinite queries', () => {
     const jsonBody = { filter: 'active', tags: ['a', 'b'] };
-    const result = prepareRequestFnParameters(
-      {
-        path: { id: '42' },
-        query: { expand: true },
-        header: { 'x-trace': '1' },
-        body: jsonBody,
-      },
-      {
-        query: { cursor: 'next' },
-        body: { offset: 10 },
-      },
-      false
-    );
+    const result = prepareQueryParameters({
+      path: { id: '42' },
+      query: { expand: true },
+      header: { 'x-trace': '1' },
+      body: jsonBody,
+    });
 
     expect(result.parameters).toEqual({
       path: { id: '42' },
@@ -29,7 +23,7 @@ describe('prepareRequestFnParameters', () => {
   });
 
   it('merges parameters at depth 2 and JSON body at depth 1 for infinite queries', () => {
-    const result = prepareRequestFnParameters(
+    const result = prepareInfiniteQueryParameters(
       {
         query: { limit: 10, sort: 'asc' },
         body: {
@@ -43,8 +37,7 @@ describe('prepareRequestFnParameters', () => {
           offset: 20,
           nested: { fromPage: true },
         },
-      },
-      true
+      }
     );
 
     expect(result.parameters).toEqual({
@@ -74,10 +67,9 @@ describe('prepareRequestFnParameters', () => {
     'preserves original $label body by reference when pageParam has no body',
     ({ createBody }) => {
       const body = createBody();
-      const result = prepareRequestFnParameters(
+      const result = prepareInfiniteQueryParameters(
         { query: { limit: 10 }, body },
-        { query: { cursor: 'p2' } },
-        true
+        { query: { cursor: 'p2' } }
       );
 
       expect(result.parameters).toEqual({
@@ -88,31 +80,31 @@ describe('prepareRequestFnParameters', () => {
   );
 
   it('handles non-object queryParams and pageParam safely', () => {
-    expect(prepareRequestFnParameters(undefined, undefined, false)).toEqual({
+    expect(prepareQueryParameters(undefined)).toEqual({
       parameters: {},
       body: undefined,
     });
 
-    expect(prepareRequestFnParameters(null, null, false)).toEqual({
+    expect(prepareQueryParameters(null)).toEqual({
       parameters: {},
       body: undefined,
     });
 
     expect(
-      prepareRequestFnParameters(undefined, { query: { page: 2 } }, true)
+      prepareInfiniteQueryParameters(undefined, { query: { page: 2 } })
     ).toEqual({
       parameters: { query: { page: 2 } },
       body: undefined,
     });
 
     expect(
-      prepareRequestFnParameters({ query: { limit: 5 } }, null, true)
+      prepareInfiniteQueryParameters({ query: { limit: 5 } }, null)
     ).toEqual({
       parameters: { query: { limit: 5 } },
       body: undefined,
     });
 
-    expect(prepareRequestFnParameters('invalid', 123, true)).toEqual({
+    expect(prepareInfiniteQueryParameters('invalid', 123)).toEqual({
       parameters: {},
       body: undefined,
     });
@@ -136,7 +128,7 @@ describe('prepareRequestFnParameters', () => {
   ])('handles $label body for non-infinite queries', ({ createBody }) => {
     const body = createBody();
 
-    expect(prepareRequestFnParameters({ body }, undefined, false)).toEqual({
+    expect(prepareQueryParameters({ body })).toEqual({
       parameters: {},
       body,
     });
@@ -144,7 +136,7 @@ describe('prepareRequestFnParameters', () => {
 
   it('returns undefined body when omitted for non-infinite queries', () => {
     const queryParams = { query: { page: 1 } };
-    const result = prepareRequestFnParameters(queryParams, undefined, false);
+    const result = prepareQueryParameters(queryParams);
 
     expect(result).toEqual({
       parameters: { query: { page: 1 } },
@@ -157,28 +149,26 @@ describe('prepareRequestFnParameters', () => {
     const queryParams = { query: { limit: 10 } };
 
     expect(
-      prepareRequestFnParameters(queryParams, undefined, true).parameters
+      prepareInfiniteQueryParameters(queryParams, undefined).parameters
     ).toBe(queryParams);
-    expect(prepareRequestFnParameters(queryParams, null, true).parameters).toBe(
+    expect(prepareInfiniteQueryParameters(queryParams, null).parameters).toBe(
       queryParams
     );
     expect(
-      prepareRequestFnParameters(queryParams, ['page'], true).parameters
+      prepareInfiniteQueryParameters(queryParams, ['page']).parameters
     ).toBe(queryParams);
     expect(
-      prepareRequestFnParameters(queryParams, new URLSearchParams('p=2'), true)
+      prepareInfiniteQueryParameters(queryParams, new URLSearchParams('p=2'))
         .parameters
     ).toBe(queryParams);
-    expect(prepareRequestFnParameters(queryParams, {}, true).parameters).toBe(
+    expect(prepareInfiniteQueryParameters(queryParams, {}).parameters).toBe(
       queryParams
     );
-    expect(prepareRequestFnParameters(['invalid'], ['page'], true)).toEqual({
+    expect(prepareInfiniteQueryParameters(['invalid'], ['page'])).toEqual({
       parameters: {},
       body: undefined,
     });
-    expect(
-      prepareRequestFnParameters(new Date(), new FormData(), true)
-    ).toEqual({
+    expect(prepareInfiniteQueryParameters(new Date(), new FormData())).toEqual({
       parameters: {},
       body: undefined,
     });
@@ -188,27 +178,24 @@ describe('prepareRequestFnParameters', () => {
     const pageParam = { query: { cursor: 'p2' } };
 
     expect(
-      prepareRequestFnParameters(undefined, pageParam, true).parameters
+      prepareInfiniteQueryParameters(undefined, pageParam).parameters
     ).toBe(pageParam);
-    const fromBodyOnly = prepareRequestFnParameters(
+    const fromBodyOnly = prepareInfiniteQueryParameters(
       { body: { filter: 'active' } },
-      pageParam,
-      true
+      pageParam
     );
     expect(fromBodyOnly.parameters).toBe(pageParam);
     expect(fromBodyOnly.body).toEqual({ filter: 'active' });
 
     const baseParams = { query: { limit: 10 } };
-    const fromBodyOnlyPage = prepareRequestFnParameters(
-      baseParams,
-      { body: { offset: 20 } },
-      true
-    );
+    const fromBodyOnlyPage = prepareInfiniteQueryParameters(baseParams, {
+      body: { offset: 20 },
+    });
     expect(fromBodyOnlyPage.parameters).toBe(baseParams);
     expect(fromBodyOnlyPage.body).toEqual({ offset: 20 });
 
     expect(
-      prepareRequestFnParameters({ body: { a: 1 } }, { body: { b: 2 } }, true)
+      prepareInfiniteQueryParameters({ body: { a: 1 } }, { body: { b: 2 } })
     ).toEqual({
       parameters: {},
       body: { a: 1, b: 2 },
@@ -217,10 +204,9 @@ describe('prepareRequestFnParameters', () => {
 
   it('preserves base parameter group when pageParam sets that group to undefined', () => {
     const query = { limit: 10 };
-    const result = prepareRequestFnParameters(
+    const result = prepareInfiniteQueryParameters(
       { query },
-      { query: undefined, header: { 'x-page': '2' } },
-      true
+      { query: undefined, header: { 'x-page': '2' } }
     );
 
     expect(result.parameters).toEqual({
@@ -235,7 +221,7 @@ describe('prepareRequestFnParameters', () => {
     const queryParams = { path, query: { limit: 10, cursor: 'p1' } };
     const pageParam = { query: { cursor: 'p2', filter: 'active' } };
 
-    const result = prepareRequestFnParameters(queryParams, pageParam, true);
+    const result = prepareInfiniteQueryParameters(queryParams, pageParam);
 
     expect(result.parameters).toEqual({
       path: { id: '42' },
@@ -251,10 +237,9 @@ describe('prepareRequestFnParameters', () => {
     formData.append('field', 'value');
 
     for (const body of [jsonBody, formData]) {
-      const result = prepareRequestFnParameters(
+      const result = prepareInfiniteQueryParameters(
         { query: { limit: 10 }, body },
-        { query: { cursor: 'p2' }, body: undefined },
-        true
+        { query: { cursor: 'p2' }, body: undefined }
       );
       expect(result.parameters).toEqual({ query: { limit: 10, cursor: 'p2' } });
       expect(result.parameters).not.toHaveProperty('body');
@@ -280,24 +265,21 @@ describe('prepareRequestFnParameters', () => {
       const pageBody = createBody();
 
       expect(
-        prepareRequestFnParameters(
+        prepareInfiniteQueryParameters(
           { query: { limit: 10 } },
-          { query: { cursor: 'p2' }, body: pageBody },
-          true
+          { query: { cursor: 'p2' }, body: pageBody }
         ).body
       ).toBe(pageBody);
       expect(
-        prepareRequestFnParameters(
+        prepareInfiniteQueryParameters(
           { query: { limit: 10 }, body: { filter: 'active' } },
-          { query: { cursor: 'p2' }, body: pageBody },
-          true
+          { query: { cursor: 'p2' }, body: pageBody }
         ).body
       ).toBe(pageBody);
       expect(
-        prepareRequestFnParameters(
+        prepareInfiniteQueryParameters(
           { query: { limit: 10 }, body: 'base-payload' },
-          { query: { cursor: 'p2' }, body: pageBody },
-          true
+          { query: { cursor: 'p2' }, body: pageBody }
         ).body
       ).toBe(pageBody);
     }
@@ -307,37 +289,33 @@ describe('prepareRequestFnParameters', () => {
     const pageBody = { cursor: 'p2' };
 
     expect(
-      prepareRequestFnParameters(
+      prepareInfiniteQueryParameters(
         { query: { limit: 10 }, body: [1, 2] },
-        { query: { page: 2 }, body: pageBody },
-        true
+        { query: { page: 2 }, body: pageBody }
       ).body
     ).toBe(pageBody);
 
     expect(
-      prepareRequestFnParameters(
+      prepareInfiniteQueryParameters(
         { query: { limit: 10 }, body: new FormData() },
-        { query: { page: 2 }, body: pageBody },
-        true
+        { query: { page: 2 }, body: pageBody }
       ).body
     ).toBe(pageBody);
   });
 
   it('strips explicit undefined body from parameters', () => {
-    const nonInfinite = prepareRequestFnParameters(
-      { query: { page: 1 }, body: undefined },
-      undefined,
-      false
-    );
+    const nonInfinite = prepareQueryParameters({
+      query: { page: 1 },
+      body: undefined,
+    });
     expect(nonInfinite.parameters).toEqual({ query: { page: 1 } });
     expect(nonInfinite.parameters).not.toHaveProperty('body');
     expect(nonInfinite.body).toBeUndefined();
 
-    const fromPageParam = prepareRequestFnParameters(
-      undefined,
-      { query: { page: 2 }, body: undefined },
-      true
-    );
+    const fromPageParam = prepareInfiniteQueryParameters(undefined, {
+      query: { page: 2 },
+      body: undefined,
+    });
     expect(fromPageParam.parameters).toEqual({ query: { page: 2 } });
     expect(fromPageParam.parameters).not.toHaveProperty('body');
     expect(fromPageParam.body).toBeUndefined();
@@ -352,23 +330,26 @@ describe('prepareRequestFnParameters', () => {
     page.query = null;
     page.body = { offset: 20 };
 
-    expect(prepareRequestFnParameters(base, page, true)).toEqual({
+    expect(prepareInfiniteQueryParameters(base, page)).toEqual({
       parameters: { query: null },
       body: { filter: 'active', offset: 20 },
     });
   });
 
   it('returns RequestFnInfo parameters and body types assignable without casts', () => {
-    expectTypeOf(prepareRequestFnParameters).returns.toEqualTypeOf<{
+    expectTypeOf(prepareQueryParameters).returns.toEqualTypeOf<{
+      parameters: RequestFnInfo['parameters'];
+      body: RequestFnInfo['body'];
+    }>();
+    expectTypeOf(prepareInfiniteQueryParameters).returns.toEqualTypeOf<{
       parameters: RequestFnInfo['parameters'];
       body: RequestFnInfo['body'];
     }>();
 
-    const result = prepareRequestFnParameters(
-      { path: { id: '1' }, body: { title: 'hello' } },
-      undefined,
-      false
-    );
+    const result = prepareQueryParameters({
+      path: { id: '1' },
+      body: { title: 'hello' },
+    });
 
     expectTypeOf(result.parameters).toEqualTypeOf<
       RequestFnInfo['parameters']

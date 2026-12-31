@@ -1,11 +1,11 @@
-import type { QraftServiceOperationsToken } from '@openapi-qraft/tanstack-query-react-types';
-import type { QueryClient } from '@tanstack/react-query';
-import type * as callbacks from './callbacks/index.js';
 import type {
   OperationSchema,
+  QraftServiceOperationsToken,
   RequestFnInfo,
   RequestFnResponse,
-} from './lib/requestFn.js';
+} from '@openapi-qraft/tanstack-query-react-types';
+import type { QueryClient } from '@tanstack/react-query';
+import type * as callbacks from './callbacks/index.js';
 import { createRecursiveProxy } from './lib/createRecursiveProxy.js';
 
 export interface CreateAPIBasicClientOptions {
@@ -178,7 +178,7 @@ export function qraftAPIClient<
     [Symbol.toPrimitive](
       this: undefined,
       path: (string | symbol)[],
-      hint: 'string' | 'number' | 'default'
+      hint?: 'string' | 'number' | 'default'
     ): unknown {
       if (hint === 'number') return NaN;
       if (hint === 'string') return toString(path);
@@ -190,9 +190,7 @@ export function qraftAPIClient<
     toJSON(this: undefined, path: (string | symbol)[]): string {
       return JSON.stringify(getByPath(services, path));
     },
-    toString(this: undefined, path: (string | symbol)[]): string {
-      return toString(path);
-    },
+    toString,
   };
 
   return createRecursiveProxy(
@@ -215,10 +213,7 @@ export function qraftAPIClient<
       )
         return;
 
-      const serviceOperation = getByPath(services, getPath);
-      if (!isServiceOperation(serviceOperation))
-        throw new Error(`Service operation not found: ${getPath.join('.')}`);
-      return serviceOperation.schema;
+      return getServiceOperation(services, getPath).schema;
     },
     function applyCallback(applyPath, args) {
       const { path, callbackName } = extractCallbackDetails(
@@ -228,37 +223,7 @@ export function qraftAPIClient<
 
       assertValidCallbackName(callbackName, callbacks);
 
-      const serviceOperation = getByPath(services, path);
-
-      if (!isServiceOperation(serviceOperation))
-        throw new Error(`Service operation not found: ${path.join('.')}`);
-
-      if (
-        callbackName !== 'operationInvokeFn' &&
-        callbackName !== 'getQueryKey' &&
-        callbackName !== 'getMutationKey' &&
-        callbackName !== 'getInfiniteQueryKey' &&
-        callbackName !== 'queryOptions' &&
-        callbackName !== 'infiniteQueryOptions' &&
-        callbackName !== 'mutationOptions' &&
-        callbackName !== 'queryFilter' &&
-        callbackName !== 'infiniteQueryFilter' &&
-        callbackName !== 'mutationFilter' &&
-        callbackName !== 'useInfiniteQuery' &&
-        callbackName !== 'useQueries' &&
-        callbackName !== 'useQuery' &&
-        callbackName !== 'useSuspenseInfiniteQuery' &&
-        callbackName !== 'useSuspenseQueries' &&
-        callbackName !== 'useSuspenseQuery' &&
-        callbackName !== 'useIsFetching' &&
-        callbackName !== 'useMutation' &&
-        callbackName !== 'useIsMutating' &&
-        callbackName !== 'useMutationState'
-      )
-        if (!options || !('queryClient' in options && options.queryClient))
-          throw new Error(
-            `'qraft.<service>.<operation>.${String(callbackName)}()' requires 'queryClient' in 'createAPIClient(...)' options.`
-          );
+      const serviceOperation = getServiceOperation(services, path);
 
       // @ts-expect-error - Too complex union type
       return callbacks[callbackName](options, serviceOperation.schema, args);
@@ -274,17 +239,28 @@ function assertValidCallbackName<
   callbacks: Callbacks
 ): asserts callbackName is keyof Callbacks {
   if (callbackName === undefined || !(callbackName in callbacks)) {
+    const suffix = ` is not provided in the 'callbacks' object.`;
     if (
       (callbackName as InvokeOperationCallback) ===
       ('operationInvokeFn' satisfies InvokeOperationCallback)
     )
       throw new Error(
-        `Callback 'operationInvokeFn' is required for executing 'qraft.<service>.<operation>()', but it is not provided in the 'callbacks' object.`
+        `Callback 'operationInvokeFn' is required for executing 'qraft.<service>.<operation>()', but it${suffix}`
       );
     throw new Error(
-      `Callback for 'qraft.<service>.<operation>.${String(callbackName)}()' is not provided in the 'callbacks' object.`
+      `Callback for 'qraft.<service>.<operation>.${String(callbackName)}()'${suffix}`
     );
   }
+}
+
+function getServiceOperation(
+  services: UnionServiceOperationsDeclaration<any>,
+  path: (string | symbol)[]
+): { schema: OperationSchema } {
+  const serviceOperation = getByPath(services, path);
+  if (!isServiceOperation(serviceOperation))
+    throw new Error(`Service operation not found: ${path.join('.')}`);
+  return serviceOperation;
 }
 
 /**

@@ -5,7 +5,7 @@ import type {
 } from '@openapi-qraft/tanstack-query-react-types';
 import type { DefaultError } from '@tanstack/react-query';
 import type { CreateAPIClientOptions } from '../qraftAPIClient.js';
-import { composeQueryFilters } from '../lib/composeQueryFilters.js';
+import { composeBaseQueryFilters } from '../lib/composeBaseQueryFilters.js';
 
 export function infiniteQueryFilter(
   _qraftOptions: CreateAPIClientOptions | undefined,
@@ -19,12 +19,5 @@ export function infiniteQueryFilter(
     >['infiniteQueryFilter']
   >
 ): ServiceOperationQueryFilterResult<OperationSchema, true, unknown> {
-  const filters = args[0];
-
-  return composeQueryFilters(
-    schema,
-    (filters?.queryKey !== undefined
-      ? filters
-      : { ...filters, infinite: true }) as never
-  ) as never;
+  return composeBaseQueryFilters(schema, args[0] as never, true) as never;
 }

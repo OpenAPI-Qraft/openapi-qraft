@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveResponse } from '../responseUtils.js';
+import { processResponse, resolveResponse } from '../responseUtils.js';
 
 describe('resolveResponse', () => {
   it('should handle Error without promise', async () => {
@@ -101,5 +101,20 @@ describe('resolveResponse', () => {
     expect(result.response).toBe(mockResponse);
     expect(result.data).toEqual(testData);
     expect(result.error).toBeUndefined();
+  });
+});
+
+describe('processResponse', () => {
+  it('preserves response and resolves with error when non-ok JSON response has invalid JSON body', async () => {
+    const mockResponse = new Response('not valid json', {
+      status: 502,
+      headers: { 'Content-Type': 'application/json' },
+    });
+
+    const result = await processResponse<unknown, unknown>(mockResponse);
+
+    expect(result.response).toBe(mockResponse);
+    expect(result.data).toBeUndefined();
+    expect(result.error).toBeInstanceOf(SyntaxError);
   });
 });

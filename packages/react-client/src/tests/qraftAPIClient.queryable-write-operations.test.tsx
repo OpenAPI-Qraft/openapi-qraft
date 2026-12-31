@@ -2,7 +2,8 @@ import type { paths } from './fixtures/api/index.js';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import React from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { operationInvokeFn } from '../callbacks/operationInvokeFn.js';
 import { requestFn } from '../index.js';
 import { createAPIClient } from './fixtures/queryable-write-operations-api/index.js';
 
@@ -574,5 +575,67 @@ describe('Queryable write operations', () => {
       | paths['/approval_policies/{approval_policy_id}']['patch']['responses']['200']['content']['application/json'];
     // @ts-expect-error - must not be never
     state?.data satisfies never;
+  });
+
+  it('invokes writable operations via operationInvokeFn with queryKey, extracting body and omitting queryKey from requestInfo', async () => {
+    const mockRequestFn = vi.fn().mockResolvedValue({
+      data: {
+        id: '2',
+        name: 'New Name',
+        description: 'New Description',
+      },
+      response: new Response(),
+    });
+    const queryClient = new QueryClient();
+    const qraft = createAPIClient({
+      requestFn: mockRequestFn,
+      baseUrl,
+      queryClient,
+    });
+
+    const queryKey = qraft.approvalPolicies.patchApprovalPoliciesId.getQueryKey(
+      {
+        header: {
+          'x-monite-version': '1',
+          'x-monite-entity-id': '2',
+        },
+        path: {
+          approval_policy_id: '2',
+        },
+        body: {
+          name: 'New Name',
+          description: 'New Description',
+        },
+      }
+    );
+
+    await operationInvokeFn(
+      { requestFn: mockRequestFn, baseUrl },
+      qraft.approvalPolicies.patchApprovalPoliciesId.schema,
+      [{ queryKey, headers: { 'x-custom': 'value' } }] as never
+    );
+
+    expect(mockRequestFn).toHaveBeenCalledTimes(1);
+    const [calledSchema, calledRequestInfo] = mockRequestFn.mock.calls[0]!;
+    expect(calledSchema).toEqual(queryKey[0]);
+    expect(calledRequestInfo).toEqual({
+      baseUrl,
+      headers: { 'x-custom': 'value' },
+      parameters: {
+        header: {
+          'x-monite-version': '1',
+          'x-monite-entity-id': '2',
+        },
+        path: {
+          approval_policy_id: '2',
+        },
+      },
+      body: {
+        name: 'New Name',
+        description: 'New Description',
+      },
+    });
+    expect('queryKey' in calledRequestInfo).toBe(false);
+    expect('body' in calledRequestInfo.parameters).toBe(false);
   });
 });

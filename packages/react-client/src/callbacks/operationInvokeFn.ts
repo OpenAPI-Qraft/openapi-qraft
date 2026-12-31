@@ -6,6 +6,7 @@ import type {
   ServiceOperationQueryFn,
 } from '@openapi-qraft/tanstack-query-react-types';
 import type { CreateAPIBasicClientOptions } from '../qraftAPIClient.js';
+import { prepareQueryParameters } from '../lib/prepareQueryParameters.js';
 
 /**
  * Called when <service>.<operation>(...) is invoked.
@@ -29,31 +30,26 @@ export const operationInvokeFn: <
   schema,
   args
 ) => {
-  const queryOperationMethods = ['get', 'head', 'options'] as const; // todo::make it shared
-
-  const isQueryOperationType = queryOperationMethods.includes(
-    schema.method as (typeof queryOperationMethods)[number]
-  );
-
   const [options, requestFn = qraftOptions.requestFn] = args;
 
-  const invokeSchema =
-    options && isQueryOperationType && 'queryKey' in options
-      ? options.queryKey![0]
-      : schema;
+  if (options && 'queryKey' in options && options.queryKey) {
+    const { queryKey, ...restOptions } = options;
+    const { parameters, body } = prepareQueryParameters(queryKey[1]);
 
-  const invokeParameters =
-    options && isQueryOperationType && 'queryKey' in options
-      ? options.queryKey![1]
-      : options && 'parameters' in options
-        ? options.parameters
-        : undefined;
+    return requestFn(queryKey[0], {
+      ...restOptions,
+      baseUrl: restOptions.baseUrl ?? qraftOptions.baseUrl,
+      parameters,
+      ...(body !== undefined ? { body } : undefined),
+    } as never);
+  }
 
-  const baseUrl = options && 'baseUrl' in options ? options.baseUrl : undefined;
-
-  return requestFn(invokeSchema, {
+  return requestFn(schema, {
     ...options,
-    baseUrl: baseUrl ?? qraftOptions.baseUrl,
-    parameters: invokeParameters,
+    baseUrl:
+      (options && 'baseUrl' in options ? options.baseUrl : undefined) ??
+      qraftOptions.baseUrl,
+    parameters:
+      options && 'parameters' in options ? options.parameters : undefined,
   } as never);
 };

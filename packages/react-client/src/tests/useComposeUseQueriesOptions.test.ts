@@ -1,6 +1,6 @@
+import type { OperationSchema } from '@openapi-qraft/tanstack-query-react-types';
 import type { QueryFunctionContext, QueryKey } from '@tanstack/react-query';
-import type { ResolvedQueryKey } from '../lib/composeQueryOptions.js';
-import type { OperationSchema } from '../lib/requestFn.js';
+import type { ResolvedQueryKey } from '../lib/resolveQueryOptions.js';
 import type { UseQueriesItemOptionsInput } from '../lib/useComposeUseQueriesOptions.js';
 import { QueryClient, skipToken } from '@tanstack/react-query';
 import { renderHook } from '@testing-library/react';

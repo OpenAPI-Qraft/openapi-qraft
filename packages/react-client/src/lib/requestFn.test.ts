@@ -1,6 +1,7 @@
 import type { OperationSchema } from '@openapi-qraft/tanstack-query-react-types';
-import { describe, expect, it } from 'vitest';
-import { bodySerializer } from './requestFn.js';
+import { describe, expect, it, vi } from 'vitest';
+import { bodySerializer } from './bodySerializer.js';
+import { requestFn } from './requestFn.js';
 
 describe('requestFn', () => {
   describe('bodySerializer', () => {
@@ -121,5 +122,37 @@ describe('requestFn', () => {
       expect(formData.get('nested')).toBe(JSON.stringify({ key: 'value' }));
       expect(formData.get('file')).toBeInstanceOf(Blob);
     });
+  });
+
+  it('falls back to default serializers when options explicitly pass undefined', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    );
+
+    const result = await requestFn<{ ok: boolean }, unknown>(
+      { method: 'post', url: '/items/{id}', mediaType: ['application/json'] },
+      {
+        baseUrl: 'https://api.example.com',
+        parameters: { path: { id: '42' } },
+        body: { name: 'widget' },
+      },
+      {
+        fetch: fetchMock,
+        urlSerializer: undefined,
+        bodySerializer: undefined,
+      } as Parameters<typeof requestFn>[2]
+    );
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.example.com/items/42',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ name: 'widget' }),
+      })
+    );
+    expect(result.data).toEqual({ ok: true });
   });
 });

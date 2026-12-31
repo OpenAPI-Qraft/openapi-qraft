@@ -16,24 +16,19 @@ export async function processResponse<TData, TError>(
     >;
 
   const contentType = response.headers.get('Content-Type')?.toLowerCase();
-
-  const isJsonResponse =
-    contentType?.includes('/json') || contentType?.includes('+json');
-
-  if (isJsonResponse) {
-    // clone response before parsing every time to allow multiple reads
-    const jsonResponse = response.clone().json();
-    return resolveResponse(
-      response,
-      response.ok ? jsonResponse : Promise.reject(await jsonResponse)
-    );
-  }
-
-  const textResponse = response.clone().text() as Promise<TData>;
+  // clone response before parsing every time to allow multiple reads
+  const parsedResponse = (
+    contentType &&
+    (contentType.includes('/json') || contentType.includes('+json'))
+      ? response.clone().json()
+      : response.clone().text()
+  ) as Promise<TData>;
 
   return resolveResponse(
     response,
-    response.ok ? textResponse : Promise.reject(await textResponse)
+    response.ok
+      ? parsedResponse
+      : parsedResponse.then((error) => Promise.reject(error))
   );
 }
 
@@ -53,34 +48,26 @@ export function resolveResponse<TData, TError>(
   responsePromise?: Promise<TData>
 ): Promise<RequestFnResponse<TData, TError>> {
   if (!responsePromise) {
-    if (responseToReturn instanceof Response) {
-      return Promise.resolve({
-        error: new Error('Unhandled response without promise to resolve'),
-        response: responseToReturn,
-        data: undefined,
-      } as RequestFnResponse<TData, TError>);
-    } else {
-      return Promise.resolve({
-        error: responseToReturn,
-        response: undefined,
-        data: undefined,
-      });
-    }
+    const isResponse = responseToReturn instanceof Response;
+    return Promise.resolve({
+      error: isResponse
+        ? new Error('Unhandled response without promise to resolve')
+        : responseToReturn,
+      response: isResponse ? responseToReturn : undefined,
+      data: undefined,
+    } as RequestFnResponse<TData, TError>);
   }
 
-  return responsePromise
-    .then(
-      (data) =>
-        ({ data, response: responseToReturn }) as RequestFnResponse<
-          TData,
-          TError
-        >
-    )
-    .catch(
-      (error) =>
-        ({ error, response: responseToReturn }) as RequestFnResponse<
-          TData,
-          TError
-        >
-    );
+  return responsePromise.then(
+    (data) =>
+      ({ data, response: responseToReturn }) as RequestFnResponse<
+        TData,
+        TError
+      >,
+    (error) =>
+      ({ error, response: responseToReturn }) as RequestFnResponse<
+        TData,
+        TError
+      >
+  );
 }

@@ -1,23 +1,17 @@
-import type { RequestFnInfo } from './requestFn.js';
+import type { RequestFnInfo } from '@openapi-qraft/tanstack-query-react-types';
+import type { QueryParamsWithOptionalBody } from './prepareQueryParameters.js';
 import { isPlainObject } from './isPlainObject.js';
-
-type QueryParamsWithOptionalBody = NonNullable<RequestFnInfo['parameters']> & {
-  readonly body?: RequestFnInfo['body'];
-};
+import { omitBody } from './prepareQueryParameters.js';
 
 /**
- * Prepares parameters and body for requestFn calls, handling infinite query logic.
+ * Prepares parameters and body for infinite query requestFn calls, merging `pageParam`.
  * @param queryParams - The query parameters that may contain body.
  * @param pageParam - The page parameter for infinite queries.
- * @param infinite - Whether this is for an infinite query.
  * @returns Object with prepared parameters and body.
- * @remarks Returned `parameters` and untouched nested groups (e.g. `path`, `header`)
- * may reference objects from `queryParams` or `pageParam` and should be treated as readonly.
  */
-export function prepareRequestFnParameters(
+export function prepareInfiniteQueryParameters(
   queryParams: unknown,
-  pageParam: unknown,
-  infinite: boolean
+  pageParam: unknown
 ): {
   parameters: RequestFnInfo['parameters'];
   body: RequestFnInfo['body'];
@@ -27,8 +21,9 @@ export function prepareRequestFnParameters(
   )
     ? queryParams
     : undefined;
-  const page: QueryParamsWithOptionalBody | undefined =
-    infinite && isPlainObject(pageParam) ? pageParam : undefined;
+  const page: QueryParamsWithOptionalBody | undefined = isPlainObject(pageParam)
+    ? pageParam
+    : undefined;
 
   if (!base) {
     return page
@@ -52,24 +47,6 @@ export function prepareRequestFnParameters(
     parameters: mergeParameters(base, page),
     body,
   };
-}
-
-function omitBody(
-  params: QueryParamsWithOptionalBody
-): RequestFnInfo['parameters'] {
-  if (!Object.prototype.hasOwnProperty.call(params, 'body')) return params;
-  const { body: _body, ...parameters } = params;
-  return parameters;
-}
-
-function hasNonBodyOwnKey(value: Record<string, unknown>): boolean {
-  for (const key in value) {
-    if (key !== 'body' && Object.prototype.hasOwnProperty.call(value, key)) {
-      return true;
-    }
-  }
-
-  return false;
 }
 
 function mergeParameters(
@@ -97,4 +74,8 @@ function mergeParameters(
   }
 
   return merged;
+}
+
+function hasNonBodyOwnKey(value: Record<string, unknown>): boolean {
+  return Object.keys(value).some((key) => key !== 'body');
 }

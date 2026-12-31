@@ -1,6 +1,7 @@
+import type { OperationSchema } from '@openapi-qraft/tanstack-query-react-types';
 import type { QueryClient } from '@tanstack/react-query';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
-import type { OperationSchema } from './requestFn.js';
+import { assertQueryClient } from './assertQueryClient.js';
 import { composeQueryFilters } from './composeQueryFilters.js';
 
 /**
@@ -15,13 +16,13 @@ export function callQueryClientMethodWithQueryFilters<
   schema: OperationSchema,
   args: [...Parameters<(typeof QueryClient.prototype)[QFMethod]>, QueryClient]
 ): ReturnType<(typeof QueryClient.prototype)[QFMethod]> {
+  const queryClient = assertQueryClient(qraftOptions, queryFilterMethod);
   const filters = args[0];
-  const queryClient = qraftOptions.queryClient;
 
   // @ts-expect-error - Too complex to type
   return queryClient[queryFilterMethod](
     composeQueryFilters(schema, filters as never),
-    ...args.slice(1, args.length)
+    ...args.slice(1)
   );
 }
 

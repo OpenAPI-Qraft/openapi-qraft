@@ -1,14 +1,16 @@
 import type { QueryFunctionContext } from '@tanstack/react-query';
 import type { CreateAPIBasicClientOptions } from '../qraftAPIClient.js';
-import type { ResolvedQueryKey } from './composeQueryOptions.js';
-import type { RequestFnInfo } from './requestFn.js';
-import { createQueryRequestFnInfo } from './createRequestFnInfo.js';
-import { prepareRequestFnParameters } from './prepareRequestFnParameters.js';
-import { requestFnResponseRejecter } from './requestFnResponseRejecter.js';
-import { requestFnResponseResolver } from './requestFnResponseResolver.js';
+import type { ResolvedQueryKey } from './resolveQueryOptions.js';
+import { executeQraftQuery } from './executeQraftQuery.js';
+import { prepareQueryParameters } from './prepareQueryParameters.js';
+
+export type QueryMode<TInfinite extends boolean = boolean> = {
+  readonly infinite: TInfinite;
+  readonly queryFn: typeof qraftQueryFn;
+};
 
 /**
- * Shared TanStack Query `queryFn` adapter backed by Qraft's `requestFn`.
+ * Shared TanStack Query `queryFn` adapter for non-infinite queries backed by Qraft's `requestFn`.
  * Pure non-hook helper safe for RSC and non-React environments.
  * @returns Promise resolving to the parsed response data.
  * @internal
@@ -18,30 +20,15 @@ export function qraftQueryFn(
   baseUrl: CreateAPIBasicClientOptions['baseUrl'] | undefined,
   context: QueryFunctionContext<ResolvedQueryKey>
 ): Promise<unknown> {
-  const {
-    queryKey: [queryKeySchema, queryParams],
-    meta,
-    pageParam,
-  } = context;
-  const { parameters, body } = prepareRequestFnParameters(
-    queryParams,
-    pageParam,
-    Boolean('infinite' in queryKeySchema && queryKeySchema.infinite)
+  return executeQraftQuery(
+    requestFn,
+    baseUrl,
+    context,
+    prepareQueryParameters(context.queryKey[1])
   );
-
-  const requestInfo: {
-    -readonly [K in keyof Omit<RequestFnInfo, 'signal'>]: Omit<
-      RequestFnInfo,
-      'signal'
-    >[K];
-  } = {};
-  if (parameters !== undefined) requestInfo.parameters = parameters;
-  if (baseUrl !== undefined) requestInfo.baseUrl = baseUrl;
-  if (body !== undefined) requestInfo.body = body;
-  if (meta !== undefined) requestInfo.meta = meta;
-
-  return requestFn(
-    queryKeySchema,
-    createQueryRequestFnInfo(context, requestInfo)
-  ).then(requestFnResponseResolver, requestFnResponseRejecter);
 }
+
+export const standardQueryMode: QueryMode<false> = {
+  infinite: false,
+  queryFn: qraftQueryFn,
+};

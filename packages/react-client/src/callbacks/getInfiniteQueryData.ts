@@ -4,7 +4,8 @@ import type {
 } from '@openapi-qraft/tanstack-query-react-types';
 import type { InfiniteData } from '@tanstack/react-query';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
-import { callQueryClientMethodWithQueryKey } from '../lib/callQueryClientMethodWithQueryKey.js';
+import { assertQueryClient } from '../lib/assertQueryClient.js';
+import { resolveQueryKey } from '../lib/resolveQueryOptions.js';
 
 export function getInfiniteQueryData<TData>(
   qraftOptions: CreateAPIQueryClientOptions,
@@ -17,12 +18,7 @@ export function getInfiniteQueryData<TData>(
     >['getInfiniteQueryData']
   >
 ): InfiniteData<TData> | undefined {
-  return callQueryClientMethodWithQueryKey(
-    qraftOptions,
-    'getQueryData',
-    schema,
-    true,
-    // @ts-expect-error - Too complex to type
-    args
-  ) as never;
+  return assertQueryClient(qraftOptions, 'getInfiniteQueryData').getQueryData(
+    resolveQueryKey(schema, args[0] as never, true)
+  );
 }

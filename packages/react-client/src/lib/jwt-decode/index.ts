@@ -53,34 +53,36 @@ export function jwtDecode<T = JwtHeader | JwtPayload>(
   options?: JwtDecodeOptions
 ): T {
   if (typeof token !== 'string') {
-    throw new InvalidTokenError('Invalid token specified: must be a string');
+    throw invalidToken('must be a string');
   }
 
   const pos = options?.header === true ? 0 : 1;
   const part = token.split('.')[pos];
 
   if (typeof part !== 'string') {
-    throw new InvalidTokenError(
-      `Invalid token specified: missing part #${pos + 1}`
-    );
+    throw invalidToken(`missing part #${pos + 1}`);
   }
 
   let decoded: string;
   try {
     decoded = decodeBase64Url(part);
   } catch (error) {
-    throw new InvalidTokenError(
-      `Invalid token specified: invalid base64 for part #${pos + 1} (${getErrorMessage(error)})`
+    throw invalidToken(
+      `invalid base64 for part #${pos + 1} (${getErrorMessage(error)})`
     );
   }
 
   try {
     return JSON.parse(decoded) as T;
   } catch (error) {
-    throw new InvalidTokenError(
-      `Invalid token specified: invalid json for part #${pos + 1} (${getErrorMessage(error)})`
+    throw invalidToken(
+      `invalid json for part #${pos + 1} (${getErrorMessage(error)})`
     );
   }
+}
+
+function invalidToken(reason: string): InvalidTokenError {
+  return new InvalidTokenError(`Invalid token specified: ${reason}`);
 }
 
 function decodeBase64Url(input: string): string {
@@ -98,33 +100,16 @@ function decodeBase64Url(input: string): string {
     return binary;
   }
 
-  const utf8Decoder = createFatalUtf8Decoder();
+  const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
 
-  if (utf8Decoder) {
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) {
-      bytes[i] = binary.charCodeAt(i);
-    }
-
-    try {
-      return utf8Decoder.decode(bytes);
-    } catch (error) {
-      if (!(error instanceof TypeError)) {
-        throw error;
-      }
-    }
-  } else {
-    let percentEncoded = '';
-    for (let i = 0; i < binary.length; i++) {
-      percentEncoded += `%${binary.charCodeAt(i).toString(16).padStart(2, '0')}`;
-    }
-
-    try {
-      return decodeURIComponent(percentEncoded);
-    } catch (error) {
-      if (!(error instanceof URIError)) {
-        throw error;
-      }
+  // Requires standard `TextDecoder('utf-8', { fatal: true })` (all modern browsers,
+  // Node 11+, Deno, Bun, Workers). Runtimes lacking it (e.g. React Native / Hermes
+  // without a polyfill) must polyfill `TextDecoder` to decode non-ASCII JWT payloads.
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch (error) {
+    if (!(error instanceof TypeError)) {
+      throw error;
     }
   }
 
@@ -132,18 +117,6 @@ function decodeBase64Url(input: string): string {
   // here as the fallback for legacy non-UTF-8 tokens when strict UTF-8
   // decoding fails (safe because JSON.parse validates the output next).
   return binary;
-}
-
-function createFatalUtf8Decoder(): TextDecoder | undefined {
-  if (typeof TextDecoder !== 'function') {
-    return undefined;
-  }
-
-  try {
-    return new TextDecoder('utf-8', { fatal: true });
-  } catch {
-    return undefined;
-  }
 }
 
 function getErrorMessage(error: unknown): string {

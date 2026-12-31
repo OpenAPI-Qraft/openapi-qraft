@@ -1,4 +1,4 @@
-import type { HeadersOptions } from '../lib/requestFn.js';
+import type { HeadersOptions } from '@openapi-qraft/tanstack-query-react-types';
 import { describe, expect, it } from 'vitest';
 import { mergeHeaders } from '../lib/mergeHeaders.js';
 

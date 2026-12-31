@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { urlSerializer } from './requestFn.js';
+import { urlSerializer } from './urlSerializer.js';
 
 describe('urlSerializer', () => {
   it('should correctly replace path parameters', () => {

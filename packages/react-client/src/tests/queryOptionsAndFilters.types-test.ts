@@ -14,7 +14,7 @@ import type {
   UnusedSkipTokenInfiniteOptions,
   UnusedSkipTokenOptions,
 } from '@tanstack/react-query';
-import type { ComposedQueryOptions } from '../lib/composeQueryOptions.js';
+import type { ComposedQueryOptions } from '../lib/resolveQueryOptions.js';
 import {
   qraftAPIClient,
   qraftReactAPIClient,

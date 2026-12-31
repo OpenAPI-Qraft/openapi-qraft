@@ -1,5 +1,8 @@
+import type {
+  OperationSchema,
+  RequestFnInfo,
+} from '@openapi-qraft/tanstack-query-react-types';
 import type { CreateAPIBasicClientOptions } from '../qraftAPIClient.js';
-import type { OperationSchema, RequestFnInfo } from './requestFn.js';
 import { requestFnResponseRejecter } from './requestFnResponseRejecter.js';
 import { requestFnResponseResolver } from './requestFnResponseResolver.js';
 

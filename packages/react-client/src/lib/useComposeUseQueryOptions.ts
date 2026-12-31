@@ -1,19 +1,19 @@
 'use client';
 
+import type { OperationSchema } from '@openapi-qraft/tanstack-query-react-types';
 import type { QueryClient } from '@tanstack/react-query';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
+import type { QueryMode } from './qraftQueryFn.js';
 import type {
   ComposedQueryOptions,
-  ComposeQueryOptionsInput,
   QueryParametersInput,
-} from './composeQueryOptions.js';
-import type { OperationSchema } from './requestFn.js';
+} from './resolveQueryOptions.js';
 import { useMemo } from 'react';
 import {
+  bindQueryFn,
   resolveInitialPageParamDefault,
-  resolveQueryFn,
   resolveQueryKey,
-} from './composeQueryOptions.js';
+} from './resolveQueryOptions.js';
 
 /**
  * Composes the options for useQuery, useInfiniteQuery, useSuspenseQuery, and useSuspenseInfiniteQuery.
@@ -24,26 +24,31 @@ export function useComposeUseQueryOptions(
   qraftOptions: CreateAPIQueryClientOptions,
   schema: OperationSchema,
   args: UseQueryOptionsArgs,
-  infinite: boolean
+  mode: QueryMode
 ): [ComposedQueryOptions, QueryClient | undefined] {
   const [parameters, options] = args;
   const { requestFn, baseUrl } = qraftOptions;
   const { queryFn: queryFnOption, ...restOptions } = options ?? {};
 
   const defaultQueryFn = useMemo(
-    () => resolveQueryFn({ requestFn, baseUrl }),
-    [requestFn, baseUrl]
+    () => bindQueryFn(requestFn, baseUrl, mode.queryFn),
+    [requestFn, baseUrl, mode.queryFn]
   );
 
   const queryFn = queryFnOption ?? defaultQueryFn;
 
   const queryKey = useMemo(
-    () => resolveQueryKey(schema, parameters as QueryParametersInput, infinite),
-    [schema, parameters, infinite]
+    () =>
+      resolveQueryKey(
+        schema,
+        parameters as QueryParametersInput,
+        mode.infinite
+      ),
+    [schema, parameters, mode.infinite]
   );
 
   const composedOptions: ComposedQueryOptions = {
-    ...resolveInitialPageParamDefault(options, infinite),
+    ...resolveInitialPageParamDefault(options, mode.infinite),
     ...restOptions,
     queryKey,
   };
@@ -54,6 +59,7 @@ export function useComposeUseQueryOptions(
 
 type UseQueryOptionsArgs = [
   parameters?: unknown,
-  options?: ComposeQueryOptionsInput | void,
-  queryClient?: QueryClient,
+  options?:
+    | (Record<string, any> & { queryFn?: ComposedQueryOptions['queryFn'] })
+    | void,
 ];

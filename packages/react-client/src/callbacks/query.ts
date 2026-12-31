@@ -1,6 +1,7 @@
-import type { OperationSchema } from '../lib/requestFn.js';
+import type { OperationSchema } from '@openapi-qraft/tanstack-query-react-types';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
 import { callQueryClientFetchMethod } from '../lib/callQueryClientFetchMethod.js';
+import { standardQueryMode } from '../lib/qraftQueryFn.js';
 
 export const query: <TData = unknown>(
   qraftOptions: CreateAPIQueryClientOptions,
@@ -11,7 +12,7 @@ export const query: <TData = unknown>(
     qraftOptions,
     'query',
     schema,
-    false,
+    standardQueryMode,
     args as never
   ) as never;
 };

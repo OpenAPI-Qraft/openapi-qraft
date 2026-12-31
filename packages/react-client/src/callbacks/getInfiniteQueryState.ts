@@ -4,7 +4,8 @@ import type {
 } from '@openapi-qraft/tanstack-query-react-types';
 import type { DefaultError } from '@tanstack/react-query';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
-import { callQueryClientMethodWithQueryKey } from '../lib/callQueryClientMethodWithQueryKey.js';
+import { assertQueryClient } from '../lib/assertQueryClient.js';
+import { resolveQueryKey } from '../lib/resolveQueryOptions.js';
 
 export function getInfiniteQueryState<TData>(
   qraftOptions: CreateAPIQueryClientOptions,
@@ -18,12 +19,7 @@ export function getInfiniteQueryState<TData>(
     >['getInfiniteQueryState']
   >
 ): TData | undefined {
-  return callQueryClientMethodWithQueryKey(
-    qraftOptions,
-    'getQueryState',
-    schema,
-    true,
-    // @ts-expect-error - Too complex to type
-    args
+  return assertQueryClient(qraftOptions, 'getInfiniteQueryState').getQueryState(
+    resolveQueryKey(schema, args[0] as never, true)
   ) as never;
 }

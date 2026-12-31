@@ -16,14 +16,10 @@ export function mergeHeaders(
       continue;
     }
 
-    let headersIterator: Iterable<readonly [string, any]>;
-    if (headerSet instanceof Headers) {
-      headersIterator = headerSet.entries();
-    } else if (Array.isArray(headerSet)) {
-      headersIterator = headerSet;
-    } else {
-      headersIterator = Object.entries(headerSet);
-    }
+    const headersIterator: Iterable<readonly [string, any]> =
+      headerSet instanceof Headers || Array.isArray(headerSet)
+        ? headerSet
+        : Object.entries(headerSet);
 
     for (const [headerKey, headerValue] of headersIterator) {
       if (headerValue === null) {

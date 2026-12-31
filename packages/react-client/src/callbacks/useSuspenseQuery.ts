@@ -7,6 +7,7 @@ import type {
 import type { DefaultError, UseQueryResult } from '@tanstack/react-query';
 import type { CreateAPIQueryClientOptions } from '../qraftAPIClient.js';
 import { useSuspenseQuery as useSuspenseQueryTanstack } from '@tanstack/react-query';
+import { standardQueryMode } from '../lib/qraftQueryFn.js';
 import { useComposeUseQueryOptions } from '../lib/useComposeUseQueryOptions.js';
 
 export const useSuspenseQuery: <
@@ -29,7 +30,7 @@ export const useSuspenseQuery: <
     qraftOptions,
     schema,
     args,
-    false
+    standardQueryMode
   );
   return useSuspenseQueryTanstack(queryOptions as never, queryClient) as never;
 };

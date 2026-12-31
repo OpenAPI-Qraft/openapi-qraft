@@ -5,7 +5,7 @@ import type {
   RequestFnInfo,
   RequestFnOptions,
   RequestFnResponse,
-} from './lib/requestFn.js';
+} from '@openapi-qraft/tanstack-query-react-types';
 import { mergeHeaders } from './lib/mergeHeaders.js';
 import { shelfMerge } from './lib/shelfMerge.js';
 
@@ -72,7 +72,7 @@ export function qraftPredefinedParametersRequestFn<
           : []
       );
 
-    if (!matchingInputPredefinedParameters?.length)
+    if (!matchingInputPredefinedParameters.length)
       return requestFn(schema, requestInfo, options);
 
     return Promise.all(
@@ -113,47 +113,21 @@ export function qraftPredefinedParametersRequestFn<
 async function resolveQraftPredefinedParameters<T>(
   predefinedParameters: InputPredefinedParametersItem<T>['parameters']
 ) {
-  return Promise.all(
-    predefinedParameters.map(async (predefinedParameter) => {
-      return {
-        ...predefinedParameter,
-        value: await resolveQraftPredefinedParameterValue(
-          predefinedParameter.value
-        ),
-      };
-    })
-  ).then((resolvedPredefinedParameters) =>
-    resolvedPredefinedParameters
-      .filter(
-        (resolvedPredefinedParameter) =>
-          resolvedPredefinedParameter.value !== undefined
-      )
-      .reduce(
-        (acc, resolvedPredefinedParameter) => {
-          const parameterGroup = (acc[resolvedPredefinedParameter.in] ??= {});
-
-          parameterGroup[resolvedPredefinedParameter.name] =
-            resolvedPredefinedParameter.value;
-
-          return acc;
-        },
-        {} as Record<string, Record<string, unknown>>
-      )
+  const resolvedValues = await Promise.all(
+    predefinedParameters.map(({ value }) =>
+      typeof value === 'function'
+        ? (value as () => Promise<T | undefined>)()
+        : value
+    )
   );
-}
 
-type QraftPredefinedParameterResolvedValue<TData> = TData extends () => Promise<
-  infer TAsyncData
->
-  ? TAsyncData
-  : TData;
+  const acc: Record<string, Record<string, unknown>> = {};
+  for (let i = 0; i < predefinedParameters.length; i++) {
+    const value = resolvedValues[i];
+    if (value === undefined) continue;
+    const param = predefinedParameters[i]!;
+    (acc[param.in] ??= {})[param.name] = value;
+  }
 
-async function resolveQraftPredefinedParameterValue<TData>(
-  value: QraftPredefinedParameterValue<TData>
-): Promise<QraftPredefinedParameterResolvedValue<TData>> {
-  if (value && typeof value === 'function')
-    return (await (
-      value as () => Promise<TData | undefined>
-    )()) as QraftPredefinedParameterResolvedValue<TData>;
-  return value as QraftPredefinedParameterResolvedValue<TData>;
+  return acc;
 }
