@@ -94,6 +94,26 @@ export interface operations {
 }
 ```
 
+### Reference metadata (`$refs`)
+
+By default, generated `operations` and `channels` include an optional, type-level `readonly $refs?: { ... }` property that preserves the original string keys from local `$ref` pointers before TypeScript resolves them:
+
+- **No key erasure**: Indexed access types such as `channels["lightingMeasured"]`, `channels["lightingMeasured"]["messages"]["lightMeasured"]`, and `servers["events-test"]` expand structurally in TypeScript, erasing the original channel, message, and server keys. Structurally identical messages (for example, `ping` and `pong` without payloads or optional AsyncAPI `name` fields), channels, or servers otherwise become indistinguishable at the type level.
+- **Faster type-level lookups**: Typed AsyncAPI clients and helper libraries can read `channel`, `messages`, `reply`, and `servers` keys directly in `O(1)` instead of performing expensive structural scans across `channels`, `operations`, and `servers` during type checking.
+- **Optional and opt-out**: `$refs` is emitted as an optional `readonly` property so it never requires a runtime `$refs` field, and only includes keys explicitly referenced in the source document. Disable it with `--ref-metadata false` (or `ref-metadata: false` in `redocly.yaml`) if you prefer minimal output.
+
+```ts
+type OperationChannel = NonNullable<
+  operations['receiveLightMeasurement']['$refs']
+>['channel'];
+//   ^? "lightingMeasured"
+
+type ChannelServers = NonNullable<
+  channels['lightingMeasured']['$refs']
+>['servers'];
+//   ^? readonly ["events-test", "events-prod"]
+```
+
 ## Options
 
 ### Required
