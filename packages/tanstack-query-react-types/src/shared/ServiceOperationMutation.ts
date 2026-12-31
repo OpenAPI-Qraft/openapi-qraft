@@ -1,6 +1,9 @@
 import type { AreAllOptional } from '@openapi-qraft/tanstack-query-react-types';
 import type { DeepReadonly } from './DeepReadonly.js';
-import type { QueryFnOptions } from './ServiceOperationQuery.js';
+import type {
+  QueryFnOptions,
+  ServiceOperationQueryFnClientOptions,
+} from './ServiceOperationQuery.js';
 
 type MutationFnParametersOption<TParams> =
   AreAllOptional<TParams> extends true
@@ -38,5 +41,4 @@ export type ServiceOperationMutationFnClientOptions<
   TMeta extends Record<string, any>,
   TSignal extends AbortSignal = AbortSignal,
 > = MutationFnClientBodyOption<TBody> &
-  MutationFnParametersOption<TParams> &
-  QueryFnOptions<TMeta, TSignal>;
+  ServiceOperationQueryFnClientOptions<TParams, TMeta, TSignal>;

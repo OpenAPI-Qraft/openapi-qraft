@@ -1,4 +1,7 @@
-import type { ServiceOperationQueryKey } from '@openapi-qraft/tanstack-query-react-types';
+import type {
+  AreAllOptional,
+  ServiceOperationQueryKey,
+} from '@openapi-qraft/tanstack-query-react-types';
 import type { DeepReadonly } from './DeepReadonly.js';
 
 export interface QueryFnOptions<
@@ -35,3 +38,14 @@ export interface QueryFnOptionsByQueryKey<
   parameters?: never;
   body?: never;
 }
+
+export type ServiceOperationQueryFnClientOptions<
+  TParams,
+  TMeta extends Record<string, any>,
+  TSignal extends AbortSignal = AbortSignal,
+> = ([TParams] extends [undefined]
+  ? { parameters?: never }
+  : AreAllOptional<TParams> extends true
+    ? { parameters?: DeepReadonly<Exclude<TParams, undefined>> }
+    : { parameters: DeepReadonly<TParams> }) &
+  QueryFnOptions<TMeta, TSignal>;
