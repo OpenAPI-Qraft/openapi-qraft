@@ -1,7 +1,9 @@
+aai
 addl
 amannn
 APITS
 apps
+avro
 Batalov
 brandable
 browsable
@@ -69,6 +71,7 @@ NONINFRINGEMENT
 npmrc
 npx
 nqry
+oai
 oapi
 openapis
 opensource
@@ -154,6 +157,7 @@ verdaccio
 versioned
 versioning
 vfs
+vnd
 webhooks
 website
 webui
