@@ -1,0 +1,37 @@
+export type servers = Record<string, never>;
+export interface channels {
+    orders: {
+        address: "/orders";
+        messages: {
+            orderCreated: components["messages"]["orderCreated"];
+        };
+    };
+}
+export interface operations {
+    nonMatchingRefsOperation: {
+        action: "send";
+        messages: [
+            components["messages"]["orderCreated"]
+        ];
+        reply: {
+            messages: [
+                channels["orders"]["messages"]["acknowledgment"]
+            ];
+        };
+    };
+}
+export interface components {
+    schemas: never;
+    messages: {
+        orderCreated: {
+            payload?: string;
+        };
+    };
+    parameters: never;
+    securitySchemes: never;
+    servers: never;
+    messageTraits: never;
+    operationTraits: never;
+    replyAddresses: never;
+    correlationIds: never;
+}

@@ -1,0 +1,18 @@
+export type servers = Record<string, never>;
+export type channels = Record<string, never>;
+export type operations = Record<string, never>;
+export interface components {
+    schemas: {
+        Envelope: {
+            metadata?: components["schemas"]["Envelope"]["definitions"]["Metadata"];
+        };
+    };
+    messages: never;
+    parameters: never;
+    securitySchemes: never;
+    servers: never;
+    messageTraits: never;
+    operationTraits: never;
+    replyAddresses: never;
+    correlationIds: never;
+}
