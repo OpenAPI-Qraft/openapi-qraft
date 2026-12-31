@@ -28,9 +28,9 @@ function renderAsyncAPI(
 
 describe('RFC 6901 JSON Pointer helpers', () => {
   it('decodes percent-encoding before ~1 and ~0 escapes', () => {
-    expect(parseLocalJsonPointer('#/channels/user~1signedup')).toEqual([
+    expect(parseLocalJsonPointer('#/channels/user~1signedUp')).toEqual([
       'channels',
-      'user/signedup',
+      'user/signedUp',
     ]);
     expect(parseLocalJsonPointer('#/channels/tilde~01name')).toEqual([
       'channels',
@@ -298,10 +298,10 @@ describe('$refs key metadata on operations and channels', () => {
         address: '/empty-servers',
         servers: [],
       },
-      'user/signedup': {
-        address: '/users/signedup',
+      'user/signedUp': {
+        address: '/users/signedUp',
         messages: {
-          'evt/v1~beta': { $ref: '#/components/messages/orderCreated' },
+          'event/v1~beta': { $ref: '#/components/messages/orderCreated' },
         },
         servers: [{ $ref: '#/servers/prod~1eu' }],
       },
@@ -343,9 +343,9 @@ describe('$refs key metadata on operations and channels', () => {
       },
       escapedKeysOp: {
         action: 'send',
-        channel: { $ref: '#/channels/user~1signedup' },
+        channel: { $ref: '#/channels/user~1signedUp' },
         messages: [
-          { $ref: '#/channels/user~1signedup/messages/evt~1v1~0beta' },
+          { $ref: '#/channels/user~1signedUp/messages/event~1v1~0beta' },
         ],
       },
       nonMatchingRefsOp: {
@@ -501,14 +501,14 @@ describe('$refs key metadata on operations and channels', () => {
     expect(code).toContain(
       `    escapedKeysOp: {
         action: "send";
-        channel: channels["user/signedup"];
+        channel: channels["user/signedUp"];
         messages: [
-            channels["user/signedup"]["messages"]["evt/v1~beta"]
+            channels["user/signedUp"]["messages"]["event/v1~beta"]
         ];
         readonly $refs?: {
-            readonly channel: "user/signedup";
+            readonly channel: "user/signedUp";
             readonly messages: readonly [
-                "evt/v1~beta"
+                "event/v1~beta"
             ];
         };
     };`
@@ -537,7 +537,7 @@ describe('$refs key metadata on operations and channels', () => {
     const code = renderAsyncAPI(richSchema, { refMetadata: false });
 
     expect(code).not.toContain('$refs');
-    expect(code).toContain('channel: channels["user/signedup"];');
+    expect(code).toContain('channel: channels["user/signedUp"];');
     expect(code).toContain('servers["prod/eu"]');
   });
 
@@ -600,7 +600,7 @@ describe('$refs key metadata on operations and channels', () => {
           'corr~id': { location: '$message.header#/corrId' },
         },
         messages: {
-          evt: {
+          event: {
             correlationId: { $ref: '#/components/correlationIds/corr~0id' },
           },
         },
