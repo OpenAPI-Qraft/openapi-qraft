@@ -1,6 +1,7 @@
 import { QraftCommand } from '@qraft/asyncapi-plugin';
 import { formatFileHeader } from '@qraft/plugin/lib/formatFileHeader';
 import { createSchemaTypesFileNameOptionParser } from '@qraft/plugin/lib/generatedFilename';
+import { parseBooleanOption } from '@qraft/plugin/lib/parseBooleanOption';
 import { QraftCommandPlugin } from '@qraft/plugin/lib/QraftCommandPlugin';
 import { generateSchemaTypes } from './generateSchemaTypes.js';
 
@@ -40,6 +41,12 @@ export const plugin: QraftCommandPlugin<QraftCommand> = {
       )
       .option('--alphabetize', 'Sort object keys alphabetically')
       .option('--exclude-deprecated', 'Exclude deprecated fields from types')
+      .option(
+        '--ref-metadata [bool]',
+        'Emit readonly `$refs` key metadata on `operations` and `channels` to preserve channel, message, and server keys from `$ref` pointers.',
+        parseBooleanOption,
+        true
+      )
       .action(
         'asyncapi-typescript',
         async ({ output, args, reporter, document, rawSchema }) => {

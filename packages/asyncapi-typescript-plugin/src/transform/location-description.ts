@@ -4,6 +4,7 @@ import {
   tsPropertyIndex,
 } from 'openapi-typescript/dist/lib/ts.js';
 import ts from 'typescript';
+import { extractComponentKeyFromRef } from '../utils/json-pointer.js';
 
 export interface LocationDescriptionObject {
   location?: string;
@@ -38,7 +39,7 @@ export function transformLocationDescriptionValue(
   ctx: AsyncAPIContext
 ): ts.TypeNode {
   if ('$ref' in obj) {
-    const name = obj.$ref.split('/').pop();
+    const name = extractComponentKeyFromRef(obj.$ref, componentKey);
     if (name) {
       return ts.factory.createIndexedAccessTypeNode(
         ts.factory.createIndexedAccessTypeNode(

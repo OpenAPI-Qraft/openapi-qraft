@@ -36,6 +36,8 @@ export interface AsyncAPITSOptions {
   excludeDeprecated?: boolean;
   /** Treat all objects as if they have `required` set to all properties by default (default: false) */
   propertiesRequiredByDefault?: boolean;
+  /** Emit readonly `$refs` key metadata on `operations` and `channels`? (default: true) */
+  refMetadata?: boolean;
 }
 
 export interface TransformObject {
@@ -97,6 +99,7 @@ export interface AsyncAPIContext {
   exportType: boolean;
   immutable: boolean;
   propertiesRequiredByDefault: boolean;
+  refMetadata: boolean;
   silent: boolean;
   transform: AsyncAPITSOptions['transform'];
   postTransform: AsyncAPITSOptions['postTransform'];
@@ -155,7 +158,7 @@ export interface AsyncAPIMessageObject {
   payload?: SchemaObject | ReferenceObject;
   headers?: SchemaObject | ReferenceObject;
   correlationId?: AsyncAPICorrelationIdObject | ReferenceObject;
-  traits?: ReferenceObject[];
+  traits?: (ReferenceObject | AsyncAPIMessageTraitObject)[];
   bindings?: Record<string, unknown>;
   [key: `x-${string}`]: unknown;
 }

@@ -15,6 +15,7 @@ import {
 } from 'openapi-typescript/dist/lib/ts.js';
 import { createRef } from 'openapi-typescript/dist/lib/utils.js';
 import ts from 'typescript';
+import { extractMessageTraitKeyFromRef } from '../utils/json-pointer.js';
 import {
   createLocationDescriptionType,
   transformLocationDescriptionValue,
@@ -26,6 +27,57 @@ interface HeadersSource {
   traitRef?: string;
 }
 
+interface ResolvedMessageTrait {
+  trait: AsyncAPIMessageTraitObject;
+  ref?: string;
+}
+
+function resolveMessageTraits(
+  message: AsyncAPIMessageObject,
+  ctx: AsyncAPIContext
+): ResolvedMessageTrait[] {
+  if (!message.traits || !Array.isArray(message.traits)) {
+    return [];
+  }
+
+  const resolved: ResolvedMessageTrait[] = [];
+  for (const trait of message.traits) {
+    if (!trait || typeof trait !== 'object') {
+      continue;
+    }
+
+    if ('$ref' in trait) {
+      const resolvedTrait = ctx.resolve<AsyncAPIMessageTraitObject>(trait.$ref);
+      if (resolvedTrait) {
+        resolved.push({ trait: resolvedTrait, ref: trait.$ref });
+      }
+      continue;
+    }
+
+    resolved.push({ trait });
+  }
+
+  return resolved;
+}
+
+function getMessageName(
+  message: AsyncAPIMessageObject,
+  ctx: AsyncAPIContext
+): string | undefined {
+  if (message.name) {
+    return message.name;
+  }
+
+  let result: string | undefined;
+  for (const { trait } of resolveMessageTraits(message, ctx)) {
+    if (trait.name) {
+      result = trait.name;
+    }
+  }
+
+  return result;
+}
+
 function getHeadersSource(
   message: AsyncAPIMessageObject,
   ctx: AsyncAPIContext
@@ -34,19 +86,10 @@ function getHeadersSource(
     return { headers: message.headers };
   }
 
-  if (!message.traits || !Array.isArray(message.traits)) {
-    return undefined;
-  }
-
   let result: HeadersSource | undefined;
-  for (const traitRef of message.traits) {
-    if (traitRef && '$ref' in traitRef) {
-      const resolvedTrait = ctx.resolve<AsyncAPIMessageTraitObject>(
-        traitRef.$ref
-      );
-      if (resolvedTrait?.headers) {
-        result = { headers: resolvedTrait.headers, traitRef: traitRef.$ref };
-      }
+  for (const { trait, ref } of resolveMessageTraits(message, ctx)) {
+    if (trait.headers) {
+      result = { headers: trait.headers, traitRef: ref };
     }
   }
 
@@ -67,23 +110,28 @@ function getContentType(
     return message.contentType;
   }
 
-  if (!message.traits || !Array.isArray(message.traits)) {
-    return undefined;
-  }
-
   let result: string | undefined;
-  for (const traitRef of message.traits) {
-    if (traitRef && '$ref' in traitRef) {
-      const resolvedTrait = ctx.resolve<AsyncAPIMessageTraitObject>(
-        traitRef.$ref
-      );
-      if (resolvedTrait?.contentType) {
-        result = resolvedTrait.contentType;
-      }
+  for (const { trait } of resolveMessageTraits(message, ctx)) {
+    if (trait.contentType) {
+      result = trait.contentType;
     }
   }
 
   return result;
+}
+
+function resolveCorrelationId(
+  correlationId: AsyncAPICorrelationIdObject | ReferenceObject,
+  ctx: AsyncAPIContext
+): CorrelationIdSource | undefined {
+  if ('$ref' in correlationId) {
+    const resolved = ctx.resolve<AsyncAPICorrelationIdObject>(
+      correlationId.$ref
+    );
+    return resolved ? { ...resolved, ref: correlationId.$ref } : undefined;
+  }
+
+  return correlationId;
 }
 
 function getCorrelationIdSource(
@@ -91,37 +139,15 @@ function getCorrelationIdSource(
   ctx: AsyncAPIContext
 ): CorrelationIdSource | undefined {
   if (message.correlationId) {
-    if ('$ref' in message.correlationId) {
-      const ref = (message.correlationId as ReferenceObject).$ref;
-      const resolved = ctx.resolve<AsyncAPICorrelationIdObject>(ref);
-      if (resolved) {
-        return { ...resolved, ref };
-      }
-      return undefined;
-    }
-    return message.correlationId as AsyncAPICorrelationIdObject;
-  }
-
-  if (!message.traits || !Array.isArray(message.traits)) {
-    return undefined;
+    return resolveCorrelationId(message.correlationId, ctx);
   }
 
   let result: CorrelationIdSource | undefined;
-  for (const traitRef of message.traits) {
-    if (traitRef && '$ref' in traitRef) {
-      const resolvedTrait = ctx.resolve<AsyncAPIMessageTraitObject>(
-        traitRef.$ref
-      );
-      if (resolvedTrait?.correlationId) {
-        if ('$ref' in resolvedTrait.correlationId) {
-          const ref = (resolvedTrait.correlationId as ReferenceObject).$ref;
-          const resolved = ctx.resolve<AsyncAPICorrelationIdObject>(ref);
-          if (resolved) {
-            result = { ...resolved, ref };
-          }
-        } else {
-          result = resolvedTrait.correlationId as AsyncAPICorrelationIdObject;
-        }
+  for (const { trait } of resolveMessageTraits(message, ctx)) {
+    if (trait.correlationId) {
+      const resolved = resolveCorrelationId(trait.correlationId, ctx);
+      if (resolved) {
+        result = resolved;
       }
     }
   }
@@ -175,14 +201,15 @@ export default function transformMessageObject(
   const { path, ctx } = options;
   const members: ts.TypeElement[] = [];
 
-  if (message.name) {
+  const messageName = getMessageName(message, ctx);
+  if (messageName) {
     members.push(
       ts.factory.createPropertySignature(
         tsModifiers({ readonly: ctx.immutable }),
         tsPropertyIndex('name'),
         undefined,
         ts.factory.createLiteralTypeNode(
-          ts.factory.createStringLiteral(message.name)
+          ts.factory.createStringLiteral(messageName)
         )
       )
     );
@@ -219,7 +246,7 @@ export default function transformMessageObject(
     let headersType: ts.TypeNode;
 
     if (headersSource.traitRef) {
-      const traitName = headersSource.traitRef.split('/').pop();
+      const traitName = extractMessageTraitKeyFromRef(headersSource.traitRef);
       if (traitName) {
         headersType = ts.factory.createIndexedAccessTypeNode(
           ts.factory.createIndexedAccessTypeNode(

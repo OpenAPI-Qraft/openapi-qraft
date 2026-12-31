@@ -24,6 +24,7 @@ import {
   getEntries,
 } from 'openapi-typescript/dist/lib/utils.js';
 import ts from 'typescript';
+import { extractComponentKeyFromRef } from '../utils/json-pointer.js';
 import {
   createLocationDescriptionType,
   transformLocationDescriptionValue,
@@ -357,19 +358,23 @@ function transformParameters(
     if (param.schema) {
       let schemaType: ts.TypeNode;
       if ('$ref' in param.schema) {
-        schemaType = ts.factory.createIndexedAccessTypeNode(
-          ts.factory.createIndexedAccessTypeNode(
-            ts.factory.createTypeReferenceNode('components'),
-            ts.factory.createLiteralTypeNode(
-              ts.factory.createStringLiteral('schemas')
-            )
-          ),
-          ts.factory.createLiteralTypeNode(
-            ts.factory.createStringLiteral(
-              param.schema.$ref.split('/').pop() ?? ''
-            )
-          )
+        const schemaName = extractComponentKeyFromRef(
+          param.schema.$ref,
+          'schemas'
         );
+        schemaType = schemaName
+          ? ts.factory.createIndexedAccessTypeNode(
+              ts.factory.createIndexedAccessTypeNode(
+                ts.factory.createTypeReferenceNode('components'),
+                ts.factory.createLiteralTypeNode(
+                  ts.factory.createStringLiteral('schemas')
+                )
+              ),
+              ts.factory.createLiteralTypeNode(
+                ts.factory.createStringLiteral(schemaName)
+              )
+            )
+          : ts.factory.createKeywordTypeNode(ts.SyntaxKind.UnknownKeyword);
       } else {
         schemaType = transformSchemaObject(param.schema as SchemaObject, {
           path: createRef(['components', 'parameters', name, 'schema']),
@@ -464,19 +469,20 @@ function transformServers(
     let serverType: ts.TypeNode;
 
     if ('$ref' in server) {
-      const refParts = (server as ReferenceObject).$ref.split('/');
-      const serverName = refParts.pop() ?? '';
-      serverType = ts.factory.createIndexedAccessTypeNode(
-        ts.factory.createIndexedAccessTypeNode(
-          ts.factory.createTypeReferenceNode('components'),
-          ts.factory.createLiteralTypeNode(
-            ts.factory.createStringLiteral('servers')
+      const serverName = extractComponentKeyFromRef(server.$ref, 'servers');
+      serverType = serverName
+        ? ts.factory.createIndexedAccessTypeNode(
+            ts.factory.createIndexedAccessTypeNode(
+              ts.factory.createTypeReferenceNode('components'),
+              ts.factory.createLiteralTypeNode(
+                ts.factory.createStringLiteral('servers')
+              )
+            ),
+            ts.factory.createLiteralTypeNode(
+              ts.factory.createStringLiteral(serverName)
+            )
           )
-        ),
-        ts.factory.createLiteralTypeNode(
-          ts.factory.createStringLiteral(serverName)
-        )
-      );
+        : ts.factory.createKeywordTypeNode(ts.SyntaxKind.UnknownKeyword);
     } else {
       serverType = transformServerObject(server as AsyncAPIServerObject, ctx);
     }

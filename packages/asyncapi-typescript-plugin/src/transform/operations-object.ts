@@ -1,5 +1,6 @@
 import type {
   AsyncAPIContext,
+  AsyncAPIMessageObject,
   AsyncAPIOperationObject,
   AsyncAPIReplyAddressObject,
   ReferenceObject,
@@ -13,6 +14,16 @@ import {
 } from 'openapi-typescript/dist/lib/ts.js';
 import { getEntries } from 'openapi-typescript/dist/lib/utils.js';
 import ts from 'typescript';
+import {
+  extractChannelKeyFromRef,
+  extractChannelMessageRef,
+} from '../utils/json-pointer.js';
+import {
+  createReadonlyProperty,
+  createReadonlyRefsProperty,
+  createReadonlyStringTuple,
+  createStringLiteralType,
+} from '../utils/ref-metadata.js';
 import { transformLocationDescriptionValue } from './location-description.js';
 
 export default function transformOperationsObject(
@@ -34,6 +45,8 @@ export default function transformOperationsObject(
     }
 
     const operationMembers: ts.TypeElement[] = [];
+    let refReplyChannelId: string | undefined;
+    let refReplyMessageKeys: string[] = [];
 
     if (operation.action) {
       operationMembers.push(
@@ -46,46 +59,20 @@ export default function transformOperationsObject(
       );
     }
 
-    if (operation.channel && '$ref' in operation.channel) {
-      const channelRef = (operation.channel as ReferenceObject).$ref;
-      const channelId = channelRef.split('/').pop();
-
-      if (channelId) {
-        operationMembers.push(
-          ts.factory.createPropertySignature(
-            tsModifiers({ readonly: ctx.immutable }),
-            tsPropertyIndex('channel'),
-            undefined,
-            ts.factory.createIndexedAccessTypeNode(
-              ts.factory.createTypeReferenceNode('channels'),
-              ts.factory.createLiteralTypeNode(
-                ts.factory.createStringLiteral(channelId)
-              )
-            )
-          )
-        );
-      }
+    const operationChannel = transformOperationChannelRef(
+      operation.channel,
+      ctx
+    );
+    if (operationChannel) {
+      operationMembers.push(operationChannel.property);
     }
 
-    if (operation.messages && Array.isArray(operation.messages)) {
-      const messageTypes: ts.TypeNode[] = [];
-
-      for (const message of operation.messages) {
-        if (message && '$ref' in message) {
-          messageTypes.push(oapiRef((message as ReferenceObject).$ref));
-        }
-      }
-
-      if (messageTypes.length > 0) {
-        operationMembers.push(
-          ts.factory.createPropertySignature(
-            tsModifiers({ readonly: ctx.immutable }),
-            tsPropertyIndex('messages'),
-            undefined,
-            ts.factory.createTupleTypeNode(messageTypes)
-          )
-        );
-      }
+    const operationMessages = transformOperationMessages(
+      operation.messages,
+      ctx
+    );
+    if (operationMessages.property) {
+      operationMembers.push(operationMessages.property);
     }
 
     if (operation.reply) {
@@ -115,47 +102,22 @@ export default function transformOperationsObject(
         replyMembers.push(addressProperty);
       }
 
-      if (operation.reply.channel && '$ref' in operation.reply.channel) {
-        const replyChannelRef = (operation.reply.channel as ReferenceObject)
-          .$ref;
-        const replyChannelId = replyChannelRef.split('/').pop();
-
-        if (replyChannelId) {
-          replyMembers.push(
-            ts.factory.createPropertySignature(
-              tsModifiers({ readonly: ctx.immutable }),
-              tsPropertyIndex('channel'),
-              undefined,
-              ts.factory.createIndexedAccessTypeNode(
-                ts.factory.createTypeReferenceNode('channels'),
-                ts.factory.createLiteralTypeNode(
-                  ts.factory.createStringLiteral(replyChannelId)
-                )
-              )
-            )
-          );
-        }
+      const replyChannel = transformOperationChannelRef(
+        operation.reply.channel,
+        ctx
+      );
+      if (replyChannel) {
+        refReplyChannelId = replyChannel.channelId;
+        replyMembers.push(replyChannel.property);
       }
 
-      if (operation.reply.messages && Array.isArray(operation.reply.messages)) {
-        const replyMessageTypes: ts.TypeNode[] = [];
-
-        for (const message of operation.reply.messages) {
-          if (message && '$ref' in message) {
-            replyMessageTypes.push(oapiRef((message as ReferenceObject).$ref));
-          }
-        }
-
-        if (replyMessageTypes.length > 0) {
-          replyMembers.push(
-            ts.factory.createPropertySignature(
-              tsModifiers({ readonly: ctx.immutable }),
-              tsPropertyIndex('messages'),
-              undefined,
-              ts.factory.createTupleTypeNode(replyMessageTypes)
-            )
-          );
-        }
+      const replyMessages = transformOperationMessages(
+        operation.reply.messages,
+        ctx
+      );
+      refReplyMessageKeys = replyMessages.messageKeys;
+      if (replyMessages.property) {
+        replyMembers.push(replyMessages.property);
       }
 
       if (replyMembers.length > 0) {
@@ -181,6 +143,18 @@ export default function transformOperationsObject(
       );
     }
 
+    if (ctx.refMetadata) {
+      const refsProperty = createOperationRefsProperty({
+        channel: operationChannel?.channelId,
+        messages: operationMessages.messageKeys,
+        replyChannel: refReplyChannelId,
+        replyMessages: refReplyMessageKeys,
+      });
+      if (refsProperty) {
+        operationMembers.push(refsProperty);
+      }
+    }
+
     members.push(
       ts.factory.createPropertySignature(
         tsModifiers({ readonly: ctx.immutable }),
@@ -192,4 +166,130 @@ export default function transformOperationsObject(
   }
 
   return ts.factory.createTypeLiteralNode(members);
+}
+
+function transformOperationChannelRef(
+  channelRef: ReferenceObject | undefined,
+  ctx: AsyncAPIContext
+): { channelId: string; property: ts.PropertySignature } | undefined {
+  if (!channelRef || !('$ref' in channelRef)) {
+    return undefined;
+  }
+
+  const channelId = extractChannelKeyFromRef(channelRef.$ref);
+  if (!channelId) {
+    return undefined;
+  }
+
+  return {
+    channelId,
+    property: ts.factory.createPropertySignature(
+      tsModifiers({ readonly: ctx.immutable }),
+      tsPropertyIndex('channel'),
+      undefined,
+      ts.factory.createIndexedAccessTypeNode(
+        ts.factory.createTypeReferenceNode('channels'),
+        createStringLiteralType(channelId)
+      )
+    ),
+  };
+}
+
+function transformOperationMessages(
+  messages: (ReferenceObject | AsyncAPIMessageObject)[] | undefined,
+  ctx: AsyncAPIContext
+): { messageKeys: string[]; property: ts.PropertySignature | undefined } {
+  const messageTypes: ts.TypeNode[] = [];
+  const messageKeys: string[] = [];
+
+  if (messages && Array.isArray(messages)) {
+    for (const message of messages) {
+      if (message && '$ref' in message) {
+        const channelMessageRef = extractChannelMessageRef(message.$ref);
+        if (channelMessageRef) {
+          messageTypes.push(
+            ts.factory.createIndexedAccessTypeNode(
+              ts.factory.createIndexedAccessTypeNode(
+                ts.factory.createIndexedAccessTypeNode(
+                  ts.factory.createTypeReferenceNode('channels'),
+                  createStringLiteralType(channelMessageRef.channelId)
+                ),
+                createStringLiteralType('messages')
+              ),
+              createStringLiteralType(channelMessageRef.messageKey)
+            )
+          );
+          messageKeys.push(channelMessageRef.messageKey);
+        } else {
+          messageTypes.push(oapiRef(message.$ref));
+        }
+      }
+    }
+  }
+
+  const property =
+    messageTypes.length > 0
+      ? ts.factory.createPropertySignature(
+          tsModifiers({ readonly: ctx.immutable }),
+          tsPropertyIndex('messages'),
+          undefined,
+          ts.factory.createTupleTypeNode(messageTypes)
+        )
+      : undefined;
+
+  return { messageKeys, property };
+}
+
+function createOperationRefsProperty({
+  channel,
+  messages,
+  replyChannel,
+  replyMessages,
+}: {
+  channel: string | undefined;
+  messages: readonly string[];
+  replyChannel: string | undefined;
+  replyMessages: readonly string[];
+}): ts.PropertySignature | undefined {
+  const refsMembers = createChannelMessagesRefsMembers(channel, messages);
+  const replyRefsMembers = createChannelMessagesRefsMembers(
+    replyChannel,
+    replyMessages
+  );
+
+  if (replyRefsMembers.length > 0) {
+    refsMembers.push(
+      createReadonlyProperty(
+        'reply',
+        ts.factory.createTypeLiteralNode(replyRefsMembers)
+      )
+    );
+  }
+
+  if (refsMembers.length === 0) {
+    return undefined;
+  }
+
+  return createReadonlyRefsProperty(refsMembers);
+}
+
+function createChannelMessagesRefsMembers(
+  channel: string | undefined,
+  messages: readonly string[]
+): ts.TypeElement[] {
+  const members: ts.TypeElement[] = [];
+
+  if (channel) {
+    members.push(
+      createReadonlyProperty('channel', createStringLiteralType(channel))
+    );
+  }
+
+  if (messages.length > 0) {
+    members.push(
+      createReadonlyProperty('messages', createReadonlyStringTuple(messages))
+    );
+  }
+
+  return members;
 }
