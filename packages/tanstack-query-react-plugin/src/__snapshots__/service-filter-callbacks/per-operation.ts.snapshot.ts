@@ -1,5 +1,5 @@
 import type { paths } from "../openapi.js";
-import type { DeepReadonly, MutationVariables, OperationError, OperationInfiniteData, PartialParameters, RequestFnResponse, ServiceOperationInfiniteQueryKey, ServiceOperationInfiniteQueryOptionsDefinedInput, ServiceOperationInfiniteQueryOptionsUndefinedInput, ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput, ServiceOperationMutationFnOptions, ServiceOperationMutationKey, ServiceOperationMutationOptionsInput, ServiceOperationQueryKey, ServiceOperationQueryOptionsDefinedInput, ServiceOperationQueryOptionsUndefinedInput, ServiceOperationQueryOptionsUnusedSkipTokenInput, ServiceOperationTaggedInfiniteQueryKey, ServiceOperationTaggedQueryKey, QraftServiceOperation } from "@openapi-qraft/tanstack-query-react-types";
+import type { DeepReadonly, MutationVariables, OperationError, OperationInfiniteData, PartialParameters, RequestFnResponse, ServiceOperationInfiniteQueryKey, ServiceOperationInfiniteQueryOptionsDefinedInput, ServiceOperationInfiniteQueryOptionsUndefinedInput, ServiceOperationInfiniteQueryOptionsUnusedSkipTokenInput, ServiceOperationMutationFnClientOptions, ServiceOperationMutationFnOptions, ServiceOperationMutationKey, ServiceOperationMutationOptionsInput, ServiceOperationQueryKey, ServiceOperationQueryOptionsDefinedInput, ServiceOperationQueryOptionsUndefinedInput, ServiceOperationQueryOptionsUnusedSkipTokenInput, ServiceOperationTaggedInfiniteQueryKey, ServiceOperationTaggedQueryKey, QraftServiceOperation } from "@openapi-qraft/tanstack-query-react-types";
 import type { DefinedInitialDataInfiniteOptions, DefinedInitialDataOptions, QueryFunction, UndefinedInitialDataInfiniteOptions, UndefinedInitialDataOptions, UnusedSkipTokenInfiniteOptions, UnusedSkipTokenOptions, UseMutationOptions } from "@tanstack/react-query";
 
 export interface ItemsService {
@@ -132,7 +132,7 @@ export interface ItemsService {
     };
     createItem: {
         /**/
-        <TMeta extends Record<string, any>, TSignal extends AbortSignal = AbortSignal>(options: ServiceOperationMutationFnOptions<CreateItemBody, CreateItemParameters, TMeta, TSignal>, client?: (schema: CreateItemSchema, options: ServiceOperationMutationFnOptions<CreateItemBody, CreateItemParameters, TMeta, TSignal>) => Promise<RequestFnResponse<CreateItemData, OperationError<CreateItemError>>>): Promise<RequestFnResponse<CreateItemData, OperationError<CreateItemError>>>;
+        <TMeta extends Record<string, any>, TSignal extends AbortSignal = AbortSignal>(options: ServiceOperationMutationFnOptions<CreateItemBody, CreateItemParameters, TMeta, TSignal>, client?: (schema: CreateItemSchema, options: ServiceOperationMutationFnClientOptions<CreateItemBody, CreateItemParameters, TMeta, TSignal>) => Promise<RequestFnResponse<CreateItemData, OperationError<CreateItemError>>>): Promise<RequestFnResponse<CreateItemData, OperationError<CreateItemError>>>;
         /**
          * Creates type-safe TanStack Query mutation options (`mutationKey` and `mutationFn`) for use with `useMutation`.
          *

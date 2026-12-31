@@ -1,14 +1,10 @@
 import type { paths } from "../openapi.js";
-import type { OperationError, QueryFnOptions, QueryFnOptionsByParameters, QueryFnOptionsByQueryKey, RequestFnResponse, ServiceOperationMutationFnOptions, QraftServiceOperation } from "@openapi-qraft/tanstack-query-react-types";
+import type { OperationError, QueryFnOptions, QueryFnOptionsByParameters, QueryFnOptionsByQueryKey, RequestFnResponse, ServiceOperationMutationFnClientOptions, ServiceOperationMutationFnOptions, ServiceOperationQueryFnClientOptions, QraftServiceOperation } from "@openapi-qraft/tanstack-query-react-types";
 
 export interface ItemsService {
     listItems: {
         /**/
-        <TMeta extends Record<string, any>, TSignal extends AbortSignal = AbortSignal>(options: QueryFnOptionsByQueryKey<ListItemsSchema, ListItemsParameters, TMeta, TSignal> | (QueryFnOptionsByParameters<ListItemsParameters, TMeta, TSignal> | QueryFnOptions<TMeta, TSignal> | void), client?: (schema: ListItemsSchema, options: {
-            parameters: ListItemsParameters;
-            signal?: TSignal;
-            meta?: TMeta;
-        }) => Promise<RequestFnResponse<ListItemsData, OperationError<ListItemsError>>>): Promise<RequestFnResponse<ListItemsData, OperationError<ListItemsError>>>;
+        <TMeta extends Record<string, any>, TSignal extends AbortSignal = AbortSignal>(options: QueryFnOptionsByQueryKey<ListItemsSchema, ListItemsParameters, TMeta, TSignal> | (QueryFnOptionsByParameters<ListItemsParameters, TMeta, TSignal> | QueryFnOptions<TMeta, TSignal> | void), client?: (schema: ListItemsSchema, options: ServiceOperationQueryFnClientOptions<ListItemsParameters, TMeta, TSignal>) => Promise<RequestFnResponse<ListItemsData, OperationError<ListItemsError>>>): Promise<RequestFnResponse<ListItemsData, OperationError<ListItemsError>>>;
         schema: ListItemsSchema;
         types: {
             parameters: ListItemsParameters;
@@ -18,7 +14,7 @@ export interface ItemsService {
     };
     createItem: {
         /**/
-        <TMeta extends Record<string, any>, TSignal extends AbortSignal = AbortSignal>(options: ServiceOperationMutationFnOptions<CreateItemBody, CreateItemParameters, TMeta, TSignal>, client?: (schema: CreateItemSchema, options: ServiceOperationMutationFnOptions<CreateItemBody, CreateItemParameters, TMeta, TSignal>) => Promise<RequestFnResponse<CreateItemData, OperationError<CreateItemError>>>): Promise<RequestFnResponse<CreateItemData, OperationError<CreateItemError>>>;
+        <TMeta extends Record<string, any>, TSignal extends AbortSignal = AbortSignal>(options: ServiceOperationMutationFnOptions<CreateItemBody, CreateItemParameters, TMeta, TSignal>, client?: (schema: CreateItemSchema, options: ServiceOperationMutationFnClientOptions<CreateItemBody, CreateItemParameters, TMeta, TSignal>) => Promise<RequestFnResponse<CreateItemData, OperationError<CreateItemError>>>): Promise<RequestFnResponse<CreateItemData, OperationError<CreateItemError>>>;
         schema: CreateItemSchema;
         types: {
             parameters: CreateItemParameters;
@@ -29,7 +25,7 @@ export interface ItemsService {
     };
     deleteItem: {
         /**/
-        <TMeta extends Record<string, any>, TSignal extends AbortSignal = AbortSignal>(options: ServiceOperationMutationFnOptions<DeleteItemBody, DeleteItemParameters, TMeta, TSignal>, client?: (schema: DeleteItemSchema, options: ServiceOperationMutationFnOptions<DeleteItemBody, DeleteItemParameters, TMeta, TSignal>) => Promise<RequestFnResponse<DeleteItemData, OperationError<DeleteItemError>>>): Promise<RequestFnResponse<DeleteItemData, OperationError<DeleteItemError>>>;
+        <TMeta extends Record<string, any>, TSignal extends AbortSignal = AbortSignal>(options: ServiceOperationMutationFnOptions<DeleteItemBody, DeleteItemParameters, TMeta, TSignal>, client?: (schema: DeleteItemSchema, options: ServiceOperationMutationFnClientOptions<DeleteItemBody, DeleteItemParameters, TMeta, TSignal>) => Promise<RequestFnResponse<DeleteItemData, OperationError<DeleteItemError>>>): Promise<RequestFnResponse<DeleteItemData, OperationError<DeleteItemError>>>;
         schema: DeleteItemSchema;
         types: {
             parameters: DeleteItemParameters;

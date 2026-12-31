@@ -5,6 +5,7 @@ import type {
   QueryFnOptionsByParameters,
   QueryFnOptionsByQueryKey,
   RequestFnResponse,
+  ServiceOperationQueryFnClientOptions,
 } from '@openapi-qraft/tanstack-query-react-types';
 
 export interface ServiceOperationQueryFn<
@@ -27,11 +28,11 @@ export interface ServiceOperationQueryFn<
           : QueryFnOptionsByParameters<TQueryParams, TMeta, TSignal>),
     client?: (
       schema: TSchema,
-      options: {
-        parameters: TQueryParams;
-        signal?: TSignal;
-        meta?: TMeta;
-      }
+      options: ServiceOperationQueryFnClientOptions<
+        TQueryParams,
+        TMeta,
+        TSignal
+      >
     ) => Promise<
       RequestFnResponse<TOperationQueryFnData, OperationError<TError>>
     >
