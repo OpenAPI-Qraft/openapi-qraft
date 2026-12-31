@@ -1,16 +1,22 @@
 /**
- * Parses a local RFC 6901 JSON Pointer (`#/...`) into decoded reference tokens.
+ * Parses a local RFC 6901 URI fragment JSON Pointer (`#/...`) into decoded reference tokens.
  *
  * @returns An array of decoded pointer segments, or `undefined` if `ref` is not a local JSON Pointer.
- * @remarks Decodes URI percent-encoding first (falling back to the raw segment on malformed
- * percent sequences) and then applies RFC 6901 unescaping (`~1` -> `/`, `~0` -> `~`) in order.
+ * @remarks Decodes URI percent-encoding across the fragment before splitting on `/` (falling back
+ * to raw bytes on malformed percent sequences) and then applies RFC 6901 unescaping (`~1` -> `/`,
+ * `~0` -> `~`) within each token in order.
  */
 export function parseLocalJsonPointer(ref: string): string[] | undefined {
-  if (!ref.startsWith('#/')) {
+  if (!ref.startsWith('#')) {
     return undefined;
   }
 
-  return ref.slice(2).split('/').map(decodeJsonPointerSegment);
+  const decodedPointer = decodeUriFragment(ref.slice(1));
+  if (!decodedPointer.startsWith('/')) {
+    return undefined;
+  }
+
+  return decodedPointer.slice(1).split('/').map(unescapeJsonPointerSegment);
 }
 
 /**
@@ -106,16 +112,18 @@ export function extractMessageTraitKeyFromRef(ref: string): string | undefined {
   return extractComponentKeyFromRef(ref, 'messageTraits');
 }
 
-function decodeJsonPointerSegment(segment: string): string {
-  return safeDecodeURIComponent(segment)
-    .replace(/~1/g, '/')
-    .replace(/~0/g, '~');
+function decodeUriFragment(fragment: string): string {
+  return fragment.replace(/(?:%[0-9a-fA-F]{2})+/g, safeDecodeURIComponent);
 }
 
-function safeDecodeURIComponent(segment: string): string {
+function unescapeJsonPointerSegment(segment: string): string {
+  return segment.replace(/~1/g, '/').replace(/~0/g, '~');
+}
+
+function safeDecodeURIComponent(value: string): string {
   try {
-    return decodeURIComponent(segment);
+    return decodeURIComponent(value);
   } catch {
-    return segment;
+    return value;
   }
 }

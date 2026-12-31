@@ -44,6 +44,19 @@ describe('RFC 6901 JSON Pointer helpers', () => {
       'channels',
       '100%raw',
     ]);
+    expect(parseLocalJsonPointer('#/channels%2Forders')).toEqual([
+      'channels',
+      'orders',
+    ]);
+    expect(parseLocalJsonPointer('#%2Fchannels%2Forders')).toEqual([
+      'channels',
+      'orders',
+    ]);
+    expect(parseLocalJsonPointer('#/channels%2F100%raw')).toEqual([
+      'channels',
+      '100%raw',
+    ]);
+    expect(extractChannelKeyFromRef('#/channels%2Forders')).toBe('orders');
   });
 
   it('rejects non-local pointers and mismatched structures', () => {
@@ -615,5 +628,24 @@ describe('$refs key metadata on operations and channels', () => {
     );
     expect(code).toContain('schema: components["schemas"]["User/Id"];');
     expect(code).toContain('euAlias: components["servers"]["prod/eu"];');
+  });
+
+  it('preserves channel and $refs links for percent-encoded pointer separators', () => {
+    const code = renderAsyncAPI({
+      asyncapi: '3.0.0',
+      info: { title: 'T', version: '1.0.0' },
+      channels: {
+        orders: { address: '/orders' },
+      },
+      operations: {
+        receiveOrder: {
+          action: 'receive',
+          channel: { $ref: '#/channels%2Forders' },
+        },
+      },
+    });
+
+    expect(code).toContain('channel: channels["orders"];');
+    expect(code).toContain('readonly channel: "orders";');
   });
 });
