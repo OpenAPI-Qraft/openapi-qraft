@@ -42,38 +42,22 @@ export const operationInvokeFn: <
   args
 ) => {
   const [options, requestFn = qraftOptions.requestFn] = args;
+  const { queryKey, body, parameters, baseUrl, ...restOptions } = (options ??
+    {}) as {
+    queryKey?: readonly [typeof schema, unknown];
+    body?: unknown;
+    parameters?: unknown;
+    baseUrl?: string;
+    [key: string]: unknown;
+  };
+  const resolved = queryKey
+    ? prepareQueryParameters(queryKey[1])
+    : { parameters, body };
 
-  if (options && 'queryKey' in options && options.queryKey) {
-    const {
-      queryKey,
-      body: _body,
-      parameters: _parameters,
-      ...restOptions
-    } = options;
-    const { parameters, body } = prepareQueryParameters(queryKey[1]);
-
-    return requestFn(queryKey[0], {
-      ...restOptions,
-      baseUrl: restOptions.baseUrl ?? qraftOptions.baseUrl,
-      parameters,
-      ...(body !== undefined ? { body } : undefined),
-    } as never);
-  }
-
-  const restOptions =
-    options && 'queryKey' in options
-      ? (({ queryKey: _queryKey, ...rest }) => rest)(options)
-      : options;
-
-  return requestFn(schema, {
+  return requestFn(queryKey ? queryKey[0] : schema, {
     ...restOptions,
-    baseUrl:
-      (restOptions && 'baseUrl' in restOptions
-        ? restOptions.baseUrl
-        : undefined) ?? qraftOptions.baseUrl,
-    parameters:
-      restOptions && 'parameters' in restOptions
-        ? restOptions.parameters
-        : undefined,
+    baseUrl: baseUrl ?? qraftOptions.baseUrl,
+    parameters: resolved.parameters,
+    ...(resolved.body !== undefined ? { body: resolved.body } : undefined),
   } as never);
 };
