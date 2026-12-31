@@ -4,6 +4,7 @@ import type {
   QraftServiceOperationsToken,
   RequestFnInfo,
   ServiceOperationMutationCacheBase,
+  ServiceOperationQueryFn,
   ServiceOperationUseInfiniteQueryDefinedOptions,
   ServiceOperationUseInfiniteQueryUndefinedOptions,
   ServiceOperationUseQueryDefinedOptions,
@@ -1473,3 +1474,75 @@ filteredMixedClient.items.createItem.mutationOptions();
 filteredMixedClient.items.listItems();
 // @ts-expect-error - createItem lacks useMutation and must not expose it
 filteredMixedClient.items.createItem.useMutation;
+
+//// Direct operation invoke 2nd argument client options typing ////
+client.files.deleteFiles({}, requestFn);
+client.files.deleteFiles(undefined, requestFn);
+client.files.deleteFiles({}, (schema, opts) => {
+  const _params = opts.parameters;
+  const _baseUrl: string | undefined = opts.baseUrl;
+  void _params;
+  void _baseUrl;
+  return requestFn(schema, opts);
+});
+client.files.postFiles({ body: new FormData() }, requestFn);
+client.approvalPolicies.deleteApprovalPoliciesId(
+  {
+    parameters: {
+      header: { 'x-monite-version': '1' },
+      path: { approval_policy_id: '2' },
+    },
+  },
+  requestFn
+);
+client.approvalPolicies.getApprovalPoliciesId(
+  {
+    parameters: {
+      header: { 'x-monite-version': '1' },
+      path: { approval_policy_id: '2' },
+    },
+  },
+  (schema, opts) => {
+    const _baseUrl: string | undefined = opts.baseUrl;
+    void _baseUrl;
+    return requestFn(schema, opts);
+  }
+);
+client.files.getFiles(
+  {
+    parameters: {
+      header: { 'x-monite-version': '1' },
+      query: { id__in: ['1'] },
+    },
+  },
+  requestFn
+);
+declare const optionalParamsQueryFn: ServiceOperationQueryFn<
+  { readonly method: 'get'; readonly url: '/items' },
+  string[],
+  { query?: { search?: string } },
+  Error
+>;
+optionalParamsQueryFn(undefined, requestFn);
+optionalParamsQueryFn(
+  { parameters: { query: { search: 'a' } } },
+  (schema, opts) => {
+    const _params = opts.parameters;
+    const _baseUrl: string | undefined = opts.baseUrl;
+    void _params;
+    void _baseUrl;
+    return requestFn(schema, opts);
+  }
+);
+declare const noParamQueryFn: ServiceOperationQueryFn<
+  { readonly method: 'get'; readonly url: '/ping' },
+  string,
+  undefined,
+  Error
+>;
+noParamQueryFn(undefined, requestFn);
+noParamQueryFn({ baseUrl: 'https://api.example.com' }, (schema, opts) => {
+  const _baseUrl: string | undefined = opts.baseUrl;
+  void _baseUrl;
+  return requestFn(schema, opts);
+});

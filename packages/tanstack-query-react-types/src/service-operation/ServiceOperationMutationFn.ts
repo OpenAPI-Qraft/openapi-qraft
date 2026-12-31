@@ -1,6 +1,7 @@
 import type {
   OperationError,
   RequestFnResponse,
+  ServiceOperationMutationFnClientOptions,
   ServiceOperationMutationFnOptions,
 } from '@openapi-qraft/tanstack-query-react-types';
 
@@ -23,7 +24,7 @@ export interface ServiceOperationMutationFn<
     >,
     client?: (
       schema: TSchema,
-      options: ServiceOperationMutationFnOptions<
+      options: ServiceOperationMutationFnClientOptions<
         TBody,
         TMutationParams,
         TMeta,
