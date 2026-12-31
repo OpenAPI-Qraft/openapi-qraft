@@ -39,13 +39,13 @@ export function extractChannelKeyFromRef(ref: string): string | undefined {
 }
 
 /**
- * Extracts a channel message key from a local `#/channels/<channelId>/messages/<messageId>` JSON Pointer.
+ * Extracts a channel key and message key from a local `#/channels/<channelId>/messages/<messageId>` JSON Pointer.
  *
- * @returns The decoded message key, or `undefined` if `ref` does not match `#/channels/<channelId>/messages/<messageId>`.
+ * @returns The decoded `{ channelId, messageKey }` pair, or `undefined` if `ref` does not match `#/channels/<channelId>/messages/<messageId>`.
  */
-export function extractChannelMessageKeyFromRef(
+export function extractChannelMessageRef(
   ref: string
-): string | undefined {
+): { channelId: string; messageKey: string } | undefined {
   const segments = parseLocalJsonPointer(ref);
   if (
     !segments ||
@@ -58,7 +58,21 @@ export function extractChannelMessageKeyFromRef(
     return undefined;
   }
 
-  return segments[3];
+  return {
+    channelId: segments[1],
+    messageKey: segments[3],
+  };
+}
+
+/**
+ * Extracts a channel message key from a local `#/channels/<channelId>/messages/<messageId>` JSON Pointer.
+ *
+ * @returns The decoded message key, or `undefined` if `ref` does not match `#/channels/<channelId>/messages/<messageId>`.
+ */
+export function extractChannelMessageKeyFromRef(
+  ref: string
+): string | undefined {
+  return extractChannelMessageRef(ref)?.messageKey;
 }
 
 /**

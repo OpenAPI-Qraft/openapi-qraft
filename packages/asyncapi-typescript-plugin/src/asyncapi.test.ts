@@ -26,6 +26,11 @@ function renderAsyncAPI(
   );
 }
 
+const ENCODED_SLASH = '%2F';
+const ENCODED_TILDE_ONE = '%7E1';
+const UTF8_CHECK_MARK = '%E2%9C%93';
+const INVALID_UTF8_BYTE = '%FF';
+
 describe('RFC 6901 JSON Pointer helpers', () => {
   it('decodes percent-encoding before ~1 and ~0 escapes', () => {
     expect(parseLocalJsonPointer('#/channels/user~1signedUp')).toEqual([
@@ -36,27 +41,41 @@ describe('RFC 6901 JSON Pointer helpers', () => {
       'channels',
       'tilde~1name',
     ]);
-    expect(parseLocalJsonPointer('#/channels/hello%20world%7E1sub')).toEqual([
-      'channels',
-      'hello world/sub',
-    ]);
+    expect(
+      parseLocalJsonPointer(`#/channels/hello%20world${ENCODED_TILDE_ONE}sub`)
+    ).toEqual(['channels', 'hello world/sub']);
     expect(parseLocalJsonPointer('#/channels/100%raw')).toEqual([
       'channels',
       '100%raw',
     ]);
-    expect(parseLocalJsonPointer('#/channels%2Forders')).toEqual([
+    expect(parseLocalJsonPointer(`#/channels${ENCODED_SLASH}orders`)).toEqual([
       'channels',
       'orders',
     ]);
-    expect(parseLocalJsonPointer('#%2Fchannels%2Forders')).toEqual([
-      'channels',
-      'orders',
-    ]);
-    expect(parseLocalJsonPointer('#/channels%2F100%raw')).toEqual([
+    expect(
+      parseLocalJsonPointer(`#${ENCODED_SLASH}channels${ENCODED_SLASH}orders`)
+    ).toEqual(['channels', 'orders']);
+    expect(parseLocalJsonPointer(`#/channels${ENCODED_SLASH}100%raw`)).toEqual([
       'channels',
       '100%raw',
     ]);
-    expect(extractChannelKeyFromRef('#/channels%2Forders')).toBe('orders');
+    expect(parseLocalJsonPointer(`#/channels/check${UTF8_CHECK_MARK}`)).toEqual(
+      ['channels', 'check✓']
+    );
+    expect(
+      parseLocalJsonPointer(`#/channels/invalid${INVALID_UTF8_BYTE}`)
+    ).toEqual(['channels', 'invalid%FF']);
+    expect(parseLocalJsonPointer(`#/channels/a${ENCODED_SLASH}b`)).toEqual([
+      'channels',
+      'a',
+      'b',
+    ]);
+    expect(extractChannelKeyFromRef(`#/channels${ENCODED_SLASH}orders`)).toBe(
+      'orders'
+    );
+    expect(
+      extractChannelKeyFromRef(`#/channels/a${ENCODED_SLASH}b`)
+    ).toBeUndefined();
   });
 
   it('rejects non-local pointers and mismatched structures', () => {
@@ -630,22 +649,85 @@ describe('$refs key metadata on operations and channels', () => {
     expect(code).toContain('euAlias: components["servers"]["prod/eu"];');
   });
 
-  it('preserves channel and $refs links for percent-encoded pointer separators', () => {
+  it('preserves channel, message, and $refs links for percent-encoded, malformed-percent, and properties-named refs', () => {
     const code = renderAsyncAPI({
       asyncapi: '3.0.0',
       info: { title: 'T', version: '1.0.0' },
       channels: {
-        orders: { address: '/orders' },
+        orders: {
+          address: '/orders',
+          messages: {
+            orderCreated: { $ref: '#/components/messages/orderCreated' },
+            properties: { $ref: '#/components/messages/orderCreated' },
+          },
+        },
+        'hello world/sub': {
+          address: '/hello',
+          messages: {
+            'message/v1': { $ref: '#/components/messages/orderCreated' },
+          },
+        },
+        '100%raw': {
+          address: '/raw',
+          messages: {
+            ping: { $ref: '#/components/messages/orderCreated' },
+          },
+        },
       },
       operations: {
         receiveOrder: {
           action: 'receive',
-          channel: { $ref: '#/channels%2Forders' },
+          channel: { $ref: `#/channels${ENCODED_SLASH}orders` },
+          messages: [
+            {
+              $ref: `#/channels${ENCODED_SLASH}orders${ENCODED_SLASH}messages${ENCODED_SLASH}orderCreated`,
+            },
+            {
+              $ref: `#${ENCODED_SLASH}channels${ENCODED_SLASH}orders${ENCODED_SLASH}messages${ENCODED_SLASH}properties`,
+            },
+          ],
+        },
+        receiveEncodedEscape: {
+          action: 'receive',
+          channel: {
+            $ref: `#/channels/hello%20world${ENCODED_TILDE_ONE}sub`,
+          },
+          messages: [
+            {
+              $ref: `#/channels/hello%20world${ENCODED_TILDE_ONE}sub/messages/message${ENCODED_TILDE_ONE}v1`,
+            },
+          ],
+        },
+        receiveRawPercent: {
+          action: 'receive',
+          channel: { $ref: '#/channels/100%raw' },
+          messages: [{ $ref: '#/channels/100%raw/messages/ping' }],
+        },
+      },
+      components: {
+        messages: {
+          orderCreated: { payload: { type: 'string' } },
         },
       },
     });
 
     expect(code).toContain('channel: channels["orders"];');
+    expect(code).toContain('channels["orders"]["messages"]["orderCreated"]');
+    expect(code).toContain('channels["orders"]["messages"]["properties"]');
     expect(code).toContain('readonly channel: "orders";');
+    expect(code).toContain('"orderCreated"');
+    expect(code).toContain('"properties"');
+
+    expect(code).toContain('channel: channels["hello world/sub"];');
+    expect(code).toContain(
+      'channels["hello world/sub"]["messages"]["message/v1"]'
+    );
+    expect(code).toContain('readonly channel: "hello world/sub";');
+    expect(code).toContain('"message/v1"');
+
+    expect(code).toContain('channel: channels["100%raw"];');
+    expect(code).toContain('channels["100%raw"]["messages"]["ping"]');
+    expect(code).toContain('readonly channel: "100%raw";');
+    expect(code).toContain('"ping"');
   });
 });

@@ -16,7 +16,7 @@ import { getEntries } from 'openapi-typescript/dist/lib/utils.js';
 import ts from 'typescript';
 import {
   extractChannelKeyFromRef,
-  extractChannelMessageKeyFromRef,
+  extractChannelMessageRef,
 } from '../utils/json-pointer.js';
 import {
   createReadonlyProperty,
@@ -205,10 +205,23 @@ function transformOperationMessages(
   if (messages && Array.isArray(messages)) {
     for (const message of messages) {
       if (message && '$ref' in message) {
-        messageTypes.push(oapiRef(message.$ref));
-        const messageKey = extractChannelMessageKeyFromRef(message.$ref);
-        if (messageKey) {
-          messageKeys.push(messageKey);
+        const channelMessageRef = extractChannelMessageRef(message.$ref);
+        if (channelMessageRef) {
+          messageTypes.push(
+            ts.factory.createIndexedAccessTypeNode(
+              ts.factory.createIndexedAccessTypeNode(
+                ts.factory.createIndexedAccessTypeNode(
+                  ts.factory.createTypeReferenceNode('channels'),
+                  createStringLiteralType(channelMessageRef.channelId)
+                ),
+                createStringLiteralType('messages')
+              ),
+              createStringLiteralType(channelMessageRef.messageKey)
+            )
+          );
+          messageKeys.push(channelMessageRef.messageKey);
+        } else {
+          messageTypes.push(oapiRef(message.$ref));
         }
       }
     }
