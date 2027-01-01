@@ -112,7 +112,10 @@ export interface AsyncAPIChannelObject {
   address?: string;
   messages?: Record<string, AsyncAPIMessageObject | ReferenceObject>;
   parameters?: Record<string, AsyncAPIParameterObject | ReferenceObject>;
+  title?: string;
+  summary?: string;
   description?: string;
+  deprecated?: boolean;
   servers?: ReferenceObject[];
   bindings?: Record<string, unknown>;
   [key: `x-${string}`]: unknown;
@@ -140,9 +143,11 @@ export interface AsyncAPIOperationObject {
   action: 'send' | 'receive';
   channel?: ReferenceObject;
   messages?: (ReferenceObject | AsyncAPIMessageObject)[];
-  reply?: AsyncAPIOperationReplyObject;
+  reply?: AsyncAPIOperationReplyObject | ReferenceObject;
+  title?: string;
   summary?: string;
   description?: string;
+  deprecated?: boolean;
   traits?: ReferenceObject[];
   bindings?: Record<string, unknown>;
   [key: `x-${string}`]: unknown;
@@ -167,8 +172,17 @@ export interface AsyncAPIParameterObject {
   enum?: string[];
   default?: string;
   examples?: string[];
-  schema?: SchemaObject | ReferenceObject;
   location?: string;
+  deprecated?: boolean;
+  [key: `x-${string}`]: unknown;
+}
+
+export interface AsyncAPIServerVariableObject {
+  enum?: string[];
+  default?: string;
+  description?: string;
+  examples?: string[];
+  deprecated?: boolean;
   [key: `x-${string}`]: unknown;
 }
 
@@ -198,16 +212,24 @@ export interface AsyncAPIServerObject {
 }
 
 export interface AsyncAPIComponentsObject {
-  schemas?: Record<string, SchemaObject>;
-  messages?: Record<string, AsyncAPIMessageObject>;
-  parameters?: Record<string, AsyncAPIParameterObject>;
+  schemas?: Record<string, SchemaObject | ReferenceObject>;
+  messages?: Record<string, AsyncAPIMessageObject | ReferenceObject>;
+  parameters?: Record<string, AsyncAPIParameterObject | ReferenceObject>;
   securitySchemes?: Record<string, unknown>;
   servers?: Record<string, AsyncAPIServerObject | ReferenceObject>;
-  channels?: Record<string, AsyncAPIChannelObject>;
-  operations?: Record<string, AsyncAPIOperationObject>;
-  messageTraits?: Record<string, AsyncAPIMessageTraitObject>;
+  channels?: Record<string, AsyncAPIChannelObject | ReferenceObject>;
+  operations?: Record<string, AsyncAPIOperationObject | ReferenceObject>;
+  replies?: Record<string, AsyncAPIOperationReplyObject | ReferenceObject>;
+  serverVariables?: Record<
+    string,
+    AsyncAPIServerVariableObject | ReferenceObject
+  >;
+  messageTraits?: Record<string, AsyncAPIMessageTraitObject | ReferenceObject>;
   operationTraits?: Record<string, unknown>;
-  replyAddresses?: Record<string, AsyncAPIReplyAddressObject>;
-  correlationIds?: Record<string, AsyncAPICorrelationIdObject>;
+  replyAddresses?: Record<string, AsyncAPIReplyAddressObject | ReferenceObject>;
+  correlationIds?: Record<
+    string,
+    AsyncAPICorrelationIdObject | ReferenceObject
+  >;
   [key: `x-${string}`]: unknown;
 }

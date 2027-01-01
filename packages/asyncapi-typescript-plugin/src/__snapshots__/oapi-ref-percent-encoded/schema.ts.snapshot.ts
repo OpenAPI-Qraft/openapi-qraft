@@ -15,18 +15,22 @@ export interface components {
     };
     messages: {
         orderCreated: {
-            payload?: string;
+            payload: string;
         };
         encodedSchemaPayload: {
-            payload?: components["schemas"]["hello world/sub"];
+            payload: components["schemas"]["hello world/sub"];
         };
         rawPercentPayload: {
-            payload?: components["schemas"]["100%raw"];
+            payload: components["schemas"]["100%raw"];
         };
     };
     parameters: never;
     securitySchemes: never;
     servers: never;
+    channels: never;
+    operations: never;
+    replies: never;
+    serverVariables: never;
     messageTraits: never;
     operationTraits: never;
     replyAddresses: never;

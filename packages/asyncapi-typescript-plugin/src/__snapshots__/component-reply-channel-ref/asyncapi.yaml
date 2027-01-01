@@ -1,7 +1,7 @@
-# Intentional edge case: reply.channel and reply.messages referencing #/components/channels/...
+# reply.channel and reply.messages referencing #/components/channels/...
 asyncapi: '3.0.0'
 info:
-  title: Component Reply Channel Baseline
+  title: Component Reply Channel
   version: '1.0.0'
 channels:
   inlineChannel:

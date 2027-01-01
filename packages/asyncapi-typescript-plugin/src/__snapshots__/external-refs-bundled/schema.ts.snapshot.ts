@@ -8,7 +8,7 @@ export interface channels {
             orderCreated: components["messages"]["orderCreated"];
         };
         parameters: {
-            region: "us" | "eu";
+            region: components["parameters"]["region"];
         };
         servers: [
             servers["production"]
@@ -68,10 +68,7 @@ export interface components {
         };
     };
     parameters: {
-        /**
-         * @description Deployment region
-         * @enum {unknown}
-         */
+        /** @description Deployment region */
         region: {
             enum: [
                 "us",
@@ -86,6 +83,10 @@ export interface components {
             protocol: "kafka";
         };
     };
+    channels: never;
+    operations: never;
+    replies: never;
+    serverVariables: never;
     messageTraits: {
         StandardHeaders: {
             headers?: {

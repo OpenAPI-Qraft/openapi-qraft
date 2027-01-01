@@ -18,6 +18,7 @@ export interface servers {
     "commands-prod": components["servers"]["commands-prod"];
 }
 export interface channels {
+    /** @description The WebSocket path on which measured values may be sent and received. */
     lightingMeasured: {
         address: "/events/streetlights/{streetlightId}/lighting/measured";
         messages: {
@@ -25,7 +26,18 @@ export interface channels {
             lightMeasuredResponse: components["messages"]["lightMeasuredResponse"];
         };
         parameters: {
-            streetlightId: "streetlight-1" | "streetlight-2";
+            /**
+             * @description The ID of the streetlight.
+             * @default streetlight-1
+             */
+            streetlightId: {
+                location: "$message.payload#/item/id";
+                default: "streetlight-1";
+                enum: [
+                    "streetlight-1",
+                    "streetlight-2"
+                ];
+            };
         };
         servers: [
             servers["events-test"],
@@ -45,7 +57,7 @@ export interface channels {
             turnOnResponse: components["messages"]["commandResponse"];
         };
         parameters: {
-            streetlightId: "streetlight-1" | "streetlight-2";
+            streetlightId: components["parameters"]["streetlightId"];
         };
         servers: [
             servers["commands-test"],
@@ -65,7 +77,7 @@ export interface channels {
             turnOffResponse: components["messages"]["commandResponse"];
         };
         parameters: {
-            streetlightId: "streetlight-1" | "streetlight-2";
+            streetlightId: components["parameters"]["streetlightId"];
         };
         servers: [
             servers["commands-test"],
@@ -85,7 +97,7 @@ export interface channels {
             dimLightResponse: components["messages"]["commandResponse"];
         };
         parameters: {
-            streetlightId: "streetlight-1" | "streetlight-2";
+            streetlightId: components["parameters"]["streetlightId"];
         };
         servers: [
             servers["commands-test"],
@@ -98,6 +110,7 @@ export interface channels {
             ];
         };
     };
+    /** @description Dynamic reply channel for turn on command. Address is determined at runtime from message header. */
     lightTurnOnDynamicReply: {
         address: null;
         messages: {
@@ -114,6 +127,7 @@ export interface channels {
             ];
         };
     };
+    /** @description Dynamic reply channel for turn off command. Address is determined at runtime from message header. */
     lightTurnOffDynamicReply: {
         address: null;
         messages: {
@@ -130,6 +144,7 @@ export interface channels {
             ];
         };
     };
+    /** @description Dynamic reply channel for dim command. Address is determined at runtime from message payload. */
     lightsDimDynamicReply: {
         address: null;
         messages: {
@@ -146,6 +161,7 @@ export interface channels {
             ];
         };
     };
+    /** @description Channel for server heartbeat messages to keep connections alive and monitor client connectivity. */
     heartbeat: {
         address: "/system/heartbeat";
         messages: {
@@ -168,13 +184,13 @@ export interface channels {
     };
 }
 export interface operations {
+    /** Server sends environmental lighting conditions of a particular streetlight to subscribers. */
     sendLightMeasurement: {
         action: "send";
         channel: channels["lightingMeasured"];
         messages: [
             channels["lightingMeasured"]["messages"]["lightMeasured"]
         ];
-        summary: "Server sends environmental lighting conditions of a particular streetlight to subscribers.";
         readonly $refs?: {
             readonly channel: "lightingMeasured";
             readonly messages: readonly [
@@ -182,6 +198,7 @@ export interface operations {
             ];
         };
     };
+    /** Server receives light measurement data from a sensor and responds with acknowledgment. */
     receiveLightMeasurement: {
         action: "receive";
         channel: channels["lightingMeasured"];
@@ -194,7 +211,6 @@ export interface operations {
                 channels["lightingMeasured"]["messages"]["lightMeasuredResponse"]
             ];
         };
-        summary: "Server receives light measurement data from a sensor and responds with acknowledgment.";
         readonly $refs?: {
             readonly channel: "lightingMeasured";
             readonly messages: readonly [
@@ -208,13 +224,13 @@ export interface operations {
             };
         };
     };
+    /** Server sends light measurement data for analytics processing. */
     sendLightMeasurementForAnalytics: {
         action: "send";
         channel: channels["lightingMeasured"];
         messages: [
             channels["lightingMeasured"]["messages"]["lightMeasured"]
         ];
-        summary: "Server sends light measurement data for analytics processing.";
         readonly $refs?: {
             readonly channel: "lightingMeasured";
             readonly messages: readonly [
@@ -222,6 +238,7 @@ export interface operations {
             ];
         };
     };
+    /** Server sends light measurement data and expects acknowledgment from the client. */
     sendLightMeasurementWithAck: {
         action: "send";
         channel: channels["lightingMeasured"];
@@ -233,7 +250,6 @@ export interface operations {
                 channels["lightingMeasured"]["messages"]["lightMeasuredResponse"]
             ];
         };
-        summary: "Server sends light measurement data and expects acknowledgment from the client.";
         readonly $refs?: {
             readonly channel: "lightingMeasured";
             readonly messages: readonly [
@@ -246,6 +262,7 @@ export interface operations {
             };
         };
     };
+    /** Server sends turn on command and expects response on a dynamic address from message header. */
     sendTurnOnWithDynamicReply: {
         action: "send";
         channel: channels["lightTurnOn"];
@@ -259,7 +276,6 @@ export interface operations {
                 channels["lightTurnOnDynamicReply"]["messages"]["turnOnDynamicResponse"]
             ];
         };
-        summary: "Server sends turn on command and expects response on a dynamic address from message header.";
         readonly $refs?: {
             readonly channel: "lightTurnOn";
             readonly messages: readonly [
@@ -273,6 +289,7 @@ export interface operations {
             };
         };
     };
+    /** Server receives command to turn on a streetlight and responds with execution result. */
     receiveTurnOn: {
         action: "receive";
         channel: channels["lightTurnOn"];
@@ -286,7 +303,6 @@ export interface operations {
                 channels["lightTurnOnDynamicReply"]["messages"]["turnOnDynamicResponse"]
             ];
         };
-        summary: "Server receives command to turn on a streetlight and responds with execution result.";
         readonly $refs?: {
             readonly channel: "lightTurnOn";
             readonly messages: readonly [
@@ -300,6 +316,7 @@ export interface operations {
             };
         };
     };
+    /** Server receives command to turn off a streetlight and responds with execution result. */
     receiveTurnOff: {
         action: "receive";
         channel: channels["lightTurnOff"];
@@ -316,7 +333,6 @@ export interface operations {
                 channels["lightTurnOffDynamicReply"]["messages"]["turnOffDynamicResponse"]
             ];
         };
-        summary: "Server receives command to turn off a streetlight and responds with execution result.";
         readonly $refs?: {
             readonly channel: "lightTurnOff";
             readonly messages: readonly [
@@ -330,6 +346,7 @@ export interface operations {
             };
         };
     };
+    /** Server receives command to dim a streetlight and responds with execution result. */
     receiveDimLight: {
         action: "receive";
         channel: channels["lightsDim"];
@@ -343,7 +360,6 @@ export interface operations {
                 channels["lightsDimDynamicReply"]["messages"]["dimDynamicResponse"]
             ];
         };
-        summary: "Server receives command to dim a streetlight and responds with execution result.";
         readonly $refs?: {
             readonly channel: "lightsDim";
             readonly messages: readonly [
@@ -357,13 +373,13 @@ export interface operations {
             };
         };
     };
+    /** Server periodically sends heartbeat messages to all connected clients to verify connection health. */
     sendHeartbeat: {
         action: "send";
         channel: channels["heartbeat"];
         messages: [
             channels["heartbeat"]["messages"]["heartbeat"]
         ];
-        summary: "Server periodically sends heartbeat messages to all connected clients to verify connection health.";
         readonly $refs?: {
             readonly channel: "heartbeat";
             readonly messages: readonly [
@@ -371,13 +387,13 @@ export interface operations {
             ];
         };
     };
+    /** Server receives heartbeat messages from clients to confirm they are still connected. */
     receiveHeartbeat: {
         action: "receive";
         channel: channels["heartbeat"];
         messages: [
             channels["heartbeat"]["messages"]["heartbeat"]
         ];
-        summary: "Server receives heartbeat messages from clients to confirm they are still connected.";
         readonly $refs?: {
             readonly channel: "heartbeat";
             readonly messages: readonly [
@@ -489,6 +505,7 @@ export interface components {
                 /** @description Correlation identifier for request/reply matching. */
                 reqid: string;
             };
+            contentType: "application/json";
             /** @description Correlation ID. */
             correlationId: {
                 location: "$message.header#/reqid";
@@ -508,6 +525,7 @@ export interface components {
                 /** @description Correlation identifier for request/reply matching. */
                 reqid: string;
             };
+            contentType: "application/json";
             /** @description Correlation ID. */
             correlationId: {
                 location: "$message.header#/reqid";
@@ -549,7 +567,6 @@ export interface components {
         /**
          * @description The ID of the streetlight.
          * @default streetlight-1
-         * @enum {unknown}
          */
         streetlightId: {
             location: "$message.payload#/item/id";
@@ -578,6 +595,10 @@ export interface components {
             protocol: "wss";
         };
     };
+    channels: never;
+    operations: never;
+    replies: never;
+    serverVariables: never;
     messageTraits: {
         correlationId: {
             /** @description Correlation ID for request-reply matching, extracted from message header. */

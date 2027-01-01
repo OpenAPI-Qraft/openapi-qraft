@@ -14,6 +14,10 @@ export interface components {
     parameters: never;
     securitySchemes: never;
     servers: never;
+    channels: never;
+    operations: never;
+    replies: never;
+    serverVariables: never;
     messageTraits: never;
     operationTraits: never;
     replyAddresses: never;

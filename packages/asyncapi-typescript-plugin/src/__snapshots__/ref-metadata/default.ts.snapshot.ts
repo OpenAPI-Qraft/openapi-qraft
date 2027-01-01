@@ -144,15 +144,19 @@ export interface components {
     schemas: never;
     messages: {
         orderCreated: {
-            payload?: string;
+            payload: string;
         };
         orderAcknowledged: {
-            payload?: boolean;
+            payload: boolean;
         };
     };
     parameters: never;
     securitySchemes: never;
     servers: never;
+    channels: never;
+    operations: never;
+    replies: never;
+    serverVariables: never;
     messageTraits: never;
     operationTraits: never;
     replyAddresses: {

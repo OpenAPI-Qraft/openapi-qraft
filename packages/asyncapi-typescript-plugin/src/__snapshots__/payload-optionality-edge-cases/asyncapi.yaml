@@ -1,0 +1,110 @@
+asyncapi: '3.0.0'
+info:
+  title: Payload Optionality Edge Cases
+  version: '1.0.0'
+components:
+  schemas:
+    SharedOptional:
+      type: object
+      properties:
+        tag:
+          type: string
+    DiamondOptional:
+      allOf:
+        - $ref: '#/components/schemas/SharedOptional'
+        - $ref: '#/components/schemas/SharedOptional'
+  messages:
+    diamondOptionalMessage:
+      payload:
+        $ref: '#/components/schemas/DiamondOptional'
+      headers:
+        $ref: '#/components/schemas/DiamondOptional'
+    # Intentional edge case: boolean JSON Schemas (true -> unknown, false -> never).
+    booleanTrue:
+      payload: true
+      headers: false
+    unionTypes:
+      payload:
+        type:
+          - string
+          - 'null'
+      headers:
+        type:
+          - object
+          - string
+    constAndEnum:
+      payload:
+        const: fixed
+      headers:
+        enum:
+          - alpha
+          - beta
+    implicitArray:
+      payload:
+        items:
+          type: string
+      headers:
+        prefixItems:
+          - type: number
+    # Intentional edge case: allOf containing a non-object primitive branch.
+    allOfWithPrimitiveBranch:
+      payload:
+        allOf:
+          - type: object
+            properties:
+              note:
+                type: string
+          - type: string
+    allOfWithRequiredConstraint:
+      payload:
+        allOf:
+          - type: object
+            properties:
+              note:
+                type: string
+          - required:
+              - note
+    allOfWithDefaultProperty:
+      payload:
+        allOf:
+          - type: object
+            properties:
+              mode:
+                type: string
+                default: auto
+    implicitObjectWithProperties:
+      payload:
+        properties:
+          note:
+            type: string
+      headers:
+        additionalProperties:
+          type: string
+    nullableObject:
+      payload:
+        type: object
+        nullable: true
+        properties:
+          note:
+            type: string
+      headers:
+        allOf:
+          - type: object
+            nullable: true
+            properties:
+              hint:
+                type: string
+    emptyPropertiesAndClosedAdditional:
+      payload:
+        properties: {}
+      headers:
+        additionalProperties: false
+    objectWithDefs:
+      payload:
+        type: object
+        $defs:
+          meta:
+            type: string
+        properties:
+          note:
+            type: string

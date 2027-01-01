@@ -29,27 +29,56 @@ export interface components {
     schemas: never;
     messages: {
         asyncapi3MultiFormat: {
-            payload?: unknown;
+            payload: unknown;
         };
         jsonSchemaDraft07MultiFormat: {
-            payload?: unknown;
+            payload: unknown;
         };
         jsonSchema202012MultiFormat: {
-            payload?: unknown;
+            payload: unknown;
         };
         openapi30MultiFormat: {
-            payload?: unknown;
+            payload: unknown;
         };
         openapi31MultiFormat: {
-            payload?: unknown;
+            payload: unknown;
         };
         avroMultiFormat: {
-            payload?: unknown;
+            payload: unknown;
         };
     };
     parameters: never;
     securitySchemes: never;
     servers: never;
+    channels: {
+        sharedChannel: {
+            address: "/shared";
+            messages: {
+                reply: unknown;
+            };
+        };
+    };
+    operations: {
+        sharedOperation: {
+            action: "receive";
+            channel: channels["inlineChannel"];
+            readonly $refs?: {
+                readonly channel: "inlineChannel";
+            };
+        };
+    };
+    replies: {
+        sharedReply: {
+            address: {
+                location: "$message.header#/replyTo";
+            };
+            channel: channels["inlineChannel"];
+            messages: [
+                channels["inlineChannel"]["messages"]["inlineMessage"]
+            ];
+        };
+    };
+    serverVariables: never;
     messageTraits: never;
     operationTraits: {
         auditTrait: {

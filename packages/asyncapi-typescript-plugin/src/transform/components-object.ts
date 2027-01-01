@@ -2,10 +2,6 @@ import type {
   AsyncAPIComponentsObject,
   AsyncAPIContext,
   AsyncAPICorrelationIdObject,
-  AsyncAPIMessageObject,
-  AsyncAPIParameterObject,
-  AsyncAPIReplyAddressObject,
-  AsyncAPIServerObject,
   ReferenceObject,
   SchemaObject,
 } from '../types.js';
@@ -17,16 +13,17 @@ import {
   getEntries,
   NEVER,
   QUESTION_TOKEN,
-  tsLiteral,
   tsModifiers,
   tsPropertyIndex,
 } from 'openapi-typescript';
 import ts from 'typescript';
+import { buildLocalRefType } from '../utils/json-pointer.js';
 import {
-  buildLocalRefType,
-  createIndexedAccessType,
-  extractComponentKeyFromRef,
-} from '../utils/json-pointer.js';
+  addSchemaDocComment,
+  isDeprecatedEntry,
+  isReferenceObject,
+} from '../utils/ts.js';
+import { transformChannelObject } from './channels-object.js';
 import {
   createLocationDescriptionType,
   transformLocationDescriptionValue,
@@ -34,6 +31,14 @@ import {
 import transformMessageObject, {
   areAllPropertiesOptional,
 } from './messages-object.js';
+import {
+  transformOperationObject,
+  transformOperationReplyObject,
+} from './operations-object.js';
+import {
+  createParameterType,
+  createServerVariableType,
+} from './parameter-object.js';
 import transformSchemaObject, {
   transformSchemaObjectWithQuestionToken,
 } from './schema-object.js';
@@ -52,188 +57,182 @@ export default function transformComponentsObject(
 
   const type: ts.TypeElement[] = [];
 
-  const schemasT = performance.now();
-  const schemasItems = transformSchemas(componentsObj.schemas, ctx);
-  type.push(
-    ts.factory.createPropertySignature(
-      undefined,
-      tsPropertyIndex('schemas'),
-      undefined,
-      schemasItems.length > 0
-        ? ts.factory.createTypeLiteralNode(schemasItems)
-        : NEVER
+  appendComponentSection(type, 'schemas', () =>
+    transformSchemas(componentsObj.schemas, ctx)
+  );
+  appendComponentSection(type, 'messages', () =>
+    transformComponentRecord(
+      componentsObj.messages,
+      ctx,
+      (name, message) =>
+        transformMessageObject(message, {
+          path: createRef(['components', 'messages', name]),
+          ctx,
+        }),
+      (message, property) =>
+        addJSDocComment(message as unknown as any, property)
     )
   );
-  debug(
-    'Transformed components → schemas',
-    'asyncapi',
-    performance.now() - schemasT
-  );
-
-  const messagesT = performance.now();
-  const messagesItems = transformMessages(componentsObj.messages, ctx);
-  type.push(
-    ts.factory.createPropertySignature(
-      undefined,
-      tsPropertyIndex('messages'),
-      undefined,
-      messagesItems.length > 0
-        ? ts.factory.createTypeLiteralNode(messagesItems)
-        : NEVER
+  appendComponentSection(type, 'parameters', () =>
+    transformComponentRecord(
+      componentsObj.parameters,
+      ctx,
+      (_name, parameter) => createParameterType(parameter, ctx),
+      addSchemaDocComment
     )
   );
-  debug(
-    'Transformed components → messages',
-    'asyncapi',
-    performance.now() - messagesT
-  );
-
-  const parametersT = performance.now();
-  const parametersItems = transformParameters(componentsObj.parameters, ctx);
-  type.push(
-    ts.factory.createPropertySignature(
-      undefined,
-      tsPropertyIndex('parameters'),
-      undefined,
-      parametersItems.length > 0
-        ? ts.factory.createTypeLiteralNode(parametersItems)
-        : NEVER
+  appendComponentSection(type, 'securitySchemes', () =>
+    transformComponentRecord(
+      componentsObj.securitySchemes as
+        | Record<string, Record<string, unknown> | ReferenceObject>
+        | undefined,
+      ctx,
+      (_name, scheme) => transformSecuritySchemeObject(scheme, ctx),
+      addSchemaDocComment
     )
   );
-  debug(
-    'Transformed components → parameters',
-    'asyncapi',
-    performance.now() - parametersT
-  );
-
-  const securitySchemesT = performance.now();
-  const securitySchemesItems = transformSecuritySchemes(
-    componentsObj.securitySchemes,
-    ctx
-  );
-  type.push(
-    ts.factory.createPropertySignature(
-      undefined,
-      tsPropertyIndex('securitySchemes'),
-      undefined,
-      securitySchemesItems.length > 0
-        ? ts.factory.createTypeLiteralNode(securitySchemesItems)
-        : NEVER
+  appendComponentSection(type, 'servers', () =>
+    transformComponentRecord(
+      componentsObj.servers,
+      ctx,
+      (_name, server) => transformServerObject(server, ctx),
+      addSchemaDocComment
     )
   );
-  debug(
-    'Transformed components → securitySchemes',
-    'asyncapi',
-    performance.now() - securitySchemesT
-  );
-
-  const serversT = performance.now();
-  const serversItems = transformServers(componentsObj.servers, ctx);
-  type.push(
-    ts.factory.createPropertySignature(
-      undefined,
-      tsPropertyIndex('servers'),
-      undefined,
-      serversItems.length > 0
-        ? ts.factory.createTypeLiteralNode(serversItems)
-        : NEVER
+  appendComponentSection(type, 'channels', () =>
+    transformComponentRecord(
+      componentsObj.channels,
+      ctx,
+      (_name, channel) => transformChannelObject(channel, ctx),
+      addSchemaDocComment
     )
   );
-  debug(
-    'Transformed components → servers',
-    'asyncapi',
-    performance.now() - serversT
-  );
-
-  const messageTraitsT = performance.now();
-  const messageTraitsItems = transformMessageTraits(
-    componentsObj.messageTraits,
-    ctx
-  );
-  type.push(
-    ts.factory.createPropertySignature(
-      undefined,
-      tsPropertyIndex('messageTraits'),
-      undefined,
-      messageTraitsItems.length > 0
-        ? ts.factory.createTypeLiteralNode(messageTraitsItems)
-        : NEVER
+  appendComponentSection(type, 'operations', () =>
+    transformComponentRecord(
+      componentsObj.operations,
+      ctx,
+      (_name, operation) => transformOperationObject(operation, ctx),
+      addSchemaDocComment
     )
   );
-  debug(
-    'Transformed components → messageTraits',
-    'asyncapi',
-    performance.now() - messageTraitsT
-  );
-
-  const operationTraitsT = performance.now();
-  const operationTraitsItems = transformOperationTraits(
-    componentsObj.operationTraits,
-    ctx
-  );
-  type.push(
-    ts.factory.createPropertySignature(
-      undefined,
-      tsPropertyIndex('operationTraits'),
-      undefined,
-      operationTraitsItems.length > 0
-        ? ts.factory.createTypeLiteralNode(operationTraitsItems)
-        : NEVER
+  appendComponentSection(type, 'replies', () =>
+    transformComponentRecord(componentsObj.replies, ctx, (_name, reply) =>
+      transformOperationReplyObject(reply, ctx)
     )
   );
-  debug(
-    'Transformed components → operationTraits',
-    'asyncapi',
-    performance.now() - operationTraitsT
-  );
-
-  const replyAddressesT = performance.now();
-  const replyAddressesItems = transformReplyAddresses(
-    componentsObj.replyAddresses,
-    ctx
-  );
-  type.push(
-    ts.factory.createPropertySignature(
-      undefined,
-      tsPropertyIndex('replyAddresses'),
-      undefined,
-      replyAddressesItems.length > 0
-        ? ts.factory.createTypeLiteralNode(replyAddressesItems)
-        : NEVER
+  appendComponentSection(type, 'serverVariables', () =>
+    transformComponentRecord(
+      componentsObj.serverVariables,
+      ctx,
+      (_name, variable) => createServerVariableType(variable, ctx),
+      addSchemaDocComment
     )
   );
-  debug(
-    'Transformed components → replyAddresses',
-    'asyncapi',
-    performance.now() - replyAddressesT
-  );
-
-  const correlationIdsT = performance.now();
-  const correlationIdsItems = transformCorrelationIds(
-    componentsObj.correlationIds,
-    ctx
-  );
-  type.push(
-    ts.factory.createPropertySignature(
-      undefined,
-      tsPropertyIndex('correlationIds'),
-      undefined,
-      correlationIdsItems.length > 0
-        ? ts.factory.createTypeLiteralNode(correlationIdsItems)
-        : NEVER
+  appendComponentSection(type, 'messageTraits', () =>
+    transformComponentRecord(
+      componentsObj.messageTraits as
+        | Record<string, Record<string, unknown> | ReferenceObject>
+        | undefined,
+      ctx,
+      (name, trait) => transformMessageTraitObject(name, trait, ctx)
     )
   );
-  debug(
-    'Transformed components → correlationIds',
-    'asyncapi',
-    performance.now() - correlationIdsT
+  appendComponentSection(type, 'operationTraits', () =>
+    transformComponentRecord(
+      componentsObj.operationTraits as
+        | Record<string, Record<string, unknown> | ReferenceObject>
+        | undefined,
+      ctx,
+      (_name, trait) => transformOperationTraitObject(trait, ctx)
+    )
+  );
+  appendComponentSection(type, 'replyAddresses', () =>
+    transformComponentRecord(
+      componentsObj.replyAddresses,
+      ctx,
+      (_name, address) => createLocationDescriptionType(address, ctx),
+      addSchemaDocComment
+    )
+  );
+  appendComponentSection(type, 'correlationIds', () =>
+    transformComponentRecord(
+      componentsObj.correlationIds,
+      ctx,
+      (_name, correlationId) =>
+        createLocationDescriptionType(correlationId, ctx),
+      addSchemaDocComment
+    )
   );
 
   return ts.factory.createTypeLiteralNode(type);
 }
 
+function appendComponentSection(
+  target: ts.TypeElement[],
+  sectionName: string,
+  transformSection: () => ts.TypeElement[]
+): void {
+  const startTime = performance.now();
+  const items = transformSection();
+  target.push(
+    ts.factory.createPropertySignature(
+      undefined,
+      tsPropertyIndex(sectionName),
+      undefined,
+      items.length > 0 ? ts.factory.createTypeLiteralNode(items) : NEVER
+    )
+  );
+  debug(
+    `Transformed components → ${sectionName}`,
+    'asyncapi',
+    performance.now() - startTime
+  );
+}
+
+function transformComponentRecord<T extends object>(
+  record: Record<string, T | ReferenceObject> | undefined,
+  ctx: AsyncAPIContext,
+  transformEntry: (name: string, entry: T) => ts.TypeNode,
+  addDoc?: (entry: T, property: ts.PropertySignature) => void
+): ts.TypeElement[] {
+  const items: ts.TypeElement[] = [];
+
+  if (!record || typeof record !== 'object') {
+    return items;
+  }
+
+  for (const [name, entry] of getEntries<T | ReferenceObject>(record, ctx)) {
+    if (!entry || typeof entry !== 'object' || isDeprecatedEntry(entry, ctx)) {
+      continue;
+    }
+
+    if (isReferenceObject(entry)) {
+      items.push(
+        ts.factory.createPropertySignature(
+          tsModifiers({ readonly: ctx.immutable }),
+          tsPropertyIndex(name),
+          undefined,
+          buildLocalRefType(entry.$ref)
+        )
+      );
+      continue;
+    }
+
+    const property = ts.factory.createPropertySignature(
+      tsModifiers({ readonly: ctx.immutable }),
+      tsPropertyIndex(name),
+      undefined,
+      transformEntry(name, entry)
+    );
+    addDoc?.(entry, property);
+    items.push(property);
+  }
+
+  return items;
+}
+
 function transformSchemas(
-  schemas: Record<string, SchemaObject> | undefined,
+  schemas: Record<string, SchemaObject | ReferenceObject> | undefined,
   ctx: AsyncAPIContext
 ): ts.TypeElement[] {
   const items: ts.TypeElement[] = [];
@@ -242,7 +241,13 @@ function transformSchemas(
     return items;
   }
 
-  for (const [name, schema] of getEntries<SchemaObject>(schemas, ctx)) {
+  for (const [name, schema] of getEntries<SchemaObject | ReferenceObject>(
+    schemas,
+    ctx
+  )) {
+    if (isDeprecatedEntry(schema, ctx)) {
+      continue;
+    }
     const { type: subType, questionToken } =
       transformSchemaObjectWithQuestionToken(schema, {
         path: createRef(['components', 'schemas', name]),
@@ -263,429 +268,99 @@ function transformSchemas(
   return items;
 }
 
-function transformMessages(
-  messages: Record<string, AsyncAPIMessageObject> | undefined,
+function transformSecuritySchemeObject(
+  scheme: Record<string, unknown>,
   ctx: AsyncAPIContext
-): ts.TypeElement[] {
-  const items: ts.TypeElement[] = [];
+): ts.TypeNode {
+  const members: ts.TypeElement[] = [];
 
-  if (!messages || typeof messages !== 'object') {
-    return items;
-  }
-
-  for (const [name, message] of getEntries<
-    AsyncAPIMessageObject | ReferenceObject
-  >(messages, ctx)) {
-    if (!message || typeof message !== 'object') {
-      continue;
-    }
-
-    const subType =
-      '$ref' in message && typeof message.$ref === 'string'
-        ? buildLocalRefType(message.$ref)
-        : transformMessageObject(message as AsyncAPIMessageObject, {
-            path: createRef(['components', 'messages', name]),
-            ctx,
-          });
-
-    const property = ts.factory.createPropertySignature(
-      tsModifiers({ readonly: ctx.immutable }),
-      tsPropertyIndex(name),
-      undefined,
-      subType
-    );
-    if (!('$ref' in message)) {
-      addJSDocComment(message as unknown as any, property);
-    }
-    items.push(property);
-  }
-
-  return items;
-}
-
-function transformParameters(
-  parameters: Record<string, AsyncAPIParameterObject> | undefined,
-  ctx: AsyncAPIContext
-): ts.TypeElement[] {
-  const items: ts.TypeElement[] = [];
-
-  if (!parameters || typeof parameters !== 'object') {
-    return items;
-  }
-
-  for (const [name, param] of getEntries<AsyncAPIParameterObject>(
-    parameters,
-    ctx
-  )) {
-    const members: ts.TypeElement[] = [];
-
-    if (param.location) {
-      members.push(
-        ts.factory.createPropertySignature(
-          tsModifiers({ readonly: ctx.immutable }),
-          tsPropertyIndex('location'),
-          undefined,
-          ts.factory.createLiteralTypeNode(
-            ts.factory.createStringLiteral(param.location)
-          )
-        )
-      );
-    }
-
-    if (typeof param.default === 'string') {
-      members.push(
-        ts.factory.createPropertySignature(
-          tsModifiers({ readonly: ctx.immutable }),
-          tsPropertyIndex('default'),
-          undefined,
-          ts.factory.createLiteralTypeNode(
-            ts.factory.createStringLiteral(param.default)
-          )
-        )
-      );
-    }
-
-    if (Array.isArray(param.enum) && param.enum.length > 0) {
-      members.push(
-        ts.factory.createPropertySignature(
-          tsModifiers({ readonly: ctx.immutable }),
-          tsPropertyIndex('enum'),
-          undefined,
-          ts.factory.createTupleTypeNode(param.enum.map(tsLiteral))
-        )
-      );
-    }
-
-    if (param.schema) {
-      let schemaType: ts.TypeNode;
-      if ('$ref' in param.schema) {
-        const schemaName = extractComponentKeyFromRef(
-          param.schema.$ref,
-          'schemas'
-        );
-        schemaType = schemaName
-          ? createIndexedAccessType('components', ['schemas', schemaName])
-          : ts.factory.createKeywordTypeNode(ts.SyntaxKind.UnknownKeyword);
-      } else {
-        schemaType = transformSchemaObject(param.schema as SchemaObject, {
-          path: createRef(['components', 'parameters', name, 'schema']),
-          ctx,
-        });
-      }
-
-      members.push(
-        ts.factory.createPropertySignature(
-          tsModifiers({ readonly: ctx.immutable }),
-          tsPropertyIndex('schema'),
-          undefined,
-          schemaType
-        )
-      );
-    }
-
-    const property = ts.factory.createPropertySignature(
-      tsModifiers({ readonly: ctx.immutable }),
-      tsPropertyIndex(name),
-      undefined,
-      members.length > 0
-        ? ts.factory.createTypeLiteralNode(members)
-        : ts.factory.createTypeLiteralNode([])
-    );
-    addJSDocComment(param as unknown as any, property);
-    items.push(property);
-  }
-
-  return items;
-}
-
-function transformSecuritySchemes(
-  securitySchemes: Record<string, unknown> | undefined,
-  ctx: AsyncAPIContext
-): ts.TypeElement[] {
-  const items: ts.TypeElement[] = [];
-
-  if (!securitySchemes || typeof securitySchemes !== 'object') {
-    return items;
-  }
-
-  for (const [name, scheme] of Object.entries(securitySchemes)) {
-    if (!scheme || typeof scheme !== 'object') {
-      continue;
-    }
-
-    const schemeObj = scheme as Record<string, unknown>;
-    const members: ts.TypeElement[] = [];
-
-    if (schemeObj.type && typeof schemeObj.type === 'string') {
-      members.push(
-        ts.factory.createPropertySignature(
-          tsModifiers({ readonly: ctx.immutable }),
-          tsPropertyIndex('type'),
-          undefined,
-          ts.factory.createLiteralTypeNode(
-            ts.factory.createStringLiteral(schemeObj.type)
-          )
-        )
-      );
-    }
-
-    const property = ts.factory.createPropertySignature(
-      tsModifiers({ readonly: ctx.immutable }),
-      tsPropertyIndex(name),
-      undefined,
-      ts.factory.createTypeLiteralNode(members)
-    );
-    addJSDocComment(schemeObj as unknown as any, property);
-    items.push(property);
-  }
-
-  return items;
-}
-
-function transformServers(
-  servers: Record<string, AsyncAPIServerObject | ReferenceObject> | undefined,
-  ctx: AsyncAPIContext
-): ts.TypeElement[] {
-  const items: ts.TypeElement[] = [];
-
-  if (!servers || typeof servers !== 'object') {
-    return items;
-  }
-
-  for (const [name, server] of Object.entries(servers)) {
-    if (!server || typeof server !== 'object') {
-      continue;
-    }
-
-    let serverType: ts.TypeNode;
-
-    if ('$ref' in server) {
-      const serverName = extractComponentKeyFromRef(server.$ref, 'servers');
-      serverType = serverName
-        ? createIndexedAccessType('components', ['servers', serverName])
-        : ts.factory.createKeywordTypeNode(ts.SyntaxKind.UnknownKeyword);
-    } else {
-      serverType = transformServerObject(server as AsyncAPIServerObject, ctx);
-    }
-
-    const property = ts.factory.createPropertySignature(
-      tsModifiers({ readonly: ctx.immutable }),
-      tsPropertyIndex(name),
-      undefined,
-      serverType
-    );
-
-    if (!('$ref' in server)) {
-      addJSDocComment(server as unknown as any, property);
-    }
-
-    items.push(property);
-  }
-
-  return items;
-}
-
-function transformMessageTraits(
-  messageTraits: Record<string, unknown> | undefined,
-  ctx: AsyncAPIContext
-): ts.TypeElement[] {
-  const items: ts.TypeElement[] = [];
-
-  if (!messageTraits || typeof messageTraits !== 'object') {
-    return items;
-  }
-
-  for (const [name, trait] of Object.entries(messageTraits)) {
-    if (!trait || typeof trait !== 'object') {
-      continue;
-    }
-
-    if ('$ref' in trait && typeof trait.$ref === 'string') {
-      items.push(
-        ts.factory.createPropertySignature(
-          tsModifiers({ readonly: ctx.immutable }),
-          tsPropertyIndex(name),
-          undefined,
-          buildLocalRefType(trait.$ref)
-        )
-      );
-      continue;
-    }
-
-    const traitObj = trait as Record<string, unknown>;
-    const members: ts.TypeElement[] = [];
-
-    if (traitObj.headers && typeof traitObj.headers === 'object') {
-      const headersType = transformSchemaObject(
-        traitObj.headers as SchemaObject,
-        {
-          path: createRef(['components', 'messageTraits', name, 'headers']),
-          ctx,
-        }
-      );
-
-      const headersOptional = areAllPropertiesOptional(
-        traitObj.headers as SchemaObject,
-        ctx
-      )
-        ? QUESTION_TOKEN
-        : undefined;
-
-      members.push(
-        ts.factory.createPropertySignature(
-          tsModifiers({ readonly: ctx.immutable }),
-          tsPropertyIndex('headers'),
-          headersOptional,
-          headersType
-        )
-      );
-    }
-
-    if (traitObj.correlationId && typeof traitObj.correlationId === 'object') {
-      const correlationIdObject = traitObj.correlationId as
-        | AsyncAPICorrelationIdObject
-        | ReferenceObject;
-      const correlationType = transformLocationDescriptionValue(
-        correlationIdObject,
-        'correlationIds',
-        ctx
-      );
-
-      const correlationProperty = ts.factory.createPropertySignature(
-        tsModifiers({ readonly: ctx.immutable }),
-        tsPropertyIndex('correlationId'),
-        undefined,
-        correlationType
-      );
-
-      if (!('$ref' in correlationIdObject)) {
-        addJSDocComment(
-          correlationIdObject as unknown as any,
-          correlationProperty
-        );
-      }
-
-      members.push(correlationProperty);
-    }
-
-    items.push(
+  if (scheme.type && typeof scheme.type === 'string') {
+    members.push(
       ts.factory.createPropertySignature(
         tsModifiers({ readonly: ctx.immutable }),
-        tsPropertyIndex(name),
+        tsPropertyIndex('type'),
         undefined,
-        ts.factory.createTypeLiteralNode(members)
+        ts.factory.createLiteralTypeNode(
+          ts.factory.createStringLiteral(scheme.type)
+        )
       )
     );
   }
 
-  return items;
+  return ts.factory.createTypeLiteralNode(members);
 }
 
-function transformOperationTraits(
-  operationTraits: Record<string, unknown> | undefined,
+function transformMessageTraitObject(
+  name: string,
+  trait: Record<string, unknown>,
   ctx: AsyncAPIContext
-): ts.TypeElement[] {
-  const items: ts.TypeElement[] = [];
+): ts.TypeNode {
+  const members: ts.TypeElement[] = [];
 
-  if (!operationTraits || typeof operationTraits !== 'object') {
-    return items;
-  }
+  if (trait.headers !== undefined) {
+    const headersSchema = trait.headers as SchemaObject | ReferenceObject;
+    const headersType = transformSchemaObject(headersSchema, {
+      path: createRef(['components', 'messageTraits', name, 'headers']),
+      ctx,
+    });
 
-  for (const [name, trait] of Object.entries(operationTraits)) {
-    if (!trait || typeof trait !== 'object') {
-      continue;
-    }
+    const headersOptional = areAllPropertiesOptional(headersSchema, ctx)
+      ? QUESTION_TOKEN
+      : undefined;
 
-    const traitObj = trait as Record<string, unknown>;
-    const members: ts.TypeElement[] = [];
-
-    if (traitObj.bindings && typeof traitObj.bindings === 'object') {
-      members.push(
-        ts.factory.createPropertySignature(
-          tsModifiers({ readonly: ctx.immutable }),
-          tsPropertyIndex('bindings'),
-          undefined,
-          ts.factory.createKeywordTypeNode(ts.SyntaxKind.UnknownKeyword)
-        )
-      );
-    }
-
-    items.push(
+    members.push(
       ts.factory.createPropertySignature(
         tsModifiers({ readonly: ctx.immutable }),
-        tsPropertyIndex(name),
-        undefined,
-        ts.factory.createTypeLiteralNode(members)
+        tsPropertyIndex('headers'),
+        headersOptional,
+        headersType
       )
     );
   }
 
-  return items;
+  if (trait.correlationId && typeof trait.correlationId === 'object') {
+    const correlationIdObject = trait.correlationId as
+      | AsyncAPICorrelationIdObject
+      | ReferenceObject;
+    const correlationType = transformLocationDescriptionValue(
+      correlationIdObject,
+      'correlationIds',
+      ctx
+    );
+
+    const correlationProperty = ts.factory.createPropertySignature(
+      tsModifiers({ readonly: ctx.immutable }),
+      tsPropertyIndex('correlationId'),
+      undefined,
+      correlationType
+    );
+
+    if (!isReferenceObject(correlationIdObject)) {
+      addSchemaDocComment(correlationIdObject, correlationProperty);
+    }
+
+    members.push(correlationProperty);
+  }
+
+  return ts.factory.createTypeLiteralNode(members);
 }
 
-function transformReplyAddresses(
-  replyAddresses: Record<string, AsyncAPIReplyAddressObject> | undefined,
+function transformOperationTraitObject(
+  trait: Record<string, unknown>,
   ctx: AsyncAPIContext
-): ts.TypeElement[] {
-  const items: ts.TypeElement[] = [];
+): ts.TypeNode {
+  const members: ts.TypeElement[] = [];
 
-  if (!replyAddresses || typeof replyAddresses !== 'object') {
-    return items;
-  }
-
-  for (const [name, address] of Object.entries(replyAddresses)) {
-    if (!address || typeof address !== 'object') {
-      continue;
-    }
-
-    const isRef = '$ref' in address && typeof address.$ref === 'string';
-    const property = ts.factory.createPropertySignature(
-      tsModifiers({ readonly: ctx.immutable }),
-      tsPropertyIndex(name),
-      undefined,
-      isRef
-        ? buildLocalRefType((address as ReferenceObject).$ref)
-        : createLocationDescriptionType(address, ctx)
+  if (trait.bindings && typeof trait.bindings === 'object') {
+    members.push(
+      ts.factory.createPropertySignature(
+        tsModifiers({ readonly: ctx.immutable }),
+        tsPropertyIndex('bindings'),
+        undefined,
+        ts.factory.createKeywordTypeNode(ts.SyntaxKind.UnknownKeyword)
+      )
     );
-    if (!isRef) {
-      addJSDocComment(address as unknown as any, property);
-    }
-    items.push(property);
   }
 
-  return items;
-}
-
-function transformCorrelationIds(
-  correlationIds: Record<string, AsyncAPICorrelationIdObject> | undefined,
-  ctx: AsyncAPIContext
-): ts.TypeElement[] {
-  const items: ts.TypeElement[] = [];
-
-  if (!correlationIds || typeof correlationIds !== 'object') {
-    return items;
-  }
-
-  for (const [name, correlationId] of Object.entries(correlationIds)) {
-    if (!correlationId || typeof correlationId !== 'object') {
-      continue;
-    }
-
-    const isRef =
-      '$ref' in correlationId && typeof correlationId.$ref === 'string';
-    const property = ts.factory.createPropertySignature(
-      tsModifiers({ readonly: ctx.immutable }),
-      tsPropertyIndex(name),
-      undefined,
-      isRef
-        ? buildLocalRefType((correlationId as ReferenceObject).$ref)
-        : createLocationDescriptionType(correlationId, ctx)
-    );
-    if (!isRef) {
-      addJSDocComment(correlationId as unknown as any, property);
-    }
-    items.push(property);
-  }
-
-  return items;
+  return ts.factory.createTypeLiteralNode(members);
 }
