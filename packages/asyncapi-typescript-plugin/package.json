@@ -1,6 +1,6 @@
 {
   "name": "@qraft/asyncapi-typescript-plugin",
-  "version": "1.0.0-beta.13",
+  "version": "1.0.0-beta.14",
   "license": "MIT",
   "description": "Plugin for @qraft/cli that generates TypeScript schema types from AsyncAPI 3.x documents",
   "type": "module",
