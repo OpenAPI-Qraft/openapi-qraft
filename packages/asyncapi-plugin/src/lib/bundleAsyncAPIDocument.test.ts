@@ -1465,4 +1465,261 @@ describe('bundleAsyncAPIDocument', () => {
       },
     });
   });
+
+  it('registers $id inside external non-schema component files such as messages', async () => {
+    const { loadDocument } = createMemoryLoader({
+      'file:///workspace/messages/orderCreated.yaml': {
+        name: 'OrderCreated',
+        payload: {
+          $id: 'nested/order.json',
+          type: 'object',
+          properties: {
+            item: { $ref: 'item.json' },
+            meta: { $ref: 'order.json#/$defs/Meta' },
+          },
+          $defs: {
+            Meta: {
+              type: 'object',
+              properties: {
+                source: { type: 'string' },
+              },
+            },
+          },
+        },
+      },
+      'file:///workspace/messages/nested/item.json': {
+        type: 'object',
+        properties: {
+          productCode: { type: 'string' },
+        },
+      },
+    });
+
+    const bundled = await bundleAsyncAPIDocument(
+      {
+        asyncapi: '3.0.0',
+        info: { title: 'External Message $id', version: '1.0.0' },
+        channels: {
+          orders: {
+            address: 'orders.created',
+            messages: {
+              orderCreated: { $ref: './messages/orderCreated.yaml' },
+            },
+          },
+        },
+      },
+      {
+        baseUri: 'file:///workspace/asyncapi.yaml',
+        loadDocument,
+      }
+    );
+
+    expect(loadDocument).toHaveBeenCalledTimes(2);
+    expect(loadDocument).toHaveBeenCalledWith(
+      'file:///workspace/messages/orderCreated.yaml'
+    );
+    expect(loadDocument).toHaveBeenCalledWith(
+      'file:///workspace/messages/nested/item.json'
+    );
+    expect(loadDocument).not.toHaveBeenCalledWith(
+      'file:///workspace/messages/nested/order.json'
+    );
+
+    const components = bundled.components as Record<
+      string,
+      Record<string, unknown>
+    >;
+    expect(components.messages.orderCreated).toMatchObject({
+      name: 'OrderCreated',
+      payload: {
+        $id: 'nested/order.json',
+        properties: {
+          item: { $ref: '#/components/schemas/item' },
+          meta: { $ref: '#/components/schemas/Meta' },
+        },
+      },
+    });
+    expect(components.schemas.item).toEqual({
+      type: 'object',
+      properties: {
+        productCode: { type: 'string' },
+      },
+    });
+    expect(components.schemas.Meta).toEqual({
+      type: 'object',
+      properties: {
+        source: { type: 'string' },
+      },
+    });
+  });
+
+  it('registers $id and resolves relative refs inside multi-schema external container files', async () => {
+    const { loadDocument } = createMemoryLoader({
+      'file:///workspace/shared/common.yaml': {
+        Order: {
+          $id: 'nested/order.json',
+          type: 'object',
+          properties: {
+            item: { $ref: 'order.json#/$defs/Item' },
+          },
+          $defs: {
+            Item: {
+              type: 'object',
+              properties: {
+                detail: { $ref: 'detail.json' },
+              },
+            },
+          },
+        },
+      },
+      'file:///workspace/shared/nested/detail.json': {
+        type: 'string',
+      },
+    });
+
+    const bundled = await bundleAsyncAPIDocument(
+      {
+        asyncapi: '3.0.0',
+        info: { title: 'Multi-Schema Container', version: '1.0.0' },
+        components: {
+          schemas: {
+            OrderRef: { $ref: './shared/common.yaml#/Order' },
+            ItemRef: { $ref: './shared/common.yaml#/Order/$defs/Item' },
+          },
+        },
+      },
+      {
+        baseUri: 'file:///workspace/asyncapi.yaml',
+        loadDocument,
+      }
+    );
+
+    expect(loadDocument).toHaveBeenCalledTimes(2);
+    expect(loadDocument).toHaveBeenCalledWith(
+      'file:///workspace/shared/common.yaml'
+    );
+    expect(loadDocument).toHaveBeenCalledWith(
+      'file:///workspace/shared/nested/detail.json'
+    );
+    expect(loadDocument).not.toHaveBeenCalledWith(
+      'file:///workspace/shared/nested/order.json'
+    );
+
+    const schemas = (
+      bundled.components as Record<string, Record<string, unknown>>
+    ).schemas;
+    expect(schemas.OrderRef).toEqual({ $ref: '#/components/schemas/Order' });
+    expect(schemas.ItemRef).toEqual({ $ref: '#/components/schemas/Item' });
+    expect(schemas.Order).toMatchObject({
+      $id: 'nested/order.json',
+      properties: {
+        item: { $ref: '#/components/schemas/Item' },
+      },
+    });
+    expect(schemas.Item).toEqual({
+      type: 'object',
+      properties: {
+        detail: { $ref: '#/components/schemas/detail' },
+      },
+    });
+    expect(schemas.detail).toEqual({ type: 'string' });
+  });
+
+  it('resolves explicit-scheme $id self-references in stdin root documents without baseUri', async () => {
+    const { loadDocument } = createMemoryLoader({});
+
+    const bundled = await bundleAsyncAPIDocument(
+      {
+        asyncapi: '3.0.0',
+        info: { title: 'Stdin Root $id', version: '1.0.0' },
+        components: {
+          schemas: {
+            Order: {
+              $id: 'https://example.com/schemas/order.json',
+              type: 'object',
+              properties: {
+                item: {
+                  $ref: 'https://example.com/schemas/order.json#/$defs/Item',
+                },
+              },
+              $defs: {
+                Item: {
+                  type: 'string',
+                },
+              },
+            },
+          },
+        },
+      },
+      {
+        baseUri: undefined,
+        loadDocument,
+      }
+    );
+
+    expect(loadDocument).not.toHaveBeenCalled();
+
+    const schemas = (
+      bundled.components as Record<string, Record<string, unknown>>
+    ).schemas;
+    expect(schemas.Order).toMatchObject({
+      $id: 'https://example.com/schemas/order.json',
+      properties: {
+        item: { $ref: '#/components/schemas/Order/%24defs/Item' },
+      },
+    });
+  });
+
+  it('caches redirected external documents under their post-redirect finalUri', async () => {
+    const loadDocument = vi.fn(async (canonicalUri: string) => {
+      if (canonicalUri === 'https://origin.example.com/order.json') {
+        return {
+          document: {
+            type: 'object',
+            properties: {
+              id: { type: 'string' },
+            },
+            $defs: {
+              Extra: {
+                type: 'number',
+              },
+            },
+          },
+          finalUri: 'https://cdn.example.com/v2/order.json',
+        };
+      }
+      throw new Error(`Unexpected fetch: ${canonicalUri}`);
+    });
+
+    const bundled = await bundleAsyncAPIDocument(
+      {
+        asyncapi: '3.0.0',
+        info: { title: 'Redirect Cache', version: '1.0.0' },
+        components: {
+          schemas: {
+            Order: { $ref: 'https://origin.example.com/order.json' },
+            Extra: {
+              $ref: 'https://cdn.example.com/v2/order.json#/$defs/Extra',
+            },
+          },
+        },
+      },
+      {
+        baseUri: 'https://specs.example.com/asyncapi.yaml',
+        loadDocument,
+      }
+    );
+
+    expect(loadDocument).toHaveBeenCalledTimes(1);
+    expect(loadDocument).toHaveBeenCalledWith(
+      'https://origin.example.com/order.json'
+    );
+
+    const schemas = (
+      bundled.components as Record<string, Record<string, unknown>>
+    ).schemas;
+    expect(schemas.Order).toEqual({ $ref: '#/components/schemas/order' });
+    expect(schemas.Extra).toEqual({ $ref: '#/components/schemas/Extra_2' });
+    expect(schemas.Extra_2).toEqual({ type: 'number' });
+  });
 });

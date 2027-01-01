@@ -98,9 +98,20 @@ const SCHEMA_SINGLE_KEYS = new Set([
   'schema',
 ]);
 
+const SCHEMA_CONTAINER_BUCKETS: ReadonlySet<ComponentBucket> = new Set([
+  'schemas',
+  'messages',
+  'messageTraits',
+  'channels',
+  'operations',
+  'replies',
+  'operationTraits',
+]);
+
 interface RegisteredSchemaId {
   document: unknown;
-  documentUri: string;
+  documentUri: string | undefined;
+  isRootDocument: boolean;
   baseUri: string;
   pointerSegments: readonly string[];
 }
@@ -110,7 +121,7 @@ interface BundlerState {
   rootDocument: AsyncAPISchemaObject;
   loadDocument: (canonicalUri: string) => Promise<LoadedExternalDocument>;
   documentCache: Map<string, Promise<LoadedExternalDocument>>;
-  registeredSchemaUris: Set<string>;
+  registeredSchemaKeys: Set<string>;
   schemaIdRegistry: Map<string, RegisteredSchemaId>;
   hoistedRefs: Map<string, string>;
   hoistedBuckets: Map<ComponentBucket, Map<string, unknown>>;
@@ -147,7 +158,7 @@ export async function bundleAsyncAPIDocument(
     rootDocument,
     loadDocument: options.loadDocument,
     documentCache: new Map(),
-    registeredSchemaUris: new Set(),
+    registeredSchemaKeys: new Set(),
     schemaIdRegistry: new Map(),
     hoistedRefs: new Map(),
     hoistedBuckets: new Map(),
@@ -155,9 +166,17 @@ export async function bundleAsyncAPIDocument(
   };
 
   if (rootBaseUri !== undefined) {
-    state.registeredSchemaUris.add(rootBaseUri);
-    registerSchemaIds(rootDocument, rootBaseUri, rootBaseUri, true, state);
+    state.registeredSchemaKeys.add(`${rootBaseUri}::root`);
   }
+  registerSchemaIds(
+    rootDocument,
+    rootBaseUri,
+    rootBaseUri,
+    true,
+    'schemas',
+    true,
+    state
+  );
 
   const bundledRoot = (await bundleValue(
     rootDocument,
@@ -380,15 +399,15 @@ async function bundleReferenceObject(
       ];
 
       if (
-        state.rootBaseUri !== undefined &&
-        registeredIdTarget.documentUri === state.rootBaseUri
+        registeredIdTarget.isRootDocument ||
+        registeredIdTarget.documentUri === undefined
       ) {
         resolvePointerSegments(
           state.rootDocument,
           combinedPointerSegments,
           ref,
           sourceLabel,
-          registeredIdTarget.documentUri
+          registeredIdTarget.documentUri ?? '<stdin>'
         );
         return {
           $ref: formatLocalPointer(combinedPointerSegments),
@@ -448,6 +467,42 @@ async function bundleReferenceObject(
     sourceLabel,
     targetDocumentUri
   );
+
+  const targetIsAsyncApiRoot =
+    isPlainObject(targetDocument) &&
+    typeof targetDocument.asyncapi === 'string';
+  if (
+    targetDocument !== state.rootDocument &&
+    !targetIsAsyncApiRoot &&
+    bucket === 'schemas' &&
+    pointerSegments.length > 0
+  ) {
+    const splitIndex = findSchemaRootSplitIndex(pointerSegments);
+    if (splitIndex > 0) {
+      const rootPrefix = pointerSegments.slice(0, splitIndex);
+      const schemaRootKey = `${targetDocumentUri}::schema-root::${JSON.stringify(rootPrefix)}`;
+      if (!state.registeredSchemaKeys.has(schemaRootKey)) {
+        state.registeredSchemaKeys.add(schemaRootKey);
+        const rootNode = resolvePointerSegments(
+          targetDocument,
+          rootPrefix,
+          ref,
+          sourceLabel,
+          targetDocumentUri
+        );
+        registerSchemaIds(
+          targetDocument,
+          targetDocumentUri,
+          targetDocumentUri,
+          false,
+          'schemas',
+          false,
+          state,
+          { node: rootNode, pointerSegments: rootPrefix }
+        );
+      }
+    }
+  }
 
   const canonicalPointer =
     pointerSegments.length === 0
@@ -538,6 +593,13 @@ function isLiteralDataChild(
     return false;
   }
 
+  return isLiteralDataChildForContext(resolved, key);
+}
+
+function isLiteralDataChildForContext(
+  resolved: { context: ComponentBucket; remaining: readonly string[] },
+  key: string
+): boolean {
   const { context, remaining } = resolved;
 
   if (context === 'schemas') {
@@ -982,17 +1044,23 @@ function resolvePointerBaseUri(
     isPlainObject(targetDocument) &&
     typeof targetDocument.asyncapi === 'string';
   const ancestorSegments = pointerSegments.slice(0, -1);
+  const schemaRootSplitIndex =
+    !hasAsyncApiRoot && bucket === 'schemas'
+      ? findSchemaRootSplitIndex(pointerSegments)
+      : 0;
 
   let baseUri: string | undefined = targetDocumentUri;
   let current: unknown = targetDocument;
 
   for (let index = 0; index <= ancestorSegments.length; index++) {
-    const prefix = ancestorSegments.slice(0, index);
-    if (
-      isPlainObject(current) &&
-      isSchemaContextPath(prefix, hasAsyncApiRoot, bucket)
-    ) {
-      baseUri = resolveIdBaseUri(current.$id, targetDocumentUri, baseUri);
+    if (index >= schemaRootSplitIndex) {
+      const prefix = ancestorSegments.slice(schemaRootSplitIndex, index);
+      if (
+        isPlainObject(current) &&
+        isSchemaContextPath(prefix, hasAsyncApiRoot, bucket)
+      ) {
+        baseUri = resolveIdBaseUri(current.$id, targetDocumentUri, baseUri);
+      }
     }
 
     if (index < ancestorSegments.length) {
@@ -1013,6 +1081,15 @@ function resolvePointerBaseUri(
   return baseUri;
 }
 
+function findSchemaRootSplitIndex(pointerSegments: readonly string[]): number {
+  for (let splitIndex = 0; splitIndex <= pointerSegments.length; splitIndex++) {
+    if (isAtSchemaNode(pointerSegments.slice(splitIndex))) {
+      return splitIndex;
+    }
+  }
+  return pointerSegments.length;
+}
+
 function isSchemaContextPath(
   prefix: readonly string[],
   hasAsyncApiRoot: boolean,
@@ -1027,7 +1104,8 @@ function isSchemaContextPath(
     );
   }
 
-  return bucket === 'schemas' && isAtSchemaNode(prefix);
+  const resolved = advanceContext(bucket, prefix);
+  return resolved.context === 'schemas' && isAtSchemaNode(resolved.remaining);
 }
 
 function resolveIdBaseUri(
@@ -1136,19 +1214,27 @@ function resolveExternalDocumentUri(
 
 function registerSchemaIds(
   document: unknown,
-  documentUri: string,
-  initialBaseUri: string,
+  documentUri: string | undefined,
+  initialBaseUri: string | undefined,
   isAsyncApiRoot: boolean,
-  state: BundlerState
+  bucket: ComponentBucket,
+  isRootDocument: boolean,
+  state: BundlerState,
+  startAt?: { node: unknown; pointerSegments: readonly string[] }
 ): void {
+  const basePointerSegments = startAt?.pointerSegments ?? [];
+
   const visit = (
     node: unknown,
     currentBaseUri: string | undefined,
-    pointerSegments: readonly string[]
+    relativeSegments: readonly string[]
   ): void => {
     if (Array.isArray(node)) {
       for (let index = 0; index < node.length; index++) {
-        visit(node[index], currentBaseUri, [...pointerSegments, String(index)]);
+        visit(node[index], currentBaseUri, [
+          ...relativeSegments,
+          String(index),
+        ]);
       }
       return;
     }
@@ -1158,10 +1244,11 @@ function registerSchemaIds(
     }
 
     let nextBaseUri = currentBaseUri;
-    if (isSchemaContextPath(pointerSegments, isAsyncApiRoot, 'schemas')) {
+    if (isSchemaContextPath(relativeSegments, isAsyncApiRoot, bucket)) {
       nextBaseUri = resolveIdBaseUri(node.$id, documentUri, currentBaseUri);
       if (
         nextBaseUri !== undefined &&
+        documentUri !== undefined &&
         isRemoteHttpUri(documentUri) &&
         nextBaseUri.startsWith('file:')
       ) {
@@ -1176,24 +1263,28 @@ function registerSchemaIds(
         state.schemaIdRegistry.set(nextBaseUri, {
           document,
           documentUri,
+          isRootDocument,
           baseUri: nextBaseUri,
-          pointerSegments,
+          pointerSegments: [...basePointerSegments, ...relativeSegments],
         });
       }
     }
 
     for (const [key, entryValue] of Object.entries(node)) {
       const shouldSkipLiteral = isAsyncApiRoot
-        ? isLiteralDataChild(pointerSegments, key)
-        : isAtSchemaNode(pointerSegments) && SCHEMA_LITERAL_DATA_KEYS.has(key);
+        ? isLiteralDataChild(relativeSegments, key)
+        : isLiteralDataChildForContext(
+            advanceContext(bucket, relativeSegments),
+            key
+          );
       if (shouldSkipLiteral) {
         continue;
       }
-      visit(entryValue, nextBaseUri, [...pointerSegments, key]);
+      visit(entryValue, nextBaseUri, [...relativeSegments, key]);
     }
   };
 
-  visit(document, initialBaseUri, []);
+  visit(startAt ? startAt.node : document, initialBaseUri, []);
 }
 
 async function loadCachedDocument(
@@ -1230,19 +1321,25 @@ async function loadCachedDocument(
   const effectiveUri = loaded.finalUri
     ? normalizeDocumentUri(loaded.finalUri)
     : canonicalUri;
+  if (effectiveUri !== canonicalUri && !state.documentCache.has(effectiveUri)) {
+    state.documentCache.set(effectiveUri, Promise.resolve(loaded));
+  }
   const isAsyncApiRoot =
     isPlainObject(loaded.document) &&
     typeof loaded.document.asyncapi === 'string';
+  const registrationKey = `${effectiveUri}::${isAsyncApiRoot ? 'root' : bucket}`;
   if (
-    (isAsyncApiRoot || bucket === 'schemas') &&
-    !state.registeredSchemaUris.has(effectiveUri)
+    (isAsyncApiRoot || SCHEMA_CONTAINER_BUCKETS.has(bucket)) &&
+    !state.registeredSchemaKeys.has(registrationKey)
   ) {
-    state.registeredSchemaUris.add(effectiveUri);
+    state.registeredSchemaKeys.add(registrationKey);
     registerSchemaIds(
       loaded.document,
       effectiveUri,
       effectiveUri,
       isAsyncApiRoot,
+      bucket,
+      false,
       state
     );
   }
