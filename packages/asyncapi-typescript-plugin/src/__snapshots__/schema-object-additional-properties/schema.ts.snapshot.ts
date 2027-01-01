@@ -3,11 +3,11 @@ export type channels = Record<string, never>;
 export type operations = Record<string, never>;
 export interface components {
     schemas: {
-        bareObject: Record<string, never>;
+        bareObject: {
+            [key: string]: unknown;
+        };
         closedObjectWithProperties: {
             identifier?: string;
-        } & {
-            [key: string]: unknown;
         };
     };
     messages: never;

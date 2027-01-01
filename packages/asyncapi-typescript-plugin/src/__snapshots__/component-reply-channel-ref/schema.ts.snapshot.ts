@@ -3,7 +3,9 @@ export interface channels {
     inlineChannel: {
         address: "/inline";
         messages: {
-            inlineMessage: unknown;
+            inlineMessage: {
+                payload: string;
+            };
         };
     };
 }
@@ -12,12 +14,19 @@ export interface operations {
         action: "send";
         channel: channels["inlineChannel"];
         reply: {
+            channel: components["channels"]["sharedChannel"];
             messages: [
                 components["channels"]["sharedChannel"]["messages"]["reply"]
             ];
         };
         readonly $refs?: {
             readonly channel: "inlineChannel";
+            readonly reply: {
+                readonly channel: "sharedChannel";
+                readonly messages: readonly [
+                    "reply"
+                ];
+            };
         };
     };
 }
@@ -31,7 +40,9 @@ export interface components {
         sharedChannel: {
             address: "/shared";
             messages: {
-                reply: unknown;
+                reply: {
+                    payload: boolean;
+                };
             };
         };
     };

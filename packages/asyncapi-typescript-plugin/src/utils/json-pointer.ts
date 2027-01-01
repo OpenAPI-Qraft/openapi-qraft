@@ -1,5 +1,29 @@
+import type {
+  AsyncAPIContext,
+  ReferenceObject,
+  SchemaObject,
+} from '../types.js';
 import { tsPropertyIndex, UNKNOWN } from 'openapi-typescript';
 import ts from 'typescript';
+import {
+  lookupRawLocalPointer,
+  parseLocalJsonPointer,
+} from './local-pointer.js';
+import { isPlainObject, isReferenceObject } from './merge-traits.js';
+import {
+  isMultiFormatSchemaObject,
+  isSupportedSchemaFormat,
+} from './multi-format-schema.js';
+import {
+  areAllPropertiesOptional,
+  isSchemaNodeNullable,
+  isSchemaPropertyRequired,
+} from './schema-optionality.js';
+
+export {
+  lookupRawLocalPointer,
+  parseLocalJsonPointer,
+} from './local-pointer.js';
 
 const ASYNCAPI_ROOT_SEGMENTS = new Set([
   'servers',
@@ -16,9 +40,15 @@ const RFC6901_ARRAY_INDEX_RE = /^(?:0|[1-9]\d*)$/;
  * @returns A TypeScript `TypeNode` referencing the target, or `unknown` for external or unsupported roots.
  * @remarks Distinguishes AsyncAPI map segments from JSON Schema subtrees so literal map keys named
  * `"properties"` are preserved while schema `"properties"` wrappers, `"$defs"`/`"definitions"` maps,
- * `"prefixItems"` tuple indices, and array `"items"` keywords are translated accurately.
+ * `"prefixItems"` tuple indices, array `"items"` keywords, and supported Multi-Format Schema
+ * `"schema"` wrappers are translated accurately. When `ctx` is supplied, intermediate optional or
+ * nullable nodes are wrapped in `NonNullable<...>` only when further indexed so generated references
+ * always compile under strict null checks.
  */
-export function buildLocalRefType(ref: string): ts.TypeNode {
+export function buildLocalRefType(
+  ref: string,
+  ctx?: AsyncAPIContext
+): ts.TypeNode {
   const segments = parseLocalJsonPointer(ref);
   if (!segments || segments.length === 0) {
     return UNKNOWN;
@@ -33,6 +63,15 @@ export function buildLocalRefType(ref: string): ts.TypeNode {
   let type: ts.TypeNode = ts.factory.createTypeReferenceNode(
     ts.factory.createIdentifier(rootSegment)
   );
+  let needsNonNullableForIndexing = false;
+
+  const appendIndex = (apply: (node: ts.TypeNode) => ts.TypeNode): void => {
+    if (needsNonNullableForIndexing) {
+      type = wrapWithNonNullable(type);
+      needsNonNullableForIndexing = false;
+    }
+    type = apply(type);
+  };
 
   for (let i = 1; i < segments.length; i++) {
     const segment = segments[i];
@@ -42,11 +81,69 @@ export function buildLocalRefType(ref: string): ts.TypeNode {
       continue;
     }
 
+    if (ctx && i === schemaStartIndex) {
+      const rootSchemaNode = lookupRawLocalPointer(
+        ctx.schema,
+        segments.slice(0, i)
+      );
+      const containerKey = segments[i - 1];
+      const isOptionalMessageSchema =
+        (containerKey === 'payload' || containerKey === 'headers') &&
+        isPlainObject(rootSchemaNode) &&
+        areAllPropertiesOptional(
+          rootSchemaNode as SchemaObject | ReferenceObject,
+          ctx
+        );
+      if (
+        isOptionalMessageSchema ||
+        isSchemaNodeNullable(rootSchemaNode, ctx)
+      ) {
+        needsNonNullableForIndexing = true;
+      }
+    }
+
+    if (ctx) {
+      const currentNode = lookupRawLocalPointer(
+        ctx.schema,
+        segments.slice(0, i)
+      );
+      if (
+        currentNode &&
+        !isReferenceObject(currentNode) &&
+        isMultiFormatSchemaObject(currentNode)
+      ) {
+        if (
+          segment === 'schema' &&
+          isSupportedSchemaFormat(currentNode.schemaFormat)
+        ) {
+          continue;
+        }
+        return UNKNOWN;
+      }
+    }
+
     if (segment === 'properties') {
       if (i + 1 >= segments.length) {
         return UNKNOWN;
       }
-      type = addStringIndexedAccess(type, segments[i + 1]);
+      const propName = segments[i + 1];
+      appendIndex((node) => addStringIndexedAccess(node, propName));
+      if (ctx) {
+        const parentNode = lookupRawLocalPointer(
+          ctx.schema,
+          segments.slice(0, i)
+        );
+        const propNode = lookupRawLocalPointer(
+          ctx.schema,
+          segments.slice(0, i + 2)
+        );
+        const isOptionalProp =
+          isPlainObject(parentNode) &&
+          !isSchemaPropertyRequired(parentNode, propName, propNode, ctx);
+        if (isOptionalProp || isSchemaNodeNullable(propNode, ctx)) {
+          needsNonNullableForIndexing = true;
+        }
+      }
       i += 1;
       continue;
     }
@@ -55,8 +152,18 @@ export function buildLocalRefType(ref: string): ts.TypeNode {
       (segment === '$defs' || segment === 'definitions') &&
       i + 1 < segments.length
     ) {
-      type = addStringIndexedAccess(type, segment);
-      type = addStringIndexedAccess(type, segments[i + 1]);
+      const defName = segments[i + 1];
+      appendIndex((node) => addStringIndexedAccess(node, segment));
+      type = addStringIndexedAccess(type, defName);
+      if (ctx) {
+        const defNode = lookupRawLocalPointer(
+          ctx.schema,
+          segments.slice(0, i + 2)
+        );
+        if (isSchemaNodeNullable(defNode, ctx)) {
+          needsNonNullableForIndexing = true;
+        }
+      }
       i += 1;
       continue;
     }
@@ -68,7 +175,17 @@ export function buildLocalRefType(ref: string): ts.TypeNode {
       ) {
         return UNKNOWN;
       }
-      type = addNumericIndexedAccess(type, Number(segments[i + 1]));
+      const tupleIndex = Number(segments[i + 1]);
+      appendIndex((node) => addNumericIndexedAccess(node, tupleIndex));
+      if (ctx) {
+        const itemNode = lookupRawLocalPointer(
+          ctx.schema,
+          segments.slice(0, i + 2)
+        );
+        if (isSchemaNodeNullable(itemNode, ctx)) {
+          needsNonNullableForIndexing = true;
+        }
+      }
       i += 1;
       continue;
     }
@@ -78,18 +195,39 @@ export function buildLocalRefType(ref: string): ts.TypeNode {
         i + 1 < segments.length &&
         RFC6901_ARRAY_INDEX_RE.test(segments[i + 1])
       ) {
-        type = addNumericIndexedAccess(type, Number(segments[i + 1]));
+        const tupleIndex = Number(segments[i + 1]);
+        appendIndex((node) => addNumericIndexedAccess(node, tupleIndex));
+        if (ctx) {
+          const itemNode = lookupRawLocalPointer(
+            ctx.schema,
+            segments.slice(0, i + 2)
+          );
+          if (isSchemaNodeNullable(itemNode, ctx)) {
+            needsNonNullableForIndexing = true;
+          }
+        }
         i += 1;
       } else {
-        type = ts.factory.createIndexedAccessTypeNode(
-          type,
-          ts.factory.createKeywordTypeNode(ts.SyntaxKind.NumberKeyword)
+        appendIndex((node) =>
+          ts.factory.createIndexedAccessTypeNode(
+            node,
+            ts.factory.createKeywordTypeNode(ts.SyntaxKind.NumberKeyword)
+          )
         );
+        if (ctx) {
+          const itemNode = lookupRawLocalPointer(
+            ctx.schema,
+            segments.slice(0, i + 1)
+          );
+          if (isSchemaNodeNullable(itemNode, ctx)) {
+            needsNonNullableForIndexing = true;
+          }
+        }
       }
       continue;
     }
 
-    type = addStringIndexedAccess(type, segment);
+    appendIndex((node) => addStringIndexedAccess(node, segment));
   }
 
   return type;
@@ -150,27 +288,6 @@ export function createIndexedAccessType(
 }
 
 /**
- * Parses a local RFC 6901 URI fragment JSON Pointer (`#/...`) into decoded reference tokens.
- *
- * @returns An array of decoded pointer segments, or `undefined` if `ref` is not a local JSON Pointer.
- * @remarks Decodes URI percent-encoding across the fragment before splitting on `/` (falling back
- * to raw bytes on malformed percent sequences) and then applies RFC 6901 unescaping (`~1` -> `/`,
- * `~0` -> `~`) within each token in order.
- */
-export function parseLocalJsonPointer(ref: string): string[] | undefined {
-  if (!ref.startsWith('#')) {
-    return undefined;
-  }
-
-  const decodedPointer = decodeUriFragment(ref.slice(1));
-  if (!decodedPointer.startsWith('/')) {
-    return undefined;
-  }
-
-  return decodedPointer.slice(1).split('/').map(unescapeJsonPointerSegment);
-}
-
-/**
  * Extracts a root channel key from a local `#/channels/<channelId>` JSON Pointer.
  *
  * @returns The decoded channel key, or `undefined` if `ref` does not match `#/channels/<channelId>`.
@@ -212,6 +329,34 @@ export function extractChannelMessageRef(
   return {
     channelId: segments[1],
     messageKey: segments[3],
+  };
+}
+
+/**
+ * Extracts a channel key and message key from a local
+ * `#/components/channels/<channelId>/messages/<messageId>` JSON Pointer.
+ *
+ * @returns The decoded `{ channelId, messageKey }` pair, or `undefined` if `ref` does not match.
+ */
+export function extractComponentChannelMessageRef(
+  ref: string
+): { channelId: string; messageKey: string } | undefined {
+  const segments = parseLocalJsonPointer(ref);
+  if (
+    !segments ||
+    segments.length !== 5 ||
+    segments[0] !== 'components' ||
+    segments[1] !== 'channels' ||
+    !segments[2] ||
+    segments[3] !== 'messages' ||
+    !segments[4]
+  ) {
+    return undefined;
+  }
+
+  return {
+    channelId: segments[2],
+    messageKey: segments[4],
   };
 }
 
@@ -277,22 +422,6 @@ export function extractMessageTraitKeyFromRef(ref: string): string | undefined {
   return extractComponentKeyFromRef(ref, 'messageTraits');
 }
 
-function decodeUriFragment(fragment: string): string {
-  return fragment.replace(/(?:%[0-9a-fA-F]{2})+/g, safeDecodeURIComponent);
-}
-
-function unescapeJsonPointerSegment(segment: string): string {
-  return segment.replace(/~1/g, '/').replace(/~0/g, '~');
-}
-
-function safeDecodeURIComponent(value: string): string {
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return value;
-  }
-}
-
 function getSchemaContextStartIndex(
   segments: readonly string[]
 ): number | undefined {
@@ -320,6 +449,14 @@ function getSchemaContextStartIndex(
       segments.length > 4
     ) {
       return 4;
+    }
+    if (
+      segments[1] === 'channels' &&
+      segments[3] === 'messages' &&
+      (segments[5] === 'payload' || segments[5] === 'headers') &&
+      segments.length > 6
+    ) {
+      return 6;
     }
   }
 
@@ -352,6 +489,13 @@ function addNumericIndexedAccess(
   return ts.factory.createIndexedAccessTypeNode(
     node,
     ts.factory.createLiteralTypeNode(ts.factory.createNumericLiteral(index))
+  );
+}
+
+function wrapWithNonNullable(type: ts.TypeNode): ts.TypeNode {
+  return ts.factory.createTypeReferenceNode(
+    ts.factory.createIdentifier('NonNullable'),
+    [type]
   );
 }
 

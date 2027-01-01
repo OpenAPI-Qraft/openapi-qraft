@@ -1,0 +1,178 @@
+asyncapi: '3.0.0'
+info:
+  title: Exclude Deprecated Full Alignment
+  version: '1.0.0'
+servers:
+  activeBroker:
+    host: active.example.com
+    protocol: kafka
+  deprecatedBroker:
+    host: legacy.example.com
+    protocol: kafka
+    deprecated: true
+  deprecatedComponentAlias:
+    $ref: '#/components/servers/oldComponentBroker'
+channels:
+  activeChannel:
+    address: /active
+    servers:
+      - $ref: '#/servers/activeBroker'
+      - $ref: '#/servers/deprecatedBroker'
+      - $ref: '#/components/servers/oldComponentBroker'
+    messages:
+      activeMessage:
+        payload:
+          type: string
+      deprecatedInlineMessage:
+        deprecated: true
+        payload:
+          type: string
+      traitDeprecatedChannelMessage:
+        traits:
+          - $ref: '#/components/messageTraits/deprecatedTrait'
+        payload:
+          type: string
+  deprecatedChannel:
+    address: /legacy
+    deprecated: true
+operations:
+  activeOperation:
+    action: send
+    channel:
+      $ref: '#/channels/activeChannel'
+    messages:
+      - $ref: '#/channels/activeChannel/messages/activeMessage'
+      - $ref: '#/channels/activeChannel/messages/deprecatedInlineMessage'
+      - $ref: '#/channels/activeChannel/messages/traitDeprecatedChannelMessage'
+      - $ref: '#/components/messages/traitDeprecatedMessage'
+      - deprecated: true
+        payload:
+          type: number
+    reply:
+      $ref: '#/components/replies/activeReplyWithMixedRefs'
+  operationWithDeprecatedChannelAndReply:
+    action: receive
+    channel:
+      $ref: '#/channels/deprecatedChannel'
+    reply:
+      $ref: '#/components/replies/deprecatedReply'
+  traitDeprecatedOperation:
+    action: send
+    channel:
+      $ref: '#/channels/activeChannel'
+    traits:
+      - $ref: '#/components/operationTraits/deprecatedOperationTrait'
+components:
+  schemas:
+    deprecatedHeadersSchema:
+      type: object
+      deprecated: true
+      properties:
+        obsoleteHeader:
+          type: string
+    aliasToDeprecatedInlinePayload:
+      $ref: '#/components/messages/messageWithDeprecatedInlinePayload/payload'
+    aliasToDeprecatedTraitHeaders:
+      $ref: '#/components/messageTraits/traitWithDeprecatedInlineHeaders/headers'
+    containerReferencingRemovedFields:
+      type: object
+      properties:
+        keptField:
+          type: string
+        removedPayloadField:
+          $ref: '#/components/messages/messageWithDeprecatedInlinePayload/payload/properties/legacyId'
+      required:
+        - keptField
+  servers:
+    oldComponentBroker:
+      host: old-component.example.com
+      protocol: kafka
+      deprecated: true
+  messageTraits:
+    activeTrait:
+      headers:
+        type: object
+        properties:
+          activeHeader:
+            type: string
+    traitWithDeprecatedHeaders:
+      headers:
+        $ref: '#/components/schemas/deprecatedHeadersSchema'
+    traitWithDeprecatedInlineHeaders:
+      headers:
+        type: object
+        deprecated: true
+        properties:
+          inlineObsoleteHeader:
+            type: string
+    deprecatedTrait:
+      deprecated: true
+      headers:
+        type: object
+        properties:
+          legacyHeader:
+            type: string
+        required:
+          - legacyHeader
+  operationTraits:
+    traitWithDeprecatedReply:
+      reply:
+        $ref: '#/components/replies/deprecatedReply'
+      bindings:
+        kafka:
+          clientId: keep
+    traitWithActiveReply:
+      reply:
+        $ref: '#/components/replies/activeReplyWithMixedRefs'
+    deprecatedOperationTrait:
+      deprecated: true
+      description: Deprecated operation trait
+  messages:
+    traitDeprecatedMessage:
+      traits:
+        - $ref: '#/components/messageTraits/deprecatedTrait'
+      payload:
+        type: string
+    revivedFromDeprecatedTrait:
+      deprecated: false
+      traits:
+        - $ref: '#/components/messageTraits/deprecatedTrait'
+      payload:
+        type: string
+    messageWithDeprecatedTraitHeaders:
+      traits:
+        - $ref: '#/components/messageTraits/traitWithDeprecatedHeaders'
+      payload:
+        type: string
+    messageWithDeprecatedInlinePayload:
+      payload:
+        type: object
+        deprecated: true
+        properties:
+          legacyId:
+            type: string
+        required:
+          - legacyId
+    messageReferencingDeprecatedInlinePayload:
+      payload:
+        $ref: '#/components/messages/messageWithDeprecatedInlinePayload/payload'
+      headers:
+        $ref: '#/components/messageTraits/traitWithDeprecatedInlineHeaders/headers'
+  operations:
+    componentTraitDeprecatedOperation:
+      action: send
+      channel:
+        $ref: '#/channels/activeChannel'
+      traits:
+        - $ref: '#/components/operationTraits/deprecatedOperationTrait'
+  replies:
+    activeReplyWithMixedRefs:
+      channel:
+        $ref: '#/channels/activeChannel'
+      messages:
+        - $ref: '#/channels/activeChannel/messages/activeMessage'
+        - $ref: '#/channels/activeChannel/messages/deprecatedInlineMessage'
+    deprecatedReply:
+      deprecated: true
+      channel:
+        $ref: '#/channels/activeChannel'

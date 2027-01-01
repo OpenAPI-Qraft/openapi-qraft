@@ -63,7 +63,10 @@ export interface components {
         orderCreated: {
             name: "OrderCreated";
             payload: components["schemas"]["order"];
-            headers: components["schemas"]["TraceHeaders"];
+            headers: {
+                "x-source"?: string;
+                "x-trace-id": string;
+            };
             correlationId: components["correlationIds"]["OrderCorrelation"];
         };
     };

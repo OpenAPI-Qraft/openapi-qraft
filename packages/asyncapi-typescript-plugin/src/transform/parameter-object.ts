@@ -31,7 +31,7 @@ export function createParameterProperty(
       tsModifiers({ readonly: ctx.immutable }),
       tsPropertyIndex(name),
       undefined,
-      buildLocalRefType(value.$ref)
+      buildLocalRefType(value.$ref, ctx)
     );
   }
 

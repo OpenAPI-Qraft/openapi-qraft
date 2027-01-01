@@ -3,8 +3,8 @@ export type channels = Record<string, never>;
 export type operations = Record<string, never>;
 export interface components {
     schemas: {
-        Choice: Choice | Choice;
-        Alternative: Alternative | Alternative;
+        Choice: ChoiceOneOf0 | ChoiceOneOf1;
+        Alternative: AlternativeAnyOf0 | AlternativeAnyOf1;
     };
     messages: never;
     parameters: never;
@@ -19,19 +19,19 @@ export interface components {
     replyAddresses: never;
     correlationIds: never;
 }
-export enum Choice {
+export enum ChoiceOneOf0 {
     alpha = "alpha",
     beta = "beta"
 }
-export enum Choice {
+export enum ChoiceOneOf1 {
     gamma = "gamma",
     delta = "delta"
 }
-export enum Alternative {
+export enum AlternativeAnyOf0 {
     one = "one",
     two = "two"
 }
-export enum Alternative {
+export enum AlternativeAnyOf1 {
     three = "three",
     four = "four"
 }

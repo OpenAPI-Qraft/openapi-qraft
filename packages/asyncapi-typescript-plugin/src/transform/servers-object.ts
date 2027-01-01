@@ -11,6 +11,7 @@ import {
 } from 'openapi-typescript';
 import ts from 'typescript';
 import { buildLocalRefType } from '../utils/json-pointer.js';
+import { isDeprecatedEntry, isReferenceObject } from '../utils/ts.js';
 
 export function transformServerObject(
   server: AsyncAPIServerObject,
@@ -87,14 +88,18 @@ export default function transformServersObject(
   const members: ts.TypeElement[] = [];
 
   for (const [serverId, server] of getEntries(serversObj, ctx)) {
-    if (!server || typeof server !== 'object') {
+    if (
+      !server ||
+      typeof server !== 'object' ||
+      isDeprecatedEntry(server, ctx)
+    ) {
       continue;
     }
 
     let serverType: ts.TypeNode;
 
-    if ('$ref' in server) {
-      serverType = buildLocalRefType((server as ReferenceObject).$ref);
+    if (isReferenceObject(server)) {
+      serverType = buildLocalRefType(server.$ref, ctx);
     } else {
       serverType = transformServerObject(server as AsyncAPIServerObject, ctx);
     }
@@ -106,7 +111,7 @@ export default function transformServersObject(
       serverType
     );
 
-    if (!('$ref' in server)) {
+    if (!isReferenceObject(server)) {
       addJSDocComment(server as unknown as any, property);
     }
 

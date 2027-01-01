@@ -8,7 +8,10 @@ import {
   astToString as openapiAstToString,
 } from 'openapi-typescript';
 import transformAsyncAPISchema from './transform/index.js';
-import { parseLocalJsonPointer } from './utils/json-pointer.js';
+import {
+  lookupRawLocalPointer,
+  parseLocalJsonPointer,
+} from './utils/json-pointer.js';
 
 export * from './types.js';
 
@@ -53,27 +56,9 @@ export function resolveRef<T>(
     }
     visited.add(pointerKey);
 
-    let current: unknown = schema;
-
-    for (const part of parts) {
-      if (Array.isArray(current)) {
-        if (!/^(?:0|[1-9]\d*)$/.test(part)) {
-          return undefined;
-        }
-        const index = Number(part);
-        if (index >= current.length) {
-          return undefined;
-        }
-        current = current[index];
-      } else if (
-        current &&
-        typeof current === 'object' &&
-        Object.prototype.hasOwnProperty.call(current, part)
-      ) {
-        current = (current as Record<string, unknown>)[part];
-      } else {
-        return undefined;
-      }
+    const current = lookupRawLocalPointer(schema, parts);
+    if (current === undefined) {
+      return undefined;
     }
 
     if (

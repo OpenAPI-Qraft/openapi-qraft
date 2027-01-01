@@ -6,6 +6,5 @@
     "baseUrl": ".",
     "resolveJsonModule": true
   },
-  "include": ["src/**/*"],
-  "exclude": ["src/__snapshots__/known-broken/**/*"]
+  "include": ["src/**/*"]
 }

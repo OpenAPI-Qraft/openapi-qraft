@@ -1,17 +1,19 @@
 import type {
   AsyncAPIContext,
-  AsyncAPICorrelationIdObject,
   AsyncAPIMessageObject,
   AsyncAPIMessageTraitObject,
   ReferenceObject,
   SchemaObject,
 } from '../types.js';
+import type { ResolvedTrait } from '../utils/merge-traits.js';
+import type { MultiFormatSchemaObject } from '../utils/multi-format-schema.js';
+import type { SchemaDocCommentSource } from '../utils/ts.js';
 import {
-  addJSDocComment,
   createRef,
   QUESTION_TOKEN,
   tsModifiers,
   tsPropertyIndex,
+  UNKNOWN,
 } from 'openapi-typescript';
 import ts from 'typescript';
 import {
@@ -21,309 +23,29 @@ import {
   parseLocalJsonPointer,
 } from '../utils/json-pointer.js';
 import {
-  createLocationDescriptionType,
-  transformLocationDescriptionValue,
+  applyResolvedTraits,
+  applyTraits,
+  collectTraitFieldSources,
+  isPlainObject,
+  mergeJsonPatch,
+  resolveTraits,
+} from '../utils/merge-traits.js';
+import {
+  isMultiFormatSchemaObject,
+  unwrapMultiFormatSchema,
+} from '../utils/multi-format-schema.js';
+import { areAllPropertiesOptional } from '../utils/schema-optionality.js';
+import { isDeprecatedEntry, isReferenceObject } from '../utils/ts.js';
+import {
+  createLocationDescriptionProperty,
+  resolveMergedLocationDescription,
 } from './location-description.js';
 import transformSchemaObject from './schema-object.js';
 
-interface HeadersSource {
-  headers: SchemaObject | ReferenceObject;
-  traitRef?: string;
-}
-
-interface ResolvedMessageTrait {
-  trait: AsyncAPIMessageTraitObject;
-  ref?: string;
-}
-
-function resolveMessageTraits(
-  message: AsyncAPIMessageObject,
-  ctx: AsyncAPIContext
-): ResolvedMessageTrait[] {
-  if (!message.traits || !Array.isArray(message.traits)) {
-    return [];
-  }
-
-  const resolved: ResolvedMessageTrait[] = [];
-  for (const trait of message.traits) {
-    if (!trait || typeof trait !== 'object') {
-      continue;
-    }
-
-    if ('$ref' in trait) {
-      const resolvedTrait = ctx.resolve<AsyncAPIMessageTraitObject>(trait.$ref);
-      if (resolvedTrait) {
-        resolved.push({ trait: resolvedTrait, ref: trait.$ref });
-      }
-      continue;
-    }
-
-    resolved.push({ trait });
-  }
-
-  return resolved;
-}
-
-function getMessageName(
-  message: AsyncAPIMessageObject,
-  ctx: AsyncAPIContext
-): string | undefined {
-  if (message.name) {
-    return message.name;
-  }
-
-  let result: string | undefined;
-  for (const { trait } of resolveMessageTraits(message, ctx)) {
-    if (trait.name) {
-      result = trait.name;
-    }
-  }
-
-  return result;
-}
-
-function getHeadersSource(
-  message: AsyncAPIMessageObject,
-  ctx: AsyncAPIContext
-): HeadersSource | undefined {
-  if (message.headers !== undefined) {
-    return { headers: message.headers };
-  }
-
-  let result: HeadersSource | undefined;
-  for (const { trait, ref } of resolveMessageTraits(message, ctx)) {
-    if (trait.headers !== undefined) {
-      result = { headers: trait.headers, traitRef: ref };
-    }
-  }
-
-  return result;
-}
-
-interface CorrelationIdSource {
-  location: string;
-  description?: string;
-  ref?: string;
-}
-
-function getContentType(
-  message: AsyncAPIMessageObject,
-  ctx: AsyncAPIContext
-): string | undefined {
-  if (message.contentType) {
-    return message.contentType;
-  }
-
-  let result: string | undefined;
-  for (const { trait } of resolveMessageTraits(message, ctx)) {
-    if (trait.contentType) {
-      result = trait.contentType;
-    }
-  }
-
-  if (result) {
-    return result;
-  }
-
-  return typeof ctx.schema.defaultContentType === 'string' &&
-    ctx.schema.defaultContentType
-    ? ctx.schema.defaultContentType
-    : undefined;
-}
-
-function resolveCorrelationId(
-  correlationId: AsyncAPICorrelationIdObject | ReferenceObject,
-  ctx: AsyncAPIContext
-): CorrelationIdSource | undefined {
-  if ('$ref' in correlationId) {
-    const resolved = ctx.resolve<AsyncAPICorrelationIdObject>(
-      correlationId.$ref
-    );
-    return resolved ? { ...resolved, ref: correlationId.$ref } : undefined;
-  }
-
-  return correlationId;
-}
-
-function getCorrelationIdSource(
-  message: AsyncAPIMessageObject,
-  ctx: AsyncAPIContext
-): CorrelationIdSource | undefined {
-  if (message.correlationId) {
-    return resolveCorrelationId(message.correlationId, ctx);
-  }
-
-  let result: CorrelationIdSource | undefined;
-  for (const { trait } of resolveMessageTraits(message, ctx)) {
-    if (trait.correlationId) {
-      const resolved = resolveCorrelationId(trait.correlationId, ctx);
-      if (resolved) {
-        result = resolved;
-      }
-    }
-  }
-
-  return result;
-}
-
-type OptionalObjectKind = 'object' | 'constraint' | 'invalid';
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function hasRequiredObjectProperty(
-  schema: Record<string, unknown>,
-  ctx: AsyncAPIContext
-): boolean {
-  if (Array.isArray(schema.required) && schema.required.length > 0) {
-    return true;
-  }
-
-  if (isPlainObject(schema.$defs) && Object.keys(schema.$defs).length > 0) {
-    return true;
-  }
-
-  const properties = isPlainObject(schema.properties)
-    ? schema.properties
-    : undefined;
-  const propertyValues = properties ? Object.values(properties) : [];
-  const hasProperties = propertyValues.length > 0;
-
-  if (
-    ctx.propertiesRequiredByDefault &&
-    schema.required === undefined &&
-    hasProperties
-  ) {
-    return true;
-  }
-
-  if (ctx.defaultNonNullable && hasProperties) {
-    for (const prop of propertyValues) {
-      if (isPlainObject(prop) && prop.default !== undefined) {
-        return true;
-      }
-    }
-  }
-
-  return false;
-}
-
-function inspectOptionalObjectSchema(
-  schema: unknown,
-  ctx: AsyncAPIContext,
-  visited: ReadonlySet<string>
-): OptionalObjectKind {
-  if (!isPlainObject(schema)) {
-    return 'invalid';
-  }
-
-  if (typeof schema.$ref === 'string') {
-    const segments = parseLocalJsonPointer(schema.$ref);
-    if (!segments) {
-      return 'invalid';
-    }
-
-    const pointerKey = JSON.stringify(segments);
-    if (visited.has(pointerKey)) {
-      return 'invalid';
-    }
-
-    const resolved = ctx.resolve<SchemaObject | ReferenceObject>(schema.$ref);
-    if (!resolved) {
-      return 'invalid';
-    }
-
-    const nextVisited = new Set(visited);
-    nextVisited.add(pointerKey);
-    return inspectOptionalObjectSchema(resolved, ctx, nextVisited);
-  }
-
-  if (typeof schema.schemaFormat === 'string' && 'schema' in schema) {
-    return 'invalid';
-  }
-
-  if (schema.nullable === true) {
-    return 'invalid';
-  }
-
-  if ('const' in schema) {
-    return 'invalid';
-  }
-
-  if (Array.isArray(schema.enum)) {
-    return 'invalid';
-  }
-
-  if (Array.isArray(schema.oneOf) && schema.oneOf.length > 0) {
-    return 'invalid';
-  }
-
-  if (Array.isArray(schema.anyOf) && schema.anyOf.length > 0) {
-    return 'invalid';
-  }
-
-  if (schema.items !== undefined || schema.prefixItems !== undefined) {
-    return 'invalid';
-  }
-
-  if (typeof schema.type === 'string' && schema.type !== 'object') {
-    return 'invalid';
-  }
-
-  if (
-    Array.isArray(schema.type) &&
-    (schema.type.length === 0 || schema.type.some((item) => item !== 'object'))
-  ) {
-    return 'invalid';
-  }
-
-  if (hasRequiredObjectProperty(schema, ctx)) {
-    return 'invalid';
-  }
-
-  const isExplicitObject =
-    schema.type === 'object' ||
-    (Array.isArray(schema.type) &&
-      schema.type.every((item) => item === 'object'));
-  const hasNonEmptyProperties =
-    isPlainObject(schema.properties) &&
-    Object.keys(schema.properties).length > 0;
-  const isImplicitObject =
-    schema.type === undefined &&
-    (hasNonEmptyProperties || Boolean(schema.additionalProperties));
-
-  let hasObjectShape = isExplicitObject || isImplicitObject;
-
-  if (Array.isArray(schema.allOf) && schema.allOf.length > 0) {
-    for (const branch of schema.allOf) {
-      const branchKind = inspectOptionalObjectSchema(branch, ctx, visited);
-      if (branchKind === 'invalid') {
-        return 'invalid';
-      }
-      if (branchKind === 'object') {
-        hasObjectShape = true;
-      }
-    }
-
-    return hasObjectShape ? 'object' : 'constraint';
-  }
-
-  return hasObjectShape ? 'object' : 'constraint';
-}
-
-/**
- * Determines whether a message payload or headers schema represents an object
- * whose properties are all optional.
- *
- * @returns `true` only for object schemas with no required properties; `false` otherwise.
- */
-export function areAllPropertiesOptional(
-  schema: SchemaObject | ReferenceObject,
-  ctx: AsyncAPIContext
-): boolean {
-  return inspectOptionalObjectSchema(schema, ctx, new Set()) === 'object';
-}
+type NormalizedHeaderSchema =
+  | { status: 'resolved'; value: unknown }
+  | { status: 'unresolved-ref' }
+  | { status: 'unsupported-format'; schema: MultiFormatSchemaObject };
 
 export default function transformMessageObject(
   message: AsyncAPIMessageObject,
@@ -332,34 +54,36 @@ export default function transformMessageObject(
   const { path, ctx } = options;
   const members: ts.TypeElement[] = [];
 
-  const messageName = getMessageName(message, ctx);
-  if (messageName) {
+  const { traits, ...messageWithoutTraits } = message;
+  const resolvedTraits = resolveTraits<AsyncAPIMessageTraitObject>(traits, ctx);
+  const mergedMessage = applyResolvedTraits(
+    resolvedTraits,
+    messageWithoutTraits
+  );
+
+  if (typeof mergedMessage.name === 'string' && mergedMessage.name) {
     members.push(
       ts.factory.createPropertySignature(
         tsModifiers({ readonly: ctx.immutable }),
         tsPropertyIndex('name'),
         undefined,
         ts.factory.createLiteralTypeNode(
-          ts.factory.createStringLiteral(messageName)
+          ts.factory.createStringLiteral(mergedMessage.name)
         )
       )
     );
   }
 
-  if (message.payload !== undefined) {
-    let payloadType: ts.TypeNode;
-
-    if (
-      isPlainObject(message.payload) &&
-      typeof message.payload.$ref === 'string'
-    ) {
-      payloadType = buildLocalRefType(message.payload.$ref);
-    } else {
-      payloadType = transformSchemaObject(message.payload as SchemaObject, {
-        path: createRef([path, 'payload']),
-        ctx,
-      });
-    }
+  if (
+    message.payload !== undefined &&
+    !isDeprecatedEntry(message.payload, ctx)
+  ) {
+    const payloadType = isReferenceObject(message.payload)
+      ? buildLocalRefType(message.payload.$ref, ctx)
+      : transformSchemaObject(message.payload as SchemaObject, {
+          path: createRef([path, 'payload']),
+          ctx,
+        });
 
     const payloadOptional = areAllPropertiesOptional(message.payload, ctx)
       ? QUESTION_TOKEN
@@ -375,53 +99,17 @@ export default function transformMessageObject(
     );
   }
 
-  const headersSource = getHeadersSource(message, ctx);
-  if (headersSource) {
-    let headersType: ts.TypeNode;
-
-    if (headersSource.traitRef) {
-      const traitName = extractMessageTraitKeyFromRef(headersSource.traitRef);
-      if (traitName) {
-        headersType = createIndexedAccessType('components', [
-          'messageTraits',
-          traitName,
-          'headers',
-        ]);
-      } else {
-        headersType = ts.factory.createKeywordTypeNode(
-          ts.SyntaxKind.UnknownKeyword
-        );
-      }
-    } else if (
-      isPlainObject(headersSource.headers) &&
-      typeof headersSource.headers.$ref === 'string'
-    ) {
-      headersType = buildLocalRefType(headersSource.headers.$ref);
-    } else {
-      headersType = transformSchemaObject(
-        headersSource.headers as SchemaObject,
-        {
-          path: createRef([path, 'headers']),
-          ctx,
-        }
-      );
-    }
-
-    const headersOptional = areAllPropertiesOptional(headersSource.headers, ctx)
-      ? QUESTION_TOKEN
-      : undefined;
-
-    members.push(
-      ts.factory.createPropertySignature(
-        tsModifiers({ readonly: ctx.immutable }),
-        tsPropertyIndex('headers'),
-        headersOptional,
-        headersType
-      )
-    );
+  const headersMember = transformMergedMessageHeaders(
+    resolvedTraits,
+    messageWithoutTraits,
+    path,
+    ctx
+  );
+  if (headersMember) {
+    members.push(headersMember);
   }
 
-  const contentType = getContentType(message, ctx);
+  const contentType = getContentType(mergedMessage, ctx);
   if (contentType) {
     members.push(
       ts.factory.createPropertySignature(
@@ -435,32 +123,207 @@ export default function transformMessageObject(
     );
   }
 
-  const correlationIdSource = getCorrelationIdSource(message, ctx);
-  if (correlationIdSource) {
-    const correlationType = correlationIdSource.ref
-      ? transformLocationDescriptionValue(
-          { $ref: correlationIdSource.ref },
-          'correlationIds',
-          ctx
-        )
-      : createLocationDescriptionType(correlationIdSource, ctx);
-
-    const correlationProperty = ts.factory.createPropertySignature(
-      tsModifiers({ readonly: ctx.immutable }),
-      tsPropertyIndex('correlationId'),
-      undefined,
-      correlationType
+  const correlationSources = collectTraitFieldSources(
+    resolvedTraits,
+    messageWithoutTraits,
+    'correlationId'
+  );
+  const mergedCorrelation = resolveMergedLocationDescription(
+    correlationSources.map((source) => source.value),
+    'correlationIds',
+    ctx
+  );
+  if (mergedCorrelation) {
+    members.push(
+      createLocationDescriptionProperty('correlationId', mergedCorrelation, ctx)
     );
-
-    if (!correlationIdSource.ref) {
-      addJSDocComment(
-        correlationIdSource as unknown as any,
-        correlationProperty
-      );
-    }
-
-    members.push(correlationProperty);
   }
 
   return ts.factory.createTypeLiteralNode(members);
+}
+
+/**
+ * Returns the merged TSDoc metadata source for a message after applying `message.traits`
+ * via RFC 7396 JSON Merge Patch.
+ *
+ * @returns A `SchemaDocCommentSource` containing effective `title`, `summary`, `description`,
+ * and `deprecated` fields inherited from traits unless overridden by the message.
+ */
+export function getMergedMessageDocSource(
+  message: AsyncAPIMessageObject,
+  ctx: AsyncAPIContext
+): SchemaDocCommentSource {
+  return applyTraits(message, ctx);
+}
+
+function transformMergedMessageHeaders(
+  resolvedTraits: readonly ResolvedTrait<AsyncAPIMessageTraitObject>[],
+  messageWithoutTraits: Record<string, unknown>,
+  path: string,
+  ctx: AsyncAPIContext
+): ts.PropertySignature | undefined {
+  const sources = collectTraitFieldSources(
+    resolvedTraits,
+    messageWithoutTraits,
+    'headers'
+  );
+  if (sources.length === 0) {
+    return undefined;
+  }
+
+  if (sources.length === 1) {
+    const single = sources[0];
+    if (isDeprecatedEntry(single.value, ctx)) {
+      return undefined;
+    }
+
+    const traitName =
+      single.traitRef && !isDeprecatedEntry({ $ref: single.traitRef }, ctx)
+        ? extractMessageTraitKeyFromRef(single.traitRef)
+        : undefined;
+
+    let headersType: ts.TypeNode;
+    if (traitName) {
+      headersType = createIndexedAccessType('components', [
+        'messageTraits',
+        traitName,
+        'headers',
+      ]);
+    } else if (isReferenceObject(single.value)) {
+      headersType = buildLocalRefType(single.value.$ref, ctx);
+    } else {
+      headersType = transformSchemaObject(single.value as SchemaObject, {
+        path: createRef([path, 'headers']),
+        ctx,
+      });
+    }
+
+    const headersOptional = areAllPropertiesOptional(
+      single.value as SchemaObject | ReferenceObject,
+      ctx
+    )
+      ? QUESTION_TOKEN
+      : undefined;
+
+    return ts.factory.createPropertySignature(
+      tsModifiers({ readonly: ctx.immutable }),
+      tsPropertyIndex('headers'),
+      headersOptional,
+      headersType
+    );
+  }
+
+  const normalizedSources = sources.map((source) =>
+    normalizeHeaderSchemaForMerge(source.value, ctx)
+  );
+  const lastSource = normalizedSources[normalizedSources.length - 1];
+  if (lastSource.status !== 'resolved') {
+    const headersType =
+      lastSource.status === 'unsupported-format'
+        ? transformSchemaObject(lastSource.schema, {
+            path: createRef([path, 'headers']),
+            ctx,
+          })
+        : UNKNOWN;
+
+    return ts.factory.createPropertySignature(
+      tsModifiers({ readonly: ctx.immutable }),
+      tsPropertyIndex('headers'),
+      undefined,
+      headersType
+    );
+  }
+
+  let mergedHeaders: unknown = {};
+  let hasResolved = false;
+
+  for (const normalized of normalizedSources) {
+    if (normalized.status !== 'resolved') {
+      continue;
+    }
+
+    mergedHeaders = hasResolved
+      ? mergeJsonPatch(mergedHeaders, normalized.value)
+      : isPlainObject(normalized.value)
+        ? mergeJsonPatch({}, normalized.value)
+        : normalized.value;
+    hasResolved = true;
+  }
+
+  const headersType = transformSchemaObject(
+    mergedHeaders as SchemaObject | ReferenceObject,
+    {
+      path: createRef([path, 'headers']),
+      ctx,
+    }
+  );
+  const headersOptional = areAllPropertiesOptional(
+    mergedHeaders as SchemaObject | ReferenceObject,
+    ctx
+  )
+    ? QUESTION_TOKEN
+    : undefined;
+
+  return ts.factory.createPropertySignature(
+    tsModifiers({ readonly: ctx.immutable }),
+    tsPropertyIndex('headers'),
+    headersOptional,
+    headersType
+  );
+}
+
+function normalizeHeaderSchemaForMerge(
+  value: unknown,
+  ctx: AsyncAPIContext
+): NormalizedHeaderSchema {
+  const visitedRefs = new Set<string>();
+  let current: unknown = value;
+
+  while (true) {
+    if (isReferenceObject(current)) {
+      const segments = parseLocalJsonPointer(current.$ref);
+      const pointerKey = segments ? JSON.stringify(segments) : current.$ref;
+      if (visitedRefs.has(pointerKey)) {
+        return { status: 'unresolved-ref' };
+      }
+      visitedRefs.add(pointerKey);
+
+      const resolved = ctx.resolve<unknown>(current.$ref);
+      if (resolved === undefined) {
+        return { status: 'unresolved-ref' };
+      }
+
+      current = resolved;
+      continue;
+    }
+
+    if (isMultiFormatSchemaObject(current)) {
+      const unwrapped = unwrapMultiFormatSchema(current);
+      if (!unwrapped.supported) {
+        return { status: 'unsupported-format', schema: current };
+      }
+
+      current = unwrapped.schema;
+      continue;
+    }
+
+    return { status: 'resolved', value: current };
+  }
+}
+
+function getContentType(
+  mergedMessage: Omit<AsyncAPIMessageObject, 'traits'>,
+  ctx: AsyncAPIContext
+): string | undefined {
+  if (
+    typeof mergedMessage.contentType === 'string' &&
+    mergedMessage.contentType
+  ) {
+    return mergedMessage.contentType;
+  }
+
+  return typeof ctx.schema.defaultContentType === 'string' &&
+    ctx.schema.defaultContentType
+    ? ctx.schema.defaultContentType
+    : undefined;
 }

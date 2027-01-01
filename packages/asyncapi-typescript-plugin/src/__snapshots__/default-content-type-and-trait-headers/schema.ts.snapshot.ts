@@ -20,6 +20,7 @@ export interface components {
             payload: string;
             contentType: "application/xml";
         };
+        /** @description No contentType override */
         rootFallback: {
             payload: string;
             contentType: "application/json";
@@ -57,7 +58,10 @@ export interface components {
         forbidHeaders: {
             headers: never;
         };
-        xmlTrait: {};
+        xmlTrait: {
+            contentType: "application/xml";
+        };
+        /** @description No contentType override */
         emptyTrait: {};
     };
     operationTraits: never;

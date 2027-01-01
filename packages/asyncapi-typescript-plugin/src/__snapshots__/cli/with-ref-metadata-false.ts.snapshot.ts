@@ -339,7 +339,13 @@ export interface components {
         lightMeasuredResponse: {
             name: "lightMeasuredResponse";
             payload?: components["schemas"]["measurementResponsePayload"];
-            headers?: components["messageTraits"]["optionalReplyHeaders"]["headers"];
+            headers?: {
+                "my-app-header"?: number;
+                /** @description Address to reply to */
+                replyTo?: string;
+                /** @description Correlation identifier for request/reply matching. */
+                reqid?: string;
+            };
             contentType: "application/json";
             /** @description Correlation ID. */
             correlationId: {

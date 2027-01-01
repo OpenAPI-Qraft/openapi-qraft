@@ -1,0 +1,27 @@
+address: orders/{region}
+servers:
+  - $ref: ../servers/broker.yaml
+parameters:
+  region:
+    enum:
+      - us
+      - eu
+messages:
+  orderPlaced:
+    name: OrderPlaced
+    payload:
+      type: object
+      required:
+        - orderId
+      properties:
+        orderId:
+          type: string
+  orderConfirmed:
+    name: OrderConfirmed
+    payload:
+      type: object
+      required:
+        - confirmed
+      properties:
+        confirmed:
+          type: boolean

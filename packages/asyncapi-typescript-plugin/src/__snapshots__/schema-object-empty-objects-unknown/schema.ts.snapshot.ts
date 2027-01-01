@@ -4,7 +4,7 @@ export type operations = Record<string, never>;
 export interface components {
     schemas: {
         bareObject: Record<string, unknown>;
-        closedEmptyObject: Record<string, unknown>;
+        closedEmptyObject: Record<string, never>;
     };
     messages: never;
     parameters: never;

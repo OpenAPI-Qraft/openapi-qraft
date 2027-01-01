@@ -44,6 +44,7 @@ export interface components {
         overriddenByInlineTrait: {
             payload: string;
             headers: {
+                baseHeader?: string;
                 inlineHeader: number;
             };
             contentType: "application/json";
@@ -57,11 +58,17 @@ export interface components {
         };
         mergedHeaders: {
             payload: string;
-            headers: components["messageTraits"]["replyHeaders"]["headers"];
+            headers: {
+                requestId?: string;
+                traceId?: string;
+                replyTo: string;
+            };
         };
         messageAndTraitHeaders: {
             payload: string;
             headers: {
+                requestId?: string;
+                traceId?: string;
                 messageHeader: string;
             };
         };
@@ -74,13 +81,20 @@ export interface components {
     replies: never;
     serverVariables: never;
     messageTraits: {
-        firstTrait: {};
-        secondTrait: {};
-        headersOnly: {};
+        firstTrait: {
+            name: "FromFirstTrait";
+        };
+        secondTrait: {
+            name: "FromSecondTrait";
+        };
+        headersOnly: {
+            contentType: "application/json";
+        };
         baseTrait: {
             headers: {
                 baseHeader: string;
             };
+            contentType: "text/plain";
             correlationId: {
                 location: "$message.header#/baseId";
             };
@@ -97,6 +111,7 @@ export interface components {
             };
         };
         "escaped/trait": {
+            name: "FromEscapedTrait";
             headers: {
                 traceId: string;
             };

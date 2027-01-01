@@ -3,45 +3,92 @@ export interface channels {
     inlineChannel: {
         address: "/inline";
         messages: {
-            inlineMessage: unknown;
+            inlineMessage: {
+                payload: {
+                    text: string;
+                };
+            };
         };
     };
-    referencedChannel: {};
+    referencedChannel: components["channels"]["sharedChannel"];
 }
 export interface operations {
+    /**
+     * Inline operation trait summary
+     * @description Adds audit metadata
+     */
     withInlineMessages: {
         action: "send";
         channel: channels["inlineChannel"];
+        messages: [
+            {
+                payload: {
+                    count: number;
+                };
+            }
+        ];
         readonly $refs?: {
             readonly channel: "inlineChannel";
         };
     };
-    referencedOperation: {};
+    referencedOperation: components["operations"]["sharedOperation"];
     withReferencedReply: {
         action: "send";
         channel: channels["inlineChannel"];
+        reply: components["replies"]["sharedReply"];
         readonly $refs?: {
             readonly channel: "inlineChannel";
+            readonly reply: {
+                readonly channel: "inlineChannel";
+                readonly messages: readonly [
+                    "inlineMessage"
+                ];
+            };
         };
     };
 }
 export interface components {
-    schemas: never;
+    schemas: {
+        WrappedMultiFormat: {
+            code: string;
+            $defs: {
+                NestedItem: {
+                    label: string;
+                };
+            };
+        };
+        SchemaPropertyHolder: {
+            schema: string;
+        };
+        AsyncAPI3MultiFormatIdRef: components["messages"]["asyncapi3MultiFormat"]["payload"]["id"];
+        Draft07MultiFormatVersionRef: NonNullable<components["messages"]["jsonSchemaDraft07MultiFormat"]["payload"]>["version"];
+        Draft202012MultiFormatSchemaRef: components["messages"]["jsonSchema202012MultiFormat"]["payload"];
+        WrappedMultiFormatCodeRef: components["schemas"]["WrappedMultiFormat"]["code"];
+        WrappedMultiFormatNestedDefRef: components["schemas"]["WrappedMultiFormat"]["$defs"]["NestedItem"]["label"];
+        AvroMultiFormatInnerRef: unknown;
+        LiteralSchemaPropertyRef: components["schemas"]["SchemaPropertyHolder"]["schema"];
+    };
     messages: {
         asyncapi3MultiFormat: {
-            payload: unknown;
+            payload: {
+                id: string;
+            };
         };
         jsonSchemaDraft07MultiFormat: {
-            payload: unknown;
+            payload?: {
+                version?: number;
+            };
         };
         jsonSchema202012MultiFormat: {
-            payload: unknown;
+            payload?: {
+                active?: boolean;
+            };
         };
         openapi30MultiFormat: {
-            payload: unknown;
+            payload: string | null;
         };
         openapi31MultiFormat: {
-            payload: unknown;
+            payload: string | null;
         };
         avroMultiFormat: {
             payload: unknown;
@@ -54,7 +101,9 @@ export interface components {
         sharedChannel: {
             address: "/shared";
             messages: {
-                reply: unknown;
+                reply: {
+                    payload: boolean;
+                };
             };
         };
     };
@@ -81,6 +130,10 @@ export interface components {
     serverVariables: never;
     messageTraits: never;
     operationTraits: {
+        /**
+         * Audit trait summary
+         * @description Adds audit metadata
+         */
         auditTrait: {
             bindings: unknown;
         };

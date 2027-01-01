@@ -5,6 +5,11 @@ export interface components {
     schemas: {
         Envelope: {
             metadata?: components["schemas"]["Envelope"]["definitions"]["Metadata"];
+            definitions: {
+                Metadata: {
+                    source: string;
+                };
+            };
         };
     };
     messages: never;

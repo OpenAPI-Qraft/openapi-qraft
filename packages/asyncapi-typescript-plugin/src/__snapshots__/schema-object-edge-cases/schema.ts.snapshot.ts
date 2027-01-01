@@ -4,28 +4,22 @@ export type operations = Record<string, never>;
 export interface components {
     schemas: {
         /** @constant */
-        nullConstant: unknown;
+        nullConstant: null;
         defsWithReadOnly: {
             entry?: components["schemas"]["defsWithReadOnly"]["$defs"]["entry"];
             $defs: {
-                entry: string;
+                readonly entry: string;
             };
         };
-        emptyArrayItemsFalse: unknown[];
-        nullableObjectWithAllOf: ({
+        emptyArrayItemsFalse: never[];
+        nullableObjectWithAllOf: {
             name: string;
-        } | null) & {
-            name: string;
-        };
-        nullableObjectWithOneOf: (({
+        } | null;
+        nullableObjectWithOneOf: ({
             left: string;
         } | {
             right: number;
-        }) | null) & ({
-            left: string;
-        } | {
-            right: number;
-        });
+        }) | null;
     };
     messages: never;
     parameters: never;

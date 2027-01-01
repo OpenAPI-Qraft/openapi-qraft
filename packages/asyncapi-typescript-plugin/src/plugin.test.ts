@@ -201,6 +201,86 @@ describe('asyncapi-typescript types generation', () => {
       );
     }
   });
+
+  test('with --default-non-nullable false and --default-non-nullable=false makes defaulted properties optional', async () => {
+    const { QraftCommand } = await import('@qraft/asyncapi-plugin');
+    const { plugin } = await import('./plugin.js');
+
+    const schemaPath = '/mock-fs/asyncapi-default-non-nullable.json';
+    fs.mkdirSync('/mock-fs', { recursive: true });
+    fs.writeFileSync(
+      schemaPath,
+      JSON.stringify({
+        asyncapi: '3.0.0',
+        info: { title: 'Default Non-Nullable', version: '1.0.0' },
+        components: {
+          schemas: {
+            Settings: {
+              type: 'object',
+              properties: {
+                mode: { type: 'string', default: 'standard' },
+              },
+            },
+          },
+        },
+      }),
+      'utf-8'
+    );
+
+    const runWithArgs = async (extraArgs: string[]) => {
+      const command = new QraftCommand(undefined, {
+        defaultFileHeader: createFileHeader('@qraft/cli'),
+      });
+      plugin.setupCommand(command);
+
+      await command.parseAsync([
+        'dummy-node',
+        'dummy-qraft-bin',
+        schemaPath,
+        '-o',
+        '/mock-fs/out',
+        ...extraArgs,
+      ]);
+
+      return fs.readFileSync('/mock-fs/out/schema.ts', 'utf-8');
+    };
+
+    expect(await runWithArgs([])).toContain('mode: string;');
+    expect(await runWithArgs(['--default-non-nullable'])).toContain(
+      'mode: string;'
+    );
+    expect(await runWithArgs(['--default-non-nullable=true'])).toContain(
+      'mode: string;'
+    );
+    expect(await runWithArgs(['--default-non-nullable', 'false'])).toContain(
+      'mode?: string;'
+    );
+    expect(await runWithArgs(['--default-non-nullable=false'])).toContain(
+      'mode?: string;'
+    );
+  });
+});
+
+describe('--default-non-nullable validation', () => {
+  it('rejects invalid CLI values via QraftCommand', async () => {
+    const { QraftCommand } = await import('@qraft/asyncapi-plugin');
+    const { plugin } = await import('./plugin.js');
+    const command = new QraftCommand();
+    plugin.setupCommand(command);
+
+    await expect(
+      command.parseAsync([
+        'dummy-node',
+        'dummy-qraft-bin',
+        './asyncapi.json',
+        '-o',
+        '/mock-fs',
+        '--default-non-nullable=invalid',
+      ])
+    ).rejects.toMatchObject({
+      code: 'commander.invalidArgument',
+    });
+  });
 });
 
 describe('--ref-metadata validation', () => {

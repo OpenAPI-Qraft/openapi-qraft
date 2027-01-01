@@ -5,6 +5,7 @@ import {
   createSchemaTypesFileNameOptionParser,
   stripTypeScriptExtension,
 } from '@qraft/plugin/lib/generatedFilename';
+import { parseBooleanOption } from '@qraft/plugin/lib/parseBooleanOption';
 import { generateSchemaTypes } from './generateSchemaTypes.js';
 import { createOpenapiTypesImportPath } from './lib/createOpenapiTypesImportPath.js';
 
@@ -37,8 +38,10 @@ export const plugin: QraftCommandPlugin = {
         'Generate `unknown` instead of `Record<string, never>` for empty objects'
       )
       .option(
-        '--default-non-nullable',
-        'Set to `false` to ignore default values when generating non-nullable types'
+        '--default-non-nullable [bool]',
+        'Set to `false` to ignore default values when generating non-nullable types',
+        parseBooleanOption,
+        true
       )
       .option(
         '--properties-required-by-default',

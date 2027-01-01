@@ -32,8 +32,10 @@ export const plugin: QraftCommandPlugin<QraftCommand> = {
         'Generate `unknown` instead of `Record<string, never>` for empty objects'
       )
       .option(
-        '--default-non-nullable',
-        'Set to `false` to ignore default values when generating non-nullable types'
+        '--default-non-nullable [bool]',
+        'Set to `false` to ignore default values when generating non-nullable types',
+        parseBooleanOption,
+        true
       )
       .option(
         '--properties-required-by-default',

@@ -1,0 +1,128 @@
+# Intentional edge case: RFC 7396 null deletion on description/headers, missing trait ref, multi-format headers (Draft-07 and Avro), and unresolvable external overriding refs
+asyncapi: '3.0.0'
+info:
+  title: Traits Deep Merge and Edge Cases
+  version: '1.0.0'
+channels:
+  orders:
+    address: /orders
+    messages:
+      created:
+        traits:
+          - $ref: '#/components/messageTraits/documentedTrait'
+        payload:
+          type: string
+operations:
+  sendOrder:
+    action: send
+    channel:
+      $ref: '#/channels/orders'
+    traits:
+      - $ref: '#/components/operationTraits/replyTrait'
+      # Intentional edge case: unresolved local trait reference
+      - $ref: '#/components/operationTraits/missingTrait'
+  sendWithReplyOverride:
+    action: send
+    channel:
+      $ref: '#/channels/orders'
+    traits:
+      - $ref: '#/components/operationTraits/replyTrait'
+    reply:
+      address:
+        location: '$message.header#/overrideReplyTo'
+components:
+  schemas:
+    BaseHeaders:
+      type: object
+      properties:
+        baseHeader:
+          type: string
+  messageTraits:
+    documentedTrait:
+      title: Trait Title
+      summary: Trait summary text
+      description: Trait description text
+      contentType: application/json
+    multiFormatHeadersTrait:
+      headers:
+        schemaFormat: 'application/schema+json;version=draft-07'
+        schema:
+          $ref: '#/components/schemas/BaseHeaders'
+    # Intentional edge case: null deletion header on a trait
+    clearHeadersTrait:
+      headers: null
+    baseCorrelationTrait:
+      correlationId:
+        location: '$message.header#/baseCorrelation'
+  operationTraits:
+    replyTrait:
+      title: Reply Trait Title
+      description: Inherited operation description
+      reply:
+        address:
+          location: '$message.header#/replyTo'
+        channel:
+          $ref: '#/channels/orders'
+        messages:
+          - $ref: '#/channels/orders/messages/created'
+      bindings: {}
+  messages:
+    inheritedDocs:
+      traits:
+        - $ref: '#/components/messageTraits/documentedTrait'
+      payload:
+        type: string
+    overriddenDocs:
+      summary: Message own summary
+      # Intentional edge case: null deletion removes inherited description
+      description: null
+      traits:
+        - $ref: '#/components/messageTraits/documentedTrait'
+      payload:
+        type: string
+    mergedMultiFormatAndPlain:
+      traits:
+        - $ref: '#/components/messageTraits/multiFormatHeadersTrait'
+      headers:
+        type: object
+        properties:
+          extraHeader:
+            type: number
+        required:
+          - extraHeader
+      payload:
+        type: string
+    overriddenByAvroHeaders:
+      traits:
+        - $ref: '#/components/messageTraits/multiFormatHeadersTrait'
+      # Intentional edge case: unsupported Avro schema format overriding multi-format trait headers
+      headers:
+        schemaFormat: 'application/vnd.apache.avro;version=1.9.0'
+        schema:
+          type: record
+          name: AvroHeaders
+          fields: []
+      payload:
+        type: string
+    overriddenByUnresolvableHeadersRef:
+      traits:
+        - $ref: '#/components/messageTraits/multiFormatHeadersTrait'
+      # Intentional edge case: unresolvable external ref overriding trait headers
+      headers:
+        $ref: 'external.yaml#/components/schemas/RemoteHeaders'
+      payload:
+        type: string
+    overriddenByUnresolvableCorrelationRef:
+      traits:
+        - $ref: '#/components/messageTraits/baseCorrelationTrait'
+      # Intentional edge case: unresolvable external ref overriding trait correlationId
+      correlationId:
+        $ref: 'external.yaml#/components/correlationIds/RemoteCorrelation'
+      payload:
+        type: string
+    headersClearedByNullTrait:
+      traits:
+        - $ref: '#/components/messageTraits/multiFormatHeadersTrait'
+        - $ref: '#/components/messageTraits/clearHeadersTrait'
+      payload:
+        type: string
