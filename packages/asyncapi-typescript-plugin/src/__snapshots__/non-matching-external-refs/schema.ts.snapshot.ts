@@ -11,12 +11,21 @@ export interface operations {
     nonMatchingRefsOperation: {
         action: "send";
         messages: [
-            components["messages"]["orderCreated"]
+            components["messages"]["orderCreated"],
+            {
+                payload: string;
+            }
         ];
         reply: {
+            channel: components["channels"]["orders"];
             messages: [
                 unknown
             ];
+        };
+        readonly $refs?: {
+            readonly reply: {
+                readonly channel: "orders";
+            };
         };
     };
 }

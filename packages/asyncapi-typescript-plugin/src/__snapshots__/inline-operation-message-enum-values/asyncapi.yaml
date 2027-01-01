@@ -1,0 +1,69 @@
+# Intentional edge case: type: [string, null] with nullable: true
+asyncapi: '3.0.0'
+info:
+  title: Inline Operation Message Enum Values
+  version: '1.0.0'
+channels:
+  orders:
+    address: /orders
+operations:
+  sendOrder:
+    action: send
+    channel:
+      $ref: '#/channels/orders'
+    messages:
+      - payload:
+          type: object
+          properties:
+            status:
+              type: string
+              enum:
+                - pending
+                - confirmed
+          required:
+            - status
+      - payload:
+          type: object
+          properties:
+            reason:
+              type: string
+          required:
+            - reason
+    reply:
+      channel:
+        $ref: '#/channels/orders'
+      messages:
+        - payload:
+            type: object
+            properties:
+              outcome:
+                type: string
+                enum:
+                  - accepted
+                  - rejected
+            required:
+              - outcome
+components:
+  schemas:
+    MultiTypeUnion:
+      type:
+        - string
+        - number
+      oneOf:
+        - type: string
+          enum:
+            - alpha
+            - beta
+        - type: number
+          enum:
+            - 10
+            - 20
+    NullableLiteralNullType:
+      type:
+        - string
+        - null
+      nullable: true
+    InlineMessageStatusRef:
+      $ref: '#/operations/sendOrder/messages/0/payload/properties/status'
+    InlineReplyOutcomeRef:
+      $ref: '#/operations/sendOrder/reply/messages/0/payload/properties/outcome'

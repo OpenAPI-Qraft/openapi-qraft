@@ -34,6 +34,12 @@ import {
   buildLocalRefType,
   parseLocalJsonPointer,
 } from '../utils/json-pointer.js';
+import {
+  isMultiFormatSchemaObject,
+  unwrapMultiFormatSchema,
+} from '../utils/multi-format-schema.js';
+import { isSchemaPropertyRequired } from '../utils/schema-optionality.js';
+import { isDeprecatedEntry } from '../utils/ts.js';
 
 export interface TransformSchemaOptions {
   path?: string;
@@ -150,11 +156,26 @@ function transformSchemaObjectWithComposition(
   }
 
   if ('$ref' in schemaObject) {
-    return buildLocalRefType(schemaObject.$ref);
+    return buildLocalRefType(schemaObject.$ref, options.ctx);
   }
 
-  if (schemaObject.const !== null && schemaObject.const !== undefined) {
-    return tsLiteral(schemaObject.const);
+  if (isMultiFormatSchemaObject(schemaObject)) {
+    const unwrapped = unwrapMultiFormatSchema(schemaObject);
+    if (!unwrapped.supported) {
+      return UNKNOWN;
+    }
+
+    return transformSchemaObject(
+      unwrapped.schema as SchemaObject | ReferenceObject,
+      {
+        ...options,
+        schema: unwrapped.schema as SchemaObject | ReferenceObject,
+      }
+    );
+  }
+
+  if (schemaObject.const !== undefined) {
+    return schemaObject.const === null ? NULL : tsLiteral(schemaObject.const);
   }
 
   if (
@@ -244,10 +265,63 @@ function transformSchemaObjectWithComposition(
     return unionType;
   }
 
-  function collectUnionCompositions(items: (SchemaObject | ReferenceObject)[]) {
+  let typeArrayCoreType: ts.TypeNode | undefined;
+  let typeArrayHasNull = false;
+
+  if (Array.isArray(schemaObject.type)) {
+    const { nullable: _nullable, ...branchBase } = schemaObject;
+    const nonNullTypes: string[] = [];
+
+    for (const typeEntry of schemaObject.type) {
+      if (typeEntry === 'null' || typeEntry === null) {
+        typeArrayHasNull = true;
+      } else {
+        nonNullTypes.push(typeEntry);
+      }
+    }
+
+    const shouldBeNullable = typeArrayHasNull || Boolean(schemaObject.nullable);
+
+    if (nonNullTypes.length === 0) {
+      return shouldBeNullable ? NULL : NEVER;
+    }
+
+    if (nonNullTypes.length === 1) {
+      const nonNullType = transformSchemaObject(
+        { ...branchBase, type: nonNullTypes[0] } as SchemaObject,
+        options
+      );
+      return shouldBeNullable ? tsUnion([nonNullType, NULL]) : nonNullType;
+    }
+
+    const {
+      allOf: _allOf,
+      anyOf: _anyOf,
+      oneOf: _oneOf,
+      ...typeOnlyBase
+    } = branchBase;
+    typeArrayCoreType = tsUnion(
+      nonNullTypes.map((typeEntry) =>
+        transformSchemaObject(
+          { ...typeOnlyBase, type: typeEntry } as SchemaObject,
+          options
+        )
+      )
+    );
+  }
+
+  function collectUnionCompositions(
+    items: (SchemaObject | ReferenceObject)[],
+    unionKey: 'anyOf' | 'oneOf'
+  ) {
     const output: ts.TypeNode[] = [];
-    for (const item of items) {
-      output.push(transformSchemaObject(item, options));
+    for (let index = 0; index < items.length; index++) {
+      output.push(
+        transformSchemaObject(items[index], {
+          ...options,
+          path: createRef([options.path, unionKey, String(index)]),
+        })
+      );
     }
     return output;
   }
@@ -295,7 +369,8 @@ function transformSchemaObjectWithComposition(
 
   let finalType: ts.TypeNode | undefined = undefined;
 
-  const coreObjectType = transformSchemaObjectCore(schemaObject, options);
+  const coreObjectType =
+    typeArrayCoreType ?? transformSchemaObjectCore(schemaObject, options);
   const allOfType = collectAllOfCompositions(
     schemaObject.allOf ?? [],
     schemaObject.required
@@ -310,7 +385,7 @@ function transformSchemaObjectWithComposition(
     ]);
   }
 
-  const anyOfType = collectUnionCompositions(schemaObject.anyOf ?? []);
+  const anyOfType = collectUnionCompositions(schemaObject.anyOf ?? [], 'anyOf');
   if (anyOfType.length) {
     finalType = tsUnion([...(finalType ? [finalType] : []), ...anyOfType]);
   }
@@ -320,7 +395,8 @@ function transformSchemaObjectWithComposition(
       ('type' in schemaObject &&
         schemaObject.type === 'object' &&
         (schemaObject.enum as (SchemaObject | ReferenceObject)[])) ||
-      []
+      [],
+    'oneOf'
   );
   if (oneOfType.length) {
     if (oneOfType.every(tsIsPrimitive)) {
@@ -335,16 +411,25 @@ function transformSchemaObjectWithComposition(
 
   if (!finalType) {
     if ('type' in schemaObject) {
-      finalType = tsRecord(
-        STRING,
-        options.ctx.emptyObjectsUnknown ? UNKNOWN : NEVER
-      );
+      if (schemaObject.additionalProperties === false) {
+        finalType = tsRecord(STRING, NEVER);
+      } else if (options.ctx.additionalProperties) {
+        finalType = createAdditionalPropertiesIndexNode(
+          UNKNOWN,
+          options.ctx.immutable
+        );
+      } else {
+        finalType = tsRecord(
+          STRING,
+          options.ctx.emptyObjectsUnknown ? UNKNOWN : NEVER
+        );
+      }
     } else {
       finalType = UNKNOWN;
     }
   }
 
-  if (finalType !== UNKNOWN && schemaObject.nullable) {
+  if (finalType !== UNKNOWN && (schemaObject.nullable || typeArrayHasNull)) {
     finalType = tsNullable([finalType]);
   }
 
@@ -383,6 +468,8 @@ function transformSchemaObjectCore(
             (item) => transformSchemaObject(item, options)
           )
         );
+      } else if (schemaObject.items === false) {
+        itemType = NEVER;
       } else if (schemaObject.items) {
         if (
           hasKey(schemaObject.items, 'type') &&
@@ -411,23 +498,6 @@ function transformSchemaObjectCore(
           )
         : finalType;
     }
-
-    if (Array.isArray(schemaObject.type) && !Array.isArray(schemaObject)) {
-      const uniqueTypes: ts.TypeNode[] = [];
-      for (const t of schemaObject.type) {
-        if (t === 'null' || t === null) {
-          uniqueTypes.push(NULL);
-        } else {
-          uniqueTypes.push(
-            transformSchemaObject(
-              { ...schemaObject, type: t } as SchemaObject,
-              options
-            )
-          );
-        }
-      }
-      return tsUnion(uniqueTypes);
-    }
   }
 
   const coreObjectType: ts.TypeElement[] = [];
@@ -438,7 +508,8 @@ function transformSchemaObjectCore(
       Object.keys(schemaObject.properties).length) ||
     ('additionalProperties' in schemaObject &&
       schemaObject.additionalProperties) ||
-    ('$defs' in schemaObject && schemaObject.$defs)
+    ('$defs' in schemaObject && schemaObject.$defs) ||
+    ('definitions' in schemaObject && schemaObject.definitions)
   ) {
     if (Object.keys(schemaObject.properties ?? {}).length) {
       for (const [k, v] of getEntries(
@@ -446,33 +517,22 @@ function transformSchemaObjectCore(
         options.ctx
       )) {
         if (
+          v === null ||
           (typeof v !== 'object' && typeof v !== 'boolean') ||
           Array.isArray(v)
         ) {
           throw new QraftCliError(
             `${options.path}: invalid property ${k}. Expected Schema Object or boolean, got ${
-              Array.isArray(v) ? 'Array' : typeof v
+              v === null ? 'null' : Array.isArray(v) ? 'Array' : typeof v
             }`,
             { code: 'ERR_INVALID_ASYNCAPI_SCHEMA' }
           );
         }
 
-        const { $ref, readOnly, hasDefault } =
-          typeof v === 'object'
-            ? {
-                $ref: '$ref' in v && v.$ref,
-                readOnly: 'readOnly' in v && v.readOnly,
-                hasDefault: 'default' in v && v.default !== undefined,
-              }
-            : {};
+        const readOnly = typeof v === 'object' && 'readOnly' in v && v.readOnly;
 
-        if (options.ctx.excludeDeprecated) {
-          const resolved = $ref
-            ? options.ctx.resolve<SchemaObject>($ref as string)
-            : v;
-          if ((resolved as SchemaObject)?.deprecated) {
-            continue;
-          }
+        if (isDeprecatedEntry(v, options.ctx)) {
+          continue;
         }
         const propOptions: TransformSchemaOptions = {
           ...options,
@@ -484,12 +544,7 @@ function transformSchemaObjectCore(
         );
         const optional =
           questionToken ||
-          !(
-            schemaObject.required?.includes(k) ||
-            (schemaObject.required === undefined &&
-              options.ctx.propertiesRequiredByDefault) ||
-            (hasDefault && options.ctx.defaultNonNullable)
-          )
+          !isSchemaPropertyRequired(schemaObject, k, v, options.ctx)
             ? QUESTION_TOKEN
             : undefined;
 
@@ -501,44 +556,31 @@ function transformSchemaObjectCore(
           optional,
           type
         );
-        addJSDocComment(v as any, property);
+        if (typeof v === 'object') {
+          addJSDocComment(v as any, property);
+        }
         coreObjectType.push(property);
       }
     }
 
-    if (
-      schemaObject.$defs &&
-      typeof schemaObject.$defs === 'object' &&
-      Object.keys(schemaObject.$defs).length
-    ) {
-      const defKeys: ts.TypeElement[] = [];
-      for (const [k, v] of Object.entries(schemaObject.$defs)) {
-        const property = ts.factory.createPropertySignature(
-          tsModifiers({
-            readonly:
-              options.ctx.immutable || ('readonly' in v && !!v.readOnly),
-          }),
-          tsPropertyIndex(k),
-          undefined,
-          transformSchemaObject(v, {
-            ...options,
-            path: createRef([options.path, '$defs', k]),
-          })
-        );
-        addJSDocComment(v, property);
-        defKeys.push(property);
-      }
-      coreObjectType.push(
-        ts.factory.createPropertySignature(
-          undefined,
-          tsPropertyIndex('$defs'),
-          undefined,
-          ts.factory.createTypeLiteralNode(defKeys)
-        )
-      );
-    }
+    appendSchemaDefinitions(
+      coreObjectType,
+      '$defs',
+      schemaObject.$defs,
+      options
+    );
+    appendSchemaDefinitions(
+      coreObjectType,
+      'definitions',
+      schemaObject.definitions,
+      options
+    );
 
-    if (schemaObject.additionalProperties || options.ctx.additionalProperties) {
+    if (
+      schemaObject.additionalProperties ||
+      (options.ctx.additionalProperties &&
+        schemaObject.additionalProperties !== false)
+    ) {
       const hasExplicitAdditionalProperties =
         typeof schemaObject.additionalProperties === 'object' &&
         Object.keys(schemaObject.additionalProperties).length;
@@ -552,23 +594,7 @@ function transformSchemaObjectCore(
         ...(coreObjectType.length
           ? [ts.factory.createTypeLiteralNode(coreObjectType)]
           : []),
-        ts.factory.createTypeLiteralNode([
-          ts.factory.createIndexSignature(
-            tsModifiers({
-              readonly: options.ctx.immutable,
-            }),
-            [
-              ts.factory.createParameterDeclaration(
-                undefined,
-                undefined,
-                ts.factory.createIdentifier('key'),
-                undefined,
-                STRING
-              ),
-            ],
-            addlType
-          ),
-        ]),
+        createAdditionalPropertiesIndexNode(addlType, options.ctx.immutable),
       ]);
     }
   }
@@ -576,6 +602,92 @@ function transformSchemaObjectCore(
   return coreObjectType.length
     ? ts.factory.createTypeLiteralNode(coreObjectType)
     : undefined;
+}
+
+function appendSchemaDefinitions(
+  target: ts.TypeElement[],
+  definitionsKey: '$defs' | 'definitions',
+  definitions:
+    | Record<string, SchemaObject | ReferenceObject | boolean>
+    | undefined,
+  options: TransformSchemaOptions
+): void {
+  if (
+    !definitions ||
+    typeof definitions !== 'object' ||
+    Object.keys(definitions).length === 0
+  ) {
+    return;
+  }
+
+  const definitionKeys: ts.TypeElement[] = [];
+  for (const [k, v] of getEntries(definitions, {
+    alphabetize: options.ctx.alphabetize,
+    excludeDeprecated: false,
+  })) {
+    if (
+      v === null ||
+      (typeof v !== 'object' && typeof v !== 'boolean') ||
+      Array.isArray(v)
+    ) {
+      throw new QraftCliError(
+        `${options.path}: invalid ${definitionsKey} entry ${k}. Expected Schema Object or boolean, got ${
+          v === null ? 'null' : Array.isArray(v) ? 'Array' : typeof v
+        }`,
+        { code: 'ERR_INVALID_ASYNCAPI_SCHEMA' }
+      );
+    }
+
+    const isReadOnly =
+      typeof v === 'object' && 'readOnly' in v && Boolean(v.readOnly);
+    const property = ts.factory.createPropertySignature(
+      tsModifiers({
+        readonly: options.ctx.immutable || isReadOnly,
+      }),
+      tsPropertyIndex(k),
+      undefined,
+      transformSchemaObject(v as SchemaObject | ReferenceObject, {
+        ...options,
+        path: createRef([options.path, definitionsKey, k]),
+      })
+    );
+    if (typeof v === 'object') {
+      addJSDocComment(v as any, property);
+    }
+    definitionKeys.push(property);
+  }
+
+  target.push(
+    ts.factory.createPropertySignature(
+      undefined,
+      tsPropertyIndex(definitionsKey),
+      undefined,
+      ts.factory.createTypeLiteralNode(definitionKeys)
+    )
+  );
+}
+
+function createAdditionalPropertiesIndexNode(
+  valueType: ts.TypeNode,
+  immutable: boolean
+): ts.TypeLiteralNode {
+  return ts.factory.createTypeLiteralNode([
+    ts.factory.createIndexSignature(
+      tsModifiers({
+        readonly: immutable,
+      }),
+      [
+        ts.factory.createParameterDeclaration(
+          undefined,
+          undefined,
+          ts.factory.createIdentifier('key'),
+          undefined,
+          STRING
+        ),
+      ],
+      valueType
+    ),
+  ]);
 }
 
 function hasKey<K extends string>(
@@ -624,6 +736,24 @@ function createEnumValuesRefOptions(pointer: string[]): {
       }
     }
 
+    if (
+      isOperationMessageTupleSegment(pointer, i) &&
+      i < pointer.length - 1 &&
+      /^\d+$/.test(pointer[i + 1])
+    ) {
+      cleanedPointer.push(segment);
+      i++;
+
+      const remainingSegments = pointer.slice(i + 1);
+      for (const seg of remainingSegments) {
+        if (seg !== 'anyOf' && seg !== 'oneOf' && !/^\d+$/.test(seg)) {
+          extractProperties.push(seg);
+        }
+      }
+
+      continue;
+    }
+
     cleanedPointer.push(segment);
   }
 
@@ -631,4 +761,31 @@ function createEnumValuesRefOptions(pointer: string[]): {
     cleanedPointer,
     extractProperties,
   };
+}
+
+function isOperationMessageTupleSegment(
+  pointer: readonly string[],
+  index: number
+): boolean {
+  if (pointer[index] !== 'messages') {
+    return false;
+  }
+
+  if (pointer[0] === 'operations') {
+    return index === 2 || (index === 3 && pointer[2] === 'reply');
+  }
+
+  if (pointer[0] === 'components') {
+    if (pointer[1] === 'operations') {
+      return index === 3 || (index === 4 && pointer[3] === 'reply');
+    }
+    if (pointer[1] === 'replies') {
+      return index === 3;
+    }
+    if (pointer[1] === 'operationTraits') {
+      return index === 4 && pointer[3] === 'reply';
+    }
+  }
+
+  return false;
 }

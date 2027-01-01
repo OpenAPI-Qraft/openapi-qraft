@@ -1,0 +1,2 @@
+host: orders.broker.example.com:9092
+protocol: kafka

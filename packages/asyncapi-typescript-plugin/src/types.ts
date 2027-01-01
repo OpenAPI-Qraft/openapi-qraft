@@ -47,10 +47,14 @@ export interface TransformObject {
 
 export interface SchemaObject {
   type?: string | string[];
-  properties?: Record<string, SchemaObject | ReferenceObject>;
+  properties?: Record<string, SchemaObject | ReferenceObject | boolean>;
   additionalProperties?: boolean | SchemaObject | ReferenceObject;
   required?: string[];
-  items?: SchemaObject | ReferenceObject;
+  items?:
+    | SchemaObject
+    | ReferenceObject
+    | (SchemaObject | ReferenceObject)[]
+    | boolean;
   allOf?: (SchemaObject | ReferenceObject)[];
   anyOf?: (SchemaObject | ReferenceObject)[];
   oneOf?: (SchemaObject | ReferenceObject)[];
@@ -69,7 +73,10 @@ export interface SchemaObject {
   minItems?: number;
   maxItems?: number;
   prefixItems?: (SchemaObject | ReferenceObject)[];
-  $defs?: Record<string, SchemaObject>;
+  $defs?: Record<string, SchemaObject | ReferenceObject | boolean>;
+  definitions?: Record<string, SchemaObject | ReferenceObject | boolean>;
+  schemaFormat?: string;
+  schema?: unknown;
   'x-enum-varnames'?: string[];
   'x-enumNames'?: string[];
   'x-enum-descriptions'?: string[];
@@ -139,6 +146,18 @@ export interface AsyncAPIOperationReplyObject {
   address?: AsyncAPIReplyAddressObject | ReferenceObject;
 }
 
+export interface AsyncAPIOperationTraitObject {
+  title?: string;
+  summary?: string;
+  description?: string;
+  deprecated?: boolean;
+  security?: unknown[];
+  tags?: Array<{ name: string; description?: string }>;
+  reply?: AsyncAPIOperationReplyObject | ReferenceObject;
+  bindings?: Record<string, unknown>;
+  [key: `x-${string}`]: unknown;
+}
+
 export interface AsyncAPIOperationObject {
   action: 'send' | 'receive';
   channel?: ReferenceObject;
@@ -148,7 +167,7 @@ export interface AsyncAPIOperationObject {
   summary?: string;
   description?: string;
   deprecated?: boolean;
-  traits?: ReferenceObject[];
+  traits?: (ReferenceObject | AsyncAPIOperationTraitObject)[];
   bindings?: Record<string, unknown>;
   [key: `x-${string}`]: unknown;
 }
@@ -225,7 +244,10 @@ export interface AsyncAPIComponentsObject {
     AsyncAPIServerVariableObject | ReferenceObject
   >;
   messageTraits?: Record<string, AsyncAPIMessageTraitObject | ReferenceObject>;
-  operationTraits?: Record<string, unknown>;
+  operationTraits?: Record<
+    string,
+    AsyncAPIOperationTraitObject | ReferenceObject
+  >;
   replyAddresses?: Record<string, AsyncAPIReplyAddressObject | ReferenceObject>;
   correlationIds?: Record<
     string,

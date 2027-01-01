@@ -1,10 +1,12 @@
 import type {
   AsyncAPIChannelObject,
   AsyncAPIContext,
+  AsyncAPIMessageObject,
   AsyncAPIParameterObject,
   ReferenceObject,
 } from '../types.js';
 import {
+  createRef,
   getEntries,
   NEVER,
   tsLiteral,
@@ -15,6 +17,7 @@ import ts from 'typescript';
 import {
   buildLocalRefType,
   createIndexedAccessType,
+  extractComponentKeyFromRef,
   extractServerKeyFromRef,
 } from '../utils/json-pointer.js';
 import {
@@ -26,14 +29,18 @@ import {
   addSchemaDocComment,
   createTupleType,
   isDeprecatedEntry,
+  isReferenceObject,
 } from '../utils/ts.js';
+import transformMessageObject, {
+  getMergedMessageDocSource,
+} from './messages-object.js';
 import { createParameterProperty } from './parameter-object.js';
 
 export default function transformChannelsObject(
   ctx: AsyncAPIContext
 ): ts.TypeNode {
   const channelsObj = ctx.schema.channels as
-    | Record<string, AsyncAPIChannelObject>
+    | Record<string, AsyncAPIChannelObject | ReferenceObject>
     | undefined;
 
   if (!channelsObj || typeof channelsObj !== 'object') {
@@ -43,7 +50,23 @@ export default function transformChannelsObject(
   const members: ts.TypeElement[] = [];
 
   for (const [channelId, channel] of getEntries(channelsObj, ctx)) {
-    if (!channel || typeof channel !== 'object') {
+    if (
+      !channel ||
+      typeof channel !== 'object' ||
+      isDeprecatedEntry(channel, ctx)
+    ) {
+      continue;
+    }
+
+    if (isReferenceObject(channel)) {
+      members.push(
+        ts.factory.createPropertySignature(
+          tsModifiers({ readonly: ctx.immutable }),
+          tsPropertyIndex(channelId),
+          undefined,
+          buildLocalRefType(channel.$ref, ctx)
+        )
+      );
       continue;
     }
 
@@ -51,13 +74,10 @@ export default function transformChannelsObject(
       tsModifiers({ readonly: ctx.immutable }),
       tsPropertyIndex(channelId),
       undefined,
-      transformChannelObject(channel, ctx)
+      transformChannelObject(channel, ctx, createRef(['channels', channelId]))
     );
 
-    if (!('$ref' in channel)) {
-      addSchemaDocComment(channel, property);
-    }
-
+    addSchemaDocComment(channel, property);
     members.push(property);
   }
 
@@ -71,7 +91,8 @@ export default function transformChannelsObject(
  */
 export function transformChannelObject(
   channel: AsyncAPIChannelObject,
-  ctx: AsyncAPIContext
+  ctx: AsyncAPIContext,
+  channelPath = '#/channels'
 ): ts.TypeNode {
   const channelMembers: ts.TypeElement[] = [];
 
@@ -89,25 +110,42 @@ export function transformChannelObject(
   if (channel.messages && typeof channel.messages === 'object') {
     const messageMembers: ts.TypeElement[] = [];
 
-    for (const [messageId, message] of Object.entries(channel.messages)) {
-      let messageType: ts.TypeNode;
-
-      if (message && '$ref' in message) {
-        messageType = buildLocalRefType((message as ReferenceObject).$ref);
-      } else {
-        messageType = ts.factory.createKeywordTypeNode(
-          ts.SyntaxKind.UnknownKeyword
-        );
+    for (const [messageId, message] of getEntries<
+      AsyncAPIMessageObject | ReferenceObject
+    >(channel.messages, ctx)) {
+      if (
+        !message ||
+        typeof message !== 'object' ||
+        isDeprecatedEntry(message, ctx)
+      ) {
+        continue;
       }
 
-      messageMembers.push(
-        ts.factory.createPropertySignature(
-          tsModifiers({ readonly: ctx.immutable }),
-          tsPropertyIndex(messageId),
-          undefined,
-          messageType
-        )
+      if (isReferenceObject(message)) {
+        messageMembers.push(
+          ts.factory.createPropertySignature(
+            tsModifiers({ readonly: ctx.immutable }),
+            tsPropertyIndex(messageId),
+            undefined,
+            buildLocalRefType(message.$ref, ctx)
+          )
+        );
+        continue;
+      }
+
+      const mergedDocSource = getMergedMessageDocSource(message, ctx);
+
+      const messageProperty = ts.factory.createPropertySignature(
+        tsModifiers({ readonly: ctx.immutable }),
+        tsPropertyIndex(messageId),
+        undefined,
+        transformMessageObject(message, {
+          path: createRef([channelPath, 'messages', messageId]),
+          ctx,
+        })
       );
+      addSchemaDocComment(mergedDocSource, messageProperty);
+      messageMembers.push(messageProperty);
     }
 
     channelMembers.push(
@@ -156,13 +194,26 @@ export function transformChannelObject(
     const refServerIds: string[] = [];
 
     for (const serverRef of channel.servers) {
-      if (serverRef && '$ref' in serverRef) {
-        const serverId = extractServerKeyFromRef(serverRef.$ref);
+      if (!isReferenceObject(serverRef) || isDeprecatedEntry(serverRef, ctx)) {
+        continue;
+      }
 
-        if (serverId) {
-          refServerIds.push(serverId);
-          serverTypes.push(createIndexedAccessType('servers', [serverId]));
-        }
+      const rootServerId = extractServerKeyFromRef(serverRef.$ref);
+      if (rootServerId) {
+        refServerIds.push(rootServerId);
+        serverTypes.push(createIndexedAccessType('servers', [rootServerId]));
+        continue;
+      }
+
+      const componentServerId = extractComponentKeyFromRef(
+        serverRef.$ref,
+        'servers'
+      );
+      if (componentServerId) {
+        refServerIds.push(componentServerId);
+        serverTypes.push(
+          createIndexedAccessType('components', ['servers', componentServerId])
+        );
       }
     }
 

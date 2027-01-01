@@ -69,6 +69,45 @@ components:
         $ref: '#/channels/inlineChannel'
       messages:
         - $ref: '#/channels/inlineChannel/messages/inlineMessage'
+  schemas:
+    WrappedMultiFormat:
+      schemaFormat: 'application/schema+json;version=draft-07'
+      schema:
+        type: object
+        properties:
+          code:
+            type: string
+        required:
+          - code
+        $defs:
+          NestedItem:
+            type: object
+            properties:
+              label:
+                type: string
+            required:
+              - label
+    SchemaPropertyHolder:
+      type: object
+      properties:
+        schema:
+          type: string
+      required:
+        - schema
+    AsyncAPI3MultiFormatIdRef:
+      $ref: '#/components/messages/asyncapi3MultiFormat/payload/schema/properties/id'
+    Draft07MultiFormatVersionRef:
+      $ref: '#/components/messages/jsonSchemaDraft07MultiFormat/payload/schema/properties/version'
+    Draft202012MultiFormatSchemaRef:
+      $ref: '#/components/messages/jsonSchema202012MultiFormat/payload/schema'
+    WrappedMultiFormatCodeRef:
+      $ref: '#/components/schemas/WrappedMultiFormat/schema/properties/code'
+    WrappedMultiFormatNestedDefRef:
+      $ref: '#/components/schemas/WrappedMultiFormat/schema/$defs/NestedItem/properties/label'
+    AvroMultiFormatInnerRef:
+      $ref: '#/components/messages/avroMultiFormat/payload/schema/fields/0'
+    LiteralSchemaPropertyRef:
+      $ref: '#/components/schemas/SchemaPropertyHolder/properties/schema'
   messages:
     asyncapi3MultiFormat:
       payload:

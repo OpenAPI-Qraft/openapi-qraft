@@ -188,7 +188,7 @@ describe('CLI binary help output', { timeout: 30_000 }, () => {
           --immutable                                      Generate readonly types
           --additional-properties                          Treat schema objects as if \`additionalProperties: true\` is set
           --empty-objects-unknown                          Generate \`unknown\` instead of \`Record<string, never>\` for empty objects
-          --default-non-nullable                           Set to \`false\` to ignore default values when generating non-nullable types
+          --default-non-nullable [bool]                    Set to \`false\` to ignore default values when generating non-nullable types (default: true)
           --properties-required-by-default                 Treat schema objects as if \`required\` is set to all properties by default
           --array-length                                   Generate tuples using array minItems / maxItems
           --path-params-as-types                           Convert paths to template literal types
@@ -257,7 +257,7 @@ describe('CLI binary help output', { timeout: 30_000 }, () => {
           --immutable                                                   Generate readonly types
           --additional-properties                                       Treat schema objects as if \`additionalProperties: true\` is set
           --empty-objects-unknown                                       Generate \`unknown\` instead of \`Record<string, never>\` for empty objects
-          --default-non-nullable                                        Set to \`false\` to ignore default values when generating non-nullable types
+          --default-non-nullable [bool]                                 Set to \`false\` to ignore default values when generating non-nullable types (default: true)
           --properties-required-by-default                              Treat schema objects as if \`required\` is set to all properties by default
           --array-length                                                Generate tuples using array minItems / maxItems
           --path-params-as-types                                        Convert paths to template literal types
@@ -364,8 +364,9 @@ describe('CLI binary help output', { timeout: 30_000 }, () => {
                                              \`additionalProperties: true\` is set
           --empty-objects-unknown            Generate \`unknown\` instead of
                                              \`Record<string, never>\` for empty objects
-          --default-non-nullable             Set to \`false\` to ignore default values
+          --default-non-nullable [bool]      Set to \`false\` to ignore default values
                                              when generating non-nullable types
+                                             (default: true)
           --properties-required-by-default   Treat schema objects as if \`required\` is
                                              set to all properties by default
           --alphabetize                      Sort object keys alphabetically

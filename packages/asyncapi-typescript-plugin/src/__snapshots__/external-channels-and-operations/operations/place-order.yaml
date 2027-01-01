@@ -1,0 +1,13 @@
+action: send
+summary: Place a new customer order
+channel:
+  $ref: ../channels/orders.yaml
+messages:
+  - $ref: ../channels/orders.yaml#/messages/orderPlaced
+reply:
+  address:
+    location: '$message.header#/replyTo'
+  channel:
+    $ref: ../channels/orders.yaml
+  messages:
+    - $ref: ../channels/orders.yaml#/messages/orderConfirmed

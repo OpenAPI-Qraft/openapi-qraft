@@ -484,7 +484,13 @@ export interface components {
         readonly lightMeasuredResponse: {
             readonly name: "lightMeasuredResponse";
             readonly payload?: components["schemas"]["measurementResponsePayload"];
-            readonly headers?: components["messageTraits"]["optionalReplyHeaders"]["headers"];
+            readonly headers?: {
+                readonly "my-app-header"?: number;
+                /** @description Address to reply to */
+                readonly replyTo?: string;
+                /** @description Correlation identifier for request/reply matching. */
+                readonly reqid?: string;
+            };
             readonly contentType: "application/json";
             /** @description Correlation ID. */
             readonly correlationId: {

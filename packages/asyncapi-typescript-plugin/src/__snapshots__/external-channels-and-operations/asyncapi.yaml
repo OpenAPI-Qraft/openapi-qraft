@@ -1,0 +1,10 @@
+asyncapi: '3.0.0'
+info:
+  title: External Channels and Operations API
+  version: '1.0.0'
+channels:
+  orders:
+    $ref: ./channels/orders.yaml
+operations:
+  placeOrder:
+    $ref: ./operations/place-order.yaml

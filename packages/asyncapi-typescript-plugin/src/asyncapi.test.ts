@@ -18,6 +18,12 @@ import {
   extractServerKeyFromRef,
   parseLocalJsonPointer,
 } from './utils/json-pointer.js';
+import { applyTraits, mergeJsonPatch } from './utils/merge-traits.js';
+import {
+  isMultiFormatSchemaObject,
+  isSupportedSchemaFormat,
+  unwrapMultiFormatSchema,
+} from './utils/multi-format-schema.js';
 
 const SNAPSHOTS_DIR = fileURLToPath(
   new URL('./__snapshots__/', import.meta.url)
@@ -329,6 +335,65 @@ describe('buildLocalRefType', () => {
         )
       )
     ).toBe('channels["orders"]["messages"]["created"]["payload"]["status"]');
+    expect(
+      printTypeNode(
+        buildLocalRefType(
+          '#/operations/sendOrder/messages/0/payload/properties/id'
+        )
+      )
+    ).toBe('operations["sendOrder"]["messages"]["0"]["payload"]["id"]');
+    expect(
+      printTypeNode(
+        buildLocalRefType(
+          '#/operations/sendOrder/messages/0/headers/properties/traceId'
+        )
+      )
+    ).toBe('operations["sendOrder"]["messages"]["0"]["headers"]["traceId"]');
+    expect(
+      printTypeNode(
+        buildLocalRefType(
+          '#/operations/sendOrder/reply/messages/0/payload/properties/outcome'
+        )
+      )
+    ).toBe(
+      'operations["sendOrder"]["reply"]["messages"]["0"]["payload"]["outcome"]'
+    );
+    expect(
+      printTypeNode(
+        buildLocalRefType(
+          '#/components/operations/sendOrder/messages/0/payload/properties/id'
+        )
+      )
+    ).toBe(
+      'components["operations"]["sendOrder"]["messages"]["0"]["payload"]["id"]'
+    );
+    expect(
+      printTypeNode(
+        buildLocalRefType(
+          '#/components/operations/sendOrder/reply/messages/0/headers/properties/correlationId'
+        )
+      )
+    ).toBe(
+      'components["operations"]["sendOrder"]["reply"]["messages"]["0"]["headers"]["correlationId"]'
+    );
+    expect(
+      printTypeNode(
+        buildLocalRefType(
+          '#/components/replies/orderReply/messages/0/payload/properties/status'
+        )
+      )
+    ).toBe(
+      'components["replies"]["orderReply"]["messages"]["0"]["payload"]["status"]'
+    );
+    expect(
+      printTypeNode(
+        buildLocalRefType(
+          '#/components/operationTraits/withReply/reply/messages/0/payload/properties/status'
+        )
+      )
+    ).toBe(
+      'components["operationTraits"]["withReply"]["reply"]["messages"]["0"]["payload"]["status"]'
+    );
   });
 
   it('builds FlattenedDeepRequired refs for --enum-values without rewriting property names', () => {
@@ -660,10 +725,7 @@ describe('enumCache isolation and ctx.transform', () => {
 });
 
 describe('generated TypeScript baseline snapshots', () => {
-  it('captures message name and trait inheritance (including headers overwrite bugs)', async () => {
-    // Baseline for PR 3: multiple message traits with headers currently let the
-    // later trait overwrite earlier trait headers, and message.headers drops
-    // trait headers completely instead of applying RFC 7396 merge patch.
+  it('captures message name and trait inheritance via RFC 7396 merge patch', async () => {
     const code = renderAsyncAPI(
       loadFixture('message-traits-and-inheritance/asyncapi.yaml')
     );
@@ -683,9 +745,7 @@ describe('generated TypeScript baseline snapshots', () => {
     );
   });
 
-  it('captures $refs metadata with immutable: true (exposes mutable tuple bug)', async () => {
-    // Baseline for PR 3: channel.servers, operation.messages, and reply.messages
-    // tuples omit the readonly modifier when immutable is true.
+  it('captures $refs metadata with immutable: true', async () => {
     const code = renderAsyncAPI(loadFixture('ref-metadata/asyncapi.yaml'), {
       immutable: true,
     });
@@ -744,11 +804,6 @@ describe('generated TypeScript baseline snapshots', () => {
   });
 
   it('captures payload optionality, parameters, metadata, and root defaultContentType', async () => {
-    // Baseline for PR 3: areAllPropertiesOptional currently treats primitives,
-    // arrays, oneOf/anyOf, and allOf-with-required as optional; channel parameters
-    // drop default/location/description; operations.summary is emitted as a string
-    // literal property; operation title/description, channel title/summary/description,
-    // and root defaultContentType are omitted.
     const code = renderAsyncAPI(
       loadFixture('payload-optionality-and-parameters/asyncapi.yaml')
     );
@@ -759,9 +814,6 @@ describe('generated TypeScript baseline snapshots', () => {
   });
 
   it('captures AsyncAPI 3 structures and multi-format schema objects', async () => {
-    // Baseline for PR 3: inline channel messages become unknown, inline operation
-    // messages are dropped, multi-format schemas become unknown, operation traits
-    // are ignored, and $refs on channels/operations/reply are dropped.
     const code = renderAsyncAPI(
       loadFixture('asyncapi3-structures-and-multi-format/asyncapi.yaml')
     );
@@ -782,9 +834,6 @@ describe('generated TypeScript baseline snapshots', () => {
   });
 
   it('captures schema-object edge cases (const null, $defs readOnly, items false, nullable unions)', async () => {
-    // Baseline for PR 3: const: null emits unknown, $defs checks lowercase "readonly",
-    // items: false emits unknown[], and type: ['object', 'null'] with allOf/oneOf
-    // duplicates the composition inside and outside the null union.
     const code = renderAsyncAPI(
       loadFixture('schema-object-edge-cases/asyncapi.yaml')
     );
@@ -794,21 +843,17 @@ describe('generated TypeScript baseline snapshots', () => {
     );
   });
 
-  it('captures Draft-07 definitions $ref bug (known-broken)', async () => {
-    // Baseline for PR 3: schema-object.ts ignores Draft-07 "definitions", so local
-    // $refs targeting definitions emit invalid indexed access types.
+  it('captures Draft-07 definitions $ref resolution', async () => {
     const code = renderAsyncAPI(
-      loadFixture('known-broken/schema-object-definitions/asyncapi.yaml')
+      loadFixture('schema-object-definitions/asyncapi.yaml')
     );
 
     await expect(code).toMatchFileSnapshot(
-      './__snapshots__/known-broken/schema-object-definitions/schema.ts.snapshot.ts'
+      './__snapshots__/schema-object-definitions/schema.ts.snapshot.ts'
     );
   });
 
   it('captures --additional-properties edge cases', async () => {
-    // Baseline for PR 3: --additional-properties is skipped for { type: 'object' }
-    // without properties and overrides explicit additionalProperties: false.
     const code = renderAsyncAPI(
       loadFixture('schema-object-additional-properties/asyncapi.yaml'),
       { additionalProperties: true }
@@ -820,8 +865,6 @@ describe('generated TypeScript baseline snapshots', () => {
   });
 
   it('captures --empty-objects-unknown with additionalProperties: false', async () => {
-    // Baseline for PR 3: --empty-objects-unknown ignores explicit additionalProperties: false
-    // and emits Record<string, unknown> instead of Record<string, never>.
     const code = renderAsyncAPI(
       loadFixture('schema-object-empty-objects-unknown/asyncapi.yaml'),
       { emptyObjectsUnknown: true }
@@ -832,11 +875,7 @@ describe('generated TypeScript baseline snapshots', () => {
     );
   });
 
-  it('captures --enum inside oneOf and anyOf collision bug', async () => {
-    // Baseline for PR 3: collectUnionCompositions does not append union indices to
-    // options.path, causing duplicate enum declarations under --enum.
-    // Note: TypeScript allows declaration merging when all string enum members are
-    // distinct, so tsc passes here; numeric/overlapping members would fail.
+  it('captures --enum inside oneOf and anyOf with unique union branch names', async () => {
     const code = renderAsyncAPI(
       loadFixture('schema-object-enum-union/asyncapi.yaml'),
       { enum: true }
@@ -847,16 +886,14 @@ describe('generated TypeScript baseline snapshots', () => {
     );
   });
 
-  it('captures --enum-values inside oneOf and anyOf collision bug (known-broken)', async () => {
-    // Baseline for PR 3: collectUnionCompositions does not append union indices to
-    // options.path, causing duplicate *Values const declarations under --enum-values.
+  it('captures --enum-values inside oneOf and anyOf with unique union branch names', async () => {
     const code = renderAsyncAPI(
-      loadFixture('known-broken/schema-object-enum-values-union/asyncapi.yaml'),
+      loadFixture('schema-object-enum-union/asyncapi.yaml'),
       { enumValues: true }
     );
 
     await expect(code).toMatchFileSnapshot(
-      './__snapshots__/known-broken/schema-object-enum-values-union/schema.ts.snapshot.ts'
+      './__snapshots__/schema-object-enum-union/enum-values.ts.snapshot.ts'
     );
   });
 
@@ -993,5 +1030,489 @@ describe('generated TypeScript baseline snapshots', () => {
     expect(code).toContain('default: "us-east-1";');
     expect(code).toContain('default: "default-tenant";');
     expect(code).not.toContain('enum:');
+  });
+
+  it('bundles multi-file external channels and operations end-to-end via readSchema and asyncapiTS', async () => {
+    const bundledSchema = await readSchema(
+      fixturePath('external-channels-and-operations/asyncapi.yaml')
+    );
+    const code = renderAsyncAPI(bundledSchema);
+
+    await expect(code).toMatchFileSnapshot(
+      './__snapshots__/external-channels-and-operations/schema.ts.snapshot.ts'
+    );
+  });
+});
+
+describe('RFC 7396 mergeJsonPatch and applyTraits', () => {
+  it('merges nested plain objects, deletes null keys, replaces arrays/primitives, and stays prototype-safe', () => {
+    const target = {
+      a: 'b',
+      c: { d: 'e', f: 'g' },
+      list: [1, 2],
+    };
+    const patch = JSON.parse(
+      '{"a":"z","c":{"f":null,"h":"i"},"list":[3],"__proto__":{"polluted":true}}'
+    ) as Record<string, unknown>;
+
+    const merged = mergeJsonPatch(target, patch) as Record<string, unknown>;
+
+    expect(merged.a).toBe('z');
+    expect(merged.c).toEqual({ d: 'e', h: 'i' });
+    expect(merged.list).toEqual([3]);
+    expect(Object.prototype.hasOwnProperty.call(merged, '__proto__')).toBe(
+      true
+    );
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    // Original target is not mutated.
+    expect(target.c.f).toBe('g');
+
+    // Non-object patches replace target directly.
+    expect(mergeJsonPatch(target, ['replacement'])).toEqual(['replacement']);
+    expect(mergeJsonPatch(target, 'primitive')).toBe('primitive');
+    expect(mergeJsonPatch(target, null)).toBeNull();
+    expect(mergeJsonPatch('non-object', { key: 'value', drop: null })).toEqual({
+      key: 'value',
+    });
+  });
+
+  it('applies traits left-to-right, ignores unresolved refs, propagates TSDoc/replies, and normalizes multi-format headers', async () => {
+    const code = renderAsyncAPI(
+      loadFixture('traits-deep-merge-and-edge-cases/asyncapi.yaml')
+    );
+
+    await expect(code).toMatchFileSnapshot(
+      './__snapshots__/traits-deep-merge-and-edge-cases/schema.ts.snapshot.ts'
+    );
+  });
+
+  it('ignores mutually cyclic operation trait refs without looping', () => {
+    // Kept inline because mutually recursive component aliases intentionally trigger TS2456/TS2502.
+    const code = renderAsyncAPI({
+      asyncapi: '3.0.0',
+      info: { title: 'Cyclic Operation Traits', version: '1.0.0' },
+      channels: {
+        orders: { address: '/orders' },
+      },
+      operations: {
+        sendOrder: {
+          action: 'send',
+          channel: { $ref: '#/channels/orders' },
+          traits: [{ $ref: '#/components/operationTraits/cyclicTraitA' }],
+        },
+      },
+      components: {
+        operationTraits: {
+          cyclicTraitA: { $ref: '#/components/operationTraits/cyclicTraitB' },
+          cyclicTraitB: { $ref: '#/components/operationTraits/cyclicTraitA' },
+        },
+      },
+    });
+
+    expect(code).toContain(
+      'cyclicTraitA: components["operationTraits"]["cyclicTraitB"];'
+    );
+    expect(code).toContain(
+      'cyclicTraitB: components["operationTraits"]["cyclicTraitA"];'
+    );
+  });
+
+  it('supports applyTraits directly with cyclic and inline traits', () => {
+    const schema = {
+      components: {
+        messageTraits: {
+          self: { $ref: '#/components/messageTraits/self' },
+          base: { name: 'BaseName', description: 'BaseDescription' },
+        },
+      },
+    };
+    const merged = applyTraits(
+      {
+        traits: [
+          { $ref: '#/components/messageTraits/self' },
+          { $ref: '#/components/messageTraits/base' },
+          { description: null as unknown as string },
+        ],
+        summary: 'OwnSummary',
+      },
+      {
+        schema,
+        resolve: (ref: string) => resolveRef(schema, ref),
+      } as never
+    );
+
+    expect(merged).toEqual({
+      name: 'BaseName',
+      summary: 'OwnSummary',
+    });
+  });
+});
+
+describe('Multi-Format Schema Object utilities and overrides', () => {
+  it('validates supported and unsupported media types case-insensitively with parameters', () => {
+    expect(
+      isSupportedSchemaFormat('application/vnd.aai.asyncapi;version=3.0.0')
+    ).toBe(true);
+    expect(
+      isSupportedSchemaFormat(
+        'APPLICATION/VND.AAI.ASYNCAPI+YAML; version="3.0.0"'
+      )
+    ).toBe(true);
+    expect(isSupportedSchemaFormat('application/schema+json')).toBe(true);
+    expect(
+      isSupportedSchemaFormat('application/schema+yaml; version=draft-07')
+    ).toBe(true);
+    expect(
+      isSupportedSchemaFormat('application/vnd.oai.openapi+json;version=3.1.0')
+    ).toBe(true);
+    expect(
+      isSupportedSchemaFormat('application/vnd.oai.openapi+yaml;version=3.0.0')
+    ).toBe(true);
+
+    expect(
+      isSupportedSchemaFormat('application/vnd.apache.avro;version=1.9.0')
+    ).toBe(false);
+    expect(isSupportedSchemaFormat('application/xml;version=1.0')).toBe(false);
+    expect(isSupportedSchemaFormat('application/octet-stream')).toBe(false);
+    expect(isSupportedSchemaFormat('')).toBe(false);
+
+    const avroSchema = {
+      schemaFormat: 'application/vnd.apache.avro;version=1.9.0',
+      schema: { type: 'record', name: 'Event' },
+    };
+    expect(isMultiFormatSchemaObject(avroSchema)).toBe(true);
+    expect(unwrapMultiFormatSchema(avroSchema)).toEqual({ supported: false });
+  });
+
+  it('allows ctx.transform to override unsupported multi-format schemas', () => {
+    const code = renderAsyncAPI(
+      {
+        asyncapi: '3.0.0',
+        info: { title: 'Avro Override', version: '1.0.0' },
+        components: {
+          messages: {
+            avroEvent: {
+              payload: {
+                schemaFormat: 'application/vnd.apache.avro;version=1.9.0',
+                schema: { type: 'record', name: 'UserRecord', fields: [] },
+              },
+            },
+          },
+        },
+      },
+      {
+        transform(schemaObject) {
+          if (
+            typeof schemaObject.schemaFormat === 'string' &&
+            schemaObject.schemaFormat.startsWith('application/vnd.apache.avro')
+          ) {
+            return ts.factory.createTypeReferenceNode('AvroRecord');
+          }
+          return undefined;
+        },
+      }
+    );
+
+    expect(code).toContain('payload: AvroRecord;');
+  });
+
+  it('invokes ctx.transform for unsupported multi-format headers overriding trait headers', () => {
+    const code = renderAsyncAPI(
+      {
+        asyncapi: '3.0.0',
+        info: { title: 'Avro Header Override With Traits', version: '1.0.0' },
+        components: {
+          schemas: {
+            AvroHeaderSchema: {
+              schemaFormat: 'application/vnd.apache.avro;version=1.9.0',
+              schema: { type: 'record', name: 'AvroHeaderRecord', fields: [] },
+            },
+          },
+          messageTraits: {
+            baseHeadersTrait: {
+              headers: {
+                type: 'object',
+                properties: {
+                  traceId: { type: 'string' },
+                },
+              },
+            },
+          },
+          messages: {
+            inlineAvroHeadersWithTrait: {
+              traits: [{ $ref: '#/components/messageTraits/baseHeadersTrait' }],
+              headers: {
+                schemaFormat: 'application/vnd.apache.avro;version=1.9.0',
+                schema: {
+                  type: 'record',
+                  name: 'InlineAvroHeaderRecord',
+                  fields: [],
+                },
+              },
+              payload: { type: 'string' },
+            },
+            referencedAvroHeadersWithTrait: {
+              traits: [{ $ref: '#/components/messageTraits/baseHeadersTrait' }],
+              headers: {
+                $ref: '#/components/schemas/AvroHeaderSchema',
+              },
+              payload: { type: 'string' },
+            },
+          },
+        },
+      },
+      {
+        transform(schemaObject) {
+          if (
+            typeof schemaObject.schemaFormat === 'string' &&
+            schemaObject.schemaFormat.startsWith('application/vnd.apache.avro')
+          ) {
+            return ts.factory.createTypeReferenceNode('AvroRecord');
+          }
+          return undefined;
+        },
+      }
+    );
+
+    expect(code).toContain(
+      'inlineAvroHeadersWithTrait: {\n            payload: string;\n            headers: AvroRecord;\n        };'
+    );
+    expect(code).toContain(
+      'referencedAvroHeadersWithTrait: {\n            payload: string;\n            headers: AvroRecord;\n        };'
+    );
+  });
+});
+
+describe('Additional AsyncAPI 3.0 structural and schema-object edge cases', () => {
+  it('supports component server refs on channels, alphabetize on channel messages and defs, and schema-object guards', async () => {
+    const code = renderAsyncAPI(
+      loadFixture('structural-and-schema-guards/asyncapi.yaml'),
+      { alphabetize: true, immutable: true }
+    );
+
+    await expect(code).toMatchFileSnapshot(
+      './__snapshots__/structural-and-schema-guards/schema.ts.snapshot.ts'
+    );
+  });
+
+  it('throws QraftCliError when a property value is null instead of crashing with TypeError', async () => {
+    const { QraftCliError } = await import('@qraft/plugin');
+    expect(() =>
+      renderAsyncAPI({
+        asyncapi: '3.0.0',
+        info: { title: 'Null Property', version: '1.0.0' },
+        components: {
+          schemas: {
+            Broken: {
+              type: 'object',
+              properties: {
+                bad: null as unknown as Record<string, unknown>,
+              },
+            },
+          },
+        },
+      })
+    ).toThrow(QraftCliError);
+  });
+
+  it('emits compilable --enum-values for inline operation and reply messages and multi-type unions', async () => {
+    const code = renderAsyncAPI(
+      loadFixture('inline-operation-message-enum-values/asyncapi.yaml'),
+      { enumValues: true }
+    );
+
+    await expect(code).toMatchFileSnapshot(
+      './__snapshots__/inline-operation-message-enum-values/schema.ts.snapshot.ts'
+    );
+  });
+
+  it('eliminates dangling refs across servers, channels, operations, replies, and traits under --exclude-deprecated', async () => {
+    const code = renderAsyncAPI(
+      loadFixture('exclude-deprecated-full-alignment/asyncapi.yaml'),
+      { excludeDeprecated: true }
+    );
+
+    await expect(code).toMatchFileSnapshot(
+      './__snapshots__/exclude-deprecated-full-alignment/schema.ts.snapshot.ts'
+    );
+  });
+
+  it('remaps filtered message tuple indices across all operation, reply, and trait paths under --exclude-deprecated', () => {
+    const schema = {
+      asyncapi: '3.0.0',
+      info: { title: 'Tuple Index Remapping', version: '1.0.0' },
+      operations: {
+        sendOrder: {
+          action: 'send',
+          messages: [
+            { deprecated: true, payload: { type: 'string' } },
+            {
+              payload: {
+                type: 'object',
+                properties: { id: { type: 'string' } },
+                required: ['id'],
+              },
+            },
+          ],
+          reply: {
+            messages: [
+              { deprecated: true, payload: { type: 'string' } },
+              {
+                payload: {
+                  type: 'object',
+                  properties: { status: { type: 'string' } },
+                  required: ['status'],
+                },
+              },
+            ],
+          },
+        },
+      },
+      components: {
+        operations: {
+          compOp: {
+            action: 'receive',
+            messages: [
+              { deprecated: true, payload: { type: 'number' } },
+              {
+                payload: {
+                  type: 'object',
+                  properties: { code: { type: 'number' } },
+                  required: ['code'],
+                },
+              },
+            ],
+            reply: {
+              messages: [
+                { deprecated: true, payload: { type: 'boolean' } },
+                {
+                  payload: {
+                    type: 'object',
+                    properties: { ok: { type: 'boolean' } },
+                    required: ['ok'],
+                  },
+                },
+              ],
+            },
+          },
+        },
+        replies: {
+          compReply: {
+            messages: [
+              { deprecated: true, payload: { type: 'string' } },
+              {
+                payload: {
+                  type: 'object',
+                  properties: { replyId: { type: 'string' } },
+                  required: ['replyId'],
+                },
+              },
+            ],
+          },
+        },
+        operationTraits: {
+          compTrait: {
+            reply: {
+              messages: [
+                { deprecated: true, payload: { type: 'string' } },
+                {
+                  payload: {
+                    type: 'object',
+                    properties: { traitValue: { type: 'string' } },
+                    required: ['traitValue'],
+                  },
+                },
+              ],
+            },
+          },
+        },
+      },
+    };
+
+    const ctx = { schema, excludeDeprecated: true } as never;
+    const print = (ref: string) =>
+      ts
+        .createPrinter()
+        .printNode(
+          ts.EmitHint.Unspecified,
+          buildLocalRefType(ref, ctx),
+          ts.createSourceFile('test.ts', '', ts.ScriptTarget.Latest)
+        );
+
+    expect(
+      print('#/operations/sendOrder/messages/1/payload/properties/id')
+    ).toBe('operations["sendOrder"]["messages"]["0"]["payload"]["id"]');
+    expect(
+      print('#/operations/sendOrder/reply/messages/1/payload/properties/status')
+    ).toBe(
+      'operations["sendOrder"]["reply"]["messages"]["0"]["payload"]["status"]'
+    );
+    expect(
+      print('#/components/operations/compOp/messages/1/payload/properties/code')
+    ).toBe(
+      'components["operations"]["compOp"]["messages"]["0"]["payload"]["code"]'
+    );
+    expect(
+      print(
+        '#/components/operations/compOp/reply/messages/1/payload/properties/ok'
+      )
+    ).toBe(
+      'components["operations"]["compOp"]["reply"]["messages"]["0"]["payload"]["ok"]'
+    );
+    expect(
+      print(
+        '#/components/replies/compReply/messages/1/payload/properties/replyId'
+      )
+    ).toBe(
+      'components["replies"]["compReply"]["messages"]["0"]["payload"]["replyId"]'
+    );
+    expect(
+      print(
+        '#/components/operationTraits/compTrait/reply/messages/1/payload/properties/traitValue'
+      )
+    ).toBe(
+      'components["operationTraits"]["compTrait"]["reply"]["messages"]["0"]["payload"]["traitValue"]'
+    );
+    expect(
+      print('#/operations/sendOrder/messages/0/payload/properties/id')
+    ).toBe('unknown');
+  });
+
+  it('omits deprecated unsupported multi-format headers overriding trait headers under --exclude-deprecated', () => {
+    const code = renderAsyncAPI(
+      {
+        asyncapi: '3.0.0',
+        info: {
+          title: 'Deprecated Unsupported Format Headers',
+          version: '1.0.0',
+        },
+        components: {
+          messageTraits: {
+            activeTrait: {
+              headers: {
+                type: 'object',
+                properties: {
+                  traceId: { type: 'string' },
+                },
+              },
+            },
+          },
+          messages: {
+            deprecatedAvroHeaders: {
+              traits: [{ $ref: '#/components/messageTraits/activeTrait' }],
+              headers: {
+                schemaFormat: 'application/vnd.apache.avro;version=1.9.0',
+                deprecated: true,
+                schema: { type: 'record', name: 'OldHeaders', fields: [] },
+              },
+              payload: { type: 'string' },
+            },
+          },
+        },
+      },
+      { excludeDeprecated: true }
+    );
+
+    expect(code).not.toContain('headers:');
   });
 });

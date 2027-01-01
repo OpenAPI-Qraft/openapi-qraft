@@ -27,7 +27,7 @@ type ReadonlyArray<T> = [
 ] extends [
     unknown[]
 ] ? Readonly<Exclude<T, undefined>> : Readonly<Exclude<T, undefined>[]>;
-export const choiceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Choice"]> = ["alpha", "beta"];
-export const choiceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Choice"]> = ["gamma", "delta"];
-export const alternativeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Alternative"]> = ["one", "two"];
-export const alternativeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Alternative"]> = ["three", "four"];
+export const choiceOneOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Choice"]> = ["alpha", "beta"];
+export const choiceOneOf1Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Choice"]> = ["gamma", "delta"];
+export const alternativeAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Alternative"]> = ["one", "two"];
+export const alternativeAnyOf1Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Alternative"]> = ["three", "four"];

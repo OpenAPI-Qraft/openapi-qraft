@@ -1,0 +1,73 @@
+# Intentional edge case: boolean schemas (true/false), items: false, nullable anyOf, and Draft-07/2020-12 definitions sorting
+asyncapi: '3.0.0'
+info:
+  title: Structural and Schema Guards
+  version: '1.0.0'
+channels:
+  events:
+    address: /events
+    servers:
+      - $ref: '#/components/servers/internalBroker'
+    messages:
+      zebra:
+        payload:
+          type: string
+      alpha:
+        payload:
+          type: number
+components:
+  servers:
+    internalBroker:
+      host: internal.example.com
+      protocol: kafka
+  schemas:
+    BooleanProperties:
+      type: object
+      properties:
+        allowAll: true
+        forbidAll: false
+      required:
+        - allowAll
+        - forbidAll
+    NullableAnyOf:
+      type:
+        - object
+        - 'null'
+      anyOf:
+        - type: object
+          properties:
+            first:
+              type: string
+          required:
+            - first
+        - type: object
+          properties:
+            second:
+              type: number
+          required:
+            - second
+    ImmutableNeverArray:
+      type: array
+      items: false
+    SortedDefinitions:
+      type: object
+      $defs:
+        Zeta:
+          type: string
+        Alpha:
+          type: number
+      definitions:
+        Omega:
+          type: boolean
+        Beta:
+          type: string
+  messages:
+    withDefinitions:
+      payload:
+        type: object
+        definitions:
+          Item:
+            type: string
+        properties:
+          note:
+            type: string

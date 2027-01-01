@@ -1,7 +1,7 @@
 import type {
   AsyncAPIComponentsObject,
   AsyncAPIContext,
-  AsyncAPICorrelationIdObject,
+  AsyncAPIOperationReplyObject,
   ReferenceObject,
   SchemaObject,
 } from '../types.js';
@@ -18,6 +18,7 @@ import {
 } from 'openapi-typescript';
 import ts from 'typescript';
 import { buildLocalRefType } from '../utils/json-pointer.js';
+import { areAllPropertiesOptional } from '../utils/schema-optionality.js';
 import {
   addSchemaDocComment,
   isDeprecatedEntry,
@@ -25,13 +26,15 @@ import {
 } from '../utils/ts.js';
 import { transformChannelObject } from './channels-object.js';
 import {
+  createLocationDescriptionProperty,
   createLocationDescriptionType,
-  transformLocationDescriptionValue,
+  resolveMergedLocationDescription,
 } from './location-description.js';
 import transformMessageObject, {
-  areAllPropertiesOptional,
+  getMergedMessageDocSource,
 } from './messages-object.js';
 import {
+  getMergedOperationDocSource,
   transformOperationObject,
   transformOperationReplyObject,
 } from './operations-object.js';
@@ -70,7 +73,7 @@ export default function transformComponentsObject(
           ctx,
         }),
       (message, property) =>
-        addJSDocComment(message as unknown as any, property)
+        addSchemaDocComment(getMergedMessageDocSource(message, ctx), property)
     )
   );
   appendComponentSection(type, 'parameters', () =>
@@ -103,7 +106,12 @@ export default function transformComponentsObject(
     transformComponentRecord(
       componentsObj.channels,
       ctx,
-      (_name, channel) => transformChannelObject(channel, ctx),
+      (name, channel) =>
+        transformChannelObject(
+          channel,
+          ctx,
+          createRef(['components', 'channels', name])
+        ),
       addSchemaDocComment
     )
   );
@@ -111,13 +119,26 @@ export default function transformComponentsObject(
     transformComponentRecord(
       componentsObj.operations,
       ctx,
-      (_name, operation) => transformOperationObject(operation, ctx),
-      addSchemaDocComment
+      (name, operation) =>
+        transformOperationObject(
+          operation,
+          ctx,
+          createRef(['components', 'operations', name])
+        ),
+      (operation, property) =>
+        addSchemaDocComment(
+          getMergedOperationDocSource(operation, ctx),
+          property
+        )
     )
   );
   appendComponentSection(type, 'replies', () =>
-    transformComponentRecord(componentsObj.replies, ctx, (_name, reply) =>
-      transformOperationReplyObject(reply, ctx)
+    transformComponentRecord(componentsObj.replies, ctx, (name, reply) =>
+      transformOperationReplyObject(
+        reply,
+        ctx,
+        createRef(['components', 'replies', name])
+      )
     )
   );
   appendComponentSection(type, 'serverVariables', () =>
@@ -134,7 +155,8 @@ export default function transformComponentsObject(
         | Record<string, Record<string, unknown> | ReferenceObject>
         | undefined,
       ctx,
-      (name, trait) => transformMessageTraitObject(name, trait, ctx)
+      (name, trait) => transformMessageTraitObject(name, trait, ctx),
+      addSchemaDocComment
     )
   );
   appendComponentSection(type, 'operationTraits', () =>
@@ -143,7 +165,8 @@ export default function transformComponentsObject(
         | Record<string, Record<string, unknown> | ReferenceObject>
         | undefined,
       ctx,
-      (_name, trait) => transformOperationTraitObject(trait, ctx)
+      (name, trait) => transformOperationTraitObject(name, trait, ctx),
+      addSchemaDocComment
     )
   );
   appendComponentSection(type, 'replyAddresses', () =>
@@ -212,7 +235,7 @@ function transformComponentRecord<T extends object>(
           tsModifiers({ readonly: ctx.immutable }),
           tsPropertyIndex(name),
           undefined,
-          buildLocalRefType(entry.$ref)
+          buildLocalRefType(entry.$ref, ctx)
         )
       );
       continue;
@@ -297,7 +320,24 @@ function transformMessageTraitObject(
 ): ts.TypeNode {
   const members: ts.TypeElement[] = [];
 
-  if (trait.headers !== undefined) {
+  if (typeof trait.name === 'string' && trait.name) {
+    members.push(
+      ts.factory.createPropertySignature(
+        tsModifiers({ readonly: ctx.immutable }),
+        tsPropertyIndex('name'),
+        undefined,
+        ts.factory.createLiteralTypeNode(
+          ts.factory.createStringLiteral(trait.name)
+        )
+      )
+    );
+  }
+
+  if (
+    trait.headers !== undefined &&
+    trait.headers !== null &&
+    !isDeprecatedEntry(trait.headers, ctx)
+  ) {
     const headersSchema = trait.headers as SchemaObject | ReferenceObject;
     const headersType = transformSchemaObject(headersSchema, {
       path: createRef(['components', 'messageTraits', name, 'headers']),
@@ -318,40 +358,82 @@ function transformMessageTraitObject(
     );
   }
 
-  if (trait.correlationId && typeof trait.correlationId === 'object') {
-    const correlationIdObject = trait.correlationId as
-      | AsyncAPICorrelationIdObject
-      | ReferenceObject;
-    const correlationType = transformLocationDescriptionValue(
-      correlationIdObject,
+  if (typeof trait.contentType === 'string' && trait.contentType) {
+    members.push(
+      ts.factory.createPropertySignature(
+        tsModifiers({ readonly: ctx.immutable }),
+        tsPropertyIndex('contentType'),
+        undefined,
+        ts.factory.createLiteralTypeNode(
+          ts.factory.createStringLiteral(trait.contentType)
+        )
+      )
+    );
+  }
+
+  if (trait.correlationId !== undefined && trait.correlationId !== null) {
+    const resolvedCorrelation = resolveMergedLocationDescription(
+      [trait.correlationId],
       'correlationIds',
       ctx
     );
-
-    const correlationProperty = ts.factory.createPropertySignature(
-      tsModifiers({ readonly: ctx.immutable }),
-      tsPropertyIndex('correlationId'),
-      undefined,
-      correlationType
-    );
-
-    if (!isReferenceObject(correlationIdObject)) {
-      addSchemaDocComment(correlationIdObject, correlationProperty);
+    if (resolvedCorrelation) {
+      members.push(
+        createLocationDescriptionProperty(
+          'correlationId',
+          resolvedCorrelation,
+          ctx
+        )
+      );
     }
-
-    members.push(correlationProperty);
   }
 
   return ts.factory.createTypeLiteralNode(members);
 }
 
 function transformOperationTraitObject(
+  name: string,
   trait: Record<string, unknown>,
   ctx: AsyncAPIContext
 ): ts.TypeNode {
   const members: ts.TypeElement[] = [];
 
-  if (trait.bindings && typeof trait.bindings === 'object') {
+  if (trait.reply && typeof trait.reply === 'object') {
+    if (isReferenceObject(trait.reply)) {
+      if (!isDeprecatedEntry(trait.reply, ctx)) {
+        members.push(
+          ts.factory.createPropertySignature(
+            tsModifiers({ readonly: ctx.immutable }),
+            tsPropertyIndex('reply'),
+            undefined,
+            buildLocalRefType(trait.reply.$ref, ctx)
+          )
+        );
+      }
+    } else {
+      const replyType = transformOperationReplyObject(
+        trait.reply as AsyncAPIOperationReplyObject,
+        ctx,
+        createRef(['components', 'operationTraits', name, 'reply'])
+      );
+      if (ts.isTypeLiteralNode(replyType) && replyType.members.length > 0) {
+        members.push(
+          ts.factory.createPropertySignature(
+            tsModifiers({ readonly: ctx.immutable }),
+            tsPropertyIndex('reply'),
+            undefined,
+            replyType
+          )
+        );
+      }
+    }
+  }
+
+  if (
+    trait.bindings &&
+    typeof trait.bindings === 'object' &&
+    Object.keys(trait.bindings).length > 0
+  ) {
     members.push(
       ts.factory.createPropertySignature(
         tsModifiers({ readonly: ctx.immutable }),
