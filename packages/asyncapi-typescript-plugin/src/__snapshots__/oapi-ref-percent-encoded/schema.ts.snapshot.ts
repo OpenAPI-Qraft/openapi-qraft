@@ -3,7 +3,7 @@ export interface channels {
     orders: {
         address: "/orders";
         messages: {
-            encodedComponentMessage: components/messages/orderCreated;
+            encodedComponentMessage: components["messages"]["orderCreated"];
         };
     };
 }
@@ -11,13 +11,17 @@ export type operations = Record<string, never>;
 export interface components {
     schemas: {
         "hello world/sub": string;
+        "100%raw": number;
     };
     messages: {
         orderCreated: {
             payload?: string;
         };
         encodedSchemaPayload: {
-            payload?: components["schemas"]["hello world~1sub"];
+            payload?: components["schemas"]["hello world/sub"];
+        };
+        rawPercentPayload: {
+            payload?: components["schemas"]["100%raw"];
         };
     };
     parameters: never;

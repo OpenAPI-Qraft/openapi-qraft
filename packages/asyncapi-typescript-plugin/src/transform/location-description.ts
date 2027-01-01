@@ -1,10 +1,10 @@
 import type { AsyncAPIContext, ReferenceObject } from '../types.js';
-import {
-  tsModifiers,
-  tsPropertyIndex,
-} from 'openapi-typescript/dist/lib/ts.js';
+import { tsModifiers, tsPropertyIndex } from 'openapi-typescript';
 import ts from 'typescript';
-import { extractComponentKeyFromRef } from '../utils/json-pointer.js';
+import {
+  createIndexedAccessType,
+  extractComponentKeyFromRef,
+} from '../utils/json-pointer.js';
 
 export interface LocationDescriptionObject {
   location?: string;
@@ -41,15 +41,7 @@ export function transformLocationDescriptionValue(
   if ('$ref' in obj) {
     const name = extractComponentKeyFromRef(obj.$ref, componentKey);
     if (name) {
-      return ts.factory.createIndexedAccessTypeNode(
-        ts.factory.createIndexedAccessTypeNode(
-          ts.factory.createTypeReferenceNode('components'),
-          ts.factory.createLiteralTypeNode(
-            ts.factory.createStringLiteral(componentKey)
-          )
-        ),
-        ts.factory.createLiteralTypeNode(ts.factory.createStringLiteral(name))
-      );
+      return createIndexedAccessType('components', [componentKey, name]);
     }
     return ts.factory.createKeywordTypeNode(ts.SyntaxKind.UnknownKeyword);
   }

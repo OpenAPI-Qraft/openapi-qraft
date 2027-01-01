@@ -4,9 +4,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as yaml from 'js-yaml';
-import { describe, expect, it } from 'vitest';
-import asyncapiTS, { astToString } from './asyncapi.js';
+import ts from 'typescript';
+import { describe, expect, it, vi } from 'vitest';
+import asyncapiTS, { astToString, resolveRef } from './asyncapi.js';
 import {
+  buildEnumValuesRefType,
+  buildLocalRefType,
   extractChannelKeyFromRef,
   extractChannelMessageKeyFromRef,
   extractComponentKeyFromRef,
@@ -178,6 +181,491 @@ describe('RFC 6901 JSON Pointer helpers', () => {
   });
 });
 
+function printTypeNode(node: ts.TypeNode): string {
+  return astToString(
+    ts.factory.createTypeAliasDeclaration(undefined, 'T', undefined, node)
+  )
+    .trim()
+    .replace(/^type T = /, '')
+    .replace(/;$/, '');
+}
+
+describe('buildLocalRefType', () => {
+  it('returns unknown for external, empty, or unsupported root refs', () => {
+    expect(printTypeNode(buildLocalRefType(''))).toBe('unknown');
+    expect(printTypeNode(buildLocalRefType('#'))).toBe('unknown');
+    expect(printTypeNode(buildLocalRefType('#/'))).toBe('unknown');
+    expect(
+      printTypeNode(
+        buildLocalRefType('external.yaml#/channels/orders/messages/ack')
+      )
+    ).toBe('unknown');
+    expect(
+      printTypeNode(buildLocalRefType('#/unknownRoot/foo/properties/bar'))
+    ).toBe('unknown');
+  });
+
+  it('preserves literal "properties" keys outside JSON Schema context', () => {
+    expect(
+      printTypeNode(buildLocalRefType('#/components/messages/properties'))
+    ).toBe('components["messages"]["properties"]');
+    expect(
+      printTypeNode(buildLocalRefType('#/channels/orders/messages/properties'))
+    ).toBe('channels["orders"]["messages"]["properties"]');
+    expect(printTypeNode(buildLocalRefType('#/servers/properties'))).toBe(
+      'servers["properties"]'
+    );
+  });
+
+  it('handles schema properties, items, prefixItems, tuple indices, $defs, and definitions', () => {
+    expect(
+      printTypeNode(
+        buildLocalRefType(
+          '#/components/schemas/Container/properties/properties'
+        )
+      )
+    ).toBe('components["schemas"]["Container"]["properties"]');
+    expect(
+      printTypeNode(
+        buildLocalRefType(
+          '#/components/schemas/Container/properties/properties/properties/nested'
+        )
+      )
+    ).toBe('components["schemas"]["Container"]["properties"]["nested"]');
+    expect(
+      printTypeNode(buildLocalRefType('#/components/schemas/Foo/properties'))
+    ).toBe('unknown');
+    expect(
+      printTypeNode(
+        buildLocalRefType('#/components/schemas/Order/properties/items')
+      )
+    ).toBe('components["schemas"]["Order"]["items"]');
+    expect(
+      printTypeNode(
+        buildLocalRefType('#/components/schemas/Order/properties/items/items')
+      )
+    ).toBe('components["schemas"]["Order"]["items"][number]');
+    expect(
+      printTypeNode(
+        buildLocalRefType(
+          '#/components/schemas/Order/properties/items/items/properties/id'
+        )
+      )
+    ).toBe('components["schemas"]["Order"]["items"][number]["id"]');
+    expect(
+      printTypeNode(buildLocalRefType('#/components/schemas/List/items'))
+    ).toBe('components["schemas"]["List"][number]');
+    expect(
+      printTypeNode(buildLocalRefType('#/components/schemas/Tuple/items/0'))
+    ).toBe('components["schemas"]["Tuple"][0]');
+    expect(
+      printTypeNode(
+        buildLocalRefType('#/components/schemas/Tuple/prefixItems/0')
+      )
+    ).toBe('components["schemas"]["Tuple"][0]');
+    expect(
+      printTypeNode(buildLocalRefType('#/components/schemas/Tuple/prefixItems'))
+    ).toBe('unknown');
+    expect(
+      printTypeNode(
+        buildLocalRefType('#/components/schemas/Tuple/prefixItems/foo')
+      )
+    ).toBe('unknown');
+    expect(
+      printTypeNode(
+        buildLocalRefType('#/components/schemas/Tuple/prefixItems/01')
+      )
+    ).toBe('unknown');
+    expect(
+      printTypeNode(buildLocalRefType('#/components/schemas/Tuple/items/01'))
+    ).toBe('components["schemas"]["Tuple"][number]["01"]');
+    expect(
+      printTypeNode(
+        buildLocalRefType('#/components/schemas/Tuple/items/0/properties/id')
+      )
+    ).toBe('components["schemas"]["Tuple"][0]["id"]');
+    expect(
+      printTypeNode(
+        buildLocalRefType(
+          '#/components/schemas/List/items/properties/identifier'
+        )
+      )
+    ).toBe('components["schemas"]["List"][number]["identifier"]');
+    expect(
+      printTypeNode(
+        buildLocalRefType('#/components/schemas/Envelope/$defs/properties')
+      )
+    ).toBe('components["schemas"]["Envelope"]["$defs"]["properties"]');
+    expect(
+      printTypeNode(
+        buildLocalRefType(
+          '#/components/schemas/Foo/$defs/properties/properties/bar'
+        )
+      )
+    ).toBe('components["schemas"]["Foo"]["$defs"]["properties"]["bar"]');
+    expect(
+      printTypeNode(
+        buildLocalRefType(
+          '#/components/schemas/Envelope/definitions/properties/properties/name'
+        )
+      )
+    ).toBe(
+      'components["schemas"]["Envelope"]["definitions"]["properties"]["name"]'
+    );
+  });
+
+  it('enters schema context for message payload/headers and trait headers', () => {
+    expect(
+      printTypeNode(
+        buildLocalRefType(
+          '#/components/messages/orderCreated/payload/properties/items'
+        )
+      )
+    ).toBe('components["messages"]["orderCreated"]["payload"]["items"]');
+    expect(
+      printTypeNode(
+        buildLocalRefType(
+          '#/components/messageTraits/common/headers/properties/properties'
+        )
+      )
+    ).toBe('components["messageTraits"]["common"]["headers"]["properties"]');
+    expect(
+      printTypeNode(
+        buildLocalRefType(
+          '#/channels/orders/messages/created/payload/properties/status'
+        )
+      )
+    ).toBe('channels["orders"]["messages"]["created"]["payload"]["status"]');
+  });
+
+  it('builds FlattenedDeepRequired refs for --enum-values without rewriting property names', () => {
+    expect(
+      printTypeNode(
+        buildEnumValuesRefType(['components', 'schemas', 'Order', 'status'])
+      )
+    ).toBe('FlattenedDeepRequired<components>["schemas"]["Order"]["status"]');
+
+    expect(
+      printTypeNode(
+        buildEnumValuesRefType(['components', 'schemas', 'Order', 'items'])
+      )
+    ).toBe('FlattenedDeepRequired<components>["schemas"]["Order"]["items"]');
+
+    expect(
+      printTypeNode(
+        buildEnumValuesRefType([
+          'components',
+          'schemas',
+          'Container',
+          'properties',
+          'status',
+        ])
+      )
+    ).toBe(
+      'FlattenedDeepRequired<components>["schemas"]["Container"]["properties"]["status"]'
+    );
+
+    expect(
+      printTypeNode(
+        buildEnumValuesRefType(
+          ['components', 'schemas', 'Union', 'status'],
+          ['status']
+        )
+      )
+    ).toBe(
+      'Extract<FlattenedDeepRequired<components>["schemas"]["Union"], {\n    status: unknown;\n}>["status"]'
+    );
+  });
+
+  it('emits valid --enum-values types for properties named items and nested properties', () => {
+    const code = renderAsyncAPI(
+      {
+        asyncapi: '3.0.0',
+        info: { title: 'Enum Values Keyword Properties', version: '1.0.0' },
+        components: {
+          schemas: {
+            Order: {
+              type: 'object',
+              properties: {
+                items: { type: 'string', enum: ['book', 'pen'] },
+              },
+              required: ['items'],
+            },
+            Container: {
+              type: 'object',
+              properties: {
+                properties: {
+                  type: 'object',
+                  properties: {
+                    status: { type: 'string', enum: ['ready', 'pending'] },
+                  },
+                  required: ['status'],
+                },
+              },
+              required: ['properties'],
+            },
+          },
+        },
+      },
+      { enumValues: true }
+    );
+
+    expect(code).toContain(
+      'export const orderItemsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Order"]["items"]> = ["book", "pen"];'
+    );
+    expect(code).toContain(
+      'export const containerPropertiesStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Container"]["properties"]["status"]> = ["ready", "pending"];'
+    );
+  });
+
+  it('decodes percent-encoding and preserves malformed percent sequences', () => {
+    expect(
+      printTypeNode(
+        buildLocalRefType(
+          `#/components/schemas/hello%20world${ENCODED_TILDE_ONE}sub`
+        )
+      )
+    ).toBe('components["schemas"]["hello world/sub"]');
+    expect(
+      printTypeNode(buildLocalRefType('#/components/schemas/100%raw'))
+    ).toBe('components["schemas"]["100%raw"]');
+  });
+});
+
+describe('resolveRef', () => {
+  it('follows chained local $refs to the final target', () => {
+    const schema = {
+      components: {
+        schemas: {
+          Target: { type: 'string' },
+          AliasB: { $ref: '#/components/schemas/Target' },
+          AliasA: { $ref: '#/components/schemas/AliasB' },
+        },
+      },
+    };
+
+    expect(resolveRef(schema, '#/components/schemas/AliasA')).toEqual({
+      type: 'string',
+    });
+  });
+
+  it('returns undefined on direct, indirect, and differently-encoded cycles', () => {
+    const schema = {
+      components: {
+        schemas: {
+          Self: { $ref: '#/components/schemas/Self' },
+          CycleA: { $ref: '#/components/schemas/CycleB' },
+          CycleB: { $ref: '#/components/schemas/CycleA' },
+          'a/b': { $ref: `#/components/schemas/a${ENCODED_TILDE_ONE}b` },
+        },
+      },
+    };
+
+    expect(resolveRef(schema, '#/components/schemas/Self')).toBeUndefined();
+    expect(resolveRef(schema, '#/components/schemas/CycleA')).toBeUndefined();
+    expect(resolveRef(schema, '#/components/schemas/a~1b')).toBeUndefined();
+  });
+
+  it('returns undefined when a chain ends in an external or missing ref', () => {
+    const schema = {
+      components: {
+        schemas: {
+          ToExternal: { $ref: 'external.yaml#/components/schemas/Remote' },
+          ToMissing: { $ref: '#/components/schemas/DoesNotExist' },
+        },
+      },
+    };
+
+    expect(
+      resolveRef(schema, '#/components/schemas/ToExternal')
+    ).toBeUndefined();
+    expect(
+      resolveRef(schema, '#/components/schemas/ToMissing')
+    ).toBeUndefined();
+  });
+
+  it('returns undefined for non-index array properties such as length', () => {
+    const schema = {
+      components: {
+        schemas: {
+          Combined: {
+            allOf: [{ type: 'string' }],
+          },
+        },
+      },
+    };
+
+    expect(resolveRef(schema, '#/components/schemas/Combined/allOf/0')).toEqual(
+      { type: 'string' }
+    );
+    expect(
+      resolveRef(schema, '#/components/schemas/Combined/allOf/length')
+    ).toBeUndefined();
+    expect(
+      resolveRef(schema, '#/components/schemas/Combined/allOf/1')
+    ).toBeUndefined();
+  });
+});
+
+describe('enumCache isolation and ctx.transform', () => {
+  it('clears openapi-typescript enumCache between consecutive asyncapiTS runs', () => {
+    const firstCode = renderAsyncAPI(
+      {
+        asyncapi: '3.0.0',
+        info: { title: 'First API', version: '1.0.0' },
+        components: {
+          schemas: {
+            FirstStatus: { type: 'string', enum: ['open', 'closed'] },
+          },
+        },
+      },
+      { enum: true, dedupeEnums: true }
+    );
+
+    const secondCode = renderAsyncAPI(
+      {
+        asyncapi: '3.0.0',
+        info: { title: 'Second API', version: '1.0.0' },
+        components: {
+          schemas: {
+            SecondStatus: { type: 'string', enum: ['open', 'closed'] },
+          },
+        },
+      },
+      { enum: true, dedupeEnums: true }
+    );
+
+    expect(firstCode).toContain('export enum FirstStatus');
+    expect(secondCode).toContain('export enum SecondStatus');
+    expect(secondCode).not.toContain('FirstStatus');
+  });
+
+  it('invokes ctx.transform once per schema and applies schema + questionToken', () => {
+    const transformSpy = vi.fn((schemaObject) => {
+      if (schemaObject.format === 'date-time') {
+        return {
+          schema: ts.factory.createTypeReferenceNode('Date'),
+          questionToken: true,
+        };
+      }
+      return undefined;
+    });
+
+    const code = renderAsyncAPI(
+      {
+        asyncapi: '3.0.0',
+        info: { title: 'Transform Test', version: '1.0.0' },
+        components: {
+          schemas: {
+            Timestamp: { type: 'string', format: 'date-time' },
+            Event: {
+              type: 'object',
+              properties: {
+                createdAt: { type: 'string', format: 'date-time' },
+              },
+              required: ['createdAt'],
+            },
+          },
+        },
+      },
+      { transform: transformSpy }
+    );
+
+    expect(code).toContain('Timestamp?: Date;');
+    expect(code).toContain('createdAt?: Date;');
+    expect(code).not.toContain('Date | undefined');
+    // Called once for Timestamp, once for Event, and once for Event.createdAt.
+    expect(transformSpy).toHaveBeenCalledTimes(3);
+  });
+
+  it('preserves nullable, handles $ref/typeless/questionToken:false, and runs postTransform once', () => {
+    const postTransformSpy = vi.fn((type: ts.TypeNode) => type);
+    const transformSpy = vi.fn((schemaObject) => {
+      if (schemaObject.format === 'date-time') {
+        return {
+          schema: ts.factory.createTypeReferenceNode('Date'),
+          questionToken: false,
+        };
+      }
+      if ('$ref' in schemaObject) {
+        return ts.factory.createTypeReferenceNode('CustomRef');
+      }
+      if (!('type' in schemaObject) && 'properties' in schemaObject) {
+        return ts.factory.createTypeReferenceNode('TypelessOverride');
+      }
+      return undefined;
+    });
+
+    const code = renderAsyncAPI(
+      {
+        asyncapi: '3.0.0',
+        info: { title: 'Unified Transform Test', version: '1.0.0' },
+        components: {
+          schemas: {
+            NullableDate: {
+              type: 'string',
+              format: 'date-time',
+              nullable: true,
+            },
+            Typeless: {
+              properties: {
+                ignored: { type: 'string' },
+              },
+            },
+            Holder: {
+              type: 'object',
+              properties: {
+                requiredDate: { type: 'string', format: 'date-time' },
+                refProp: { $ref: '#/components/schemas/NullableDate' },
+              },
+              required: ['requiredDate', 'refProp'],
+            },
+          },
+        },
+      },
+      {
+        transform: transformSpy,
+        postTransform: postTransformSpy,
+      }
+    );
+
+    expect(code).toContain('NullableDate: Date | null;');
+    expect(code).toContain('Typeless: TypelessOverride;');
+    expect(code).toContain('requiredDate: Date;');
+    expect(code).toContain('refProp: CustomRef;');
+    // Once each for NullableDate, Typeless, Holder, requiredDate, and refProp.
+    expect(transformSpy).toHaveBeenCalledTimes(5);
+    expect(postTransformSpy).toHaveBeenCalledTimes(5);
+  });
+
+  it('preserves nullable unions for JSON Schema type arrays when ctx.transform overrides the type', () => {
+    const code = renderAsyncAPI(
+      {
+        asyncapi: '3.0.0',
+        info: { title: 'Type Array Nullable Transform', version: '1.0.0' },
+        components: {
+          schemas: {
+            NullableDate: {
+              type: ['string', 'null'],
+              format: 'date-time',
+            },
+          },
+        },
+      },
+      {
+        transform: (schemaObject) => {
+          if (schemaObject.format === 'date-time') {
+            return ts.factory.createTypeReferenceNode('Date');
+          }
+          return undefined;
+        },
+      }
+    );
+
+    expect(code).toContain('NullableDate: Date | null;');
+  });
+});
+
 describe('generated TypeScript baseline snapshots', () => {
   it('captures message name and trait inheritance (including headers overwrite bugs)', async () => {
     // Baseline for PR 3: multiple message traits with headers currently let the
@@ -224,28 +712,23 @@ describe('generated TypeScript baseline snapshots', () => {
     );
   });
 
-  it('captures non-matching and external $refs stripping bug (known-broken)', async () => {
-    // Baseline for PR 1/PR 2: non-matching refs omit $refs metadata as expected,
-    // but oapiRef strips "external.yaml" and emits broken local indexed access
-    // channels["orders"]["messages"]["acknowledgment"] (TS2339).
+  it('emits unknown for external $refs and preserves valid local component message $refs', async () => {
+    // External $refs emit `unknown` instead of stripping the external file prefix
+    // into a dangling local indexed access type.
     const code = renderAsyncAPI(
-      loadFixture('known-broken/non-matching-external-refs/asyncapi.yaml')
+      loadFixture('non-matching-external-refs/asyncapi.yaml')
     );
 
     await expect(code).toMatchFileSnapshot(
-      './__snapshots__/known-broken/non-matching-external-refs/schema.ts.snapshot.ts'
+      './__snapshots__/non-matching-external-refs/schema.ts.snapshot.ts'
     );
   });
 
   it('captures RFC 6901 escaped, percent-encoded, malformed-percent, properties-named, nested property, and chained local $refs', async () => {
-    // Baseline for PR 1: oapiRef only filters "properties" in pointer.slice(3)
-    // (index >= 3), so #/components/messages/properties and
-    // #/components/schemas/Order/properties/items emit valid indexed access,
-    // while #/components/schemas/Container/properties/properties collapses to
-    // components["schemas"]["Container"] (wrong type). Also exposes
-    // nestedItemsPayload.payload? marked optional despite required array.
-    // Note: percent-encoded refs on actual oapiRef sites live in
-    // known-broken/oapi-ref-percent-encoded/schema.ts.snapshot.ts.
+    // Verifies map-context vs schema-context handling for #/components/messages/properties,
+    // #/components/schemas/Order/properties/items, and
+    // #/components/schemas/Container/properties/properties.
+    // Note: nestedItemsPayload.payload? still reflects PR 3 baseline optionality.
     const code = renderAsyncAPI(
       loadFixture('rfc6901-and-properties-refs/asyncapi.yaml')
     );
@@ -255,16 +738,15 @@ describe('generated TypeScript baseline snapshots', () => {
     );
   });
 
-  it('captures percent-encoded RFC 6901 refs on oapiRef sites (known-broken)', async () => {
-    // Baseline for PR 1: @redocly/openapi-core parseRef inside oapiRef unescapes
-    // ~1/~0 before decodeURIComponent, so %7E1 and %2F on oapiRef sites emit
-    // invalid indexed access types (TS2339).
+  it('decodes percent-encoded and malformed-percent RFC 6901 refs on buildLocalRefType sites', async () => {
+    // Verifies buildLocalRefType decodes %2F and %7E1 before unescaping ~1/~0
+    // and preserves raw malformed percent sequences like 100%raw.
     const code = renderAsyncAPI(
-      loadFixture('known-broken/oapi-ref-percent-encoded/asyncapi.yaml')
+      loadFixture('oapi-ref-percent-encoded/asyncapi.yaml')
     );
 
     await expect(code).toMatchFileSnapshot(
-      './__snapshots__/known-broken/oapi-ref-percent-encoded/schema.ts.snapshot.ts'
+      './__snapshots__/oapi-ref-percent-encoded/schema.ts.snapshot.ts'
     );
   });
 

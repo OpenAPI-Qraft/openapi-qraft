@@ -13,7 +13,18 @@ export function generateSchemaTypes(
   }
 ): string {
   const ast = asyncapiTS(input, {
-    ...args,
+    alphabetize: args.alphabetize,
+    additionalProperties: args.additionalProperties,
+    defaultNonNullable: args.defaultNonNullable,
+    emptyObjectsUnknown: args.emptyObjectsUnknown,
+    enum: args.enum,
+    enumValues: args.enumValues,
+    dedupeEnums: args.dedupeEnums,
+    excludeDeprecated: args.excludeDeprecated,
+    exportType: args.exportType,
+    immutable: args.immutable,
+    propertiesRequiredByDefault: args.propertiesRequiredByDefault,
+    refMetadata: args.refMetadata,
     silent,
   });
 

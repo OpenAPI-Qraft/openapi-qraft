@@ -12,19 +12,21 @@ import type {
 import { performance } from 'node:perf_hooks';
 import {
   addJSDocComment,
+  createRef,
+  debug,
+  getEntries,
   NEVER,
   QUESTION_TOKEN,
   tsLiteral,
   tsModifiers,
   tsPropertyIndex,
-} from 'openapi-typescript/dist/lib/ts.js';
-import {
-  createRef,
-  debug,
-  getEntries,
-} from 'openapi-typescript/dist/lib/utils.js';
+} from 'openapi-typescript';
 import ts from 'typescript';
-import { extractComponentKeyFromRef } from '../utils/json-pointer.js';
+import {
+  buildLocalRefType,
+  createIndexedAccessType,
+  extractComponentKeyFromRef,
+} from '../utils/json-pointer.js';
 import {
   createLocationDescriptionType,
   transformLocationDescriptionValue,
@@ -32,7 +34,9 @@ import {
 import transformMessageObject, {
   areAllPropertiesOptional,
 } from './messages-object.js';
-import transformSchemaObject from './schema-object.js';
+import transformSchemaObject, {
+  transformSchemaObjectWithQuestionToken,
+} from './schema-object.js';
 import { transformServerObject } from './servers-object.js';
 
 export default function transformComponentsObject(
@@ -239,28 +243,17 @@ function transformSchemas(
   }
 
   for (const [name, schema] of getEntries<SchemaObject>(schemas, ctx)) {
-    const subType = transformSchemaObject(schema, {
-      path: createRef(['components', 'schemas', name]),
-      schema,
-      ctx,
-    });
-
-    let hasQuestionToken = false;
-    if (ctx.transform) {
-      const result = ctx.transform(schema, {
+    const { type: subType, questionToken } =
+      transformSchemaObjectWithQuestionToken(schema, {
         path: createRef(['components', 'schemas', name]),
         schema,
         ctx,
-      } as any);
-      if (result && 'questionToken' in result) {
-        hasQuestionToken = result.questionToken;
-      }
-    }
+      });
 
     const property = ts.factory.createPropertySignature(
       tsModifiers({ readonly: ctx.immutable }),
       tsPropertyIndex(name),
-      hasQuestionToken ? QUESTION_TOKEN : undefined,
+      questionToken ? QUESTION_TOKEN : undefined,
       subType
     );
     addJSDocComment(schema as unknown as any, property);
@@ -280,14 +273,20 @@ function transformMessages(
     return items;
   }
 
-  for (const [name, message] of getEntries<AsyncAPIMessageObject>(
-    messages,
-    ctx
-  )) {
-    const subType = transformMessageObject(message, {
-      path: createRef(['components', 'messages', name]),
-      ctx,
-    });
+  for (const [name, message] of getEntries<
+    AsyncAPIMessageObject | ReferenceObject
+  >(messages, ctx)) {
+    if (!message || typeof message !== 'object') {
+      continue;
+    }
+
+    const subType =
+      '$ref' in message && typeof message.$ref === 'string'
+        ? buildLocalRefType(message.$ref)
+        : transformMessageObject(message as AsyncAPIMessageObject, {
+            path: createRef(['components', 'messages', name]),
+            ctx,
+          });
 
     const property = ts.factory.createPropertySignature(
       tsModifiers({ readonly: ctx.immutable }),
@@ -295,7 +294,9 @@ function transformMessages(
       undefined,
       subType
     );
-    addJSDocComment(message as unknown as any, property);
+    if (!('$ref' in message)) {
+      addJSDocComment(message as unknown as any, property);
+    }
     items.push(property);
   }
 
@@ -363,17 +364,7 @@ function transformParameters(
           'schemas'
         );
         schemaType = schemaName
-          ? ts.factory.createIndexedAccessTypeNode(
-              ts.factory.createIndexedAccessTypeNode(
-                ts.factory.createTypeReferenceNode('components'),
-                ts.factory.createLiteralTypeNode(
-                  ts.factory.createStringLiteral('schemas')
-                )
-              ),
-              ts.factory.createLiteralTypeNode(
-                ts.factory.createStringLiteral(schemaName)
-              )
-            )
+          ? createIndexedAccessType('components', ['schemas', schemaName])
           : ts.factory.createKeywordTypeNode(ts.SyntaxKind.UnknownKeyword);
       } else {
         schemaType = transformSchemaObject(param.schema as SchemaObject, {
@@ -471,17 +462,7 @@ function transformServers(
     if ('$ref' in server) {
       const serverName = extractComponentKeyFromRef(server.$ref, 'servers');
       serverType = serverName
-        ? ts.factory.createIndexedAccessTypeNode(
-            ts.factory.createIndexedAccessTypeNode(
-              ts.factory.createTypeReferenceNode('components'),
-              ts.factory.createLiteralTypeNode(
-                ts.factory.createStringLiteral('servers')
-              )
-            ),
-            ts.factory.createLiteralTypeNode(
-              ts.factory.createStringLiteral(serverName)
-            )
-          )
+        ? createIndexedAccessType('components', ['servers', serverName])
         : ts.factory.createKeywordTypeNode(ts.SyntaxKind.UnknownKeyword);
     } else {
       serverType = transformServerObject(server as AsyncAPIServerObject, ctx);
@@ -516,6 +497,18 @@ function transformMessageTraits(
 
   for (const [name, trait] of Object.entries(messageTraits)) {
     if (!trait || typeof trait !== 'object') {
+      continue;
+    }
+
+    if ('$ref' in trait && typeof trait.$ref === 'string') {
+      items.push(
+        ts.factory.createPropertySignature(
+          tsModifiers({ readonly: ctx.immutable }),
+          tsPropertyIndex(name),
+          undefined,
+          buildLocalRefType(trait.$ref)
+        )
+      );
       continue;
     }
 
@@ -645,13 +638,18 @@ function transformReplyAddresses(
       continue;
     }
 
+    const isRef = '$ref' in address && typeof address.$ref === 'string';
     const property = ts.factory.createPropertySignature(
       tsModifiers({ readonly: ctx.immutable }),
       tsPropertyIndex(name),
       undefined,
-      createLocationDescriptionType(address, ctx)
+      isRef
+        ? buildLocalRefType((address as ReferenceObject).$ref)
+        : createLocationDescriptionType(address, ctx)
     );
-    addJSDocComment(address as unknown as any, property);
+    if (!isRef) {
+      addJSDocComment(address as unknown as any, property);
+    }
     items.push(property);
   }
 
@@ -673,13 +671,19 @@ function transformCorrelationIds(
       continue;
     }
 
+    const isRef =
+      '$ref' in correlationId && typeof correlationId.$ref === 'string';
     const property = ts.factory.createPropertySignature(
       tsModifiers({ readonly: ctx.immutable }),
       tsPropertyIndex(name),
       undefined,
-      createLocationDescriptionType(correlationId, ctx)
+      isRef
+        ? buildLocalRefType((correlationId as ReferenceObject).$ref)
+        : createLocationDescriptionType(correlationId, ctx)
     );
-    addJSDocComment(correlationId as unknown as any, property);
+    if (!isRef) {
+      addJSDocComment(correlationId as unknown as any, property);
+    }
     items.push(property);
   }
 

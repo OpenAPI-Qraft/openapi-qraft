@@ -1,12 +1,12 @@
 import type { AsyncAPIContext } from '../types.js';
 import { performance } from 'node:perf_hooks';
 import {
+  debug,
   NEVER,
   STRING,
   tsModifiers,
   tsRecord,
-} from 'openapi-typescript/dist/lib/ts.js';
-import { debug } from 'openapi-typescript/dist/lib/utils.js';
+} from 'openapi-typescript';
 import ts from 'typescript';
 import transformChannelsObject from './channels-object.js';
 import transformComponentsObject from './components-object.js';

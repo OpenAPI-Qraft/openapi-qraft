@@ -4,14 +4,14 @@ import type {
   SchemaObject,
 } from '../types.js';
 import { QraftCliError } from '@qraft/plugin';
-import { parseRef } from '@redocly/openapi-core/lib/ref-utils.js';
 import {
   addJSDocComment,
   BOOLEAN,
+  createRef,
+  getEntries,
   NEVER,
   NULL,
   NUMBER,
-  oapiRef,
   QUESTION_TOKEN,
   STRING,
   tsArrayLiteralExpression,
@@ -27,9 +27,13 @@ import {
   tsWithRequired,
   UNDEFINED,
   UNKNOWN,
-} from 'openapi-typescript/dist/lib/ts.js';
-import { createRef, getEntries } from 'openapi-typescript/dist/lib/utils.js';
+} from 'openapi-typescript';
 import ts from 'typescript';
+import {
+  buildEnumValuesRefType,
+  buildLocalRefType,
+  parseLocalJsonPointer,
+} from '../utils/json-pointer.js';
 
 export interface TransformSchemaOptions {
   path?: string;
@@ -41,14 +45,91 @@ export default function transformSchemaObject(
   schemaObject: SchemaObject | ReferenceObject,
   options: TransformSchemaOptions
 ): ts.TypeNode {
-  const type = transformSchemaObjectWithComposition(schemaObject, options);
+  return transformSchemaObjectInternal(schemaObject, options, false).type;
+}
+
+/**
+ * Transforms a schema or `$ref` at a property signature site, applying `ctx.transform` once
+ * and returning any custom `questionToken` override alongside the resulting type node.
+ *
+ * @returns The transformed `type` node and `questionToken` flag from `ctx.transform`.
+ */
+export function transformSchemaObjectWithQuestionToken(
+  schemaObject: SchemaObject | ReferenceObject,
+  options: TransformSchemaOptions
+): { type: ts.TypeNode; questionToken: boolean } {
+  return transformSchemaObjectInternal(schemaObject, options, true);
+}
+
+function transformSchemaObjectInternal(
+  schemaObject: SchemaObject | ReferenceObject,
+  options: TransformSchemaOptions,
+  allowQuestionToken: boolean
+): { type: ts.TypeNode; questionToken: boolean } {
+  let type: ts.TypeNode;
+  let questionToken = false;
+
+  const customTransform = applyCustomTransform(schemaObject, options);
+  if (customTransform) {
+    type = customTransform.type;
+    questionToken = customTransform.questionToken;
+    if (
+      type !== UNKNOWN &&
+      typeof schemaObject === 'object' &&
+      schemaObject !== null &&
+      !('$ref' in schemaObject) &&
+      (schemaObject.nullable ||
+        (Array.isArray(schemaObject.type) &&
+          schemaObject.type.some(
+            (entry) => entry === 'null' || entry === null
+          )))
+    ) {
+      type = tsNullable([type]);
+    }
+    if (!allowQuestionToken && questionToken) {
+      type = tsUnion([type, UNDEFINED]);
+      questionToken = false;
+    }
+  } else {
+    type = transformSchemaObjectWithComposition(schemaObject, options);
+  }
+
   if (typeof options.ctx.postTransform === 'function') {
-    const postTransformResult = options.ctx.postTransform(type, options as any);
+    const postTransformResult = options.ctx.postTransform(type, options);
     if (postTransformResult) {
-      return postTransformResult;
+      type = postTransformResult;
     }
   }
-  return type;
+
+  return { type, questionToken };
+}
+
+function applyCustomTransform(
+  schemaObject: SchemaObject | ReferenceObject,
+  options: TransformSchemaOptions
+): { type: ts.TypeNode; questionToken: boolean } | undefined {
+  if (
+    typeof options.ctx.transform !== 'function' ||
+    !schemaObject ||
+    typeof schemaObject !== 'object' ||
+    Array.isArray(schemaObject)
+  ) {
+    return undefined;
+  }
+
+  const result = options.ctx.transform(schemaObject as SchemaObject, options);
+  if (!result || typeof result !== 'object') {
+    return undefined;
+  }
+
+  if ('schema' in result) {
+    return {
+      type: result.schema,
+      questionToken: Boolean(result.questionToken),
+    };
+  }
+
+  return { type: result, questionToken: false };
 }
 
 function transformSchemaObjectWithComposition(
@@ -69,7 +150,7 @@ function transformSchemaObjectWithComposition(
   }
 
   if ('$ref' in schemaObject) {
-    return oapiRef(schemaObject.$ref);
+    return buildLocalRefType(schemaObject.$ref);
   }
 
   if (schemaObject.const !== null && schemaObject.const !== undefined) {
@@ -88,8 +169,8 @@ function transformSchemaObjectWithComposition(
         (v) => typeof v === 'string' || typeof v === 'number' || v === null
       )
     ) {
-      let enumName = parseRef(options.path ?? '').pointer.join('/');
-      enumName = enumName.replace('components/schemas', '');
+      const pointer = parseLocalJsonPointer(options.path ?? '') ?? [];
+      const enumName = pointer.join('/').replace('components/schemas', '');
       const metadata = schemaObject.enum.map((_, i) => ({
         name:
           schemaObject['x-enum-varnames']?.[i] ??
@@ -139,23 +220,16 @@ function transformSchemaObjectWithComposition(
         (v) => typeof v === 'string' || typeof v === 'number'
       )
     ) {
-      const parsed = parseRef(options.path ?? '');
-      let enumValuesVariableName = parsed.pointer.join('/');
-      enumValuesVariableName = enumValuesVariableName.replace(
-        'components/schemas',
-        ''
-      );
-      enumValuesVariableName = `${enumValuesVariableName}Values`;
-      const { cleanedRefPath, extractProperties } = createEnumValuesRefOptions(
-        parsed.pointer
-      );
+      const pointer = parseLocalJsonPointer(options.path ?? '') ?? [];
+      const enumValuesVariableName = `${pointer
+        .join('/')
+        .replace('components/schemas', '')}Values`;
+      const { cleanedPointer, extractProperties } =
+        createEnumValuesRefOptions(pointer);
 
       const enumValuesArray = tsArrayLiteralExpression(
         enumValuesVariableName,
-        oapiRef(cleanedRefPath, undefined, {
-          deep: true,
-          extractProperties,
-        }),
+        buildEnumValuesRefType(cleanedPointer, extractProperties),
         schemaObject.enum as (string | number)[],
         {
           export: true,
@@ -282,21 +356,6 @@ function transformSchemaObjectCore(
   options: TransformSchemaOptions
 ): ts.TypeNode | undefined {
   if ('type' in schemaObject && schemaObject.type) {
-    if (typeof options.ctx.transform === 'function') {
-      const result = options.ctx.transform(schemaObject, options as any);
-      if (result && typeof result === 'object') {
-        if ('schema' in result) {
-          if (result.questionToken) {
-            return ts.factory.createUnionTypeNode([result.schema, UNDEFINED]);
-          } else {
-            return result.schema;
-          }
-        } else {
-          return result as ts.TypeNode;
-        }
-      }
-    }
-
     if (schemaObject.type === 'null') {
       return NULL;
     }
@@ -415,34 +474,24 @@ function transformSchemaObjectCore(
             continue;
           }
         }
-        let optional =
-          schemaObject.required?.includes(k) ||
-          (schemaObject.required === undefined &&
-            options.ctx.propertiesRequiredByDefault) ||
-          (hasDefault && options.ctx.defaultNonNullable)
-            ? undefined
-            : QUESTION_TOKEN;
-        let type = $ref
-          ? oapiRef($ref as string)
-          : transformSchemaObject(v as SchemaObject, {
-              ...options,
-              path: createRef([options.path, k]),
-            });
-
-        if (typeof options.ctx.transform === 'function') {
-          const result = options.ctx.transform(
-            v as SchemaObject,
-            options as any
-          );
-          if (result && typeof result === 'object') {
-            if ('schema' in result) {
-              type = result.schema;
-              optional = result.questionToken ? QUESTION_TOKEN : optional;
-            } else {
-              type = result as ts.TypeNode;
-            }
-          }
-        }
+        const propOptions: TransformSchemaOptions = {
+          ...options,
+          path: createRef([options.path, k]),
+        };
+        const { type, questionToken } = transformSchemaObjectWithQuestionToken(
+          v as SchemaObject | ReferenceObject,
+          propOptions
+        );
+        const optional =
+          questionToken ||
+          !(
+            schemaObject.required?.includes(k) ||
+            (schemaObject.required === undefined &&
+              options.ctx.propertiesRequiredByDefault) ||
+            (hasDefault && options.ctx.defaultNonNullable)
+          )
+            ? QUESTION_TOKEN
+            : undefined;
 
         const property = ts.factory.createPropertySignature(
           tsModifiers({
@@ -541,7 +590,7 @@ function hasKey<K extends string>(
 }
 
 function createEnumValuesRefOptions(pointer: string[]): {
-  cleanedRefPath: string;
+  cleanedPointer: string[];
   extractProperties: string[];
 } {
   // Keep this logic in sync with upstream openapi-typescript enum-values
@@ -579,7 +628,7 @@ function createEnumValuesRefOptions(pointer: string[]): {
   }
 
   return {
-    cleanedRefPath: createRef(cleanedPointer),
+    cleanedPointer,
     extractProperties,
   };
 }

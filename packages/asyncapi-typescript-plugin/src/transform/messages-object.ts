@@ -8,14 +8,17 @@ import type {
 } from '../types.js';
 import {
   addJSDocComment,
-  oapiRef,
+  createRef,
   QUESTION_TOKEN,
   tsModifiers,
   tsPropertyIndex,
-} from 'openapi-typescript/dist/lib/ts.js';
-import { createRef } from 'openapi-typescript/dist/lib/utils.js';
+} from 'openapi-typescript';
 import ts from 'typescript';
-import { extractMessageTraitKeyFromRef } from '../utils/json-pointer.js';
+import {
+  buildLocalRefType,
+  createIndexedAccessType,
+  extractMessageTraitKeyFromRef,
+} from '../utils/json-pointer.js';
 import {
   createLocationDescriptionType,
   transformLocationDescriptionValue,
@@ -219,7 +222,9 @@ export default function transformMessageObject(
     let payloadType: ts.TypeNode;
 
     if ('$ref' in message.payload) {
-      payloadType = oapiRef((message.payload as ReferenceObject).$ref);
+      payloadType = buildLocalRefType(
+        (message.payload as ReferenceObject).$ref
+      );
     } else {
       payloadType = transformSchemaObject(message.payload as SchemaObject, {
         path: createRef([path, 'payload']),
@@ -248,29 +253,20 @@ export default function transformMessageObject(
     if (headersSource.traitRef) {
       const traitName = extractMessageTraitKeyFromRef(headersSource.traitRef);
       if (traitName) {
-        headersType = ts.factory.createIndexedAccessTypeNode(
-          ts.factory.createIndexedAccessTypeNode(
-            ts.factory.createIndexedAccessTypeNode(
-              ts.factory.createTypeReferenceNode('components'),
-              ts.factory.createLiteralTypeNode(
-                ts.factory.createStringLiteral('messageTraits')
-              )
-            ),
-            ts.factory.createLiteralTypeNode(
-              ts.factory.createStringLiteral(traitName)
-            )
-          ),
-          ts.factory.createLiteralTypeNode(
-            ts.factory.createStringLiteral('headers')
-          )
-        );
+        headersType = createIndexedAccessType('components', [
+          'messageTraits',
+          traitName,
+          'headers',
+        ]);
       } else {
         headersType = ts.factory.createKeywordTypeNode(
           ts.SyntaxKind.UnknownKeyword
         );
       }
     } else if ('$ref' in headersSource.headers) {
-      headersType = oapiRef((headersSource.headers as ReferenceObject).$ref);
+      headersType = buildLocalRefType(
+        (headersSource.headers as ReferenceObject).$ref
+      );
     } else {
       headersType = transformSchemaObject(
         headersSource.headers as SchemaObject,

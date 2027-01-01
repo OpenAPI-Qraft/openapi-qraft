@@ -91,7 +91,7 @@ export interface components {
         Container: {
             properties: string;
         };
-        ContainerPropertiesAlias: components["schemas"]["Container"];
+        ContainerPropertiesAlias: components["schemas"]["Container"]["properties"];
         Target: {
             value: string;
         };

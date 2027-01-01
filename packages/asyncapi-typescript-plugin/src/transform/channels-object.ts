@@ -5,21 +5,23 @@ import type {
   ReferenceObject,
 } from '../types.js';
 import {
+  getEntries,
   NEVER,
-  oapiRef,
   tsLiteral,
   tsModifiers,
   tsPropertyIndex,
   tsUnion,
-} from 'openapi-typescript/dist/lib/ts.js';
-import { getEntries } from 'openapi-typescript/dist/lib/utils.js';
+} from 'openapi-typescript';
 import ts from 'typescript';
-import { extractServerKeyFromRef } from '../utils/json-pointer.js';
+import {
+  buildLocalRefType,
+  createIndexedAccessType,
+  extractServerKeyFromRef,
+} from '../utils/json-pointer.js';
 import {
   createReadonlyProperty,
   createReadonlyRefsProperty,
   createReadonlyStringTuple,
-  createStringLiteralType,
 } from '../utils/ref-metadata.js';
 
 export default function transformChannelsObject(
@@ -60,7 +62,7 @@ export default function transformChannelsObject(
         let messageType: ts.TypeNode;
 
         if (message && '$ref' in message) {
-          messageType = oapiRef((message as ReferenceObject).$ref);
+          messageType = buildLocalRefType((message as ReferenceObject).$ref);
         } else {
           messageType = ts.factory.createKeywordTypeNode(
             ts.SyntaxKind.UnknownKeyword
@@ -128,12 +130,7 @@ export default function transformChannelsObject(
 
           if (serverId) {
             refServerIds.push(serverId);
-            serverTypes.push(
-              ts.factory.createIndexedAccessTypeNode(
-                ts.factory.createTypeReferenceNode('servers'),
-                createStringLiteralType(serverId)
-              )
-            );
+            serverTypes.push(createIndexedAccessType('servers', [serverId]));
           }
         }
       }
