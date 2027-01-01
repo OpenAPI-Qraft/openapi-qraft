@@ -1,4 +1,6 @@
 /package-lock.json
 node_modules
 /src/asyncapi
+/src/asyncapi-selective
 /src/openapi
+/src/openapi-selective

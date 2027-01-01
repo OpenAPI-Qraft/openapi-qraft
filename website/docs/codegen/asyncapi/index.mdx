@@ -6,7 +6,11 @@ sidebar_label: AsyncAPI 🆕
 # AsyncAPI mode (`qraft asyncapi`)
 
 `qraft asyncapi` is the AsyncAPI-focused mode of the unified `@qraft/cli` package.
-It generates TypeScript schema types from AsyncAPI documents using AsyncAPI plugins.
+It generates TypeScript schema types from AsyncAPI `3.x` documents using AsyncAPI plugins.
+
+:::note
+Only AsyncAPI `3.x` documents are supported. AsyncAPI `2.x` documents are rejected.
+:::
 
 ## Installation
 
@@ -21,6 +25,14 @@ The command below generates AsyncAPI TypeScript schema types into the `src/event
 ```bash npm2yarn
 npx qraft asyncapi --plugin asyncapi-typescript ./asyncapi.yaml --output-dir src/events
 ```
+
+## Supported AsyncAPI 3.x features
+
+- **Built-in external `$ref` bundling**: Resolves external `$ref` targets from local file paths, `file://` URLs, and `http(s)://` URLs in both YAML and JSON formats into local `components/*` sections while keeping root internal `#/...` pointers intact. Remote documents cannot reference local `file://` targets. Configure authentication headers for private HTTP(S) documents and external HTTP `$ref`s with `resolve.http.headers` in `redocly.yaml` (see [Redocly configuration](../cli/redocly-config.mdx#authentication-configuration)).
+- **Multi-Format Schema Objects**: Supports `{ schemaFormat, schema }` objects for AsyncAPI 3.0, JSON Schema (Draft-07, 2019-09, and 2020-12), and OpenAPI 3.0/3.1 media types. Unsupported formats (such as Avro) fall back to `unknown`, or can be mapped with a custom `transform` hook when using the programmatic API.
+- **RFC 7396 trait merging**: Merges `message.traits` and `operation.traits` using JSON Merge Patch semantics, including header merging, `null` property deletion, and inherited TSDoc and `deprecated` metadata.
+- **`defaultContentType` propagation**: Propagates the document-level `defaultContentType` value into `message.contentType` when a message does not specify its own `contentType`.
+- **All 13 `components` sections**: Emits types for `schemas`, `messages`, `parameters`, `securitySchemes`, `servers`, `channels`, `operations`, `replies`, `serverVariables`, `messageTraits`, `operationTraits`, `replyAddresses`, and `correlationIds`.
 
 ## Generated output example
 
@@ -42,6 +54,7 @@ export interface servers {
 }
 
 export interface channels {
+    /** @description The WebSocket path on which measured values may be sent and received. */
     lightingMeasured: {
         address: "/events/streetlights/{streetlightId}/lighting/measured";
         messages: {
@@ -49,7 +62,18 @@ export interface channels {
             lightMeasuredResponse: components["messages"]["lightMeasuredResponse"];
         };
         parameters: {
-            streetlightId: "streetlight-1" | "streetlight-2";
+            /**
+             * @description The ID of the streetlight.
+             * @default streetlight-1
+             */
+            streetlightId: {
+                location: "$message.payload#/item/id";
+                default: "streetlight-1";
+                enum: [
+                    "streetlight-1",
+                    "streetlight-2"
+                ];
+            };
         };
         servers: [
             servers["events-test"],
@@ -62,9 +86,30 @@ export interface channels {
             ];
         };
     };
+    lightTurnOn: {
+        address: "/commands/streetlights/{streetlightId}/turn/on";
+        messages: {
+            turnOn: components["messages"]["turnOnOff"];
+            turnOnResponse: components["messages"]["commandResponse"];
+        };
+        parameters: {
+            streetlightId: components["parameters"]["streetlightId"];
+        };
+        servers: [
+            servers["commands-test"],
+            servers["commands-prod"]
+        ];
+        readonly $refs?: {
+            readonly servers: readonly [
+                "commands-test",
+                "commands-prod"
+            ];
+        };
+    };
 }
 
 export interface operations {
+    /** Server receives light measurement data from a sensor and responds with acknowledgment. */
     receiveLightMeasurement: {
         action: "receive";
         channel: channels["lightingMeasured"];
@@ -77,7 +122,6 @@ export interface operations {
                 channels["lightingMeasured"]["messages"]["lightMeasuredResponse"]
             ];
         };
-        summary: "Server receives light measurement data from a sensor and responds with acknowledgment.";
         readonly $refs?: {
             readonly channel: "lightingMeasured";
             readonly messages: readonly [
@@ -89,6 +133,23 @@ export interface operations {
                     "lightMeasuredResponse"
                 ];
             };
+        };
+    };
+}
+
+export interface components {
+    parameters: {
+        /**
+         * @description The ID of the streetlight.
+         * @default streetlight-1
+         */
+        streetlightId: {
+            location: "$message.payload#/item/id";
+            default: "streetlight-1";
+            enum: [
+                "streetlight-1",
+                "streetlight-2"
+            ];
         };
     };
 }
@@ -154,12 +215,12 @@ Plugin must be provided with the `--plugin <name>` option.
   - Must not start with `.`.
 - **`--enum`**: Export true TypeScript enums instead of unions.
 - **`--enum-values`**: Export enum values as arrays.
-- **`--dedupe-enums`**: Dedupe enum types when `--enum` is set.
+- **`--dedupe-enums`**: Deduplicate enum types when `--enum` is set.
 - **`-t, --export-type`**: Export top-level `type` instead of `interface`.
 - **`--immutable`**: Generate readonly types.
 - **`--additional-properties`**: Treat schema objects as if `additionalProperties: true` is set.
-- **`--empty-objects-unknown`**: Generate `unknown` instead of `Record<string, never>` for empty objects.
-- **`--default-non-nullable`**: Set to `false` to ignore default values when generating non-nullable types.
+- **`--empty-objects-unknown`**: Generate `Record<string, unknown>` instead of `Record<string, never>` for empty objects.
+- **`--default-non-nullable [bool]`**: Set to `false` to ignore default values when generating non-nullable types. Defaults to `true`. Disable with `--default-non-nullable false` / `--default-non-nullable=false`, or `default-non-nullable: false` in `redocly.yaml`.
 - **`--properties-required-by-default`**: Treat schema objects as if `required` is set to all properties by default.
 - **`--alphabetize`**: Sort object keys alphabetically.
 - **`--exclude-deprecated`**: Exclude deprecated fields from types.

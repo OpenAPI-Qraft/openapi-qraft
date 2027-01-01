@@ -1,9 +1,24 @@
 import '@qraft/test-utils/vitestFsMock';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createFileHeader } from '@qraft/cli-utils';
 import { describe, expect, it, test } from 'vitest';
 import { asyncapiTypesFileNameOptionParser } from './plugin.js';
+
+const SNAPSHOTS_DIR = fileURLToPath(
+  new URL('./__snapshots__/', import.meta.url)
+);
+
+/**
+ * Resolves a fixture path relative to `src/__snapshots__/`.
+ *
+ * @returns The absolute path to the fixture file.
+ */
+function fixturePath(relativePath: string): string {
+  return path.join(SNAPSHOTS_DIR, relativePath);
+}
 
 describe('asyncapi-typescript types generation', () => {
   const asyncAPIDocumentFixturePath = createRequire(process.cwd()).resolve(
@@ -205,27 +220,7 @@ describe('asyncapi-typescript types generation', () => {
   test('with --default-non-nullable false and --default-non-nullable=false makes defaulted properties optional', async () => {
     const { QraftCommand } = await import('@qraft/asyncapi-plugin');
     const { plugin } = await import('./plugin.js');
-
-    const schemaPath = '/mock-fs/asyncapi-default-non-nullable.json';
-    fs.mkdirSync('/mock-fs', { recursive: true });
-    fs.writeFileSync(
-      schemaPath,
-      JSON.stringify({
-        asyncapi: '3.0.0',
-        info: { title: 'Default Non-Nullable', version: '1.0.0' },
-        components: {
-          schemas: {
-            Settings: {
-              type: 'object',
-              properties: {
-                mode: { type: 'string', default: 'standard' },
-              },
-            },
-          },
-        },
-      }),
-      'utf-8'
-    );
+    const schemaPath = fixturePath('default-non-nullable/asyncapi.yaml');
 
     const runWithArgs = async (extraArgs: string[]) => {
       const command = new QraftCommand(undefined, {
@@ -245,19 +240,201 @@ describe('asyncapi-typescript types generation', () => {
       return fs.readFileSync('/mock-fs/out/schema.ts', 'utf-8');
     };
 
-    expect(await runWithArgs([])).toContain('mode: string;');
-    expect(await runWithArgs(['--default-non-nullable'])).toContain(
-      'mode: string;'
+    for (const extraArgs of [
+      [],
+      ['--default-non-nullable'],
+      ['--default-non-nullable=true'],
+    ]) {
+      await expect(await runWithArgs(extraArgs)).toMatchFileSnapshot(
+        './__snapshots__/default-non-nullable/true.ts.snapshot.ts'
+      );
+    }
+
+    for (const extraArgs of [
+      ['--default-non-nullable', 'false'],
+      ['--default-non-nullable=false'],
+    ]) {
+      await expect(await runWithArgs(extraArgs)).toMatchFileSnapshot(
+        './__snapshots__/default-non-nullable/false.ts.snapshot.ts'
+      );
+    }
+  });
+
+  test('with --export-type', async () => {
+    const { QraftCommand } = await import('@qraft/asyncapi-plugin');
+    const { plugin } = await import('./plugin.js');
+    const command = new QraftCommand(undefined, {
+      defaultFileHeader: createFileHeader('@qraft/cli'),
+    });
+    plugin.setupCommand(command);
+
+    await command.parseAsync([
+      'dummy-node',
+      'dummy-qraft-bin',
+      asyncAPIDocumentFixturePath,
+      '-o',
+      '/mock-fs',
+      '--export-type',
+    ]);
+
+    await expect(
+      fs.readFileSync('/mock-fs/schema.ts', 'utf-8')
+    ).toMatchFileSnapshot(
+      './__snapshots__/cli/with-export-type.ts.snapshot.ts'
     );
-    expect(await runWithArgs(['--default-non-nullable=true'])).toContain(
-      'mode: string;'
+  });
+
+  test('with --alphabetize', async () => {
+    const { QraftCommand } = await import('@qraft/asyncapi-plugin');
+    const { plugin } = await import('./plugin.js');
+    const command = new QraftCommand(undefined, {
+      defaultFileHeader: createFileHeader('@qraft/cli'),
+    });
+    plugin.setupCommand(command);
+
+    await command.parseAsync([
+      'dummy-node',
+      'dummy-qraft-bin',
+      asyncAPIDocumentFixturePath,
+      '-o',
+      '/mock-fs',
+      '--alphabetize',
+    ]);
+
+    await expect(
+      fs.readFileSync('/mock-fs/schema.ts', 'utf-8')
+    ).toMatchFileSnapshot(
+      './__snapshots__/cli/with-alphabetize.ts.snapshot.ts'
     );
-    expect(await runWithArgs(['--default-non-nullable', 'false'])).toContain(
-      'mode?: string;'
+  });
+
+  test('with --exclude-deprecated', async () => {
+    const { QraftCommand } = await import('@qraft/asyncapi-plugin');
+    const { plugin } = await import('./plugin.js');
+    const schemaPath = fixturePath(
+      'exclude-deprecated-full-alignment/asyncapi.yaml'
     );
-    expect(await runWithArgs(['--default-non-nullable=false'])).toContain(
-      'mode?: string;'
+
+    const command = new QraftCommand(undefined, {
+      defaultFileHeader: createFileHeader('@qraft/cli'),
+    });
+    plugin.setupCommand(command);
+
+    await command.parseAsync([
+      'dummy-node',
+      'dummy-qraft-bin',
+      schemaPath,
+      '-o',
+      '/mock-fs/out-exclude-deprecated',
+      '--exclude-deprecated',
+    ]);
+
+    await expect(
+      fs.readFileSync('/mock-fs/out-exclude-deprecated/schema.ts', 'utf-8')
+    ).toMatchFileSnapshot(
+      './__snapshots__/exclude-deprecated-full-alignment/cli.ts.snapshot.ts'
     );
+  });
+
+  test('with --additional-properties', async () => {
+    const { QraftCommand } = await import('@qraft/asyncapi-plugin');
+    const { plugin } = await import('./plugin.js');
+    const command = new QraftCommand(undefined, {
+      defaultFileHeader: createFileHeader('@qraft/cli'),
+    });
+    plugin.setupCommand(command);
+
+    await command.parseAsync([
+      'dummy-node',
+      'dummy-qraft-bin',
+      asyncAPIDocumentFixturePath,
+      '-o',
+      '/mock-fs',
+      '--additional-properties',
+    ]);
+
+    await expect(
+      fs.readFileSync('/mock-fs/schema.ts', 'utf-8')
+    ).toMatchFileSnapshot(
+      './__snapshots__/cli/with-additional-properties.ts.snapshot.ts'
+    );
+  });
+
+  test('with --empty-objects-unknown', async () => {
+    const { QraftCommand } = await import('@qraft/asyncapi-plugin');
+    const { plugin } = await import('./plugin.js');
+    const schemaPath = fixturePath(
+      'schema-object-empty-objects-unknown/asyncapi.yaml'
+    );
+
+    const command = new QraftCommand(undefined, {
+      defaultFileHeader: createFileHeader('@qraft/cli'),
+    });
+    plugin.setupCommand(command);
+
+    await command.parseAsync([
+      'dummy-node',
+      'dummy-qraft-bin',
+      schemaPath,
+      '-o',
+      '/mock-fs/out-empty-objects-unknown',
+      '--empty-objects-unknown',
+    ]);
+
+    await expect(
+      fs.readFileSync('/mock-fs/out-empty-objects-unknown/schema.ts', 'utf-8')
+    ).toMatchFileSnapshot(
+      './__snapshots__/schema-object-empty-objects-unknown/cli.ts.snapshot.ts'
+    );
+  });
+
+  test('with --properties-required-by-default', async () => {
+    const { QraftCommand } = await import('@qraft/asyncapi-plugin');
+    const { plugin } = await import('./plugin.js');
+    const command = new QraftCommand(undefined, {
+      defaultFileHeader: createFileHeader('@qraft/cli'),
+    });
+    plugin.setupCommand(command);
+
+    await command.parseAsync([
+      'dummy-node',
+      'dummy-qraft-bin',
+      asyncAPIDocumentFixturePath,
+      '-o',
+      '/mock-fs',
+      '--properties-required-by-default',
+    ]);
+
+    await expect(
+      fs.readFileSync('/mock-fs/schema.ts', 'utf-8')
+    ).toMatchFileSnapshot(
+      './__snapshots__/cli/with-properties-required-by-default.ts.snapshot.ts'
+    );
+  });
+
+  test('with --dedupe-enums and --enum', async () => {
+    const { QraftCommand } = await import('@qraft/asyncapi-plugin');
+    const { plugin } = await import('./plugin.js');
+    const schemaPath = fixturePath('dedupe-enums/asyncapi.yaml');
+
+    const command = new QraftCommand(undefined, {
+      defaultFileHeader: createFileHeader('@qraft/cli'),
+    });
+    plugin.setupCommand(command);
+
+    await command.parseAsync([
+      'dummy-node',
+      'dummy-qraft-bin',
+      schemaPath,
+      '-o',
+      '/mock-fs/out-dedupe-enums',
+      '--enum',
+      '--dedupe-enums',
+    ]);
+
+    await expect(
+      fs.readFileSync('/mock-fs/out-dedupe-enums/schema.ts', 'utf-8')
+    ).toMatchFileSnapshot('./__snapshots__/dedupe-enums/schema.ts.snapshot.ts');
   });
 });
 

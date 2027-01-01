@@ -60,12 +60,12 @@ qraft openapi --redocly
 
 ### `qraft asyncapi`
 
-Generate code from AsyncAPI specification.
+Generate code from an AsyncAPI 3.x specification (with built-in external `$ref` bundling and `resolve.http.headers` support from `redocly.yaml`).
 
 **Required:** Plugin must be explicitly specified.
 
 **Available plugins:**
-- `asyncapi-typescript` - Generates TypeScript types from AsyncAPI Document
+- `asyncapi-typescript` - Generates TypeScript types from AsyncAPI 3.x documents
 
 **Examples:**
 

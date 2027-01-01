@@ -1,0 +1,42 @@
+OrderPayload:
+  type: object
+  required:
+    - orderId
+    - status
+  properties:
+    orderId:
+      type: string
+      description: Unique identifier for the order.
+    status:
+      type: string
+      enum:
+        - pending
+        - confirmed
+        - shipped
+    total:
+      type: number
+
+OrderMetadataMultiFormat:
+  schemaFormat: 'application/schema+json;version=draft-2020-12'
+  schema:
+    type: object
+    required:
+      - source
+    properties:
+      source:
+        type: string
+      attempt:
+        type: integer
+
+OrderCreatedMessage:
+  name: orderCreated
+  title: Order created
+  summary: Emitted when a new order is placed.
+  payload:
+    $ref: '#/OrderPayload'
+
+orderIdParam:
+  description: Unique order identifier.
+  enum:
+    - order-1
+    - order-2

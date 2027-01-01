@@ -2,6 +2,7 @@
   "name": "@qraft/asyncapi-typescript-plugin",
   "version": "1.0.0-beta.13",
   "license": "MIT",
+  "description": "Plugin for @qraft/cli that generates TypeScript schema types from AsyncAPI 3.x documents",
   "type": "module",
   "scripts": {
     "build": "tsc --project tsconfig.build.json",
@@ -66,5 +67,21 @@
     "url": "git+https://github.com/OpenAPI-Qraft/openapi-qraft.git",
     "directory": "packages/asyncapi-typescript-plugin"
   },
+  "bugs": {
+    "url": "https://github.com/OpenAPI-Qraft/openapi-qraft/issues"
+  },
+  "homepage": "https://openapi-qraft.github.io/openapi-qraft/docs/codegen/asyncapi",
+  "keywords": [
+    "asyncapi",
+    "asyncapi-3",
+    "typescript",
+    "ts",
+    "dts",
+    "qraft",
+    "cli",
+    "plugin",
+    "codegen",
+    "generation"
+  ],
   "packageManager": "yarn@4.19.0"
 }
