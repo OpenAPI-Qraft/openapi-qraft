@@ -8,12 +8,19 @@ import {
 } from '@redocly/openapi-core';
 import { isExpectedCliError, QraftCliError } from './cliErrors.js';
 
-export interface RedoclyHttpHeader {
-  matches: string;
-  name: string;
-  value?: string;
-  envVariable?: string;
-}
+export type RedoclyHttpHeader =
+  | {
+      matches: string;
+      name: string;
+      value: string;
+      envVariable?: undefined;
+    }
+  | {
+      matches: string;
+      name: string;
+      envVariable: string;
+      value?: undefined;
+    };
 
 /**
  * Loads Redocly config from the default config file:
@@ -80,12 +87,54 @@ export async function loadRedoclyConfig(
   }
 }
 
-interface RedoclyApiWithResolve {
-  resolve?: {
-    http?: {
-      headers?: readonly RedoclyHttpHeader[];
-    };
+/**
+ * Merges a Redocly configuration for an optional API entry, including per-API
+ * `resolve.http.headers` which `@redocly/openapi-core`'s `getMergedConfig` omits.
+ *
+ * @returns A Redocly `Config` whose `resolve.http.headers` combines root-level and
+ * API-level rules (with API-level rules appended last so they take precedence).
+ * @remarks Does not mutate the input `redoc` instance.
+ */
+export function getMergedRedoclyConfig(
+  redoc: Config,
+  apiName?: string
+): Config {
+  const mergedConfig = getMergedConfig(redoc, apiName);
+  if (!apiName) {
+    return mergedConfig;
+  }
+
+  const rootHeaders = normalizeRedoclyHttpHeaders(
+    redoc.resolve?.http?.headers ?? mergedConfig.resolve?.http?.headers
+  );
+  const apiHeaders = getApiResolveHttpHeaders(redoc, apiName);
+  const customFetch =
+    mergedConfig.resolve?.http?.customFetch ?? redoc.resolve?.http?.customFetch;
+
+  const combinedHeaders = [...rootHeaders, ...apiHeaders].map(
+    cloneRedoclyHttpHeader
+  );
+
+  mergedConfig.resolve = {
+    ...mergedConfig.resolve,
+    http: {
+      ...mergedConfig.resolve?.http,
+      headers: combinedHeaders,
+      ...(customFetch ? { customFetch } : {}),
+    },
   };
+  mergedConfig.rawConfig = {
+    ...mergedConfig.rawConfig,
+    resolve: {
+      ...mergedConfig.rawConfig?.resolve,
+      http: {
+        ...mergedConfig.rawConfig?.resolve?.http,
+        headers: combinedHeaders.map(cloneRedoclyHttpHeader),
+      },
+    },
+  };
+
+  return mergedConfig;
 }
 
 /**
@@ -93,26 +142,79 @@ interface RedoclyApiWithResolve {
  *
  * @returns An array of Redocly HTTP header rules for remote schema fetching, with
  * API-level rules appended after root-level rules so API-specific headers take precedence.
- * @remarks `@redocly/openapi-core`'s `getMergedConfig` does not merge `apis[apiName].resolve`,
- * so API-level `resolve.http.headers` are read explicitly and combined with root-level rules.
+ * @remarks Delegates to `getMergedRedoclyConfig` so OpenAPI and AsyncAPI plugins share
+ * identical root + per-API `resolve.http.headers` merging.
  */
 export function getRedoclyResolveHttpHeaders(
   redoc: Config,
   apiName?: string
 ): RedoclyHttpHeader[] {
-  const mergedConfig = getMergedConfig(redoc, apiName);
-  const rootHeaders = mergedConfig.resolve?.http?.headers ?? [];
-  const apiHeaders = apiName
-    ? ((redoc.apis?.[apiName] as RedoclyApiWithResolve | undefined)?.resolve
-        ?.http?.headers ?? [])
-    : [];
+  const mergedConfig = getMergedRedoclyConfig(redoc, apiName);
+  return normalizeRedoclyHttpHeaders(mergedConfig.resolve?.http?.headers).map(
+    cloneRedoclyHttpHeader
+  );
+}
 
-  return [...rootHeaders, ...apiHeaders].map((header) => ({
+function getApiResolveHttpHeaders(
+  redoc: Config,
+  apiName: string
+): RedoclyHttpHeader[] {
+  const apiEntry: unknown = redoc.apis?.[apiName];
+  if (!isPlainRecord(apiEntry)) {
+    return [];
+  }
+
+  const resolve = apiEntry.resolve;
+  if (!isPlainRecord(resolve)) {
+    return [];
+  }
+
+  const http = resolve.http;
+  if (!isPlainRecord(http)) {
+    return [];
+  }
+
+  return normalizeRedoclyHttpHeaders(http.headers);
+}
+
+function normalizeRedoclyHttpHeaders(headers: unknown): RedoclyHttpHeader[] {
+  if (!Array.isArray(headers)) {
+    return [];
+  }
+
+  return headers.filter(isRedoclyHttpHeader);
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isRedoclyHttpHeader(value: unknown): value is RedoclyHttpHeader {
+  if (!isPlainRecord(value)) {
+    return false;
+  }
+
+  if (typeof value.matches !== 'string' || typeof value.name !== 'string') {
+    return false;
+  }
+
+  return (
+    typeof value.envVariable === 'string' || typeof value.value === 'string'
+  );
+}
+
+function cloneRedoclyHttpHeader(header: RedoclyHttpHeader): RedoclyHttpHeader {
+  if (header.envVariable !== undefined) {
+    return {
+      matches: header.matches,
+      name: header.name,
+      envVariable: header.envVariable,
+    };
+  }
+
+  return {
     matches: header.matches,
     name: header.name,
-    ...(header.value !== undefined ? { value: header.value } : {}),
-    ...(header.envVariable !== undefined
-      ? { envVariable: header.envVariable }
-      : {}),
-  }));
+    value: header.value,
+  };
 }

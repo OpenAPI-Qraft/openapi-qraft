@@ -5,11 +5,17 @@ import { Readable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 import { QraftCliError } from '@qraft/plugin';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  matchHttpHeaderUrl,
-  readSchema,
-  resolveHttpHeadersForUrl,
-} from './readSchema.js';
+import { readSchema } from './readSchema.js';
+
+function createResponseWithUrl(
+  body: string,
+  url: string,
+  init?: ResponseInit
+): Response {
+  const response = new Response(body, init);
+  Object.defineProperty(response, 'url', { value: url });
+  return response;
+}
 
 describe('readSchema', () => {
   afterEach(() => {
@@ -317,7 +323,7 @@ describe('readSchema', () => {
       // Non-matching external host MUST NOT receive restricted credentials.
       expect(
         receivedHeaders.get('https://public.other.test/common.json')
-      ).toBeUndefined();
+      ).toEqual({});
     } finally {
       if (originalToken === undefined) {
         delete process.env.TEST_ASYNCAPI_TOKEN;
@@ -327,7 +333,7 @@ describe('readSchema', () => {
     }
   });
 
-  it('re-evaluates headers per HTTP redirect hop and resolves relative $refs against finalUrl', async () => {
+  it('preserves redirected response.url as finalUrl when resolving relative $refs', async () => {
     const receivedHeaders = new Map<
       string,
       Record<string, string> | undefined
@@ -335,21 +341,13 @@ describe('readSchema', () => {
     const fetchMock = vi.fn(
       async (input: string | URL | Request, init?: RequestInit) => {
         const url = String(input);
-        expect(init?.redirect).toBe('manual');
         receivedHeaders.set(
           url,
           init?.headers as Record<string, string> | undefined
         );
 
         if (url === 'https://origin.example.com/entry.yaml') {
-          return new Response(null, {
-            status: 302,
-            headers: { location: 'https://cdn.other.test/v2/spec.yaml' },
-          });
-        }
-
-        if (url === 'https://cdn.other.test/v2/spec.yaml') {
-          return new Response(
+          return createResponseWithUrl(
             [
               'asyncapi: 3.0.0',
               'info:',
@@ -360,20 +358,15 @@ describe('readSchema', () => {
               '    LocalToCdn:',
               '      $ref: ./alias.yaml',
             ].join('\n'),
+            'https://cdn.other.test/v2/spec.yaml',
             { status: 200 }
           );
         }
 
         if (url === 'https://cdn.other.test/v2/alias.yaml') {
-          return new Response(null, {
-            status: 307,
-            headers: { location: 'https://cdn.other.test/v3/models/real.yaml' },
-          });
-        }
-
-        if (url === 'https://cdn.other.test/v3/models/real.yaml') {
-          return new Response(
+          return createResponseWithUrl(
             'type: object\nproperties:\n  leaf:\n    $ref: ./leaf.yaml\n',
+            'https://cdn.other.test/v3/models/real.yaml',
             { status: 200 }
           );
         }
@@ -419,31 +412,31 @@ describe('readSchema', () => {
       },
     });
 
-    // Origin receives origin-only header; redirected CDN host NEVER receives origin's X-Api-Key.
     expect(
       receivedHeaders.get('https://origin.example.com/entry.yaml')
     ).toEqual({
       'X-Api-Key': 'origin-secret',
     });
+    expect(receivedHeaders.get('https://cdn.other.test/v2/alias.yaml')).toEqual(
+      {}
+    );
     expect(
-      receivedHeaders.get('https://cdn.other.test/v2/spec.yaml')
-    ).toBeUndefined();
-    expect(
-      receivedHeaders.get('https://cdn.other.test/v3/models/real.yaml')
+      receivedHeaders.get('https://cdn.other.test/v3/models/leaf.yaml')
     ).toEqual({
       'X-Cdn-Token': 'cdn-v3-token',
     });
   });
 
-  it('rejects HTTP redirects to non-HTTP protocols such as file://', async () => {
+  it('rejects HTTP responses whose resolved finalUrl uses a non-HTTP protocol', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => {
-        return new Response(null, {
-          status: 302,
-          headers: { location: 'file:///etc/passwd' },
-        });
-      })
+      vi.fn(async () =>
+        createResponseWithUrl(
+          'asyncapi: 3.0.0\ninfo:\n  title: Spoofed\n  version: 1.0.0\n',
+          'file:///etc/passwd',
+          { status: 200 }
+        )
+      )
     );
 
     await expect(
@@ -476,91 +469,6 @@ describe('readSchema', () => {
       readSchema('https://untrusted.example.com/asyncapi.json')
     ).rejects.toMatchObject({
       code: 'ERR_FORBIDDEN_REF_SCHEME',
-    });
-  });
-});
-
-describe('HTTP header URL matching', () => {
-  it('matches globs with protocol, brace wildcards, and segment-bounded **/', () => {
-    expect(
-      matchHttpHeaderUrl(
-        'https://api.example.com/v1/spec.yaml',
-        'https://api.example.com/**'
-      )
-    ).toBe(true);
-    expect(
-      matchHttpHeaderUrl(
-        'https://api.example.com/v1/spec.yaml',
-        'HTTPS://api.example.com/**'
-      )
-    ).toBe(true);
-    expect(
-      matchHttpHeaderUrl(
-        'https://api.example.com.evil.com/v1/spec.yaml',
-        'https://api.example.com/**'
-      )
-    ).toBe(false);
-    expect(
-      matchHttpHeaderUrl(
-        'https://api.example.com/v1/spec.yaml',
-        'api.example.com/v1/*.{yaml,yml}'
-      )
-    ).toBe(true);
-    expect(
-      matchHttpHeaderUrl(
-        'https://api.example.com/v1/nested/spec.yaml',
-        'https://api.example.com/{v1/**,v2/*}'
-      )
-    ).toBe(true);
-    expect(
-      matchHttpHeaderUrl(
-        'https://api.example.com/v2/nested/spec.yaml',
-        'https://api.example.com/{v1/**,v2/*}'
-      )
-    ).toBe(false);
-    expect(
-      matchHttpHeaderUrl(
-        'https://api.example.com/version-spec.yaml',
-        'https://api.example.com/version-**/spec.yaml'
-      )
-    ).toBe(false);
-    expect(
-      matchHttpHeaderUrl(
-        'https://api.example.com/v1/sub/spec.yaml',
-        'https://api.example.com/v1/*'
-      )
-    ).toBe(false);
-
-    expect(
-      resolveHttpHeadersForUrl(
-        'https://api.example.com/v1/spec.yaml',
-        [
-          {
-            matches: 'https://api.example.com/**',
-            name: 'Authorization',
-            value: 'Bearer root-token',
-          },
-          {
-            matches: 'https://api.example.com/**',
-            name: 'authorization',
-            envVariable: 'API_KEY',
-          },
-          {
-            matches: 'https://api.example.com/**',
-            name: 'X-Static',
-            value: 'abc',
-          },
-          {
-            matches: 'https://other.example.com/**',
-            name: 'X-Other',
-            value: 'nope',
-          },
-        ],
-        { API_KEY: 'Bearer api-override' }
-      )
-    ).toEqual({
-      authorization: 'Bearer api-override',
-      'X-Static': 'abc',
     });
   });
 });

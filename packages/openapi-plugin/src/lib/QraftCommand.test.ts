@@ -630,6 +630,125 @@ describe('QraftCommand', () => {
       ]);
     });
   });
+
+  describe('Redocly resolve.http.headers merging', () => {
+    const tempDirs: string[] = [];
+
+    beforeEach(() => {
+      vi.clearAllMocks();
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      for (const dir of tempDirs.splice(0)) {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    it('merges root and per-API resolve.http.headers into the Redocly config passed to readSchema', async () => {
+      const tempDir = fs.mkdtempSync(
+        path.join(os.tmpdir(), 'qraft-openapi-redocly-')
+      );
+      tempDirs.push(tempDir);
+      const outputDir = path.join(tempDir, 'out');
+      const configPath = path.join(tempDir, 'redocly.yaml');
+
+      fs.writeFileSync(
+        configPath,
+        [
+          'resolve:',
+          '  http:',
+          '    headers:',
+          '      - matches: https://specs.example.com/**',
+          '        name: X-Token',
+          '        value: root-token',
+          'apis:',
+          '  privateApi:',
+          '    root: https://specs.example.com/private/openapi.yaml',
+          '    resolve:',
+          '      http:',
+          '        headers:',
+          '          - matches: https://specs.example.com/**',
+          '            name: X-Token',
+          '            value: api-token',
+          '          - matches: https://specs.example.com/**',
+          '            name: X-Scope',
+          '            value: private',
+          '    x-openapi-qraft:',
+          '      output-dir: ./out',
+          '  publicApi:',
+          '    root: https://specs.example.com/public/openapi.yaml',
+          '    x-openapi-qraft:',
+          '      output-dir: ./out',
+        ].join('\n'),
+        'utf-8'
+      );
+
+      vi.spyOn(process, 'cwd').mockReturnValue(tempDir);
+      vi.mocked(readSchema).mockResolvedValue(createSchema({}));
+
+      const privateCommand = new QraftCommand();
+      privateCommand.action('capture', async () => []);
+      await privateCommand.execute(
+        [
+          'node',
+          'qraft',
+          'privateApi',
+          '--redocly',
+          configPath,
+          '-o',
+          outputDir,
+        ],
+        undefined,
+        createNoopTaskReporter()
+      );
+
+      const publicCommand = new QraftCommand();
+      publicCommand.action('capture', async () => []);
+      await publicCommand.execute(
+        [
+          'node',
+          'qraft',
+          'publicApi',
+          '--redocly',
+          configPath,
+          '-o',
+          outputDir,
+        ],
+        undefined,
+        createNoopTaskReporter()
+      );
+
+      expect(vi.mocked(readSchema)).toHaveBeenCalledTimes(2);
+      const [, privateRedoc] = vi.mocked(readSchema).mock.calls[0];
+      const [, publicRedoc] = vi.mocked(readSchema).mock.calls[1];
+
+      expect(privateRedoc.resolve.http.headers).toEqual([
+        {
+          matches: 'https://specs.example.com/**',
+          name: 'X-Token',
+          value: 'root-token',
+        },
+        {
+          matches: 'https://specs.example.com/**',
+          name: 'X-Token',
+          value: 'api-token',
+        },
+        {
+          matches: 'https://specs.example.com/**',
+          name: 'X-Scope',
+          value: 'private',
+        },
+      ]);
+      expect(publicRedoc.resolve.http.headers).toEqual([
+        {
+          matches: 'https://specs.example.com/**',
+          name: 'X-Token',
+          value: 'root-token',
+        },
+      ]);
+    });
+  });
 });
 
 function createSchema(paths: OpenAPISchemaType['paths']): OpenAPISchemaType {
