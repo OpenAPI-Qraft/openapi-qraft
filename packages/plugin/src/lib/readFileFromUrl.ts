@@ -15,6 +15,14 @@ export interface ReadFileFromUrlResult {
  * @returns The fetched response text (`body`), resolved `finalUrl` without URL fragments,
  * and `mimeType`.
  * @throws When the underlying fetch or Redocly HTTP loader fails.
+ * @remarks
+ * HTTP redirects intentionally follow standard Fetch and Redocly `readFileFromUrl`
+ * behavior for parity with OpenAPI schema resolution: `fetch` strips `Authorization`
+ * on cross-origin redirects, while custom headers (such as `X-API-KEY`) matched on
+ * the initial URL are forwarded across redirects by `fetch`. Follow-up relative
+ * `$ref` requests are matched by Redocly against the redirected `finalUrl`.
+ * Prefer `Authorization` or avoid cross-origin redirects when scoping secrets to
+ * specific hosts.
  */
 export async function readFileFromUrl(
   url: string,
