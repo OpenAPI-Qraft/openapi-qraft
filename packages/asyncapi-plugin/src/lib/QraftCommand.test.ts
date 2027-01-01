@@ -100,6 +100,15 @@ describe('AsyncAPI QraftCommand', () => {
           'apis:',
           '  remoteEvents:',
           '    root: https://specs.example.com/events/asyncapi.json',
+          '    resolve:',
+          '      http:',
+          '        headers:',
+          '          - matches: https://specs.example.com/**',
+          '            name: X-Api-Key',
+          '            value: api-override-secret',
+          '          - matches: https://specs.example.com/**',
+          '            name: X-Api-Scope',
+          '            value: events',
           '    x-asyncapi-qraft:',
           '      output-dir: ./out',
         ].join('\n'),
@@ -129,7 +138,9 @@ describe('AsyncAPI QraftCommand', () => {
         asyncapi: '3.0.0',
         info: { title: 'Remote Redocly API', version: '1.0.0' },
       });
-      expect(capturedHeaders).toEqual([{ 'X-Api-Key': 'redocly-secret' }]);
+      expect(capturedHeaders).toEqual([
+        { 'X-Api-Key': 'api-override-secret', 'X-Api-Scope': 'events' },
+      ]);
     } finally {
       fs.rmSync(tempDir, { recursive: true, force: true });
     }

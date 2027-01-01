@@ -120,7 +120,7 @@ resolve:
         envVariable: AUTH_TOKEN
 ```
 
-The CLI will automatically use these credentials when fetching both OpenAPI and AsyncAPI schemas (including root documents and external HTTP `$ref` targets).
+The CLI will automatically use these credentials when fetching both OpenAPI and AsyncAPI schemas (including root documents and external HTTP `$ref` targets), merging both root-level and per-API `apis.<name>.resolve.http.headers` rules.
 
 ### Extended Configuration Example
 

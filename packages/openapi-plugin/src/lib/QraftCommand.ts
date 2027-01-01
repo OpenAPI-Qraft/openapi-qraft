@@ -17,9 +17,12 @@ import {
   getRedocAPIsToQraft,
   OPENAPI_QRAFT_REDOC_CONFIG_KEY,
 } from '@qraft/plugin/lib/getRedocAPIsToQraft';
-import { loadRedoclyConfig } from '@qraft/plugin/lib/loadRedoclyConfig';
+import {
+  getMergedRedoclyConfig,
+  loadRedoclyConfig,
+} from '@qraft/plugin/lib/loadRedoclyConfig';
 import { createRedoclyOption } from '@qraft/plugin/lib/resolveRedoclyPlan';
-import { Config, createConfig, getMergedConfig } from '@redocly/openapi-core';
+import { Config, createConfig } from '@redocly/openapi-core';
 import { Option } from 'commander';
 import { packageVersion } from '../packageVersion.js';
 import { filterDocumentPaths } from './filterDocumentPaths.js';
@@ -86,7 +89,7 @@ export class QraftCommand extends QraftCommandBase<OpenAPIQraftCommandActionOpti
     task: TaskReporter
   ): Promise<OpenAPIQraftCommandActionOptions> {
     const redoc = args.redocly
-      ? getMergedConfig(
+      ? getMergedRedoclyConfig(
           await loadRedoclyConfig(args.redocly, this.cwd),
           inputs[0]
         )
