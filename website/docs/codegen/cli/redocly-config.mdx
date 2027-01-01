@@ -104,7 +104,7 @@ This is particularly useful when you want to generate only certain APIs from you
 ### Authentication Configuration
 
 When working with private APIs that require authentication, you can configure authentication headers in your
-`redocly.yaml` file. This is particularly useful when your OpenAPI schemas are hosted on private servers or require API keys.
+`redocly.yaml` file. This is particularly useful when your OpenAPI or AsyncAPI schemas are hosted on private servers or require API keys.
 
 Here's an example of how to configure authentication:
 
@@ -120,7 +120,7 @@ resolve:
         envVariable: AUTH_TOKEN
 ```
 
-The CLI will automatically use these credentials when fetching the OpenAPI schemas.
+The CLI will automatically use these credentials when fetching both OpenAPI and AsyncAPI schemas (including root documents and external HTTP `$ref` targets).
 
 ### Extended Configuration Example
 

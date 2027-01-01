@@ -1,0 +1,23 @@
+asyncapi: '3.0.0'
+info:
+  title: Dedupe Enums
+  version: '1.0.0'
+components:
+  schemas:
+    PrimaryStatus:
+      type: string
+      enum:
+        - pending
+        - active
+        - closed
+    SecondaryStatus:
+      type: string
+      enum:
+        - pending
+        - active
+        - closed
+    Priority:
+      type: string
+      enum:
+        - low
+        - high

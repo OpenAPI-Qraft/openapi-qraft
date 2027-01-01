@@ -94,6 +94,7 @@
   "homepage": "https://openapi-qraft.github.io/openapi-qraft/",
   "keywords": [
     "openapi",
+    "asyncapi",
     "swagger",
     "rest",
     "api",

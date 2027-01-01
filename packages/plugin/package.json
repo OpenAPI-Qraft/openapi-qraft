@@ -2,7 +2,8 @@
   "name": "@qraft/plugin",
   "version": "1.0.0-beta.13",
   "license": "MIT",
-  "packageManager": "yarn@4.0.2",
+  "description": "Shared plugin runtime and CLI primitives for OpenAPI and AsyncAPI Qraft plugins",
+  "packageManager": "yarn@4.19.0",
   "type": "module",
   "scripts": {
     "build": "tsc --project tsconfig.build.json",
@@ -64,5 +65,18 @@
     "type": "git",
     "url": "git+https://github.com/OpenAPI-Qraft/openapi-qraft.git",
     "directory": "packages/plugin"
-  }
+  },
+  "bugs": {
+    "url": "https://github.com/OpenAPI-Qraft/openapi-qraft/issues"
+  },
+  "homepage": "https://openapi-qraft.github.io/openapi-qraft/",
+  "keywords": [
+    "qraft",
+    "cli",
+    "plugin",
+    "openapi",
+    "asyncapi",
+    "codegen",
+    "redocly"
+  ]
 }

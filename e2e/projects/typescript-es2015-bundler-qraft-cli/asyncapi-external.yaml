@@ -1,0 +1,55 @@
+asyncapi: 3.0.0
+info:
+  title: Orders External Reference API
+  version: 1.0.0
+  description: Multi-file AsyncAPI 3.0 fixture exercising external YAML references and a Multi-Format Schema.
+defaultContentType: application/json
+servers:
+  orders:
+    host: orders.example.com
+    protocol: wss
+    description: Production WebSocket server for order events.
+channels:
+  orderEvents:
+    address: /orders/{orderId}/events
+    description: Channel delivering order lifecycle events.
+    parameters:
+      orderId:
+        $ref: './schemas/order.yaml#/orderIdParam'
+    messages:
+      orderCreated:
+        $ref: './schemas/order.yaml#/OrderCreatedMessage'
+    servers:
+      - $ref: '#/servers/orders'
+operations:
+  receiveOrderCreated:
+    action: receive
+    summary: Receive an order created event.
+    channel:
+      $ref: '#/channels/orderEvents'
+    messages:
+      - $ref: '#/channels/orderEvents/messages/orderCreated'
+components:
+  schemas:
+    OrderPayload:
+      $ref: './schemas/order.yaml#/OrderPayload'
+    OrderMetadata:
+      $ref: './schemas/order.yaml#/OrderMetadataMultiFormat'
+  messages:
+    orderCreated:
+      $ref: './schemas/order.yaml#/OrderCreatedMessage'
+    orderUpdated:
+      name: orderUpdated
+      payload:
+        type: object
+        required:
+          - orderId
+          - metadata
+        properties:
+          orderId:
+            type: string
+          metadata:
+            $ref: '#/components/schemas/OrderMetadata'
+  parameters:
+    orderId:
+      $ref: './schemas/order.yaml#/orderIdParam'

@@ -15,3 +15,12 @@ apis:
       asyncapi-types-file-name: asyncapi.ts
       output-dir: src/asyncapi-redocly
       clean: true
+
+  asyncapi-external:
+    root: ./asyncapi-external.yaml
+    x-asyncapi-qraft:
+      plugin:
+        asyncapi-typescript: true
+      asyncapi-types-file-name: asyncapi.ts
+      output-dir: src/asyncapi-external
+      clean: true
