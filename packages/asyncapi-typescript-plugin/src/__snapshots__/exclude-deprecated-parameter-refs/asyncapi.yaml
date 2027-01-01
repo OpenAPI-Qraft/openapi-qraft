@@ -1,0 +1,51 @@
+asyncapi: '3.0.0'
+info:
+  title: Exclude Deprecated Parameter Refs
+  version: '1.0.0'
+channels:
+  orders:
+    address: /orders/{region}/{tenant}
+    parameters:
+      region:
+        $ref: '#/components/parameters/region'
+      tenant:
+        $ref: '#/components/parameters/tenant'
+      legacyInline:
+        description: Deprecated inline parameter
+        deprecated: true
+      nestedLegacyRef:
+        $ref: '#/channels/orders/parameters/legacyInline'
+components:
+  schemas:
+    Container:
+      type: object
+      $defs:
+        LegacyId:
+          type: string
+          deprecated: true
+    LegacyIdAlias:
+      $ref: '#/components/schemas/Container/$defs/LegacyId'
+  messages:
+    OldEvent:
+      deprecated: true
+      payload:
+        type: string
+    OldEventAlias:
+      $ref: '#/components/messages/OldEvent'
+    CurrentEvent:
+      payload:
+        $ref: '#/components/schemas/LegacyIdAlias'
+  parameters:
+    region:
+      description: Deprecated region parameter
+      enum:
+        - eu
+        - us
+      deprecated: true
+    regionAlias:
+      $ref: '#/components/parameters/region'
+    tenant:
+      description: Active tenant identifier
+      enum:
+        - primary
+        - secondary

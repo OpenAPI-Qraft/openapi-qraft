@@ -24,12 +24,16 @@ export interface components {
     schemas: never;
     messages: {
         orderCreated: {
-            payload?: string;
+            payload: string;
         };
     };
     parameters: never;
     securitySchemes: never;
     servers: never;
+    channels: never;
+    operations: never;
+    replies: never;
+    serverVariables: never;
     messageTraits: never;
     operationTraits: never;
     replyAddresses: never;

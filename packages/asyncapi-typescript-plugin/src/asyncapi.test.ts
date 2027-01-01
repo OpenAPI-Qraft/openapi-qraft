@@ -771,15 +771,13 @@ describe('generated TypeScript baseline snapshots', () => {
     );
   });
 
-  it('captures reply.channel pointing to #/components/channels/... bug (known-broken)', async () => {
-    // Baseline for PR 3: reply.channel referencing #/components/channels/... is
-    // dropped and reply.messages emits invalid components["channels"][...] (TS2339).
+  it('emits valid components.channels types for reply messages referencing #/components/channels/...', async () => {
     const code = renderAsyncAPI(
-      loadFixture('known-broken/component-reply-channel-ref/asyncapi.yaml')
+      loadFixture('component-reply-channel-ref/asyncapi.yaml')
     );
 
     await expect(code).toMatchFileSnapshot(
-      './__snapshots__/known-broken/component-reply-channel-ref/schema.ts.snapshot.ts'
+      './__snapshots__/component-reply-channel-ref/schema.ts.snapshot.ts'
     );
   });
 
@@ -871,5 +869,129 @@ describe('generated TypeScript baseline snapshots', () => {
     await expect(code).toMatchFileSnapshot(
       './__snapshots__/external-refs-bundled/schema.ts.snapshot.ts'
     );
+  });
+
+  it('handles cyclic $refs on message payload and headers without overflowing the stack', () => {
+    // Kept inline because direct/mutual type-alias cycles intentionally trigger TS2502.
+    const code = renderAsyncAPI({
+      asyncapi: '3.0.0',
+      info: { title: 'Cyclic Refs', version: '1.0.0' },
+      components: {
+        schemas: {
+          DirectCycle: { $ref: '#/components/schemas/DirectCycle' },
+          AllOfCycleA: {
+            allOf: [{ $ref: '#/components/schemas/AllOfCycleB' }],
+          },
+          AllOfCycleB: {
+            allOf: [{ $ref: '#/components/schemas/AllOfCycleA' }],
+          },
+        },
+        messages: {
+          directCycleMessage: {
+            payload: { $ref: '#/components/schemas/DirectCycle' },
+            headers: { $ref: '#/components/schemas/DirectCycle' },
+          },
+          allOfCycleMessage: {
+            payload: { $ref: '#/components/schemas/AllOfCycleA' },
+            headers: { $ref: '#/components/schemas/AllOfCycleB' },
+          },
+        },
+      },
+    });
+
+    expect(code).toContain(
+      'directCycleMessage: {\n            payload: components["schemas"]["DirectCycle"];\n            headers: components["schemas"]["DirectCycle"];\n        };'
+    );
+    expect(code).toContain(
+      'allOfCycleMessage: {\n            payload: components["schemas"]["AllOfCycleA"];\n            headers: components["schemas"]["AllOfCycleB"];\n        };'
+    );
+  });
+
+  it('handles diamond $refs and keeps payload/headers required for optionality edge cases', async () => {
+    const code = renderAsyncAPI(
+      loadFixture('payload-optionality-edge-cases/asyncapi.yaml')
+    );
+
+    await expect(code).toMatchFileSnapshot(
+      './__snapshots__/payload-optionality-edge-cases/schema.ts.snapshot.ts'
+    );
+  });
+
+  it('emits boolean trait headers, parameter/serverVariable @example tags, and defaultContentType precedence', async () => {
+    const code = renderAsyncAPI(
+      loadFixture('default-content-type-and-trait-headers/asyncapi.yaml')
+    );
+
+    await expect(code).toMatchFileSnapshot(
+      './__snapshots__/default-content-type-and-trait-headers/schema.ts.snapshot.ts'
+    );
+  });
+
+  it('emits all 13 components sections with $ref alias support', async () => {
+    const code = renderAsyncAPI(
+      loadFixture('components-all-sections/asyncapi.yaml')
+    );
+
+    await expect(code).toMatchFileSnapshot(
+      './__snapshots__/components-all-sections/schema.ts.snapshot.ts'
+    );
+  });
+
+  it('omits deprecated component parameters and channel parameter refs under --exclude-deprecated', async () => {
+    const code = renderAsyncAPI(
+      loadFixture('exclude-deprecated-parameter-refs/asyncapi.yaml'),
+      { excludeDeprecated: true }
+    );
+
+    await expect(code).toMatchFileSnapshot(
+      './__snapshots__/exclude-deprecated-parameter-refs/schema.ts.snapshot.ts'
+    );
+  });
+
+  it('emits AsyncAPI 3.0 object types for parameters and serverVariables with default options', async () => {
+    const code = renderAsyncAPI(
+      loadFixture('parameter-and-server-variable-objects/asyncapi.yaml'),
+      {}
+    );
+
+    await expect(code).toMatchFileSnapshot(
+      './__snapshots__/parameter-and-server-variable-objects/default.ts.snapshot.ts'
+    );
+  });
+
+  it('emits AsyncAPI 3.0 object types for parameters and serverVariables with immutable readonly tuples', async () => {
+    const code = renderAsyncAPI(
+      loadFixture('parameter-and-server-variable-objects/asyncapi.yaml'),
+      { immutable: true }
+    );
+
+    await expect(code).toMatchFileSnapshot(
+      './__snapshots__/parameter-and-server-variable-objects/immutable.ts.snapshot.ts'
+    );
+  });
+
+  it('omits malformed non-array enum values on parameters and serverVariables without throwing', () => {
+    const code = renderAsyncAPI({
+      asyncapi: '3.0.0',
+      info: { title: 'Malformed Enum', version: '1.0.0' },
+      components: {
+        serverVariables: {
+          region: {
+            default: 'us-east-1',
+            enum: 'not-an-array',
+          },
+        },
+        parameters: {
+          tenantId: {
+            default: 'default-tenant',
+            enum: 'not-an-array',
+          },
+        },
+      },
+    });
+
+    expect(code).toContain('default: "us-east-1";');
+    expect(code).toContain('default: "default-tenant";');
+    expect(code).not.toContain('enum:');
   });
 });

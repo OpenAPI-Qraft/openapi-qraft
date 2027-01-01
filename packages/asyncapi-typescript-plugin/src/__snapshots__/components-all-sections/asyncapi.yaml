@@ -1,0 +1,118 @@
+asyncapi: '3.0.0'
+info:
+  title: All Components Sections
+  version: '1.0.0'
+servers:
+  rootBroker:
+    host: broker.example.com
+    protocol: kafka
+channels:
+  orders:
+    address: /orders/{region}
+    messages:
+      created:
+        $ref: '#/components/messages/OrderCreated'
+components:
+  schemas:
+    OrderId:
+      type: string
+    OrderIdAlias:
+      $ref: '#/components/schemas/OrderId'
+  messages:
+    OrderCreated:
+      payload:
+        $ref: '#/components/schemas/OrderId'
+    OrderCreatedAlias:
+      $ref: '#/components/messages/OrderCreated'
+  parameters:
+    region:
+      description: Deployment region
+      default: eu
+      enum:
+        - eu
+        - us
+    regionAlias:
+      $ref: '#/components/parameters/region'
+  securitySchemes:
+    bearer:
+      type: http
+      description: Bearer auth
+    bearerAlias:
+      $ref: '#/components/securitySchemes/bearer'
+  servers:
+    primary:
+      host: primary.example.com
+      protocol: wss
+    primaryAlias:
+      $ref: '#/components/servers/primary'
+    rootAlias:
+      $ref: '#/servers/rootBroker'
+  channels:
+    sharedChannel:
+      title: Shared Channel
+      description: Reusable component channel
+      address: /shared/{region}
+      parameters:
+        region:
+          $ref: '#/components/parameters/region'
+      messages:
+        created:
+          $ref: '#/components/messages/OrderCreated'
+    sharedChannelAlias:
+      $ref: '#/components/channels/sharedChannel'
+  operations:
+    sharedOperation:
+      summary: Reusable component operation
+      action: send
+      channel:
+        $ref: '#/channels/orders'
+      messages:
+        - $ref: '#/channels/orders/messages/created'
+    sharedOperationAlias:
+      $ref: '#/components/operations/sharedOperation'
+  replies:
+    sharedReply:
+      address:
+        $ref: '#/components/replyAddresses/defaultReply'
+      channel:
+        $ref: '#/channels/orders'
+      messages:
+        - $ref: '#/channels/orders/messages/created'
+    sharedReplyAlias:
+      $ref: '#/components/replies/sharedReply'
+  serverVariables:
+    environment:
+      description: Target deployment environment
+      default: production
+      enum:
+        - staging
+        - production
+    port:
+      description: Broker port
+    environmentAlias:
+      $ref: '#/components/serverVariables/environment'
+  messageTraits:
+    baseTrait:
+      headers:
+        type: object
+        properties:
+          traceId:
+            type: string
+    baseTraitAlias:
+      $ref: '#/components/messageTraits/baseTrait'
+  operationTraits:
+    auditTrait:
+      bindings:
+        kafka: {}
+    auditTraitAlias:
+      $ref: '#/components/operationTraits/auditTrait'
+  replyAddresses:
+    defaultReply:
+      location: '$message.header#/replyTo'
+    defaultReplyAlias:
+      $ref: '#/components/replyAddresses/defaultReply'
+  correlationIds:
+    defaultCorrelation:
+      location: '$message.header#/correlationId'
+    defaultCorrelationAlias:
+      $ref: '#/components/correlationIds/defaultCorrelation'

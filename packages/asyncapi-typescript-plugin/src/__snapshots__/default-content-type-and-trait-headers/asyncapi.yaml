@@ -1,0 +1,53 @@
+asyncapi: '3.0.0'
+info:
+  title: Default Content Type and Trait Headers
+  version: '1.0.0'
+defaultContentType: application/json
+components:
+  messageTraits:
+    # Intentional edge case: boolean JSON Schemas on messageTrait headers.
+    allowAnyHeaders:
+      headers: true
+    forbidHeaders:
+      headers: false
+    xmlTrait:
+      contentType: application/xml
+    emptyTrait:
+      description: No contentType override
+  messages:
+    withAllowTrait:
+      traits:
+        - $ref: '#/components/messageTraits/allowAnyHeaders'
+    withForbidTrait:
+      traits:
+        - $ref: '#/components/messageTraits/forbidHeaders'
+    messageOverride:
+      contentType: text/plain
+      traits:
+        - $ref: '#/components/messageTraits/xmlTrait'
+      payload:
+        type: string
+    traitOverride:
+      traits:
+        - $ref: '#/components/messageTraits/xmlTrait'
+      payload:
+        type: string
+    rootFallback:
+      traits:
+        - $ref: '#/components/messageTraits/emptyTrait'
+      payload:
+        type: string
+  parameters:
+    region:
+      description: Target region
+      enum:
+        - eu
+        - us
+      examples:
+        - eu
+  serverVariables:
+    port:
+      description: Broker port
+      examples:
+        - '9092'
+        - '9093'

@@ -1,0 +1,42 @@
+asyncapi: '3.0.0'
+info:
+  title: Parameter and ServerVariable Objects
+  version: '1.0.0'
+channels:
+  streetlights:
+    address: /streetlights/{streetlightId}/{emptyParameter}
+    parameters:
+      streetlightId:
+        description: The ID of the streetlight.
+        location: '$message.payload#/item/id'
+        default: streetlight-1
+        enum:
+          - streetlight-1
+          - streetlight-2
+        # Intentional edge case: legacy AsyncAPI 2.x schema field on a 3.0 parameter must be ignored.
+        schema:
+          type: string
+      emptyDefault:
+        default: ''
+      emptyParameter:
+        description: Parameter with description only
+      referencedParameter:
+        $ref: '#/components/parameters/sharedParameter'
+components:
+  parameters:
+    sharedParameter:
+      location: '$message.header#/shared'
+      enum:
+        - alpha
+        - beta
+  serverVariables:
+    environment:
+      description: Target environment
+      default: production
+      enum:
+        - staging
+        - production
+      # Intentional edge case: location is invalid on serverVariables and must be ignored.
+      location: '$message.header#/ignored'
+    emptyVariable:
+      description: Variable with description only

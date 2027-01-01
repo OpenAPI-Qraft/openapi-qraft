@@ -4,6 +4,7 @@ import {
   tsPropertyIndex,
 } from 'openapi-typescript';
 import ts from 'typescript';
+import { createTupleType } from './ts.js';
 
 /**
  * Creates an optional `readonly $refs?: { ... }` property signature for `$ref` key metadata.
@@ -57,8 +58,5 @@ export function createStringLiteralType(value: string): ts.LiteralTypeNode {
 export function createReadonlyStringTuple(
   values: readonly string[]
 ): ts.TypeNode {
-  return ts.factory.createTypeOperatorNode(
-    ts.SyntaxKind.ReadonlyKeyword,
-    ts.factory.createTupleTypeNode(values.map(createStringLiteralType))
-  );
+  return createTupleType(values.map(createStringLiteralType), true);
 }

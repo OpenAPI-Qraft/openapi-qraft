@@ -2,6 +2,7 @@ import type {
   AsyncAPIContext,
   AsyncAPIMessageObject,
   AsyncAPIOperationObject,
+  AsyncAPIOperationReplyObject,
   AsyncAPIReplyAddressObject,
   ReferenceObject,
 } from '../types.js';
@@ -25,6 +26,7 @@ import {
   createReadonlyStringTuple,
   createStringLiteralType,
 } from '../utils/ref-metadata.js';
+import { addSchemaDocComment, createTupleType } from '../utils/ts.js';
 import { transformLocationDescriptionValue } from './location-description.js';
 
 export default function transformOperationsObject(
@@ -45,128 +47,157 @@ export default function transformOperationsObject(
       continue;
     }
 
-    const operationMembers: ts.TypeElement[] = [];
-    let refReplyChannelId: string | undefined;
-    let refReplyMessageKeys: string[] = [];
-
-    if (operation.action) {
-      operationMembers.push(
-        ts.factory.createPropertySignature(
-          tsModifiers({ readonly: ctx.immutable }),
-          tsPropertyIndex('action'),
-          undefined,
-          tsLiteral(operation.action)
-        )
-      );
-    }
-
-    const operationChannel = transformOperationChannelRef(
-      operation.channel,
-      ctx
+    const property = ts.factory.createPropertySignature(
+      tsModifiers({ readonly: ctx.immutable }),
+      tsPropertyIndex(operationId),
+      undefined,
+      transformOperationObject(operation, ctx)
     );
-    if (operationChannel) {
-      operationMembers.push(operationChannel.property);
+
+    if (!('$ref' in operation)) {
+      addSchemaDocComment(operation, property);
     }
 
-    const operationMessages = transformOperationMessages(
-      operation.messages,
-      ctx
-    );
-    if (operationMessages.property) {
-      operationMembers.push(operationMessages.property);
-    }
+    members.push(property);
+  }
 
-    if (operation.reply) {
-      const replyMembers: ts.TypeElement[] = [];
+  return ts.factory.createTypeLiteralNode(members);
+}
 
-      if (operation.reply.address) {
-        const replyAddress = operation.reply.address as
-          | AsyncAPIReplyAddressObject
-          | ReferenceObject;
-        const addressType = transformLocationDescriptionValue(
-          replyAddress,
-          'replyAddresses',
-          ctx
-        );
+/**
+ * Transforms an AsyncAPI Operation Object into a TypeScript type literal node.
+ *
+ * @returns A TypeScript `TypeNode` representing the operation's action, channel, messages, reply, and `$refs`.
+ */
+export function transformOperationObject(
+  operation: AsyncAPIOperationObject,
+  ctx: AsyncAPIContext
+): ts.TypeNode {
+  const operationMembers: ts.TypeElement[] = [];
+  let refReplyChannelId: string | undefined;
+  let refReplyMessageKeys: string[] = [];
 
-        const addressProperty = ts.factory.createPropertySignature(
-          tsModifiers({ readonly: ctx.immutable }),
-          tsPropertyIndex('address'),
-          undefined,
-          addressType
-        );
-
-        if (!('$ref' in replyAddress)) {
-          addJSDocComment(replyAddress as unknown as any, addressProperty);
-        }
-
-        replyMembers.push(addressProperty);
-      }
-
-      const replyChannel = transformOperationChannelRef(
-        operation.reply.channel,
-        ctx
-      );
-      if (replyChannel) {
-        refReplyChannelId = replyChannel.channelId;
-        replyMembers.push(replyChannel.property);
-      }
-
-      const replyMessages = transformOperationMessages(
-        operation.reply.messages,
-        ctx
-      );
-      refReplyMessageKeys = replyMessages.messageKeys;
-      if (replyMessages.property) {
-        replyMembers.push(replyMessages.property);
-      }
-
-      if (replyMembers.length > 0) {
-        operationMembers.push(
-          ts.factory.createPropertySignature(
-            tsModifiers({ readonly: ctx.immutable }),
-            tsPropertyIndex('reply'),
-            undefined,
-            ts.factory.createTypeLiteralNode(replyMembers)
-          )
-        );
-      }
-    }
-
-    if (operation.summary) {
-      operationMembers.push(
-        ts.factory.createPropertySignature(
-          tsModifiers({ readonly: ctx.immutable }),
-          tsPropertyIndex('summary'),
-          undefined,
-          tsLiteral(operation.summary)
-        )
-      );
-    }
-
-    if (ctx.refMetadata) {
-      const refsProperty = createOperationRefsProperty({
-        channel: operationChannel?.channelId,
-        messages: operationMessages.messageKeys,
-        replyChannel: refReplyChannelId,
-        replyMessages: refReplyMessageKeys,
-      });
-      if (refsProperty) {
-        operationMembers.push(refsProperty);
-      }
-    }
-
-    members.push(
+  if (operation.action) {
+    operationMembers.push(
       ts.factory.createPropertySignature(
         tsModifiers({ readonly: ctx.immutable }),
-        tsPropertyIndex(operationId),
+        tsPropertyIndex('action'),
         undefined,
-        ts.factory.createTypeLiteralNode(operationMembers)
+        tsLiteral(operation.action)
       )
     );
   }
 
+  const operationChannel = transformOperationChannelRef(operation.channel, ctx);
+  if (operationChannel) {
+    operationMembers.push(operationChannel.property);
+  }
+
+  const operationMessages = transformOperationMessages(operation.messages, ctx);
+  if (operationMessages.property) {
+    operationMembers.push(operationMessages.property);
+  }
+
+  if (
+    operation.reply &&
+    typeof operation.reply === 'object' &&
+    !('$ref' in operation.reply)
+  ) {
+    const replyResult = buildOperationReplyMembers(operation.reply, ctx);
+    refReplyChannelId = replyResult.replyChannelId;
+    refReplyMessageKeys = replyResult.replyMessageKeys;
+
+    if (replyResult.members.length > 0) {
+      operationMembers.push(
+        ts.factory.createPropertySignature(
+          tsModifiers({ readonly: ctx.immutable }),
+          tsPropertyIndex('reply'),
+          undefined,
+          ts.factory.createTypeLiteralNode(replyResult.members)
+        )
+      );
+    }
+  }
+
+  if (ctx.refMetadata) {
+    const refsProperty = createOperationRefsProperty({
+      channel: operationChannel?.channelId,
+      messages: operationMessages.messageKeys,
+      replyChannel: refReplyChannelId,
+      replyMessages: refReplyMessageKeys,
+    });
+    if (refsProperty) {
+      operationMembers.push(refsProperty);
+    }
+  }
+
+  return ts.factory.createTypeLiteralNode(operationMembers);
+}
+
+/**
+ * Transforms an AsyncAPI Operation Reply Object into a TypeScript type literal node.
+ *
+ * @returns A TypeScript `TypeNode` representing the reply's address, channel, and messages.
+ */
+export function transformOperationReplyObject(
+  reply: AsyncAPIOperationReplyObject,
+  ctx: AsyncAPIContext
+): ts.TypeNode {
+  const { members } = buildOperationReplyMembers(reply, ctx);
   return ts.factory.createTypeLiteralNode(members);
+}
+
+function buildOperationReplyMembers(
+  reply: AsyncAPIOperationReplyObject,
+  ctx: AsyncAPIContext
+): {
+  members: ts.TypeElement[];
+  replyChannelId: string | undefined;
+  replyMessageKeys: string[];
+} {
+  const replyMembers: ts.TypeElement[] = [];
+  let replyChannelId: string | undefined;
+
+  if (reply.address) {
+    const replyAddress = reply.address as
+      | AsyncAPIReplyAddressObject
+      | ReferenceObject;
+    const addressType = transformLocationDescriptionValue(
+      replyAddress,
+      'replyAddresses',
+      ctx
+    );
+
+    const addressProperty = ts.factory.createPropertySignature(
+      tsModifiers({ readonly: ctx.immutable }),
+      tsPropertyIndex('address'),
+      undefined,
+      addressType
+    );
+
+    if (!('$ref' in replyAddress)) {
+      addJSDocComment(replyAddress as unknown as any, addressProperty);
+    }
+
+    replyMembers.push(addressProperty);
+  }
+
+  const replyChannel = transformOperationChannelRef(reply.channel, ctx);
+  if (replyChannel) {
+    replyChannelId = replyChannel.channelId;
+    replyMembers.push(replyChannel.property);
+  }
+
+  const replyMessages = transformOperationMessages(reply.messages, ctx);
+  if (replyMessages.property) {
+    replyMembers.push(replyMessages.property);
+  }
+
+  return {
+    members: replyMembers,
+    replyChannelId,
+    replyMessageKeys: replyMessages.messageKeys,
+  };
 }
 
 function transformOperationChannelRef(
@@ -226,7 +257,7 @@ function transformOperationMessages(
           tsModifiers({ readonly: ctx.immutable }),
           tsPropertyIndex('messages'),
           undefined,
-          ts.factory.createTupleTypeNode(messageTypes)
+          createTupleType(messageTypes, ctx.immutable)
         )
       : undefined;
 

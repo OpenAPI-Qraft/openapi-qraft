@@ -2,7 +2,7 @@ export type servers = Record<string, never>;
 export interface channels {
     "alpha/beta": {
         parameters: {
-            environment: "development" | "production";
+            environment: components["parameters"]["environment/parameter"];
         };
     };
     events: {
@@ -100,10 +100,10 @@ export interface components {
     };
     messages: {
         orderCreated: {
-            payload?: string;
+            payload: string;
         };
         properties: {
-            payload?: number;
+            payload: number;
         };
         event: {
             correlationId: components["correlationIds"]["correlation~id"];
@@ -112,20 +112,17 @@ export interface components {
             payload: components["schemas"]["AliasA"];
         };
         nestedItemsPayload: {
-            payload?: components["schemas"]["OrderItemsAlias"];
+            payload: components["schemas"]["OrderItemsAlias"];
         };
     };
     parameters: {
-        /** @enum {unknown} */
         "environment/parameter": {
             enum: [
                 "development",
                 "production"
             ];
         };
-        userId: {
-            schema: components["schemas"]["User/Id"];
-        };
+        userId: {};
     };
     securitySchemes: never;
     servers: {
@@ -135,6 +132,10 @@ export interface components {
         };
         europeAlias: components["servers"]["production/europe"];
     };
+    channels: never;
+    operations: never;
+    replies: never;
+    serverVariables: never;
     messageTraits: never;
     operationTraits: never;
     replyAddresses: {

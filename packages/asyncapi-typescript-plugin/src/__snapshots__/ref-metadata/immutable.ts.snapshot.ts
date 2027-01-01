@@ -15,7 +15,7 @@ export interface channels {
             readonly orderCreated: components["messages"]["orderCreated"];
             readonly orderAcknowledged: components["messages"]["orderAcknowledged"];
         };
-        readonly servers: [
+        readonly servers: readonly [
             servers["public"],
             servers["production/europe"]
         ];
@@ -40,7 +40,7 @@ export interface channels {
         readonly messages: {
             readonly "event/version1~beta": components["messages"]["orderCreated"];
         };
-        readonly servers: [
+        readonly servers: readonly [
             servers["production/europe"]
         ];
         readonly $refs?: {
@@ -54,13 +54,13 @@ export interface operations {
     readonly fullReplyOperation: {
         readonly action: "receive";
         readonly channel: channels["orders"];
-        readonly messages: [
+        readonly messages: readonly [
             channels["orders"]["messages"]["orderCreated"]
         ];
         readonly reply: {
             readonly address: components["replyAddresses"]["replyAddress"];
             readonly channel: channels["orders"];
-            readonly messages: [
+            readonly messages: readonly [
                 channels["orders"]["messages"]["orderAcknowledged"]
             ];
         };
@@ -80,11 +80,11 @@ export interface operations {
     readonly replyMessagesOnlyOperation: {
         readonly action: "send";
         readonly channel: channels["orders"];
-        readonly messages: [
+        readonly messages: readonly [
             channels["orders"]["messages"]["orderCreated"]
         ];
         readonly reply: {
-            readonly messages: [
+            readonly messages: readonly [
                 channels["orders"]["messages"]["orderAcknowledged"]
             ];
         };
@@ -129,7 +129,7 @@ export interface operations {
     readonly escapedKeysOperation: {
         readonly action: "send";
         readonly channel: channels["user/signedUp"];
-        readonly messages: [
+        readonly messages: readonly [
             channels["user/signedUp"]["messages"]["event/version1~beta"]
         ];
         readonly $refs?: {
@@ -144,15 +144,19 @@ export interface components {
     schemas: never;
     messages: {
         readonly orderCreated: {
-            readonly payload?: string;
+            readonly payload: string;
         };
         readonly orderAcknowledged: {
-            readonly payload?: boolean;
+            readonly payload: boolean;
         };
     };
     parameters: never;
     securitySchemes: never;
     servers: never;
+    channels: never;
+    operations: never;
+    replies: never;
+    serverVariables: never;
     messageTraits: never;
     operationTraits: never;
     replyAddresses: {

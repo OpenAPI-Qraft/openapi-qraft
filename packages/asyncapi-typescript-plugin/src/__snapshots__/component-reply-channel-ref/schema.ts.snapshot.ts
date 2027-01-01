@@ -27,6 +27,17 @@ export interface components {
     parameters: never;
     securitySchemes: never;
     servers: never;
+    channels: {
+        sharedChannel: {
+            address: "/shared";
+            messages: {
+                reply: unknown;
+            };
+        };
+    };
+    operations: never;
+    replies: never;
+    serverVariables: never;
     messageTraits: never;
     operationTraits: never;
     replyAddresses: never;

@@ -18,6 +18,7 @@ import {
   buildLocalRefType,
   createIndexedAccessType,
   extractMessageTraitKeyFromRef,
+  parseLocalJsonPointer,
 } from '../utils/json-pointer.js';
 import {
   createLocationDescriptionType,
@@ -85,13 +86,13 @@ function getHeadersSource(
   message: AsyncAPIMessageObject,
   ctx: AsyncAPIContext
 ): HeadersSource | undefined {
-  if (message.headers) {
+  if (message.headers !== undefined) {
     return { headers: message.headers };
   }
 
   let result: HeadersSource | undefined;
   for (const { trait, ref } of resolveMessageTraits(message, ctx)) {
-    if (trait.headers) {
+    if (trait.headers !== undefined) {
       result = { headers: trait.headers, traitRef: ref };
     }
   }
@@ -120,7 +121,14 @@ function getContentType(
     }
   }
 
-  return result;
+  if (result) {
+    return result;
+  }
+
+  return typeof ctx.schema.defaultContentType === 'string' &&
+    ctx.schema.defaultContentType
+    ? ctx.schema.defaultContentType
+    : undefined;
 }
 
 function resolveCorrelationId(
@@ -158,43 +166,163 @@ function getCorrelationIdSource(
   return result;
 }
 
-export function areAllPropertiesOptional(
-  schema: SchemaObject | ReferenceObject,
+type OptionalObjectKind = 'object' | 'constraint' | 'invalid';
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function hasRequiredObjectProperty(
+  schema: Record<string, unknown>,
   ctx: AsyncAPIContext
 ): boolean {
-  if ('$ref' in schema) {
-    const resolved = ctx.resolve<SchemaObject>(schema.$ref);
-    if (!resolved) {
-      return false;
-    }
-    return areAllPropertiesOptional(resolved, ctx);
-  }
-
-  if (!schema.properties || Object.keys(schema.properties).length === 0) {
+  if (Array.isArray(schema.required) && schema.required.length > 0) {
     return true;
   }
 
-  if (ctx.propertiesRequiredByDefault && schema.required === undefined) {
-    return false;
+  if (isPlainObject(schema.$defs) && Object.keys(schema.$defs).length > 0) {
+    return true;
   }
 
-  if (schema.required && schema.required.length > 0) {
-    return false;
+  const properties = isPlainObject(schema.properties)
+    ? schema.properties
+    : undefined;
+  const propertyValues = properties ? Object.values(properties) : [];
+  const hasProperties = propertyValues.length > 0;
+
+  if (
+    ctx.propertiesRequiredByDefault &&
+    schema.required === undefined &&
+    hasProperties
+  ) {
+    return true;
   }
 
-  if (ctx.defaultNonNullable) {
-    for (const prop of Object.values(schema.properties)) {
-      if (
-        typeof prop === 'object' &&
-        'default' in prop &&
-        prop.default !== undefined
-      ) {
-        return false;
+  if (ctx.defaultNonNullable && hasProperties) {
+    for (const prop of propertyValues) {
+      if (isPlainObject(prop) && prop.default !== undefined) {
+        return true;
       }
     }
   }
 
-  return true;
+  return false;
+}
+
+function inspectOptionalObjectSchema(
+  schema: unknown,
+  ctx: AsyncAPIContext,
+  visited: ReadonlySet<string>
+): OptionalObjectKind {
+  if (!isPlainObject(schema)) {
+    return 'invalid';
+  }
+
+  if (typeof schema.$ref === 'string') {
+    const segments = parseLocalJsonPointer(schema.$ref);
+    if (!segments) {
+      return 'invalid';
+    }
+
+    const pointerKey = JSON.stringify(segments);
+    if (visited.has(pointerKey)) {
+      return 'invalid';
+    }
+
+    const resolved = ctx.resolve<SchemaObject | ReferenceObject>(schema.$ref);
+    if (!resolved) {
+      return 'invalid';
+    }
+
+    const nextVisited = new Set(visited);
+    nextVisited.add(pointerKey);
+    return inspectOptionalObjectSchema(resolved, ctx, nextVisited);
+  }
+
+  if (typeof schema.schemaFormat === 'string' && 'schema' in schema) {
+    return 'invalid';
+  }
+
+  if (schema.nullable === true) {
+    return 'invalid';
+  }
+
+  if ('const' in schema) {
+    return 'invalid';
+  }
+
+  if (Array.isArray(schema.enum)) {
+    return 'invalid';
+  }
+
+  if (Array.isArray(schema.oneOf) && schema.oneOf.length > 0) {
+    return 'invalid';
+  }
+
+  if (Array.isArray(schema.anyOf) && schema.anyOf.length > 0) {
+    return 'invalid';
+  }
+
+  if (schema.items !== undefined || schema.prefixItems !== undefined) {
+    return 'invalid';
+  }
+
+  if (typeof schema.type === 'string' && schema.type !== 'object') {
+    return 'invalid';
+  }
+
+  if (
+    Array.isArray(schema.type) &&
+    (schema.type.length === 0 || schema.type.some((item) => item !== 'object'))
+  ) {
+    return 'invalid';
+  }
+
+  if (hasRequiredObjectProperty(schema, ctx)) {
+    return 'invalid';
+  }
+
+  const isExplicitObject =
+    schema.type === 'object' ||
+    (Array.isArray(schema.type) &&
+      schema.type.every((item) => item === 'object'));
+  const hasNonEmptyProperties =
+    isPlainObject(schema.properties) &&
+    Object.keys(schema.properties).length > 0;
+  const isImplicitObject =
+    schema.type === undefined &&
+    (hasNonEmptyProperties || Boolean(schema.additionalProperties));
+
+  let hasObjectShape = isExplicitObject || isImplicitObject;
+
+  if (Array.isArray(schema.allOf) && schema.allOf.length > 0) {
+    for (const branch of schema.allOf) {
+      const branchKind = inspectOptionalObjectSchema(branch, ctx, visited);
+      if (branchKind === 'invalid') {
+        return 'invalid';
+      }
+      if (branchKind === 'object') {
+        hasObjectShape = true;
+      }
+    }
+
+    return hasObjectShape ? 'object' : 'constraint';
+  }
+
+  return hasObjectShape ? 'object' : 'constraint';
+}
+
+/**
+ * Determines whether a message payload or headers schema represents an object
+ * whose properties are all optional.
+ *
+ * @returns `true` only for object schemas with no required properties; `false` otherwise.
+ */
+export function areAllPropertiesOptional(
+  schema: SchemaObject | ReferenceObject,
+  ctx: AsyncAPIContext
+): boolean {
+  return inspectOptionalObjectSchema(schema, ctx, new Set()) === 'object';
 }
 
 export default function transformMessageObject(
@@ -218,13 +346,14 @@ export default function transformMessageObject(
     );
   }
 
-  if (message.payload) {
+  if (message.payload !== undefined) {
     let payloadType: ts.TypeNode;
 
-    if ('$ref' in message.payload) {
-      payloadType = buildLocalRefType(
-        (message.payload as ReferenceObject).$ref
-      );
+    if (
+      isPlainObject(message.payload) &&
+      typeof message.payload.$ref === 'string'
+    ) {
+      payloadType = buildLocalRefType(message.payload.$ref);
     } else {
       payloadType = transformSchemaObject(message.payload as SchemaObject, {
         path: createRef([path, 'payload']),
@@ -263,10 +392,11 @@ export default function transformMessageObject(
           ts.SyntaxKind.UnknownKeyword
         );
       }
-    } else if ('$ref' in headersSource.headers) {
-      headersType = buildLocalRefType(
-        (headersSource.headers as ReferenceObject).$ref
-      );
+    } else if (
+      isPlainObject(headersSource.headers) &&
+      typeof headersSource.headers.$ref === 'string'
+    ) {
+      headersType = buildLocalRefType(headersSource.headers.$ref);
     } else {
       headersType = transformSchemaObject(
         headersSource.headers as SchemaObject,

@@ -5,44 +5,44 @@ export interface components {
     schemas: never;
     messages: {
         nameless: {
-            payload?: string;
+            payload: string;
         };
         userSignedUp: {
             name: "UserSignedUpEvent";
-            payload?: string;
+            payload: string;
         };
         fromSingleTrait: {
             name: "FromFirstTrait";
-            payload?: string;
+            payload: string;
         };
         fromMultipleTraits: {
             name: "FromSecondTrait";
-            payload?: string;
+            payload: string;
         };
         overriddenByMessage: {
             name: "ExplicitMessageName";
-            payload?: string;
+            payload: string;
         };
         fromInlineTrait: {
             name: "FromInlineTrait";
-            payload?: string;
+            payload: string;
         };
         fromEscapedTrait: {
             name: "FromEscapedTrait";
-            payload?: string;
+            payload: string;
             headers: components["messageTraits"]["escaped/trait"]["headers"];
         };
         fromChainedTraitAlias: {
-            payload?: string;
+            payload: string;
             headers: components["messageTraits"]["aliasTrait"]["headers"];
             contentType: "text/plain";
             correlationId: components["correlationIds"]["aliasCorrelation"];
         };
         unresolvedTrait: {
-            payload?: string;
+            payload: string;
         };
         overriddenByInlineTrait: {
-            payload?: string;
+            payload: string;
             headers: {
                 inlineHeader: number;
             };
@@ -50,17 +50,17 @@ export interface components {
             correlationId: components["correlationIds"]["trace/id"];
         };
         inlineCorrelationOnly: {
-            payload?: string;
+            payload: string;
             correlationId: {
                 location: "$message.header#/inlineCorrelation";
             };
         };
         mergedHeaders: {
-            payload?: string;
+            payload: string;
             headers: components["messageTraits"]["replyHeaders"]["headers"];
         };
         messageAndTraitHeaders: {
-            payload?: string;
+            payload: string;
             headers: {
                 messageHeader: string;
             };
@@ -69,6 +69,10 @@ export interface components {
     parameters: never;
     securitySchemes: never;
     servers: never;
+    channels: never;
+    operations: never;
+    replies: never;
+    serverVariables: never;
     messageTraits: {
         firstTrait: {};
         secondTrait: {};
