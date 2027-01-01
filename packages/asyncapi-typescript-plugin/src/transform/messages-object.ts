@@ -6,7 +6,6 @@ import type {
   SchemaObject,
 } from '../types.js';
 import type { ResolvedTrait } from '../utils/merge-traits.js';
-import type { MultiFormatSchemaObject } from '../utils/multi-format-schema.js';
 import type { SchemaDocCommentSource } from '../utils/ts.js';
 import {
   createRef,
@@ -20,20 +19,14 @@ import {
   buildLocalRefType,
   createIndexedAccessType,
   extractMessageTraitKeyFromRef,
-  parseLocalJsonPointer,
 } from '../utils/json-pointer.js';
 import {
   applyResolvedTraits,
   applyTraits,
   collectTraitFieldSources,
-  isPlainObject,
-  mergeJsonPatch,
   resolveTraits,
 } from '../utils/merge-traits.js';
-import {
-  isMultiFormatSchemaObject,
-  unwrapMultiFormatSchema,
-} from '../utils/multi-format-schema.js';
+import { resolveEffectiveMessageHeaders } from '../utils/message-headers.js';
 import { areAllPropertiesOptional } from '../utils/schema-optionality.js';
 import { isDeprecatedEntry, isReferenceObject } from '../utils/ts.js';
 import {
@@ -41,11 +34,6 @@ import {
   resolveMergedLocationDescription,
 } from './location-description.js';
 import transformSchemaObject from './schema-object.js';
-
-type NormalizedHeaderSchema =
-  | { status: 'resolved'; value: unknown }
-  | { status: 'unresolved-ref' }
-  | { status: 'unsupported-format'; schema: MultiFormatSchemaObject };
 
 export default function transformMessageObject(
   message: AsyncAPIMessageObject,
@@ -162,24 +150,24 @@ function transformMergedMessageHeaders(
   path: string,
   ctx: AsyncAPIContext
 ): ts.PropertySignature | undefined {
-  const sources = collectTraitFieldSources(
+  const effectiveHeaders = resolveEffectiveMessageHeaders(
     resolvedTraits,
     messageWithoutTraits,
-    'headers'
+    ctx
   );
-  if (sources.length === 0) {
+  if (effectiveHeaders.status === 'empty') {
     return undefined;
   }
 
-  if (sources.length === 1) {
-    const single = sources[0];
-    if (isDeprecatedEntry(single.value, ctx)) {
+  if (effectiveHeaders.status === 'single') {
+    if (isDeprecatedEntry(effectiveHeaders.value, ctx)) {
       return undefined;
     }
 
     const traitName =
-      single.traitRef && !isDeprecatedEntry({ $ref: single.traitRef }, ctx)
-        ? extractMessageTraitKeyFromRef(single.traitRef)
+      effectiveHeaders.traitRef &&
+      !isDeprecatedEntry({ $ref: effectiveHeaders.traitRef }, ctx)
+        ? extractMessageTraitKeyFromRef(effectiveHeaders.traitRef)
         : undefined;
 
     let headersType: ts.TypeNode;
@@ -189,17 +177,20 @@ function transformMergedMessageHeaders(
         traitName,
         'headers',
       ]);
-    } else if (isReferenceObject(single.value)) {
-      headersType = buildLocalRefType(single.value.$ref, ctx);
+    } else if (isReferenceObject(effectiveHeaders.value)) {
+      headersType = buildLocalRefType(effectiveHeaders.value.$ref, ctx);
     } else {
-      headersType = transformSchemaObject(single.value as SchemaObject, {
-        path: createRef([path, 'headers']),
-        ctx,
-      });
+      headersType = transformSchemaObject(
+        effectiveHeaders.value as SchemaObject,
+        {
+          path: createRef([path, 'headers']),
+          ctx,
+        }
+      );
     }
 
     const headersOptional = areAllPropertiesOptional(
-      single.value as SchemaObject | ReferenceObject,
+      effectiveHeaders.value as SchemaObject | ReferenceObject,
       ctx
     )
       ? QUESTION_TOKEN
@@ -213,14 +204,17 @@ function transformMergedMessageHeaders(
     );
   }
 
-  const normalizedSources = sources.map((source) =>
-    normalizeHeaderSchemaForMerge(source.value, ctx)
-  );
-  const lastSource = normalizedSources[normalizedSources.length - 1];
-  if (lastSource.status !== 'resolved') {
+  if (effectiveHeaders.status !== 'merged') {
+    if (
+      effectiveHeaders.status === 'unsupported-format' &&
+      isDeprecatedEntry(effectiveHeaders.schema, ctx)
+    ) {
+      return undefined;
+    }
+
     const headersType =
-      lastSource.status === 'unsupported-format'
-        ? transformSchemaObject(lastSource.schema, {
+      effectiveHeaders.status === 'unsupported-format'
+        ? transformSchemaObject(effectiveHeaders.schema, {
             path: createRef([path, 'headers']),
             ctx,
           })
@@ -234,31 +228,19 @@ function transformMergedMessageHeaders(
     );
   }
 
-  let mergedHeaders: unknown = {};
-  let hasResolved = false;
-
-  for (const normalized of normalizedSources) {
-    if (normalized.status !== 'resolved') {
-      continue;
-    }
-
-    mergedHeaders = hasResolved
-      ? mergeJsonPatch(mergedHeaders, normalized.value)
-      : isPlainObject(normalized.value)
-        ? mergeJsonPatch({}, normalized.value)
-        : normalized.value;
-    hasResolved = true;
+  if (isDeprecatedEntry(effectiveHeaders.value, ctx)) {
+    return undefined;
   }
 
   const headersType = transformSchemaObject(
-    mergedHeaders as SchemaObject | ReferenceObject,
+    effectiveHeaders.value as SchemaObject | ReferenceObject,
     {
       path: createRef([path, 'headers']),
       ctx,
     }
   );
   const headersOptional = areAllPropertiesOptional(
-    mergedHeaders as SchemaObject | ReferenceObject,
+    effectiveHeaders.value as SchemaObject | ReferenceObject,
     ctx
   )
     ? QUESTION_TOKEN
@@ -270,45 +252,6 @@ function transformMergedMessageHeaders(
     headersOptional,
     headersType
   );
-}
-
-function normalizeHeaderSchemaForMerge(
-  value: unknown,
-  ctx: AsyncAPIContext
-): NormalizedHeaderSchema {
-  const visitedRefs = new Set<string>();
-  let current: unknown = value;
-
-  while (true) {
-    if (isReferenceObject(current)) {
-      const segments = parseLocalJsonPointer(current.$ref);
-      const pointerKey = segments ? JSON.stringify(segments) : current.$ref;
-      if (visitedRefs.has(pointerKey)) {
-        return { status: 'unresolved-ref' };
-      }
-      visitedRefs.add(pointerKey);
-
-      const resolved = ctx.resolve<unknown>(current.$ref);
-      if (resolved === undefined) {
-        return { status: 'unresolved-ref' };
-      }
-
-      current = resolved;
-      continue;
-    }
-
-    if (isMultiFormatSchemaObject(current)) {
-      const unwrapped = unwrapMultiFormatSchema(current);
-      if (!unwrapped.supported) {
-        return { status: 'unsupported-format', schema: current };
-      }
-
-      current = unwrapped.schema;
-      continue;
-    }
-
-    return { status: 'resolved', value: current };
-  }
 }
 
 function getContentType(

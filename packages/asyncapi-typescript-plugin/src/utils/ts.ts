@@ -1,11 +1,21 @@
-import type { AsyncAPIContext, ReferenceObject } from '../types.js';
+import type {
+  AsyncAPIContext,
+  AsyncAPIMessageTraitObject,
+  ReferenceObject,
+} from '../types.js';
 import { addJSDocComment } from 'openapi-typescript';
 import ts from 'typescript';
 import {
   lookupRawLocalPointer,
   parseLocalJsonPointer,
-} from './json-pointer.js';
-import { applyTraits, isReferenceObject } from './merge-traits.js';
+} from './local-pointer.js';
+import {
+  applyTraits,
+  isPlainObject,
+  isReferenceObject,
+  resolveTraits,
+} from './merge-traits.js';
+import { resolveEffectiveMessageHeaders } from './message-headers.js';
 
 export { isReferenceObject } from './merge-traits.js';
 
@@ -67,6 +77,18 @@ function isDeprecatedEntryInternal(
         continue;
       }
 
+      const mergedHeadersDeprecated = getMergedMessageHeadersDeprecation(
+        prefix,
+        ctx,
+        nextVisited
+      );
+      if (mergedHeadersDeprecated !== undefined) {
+        if (mergedHeadersDeprecated) {
+          return true;
+        }
+        continue;
+      }
+
       const prefixTarget = lookupRawLocalPointer(ctx.schema, prefix);
       if (
         prefixTarget &&
@@ -79,6 +101,15 @@ function isDeprecatedEntryInternal(
 
     if (!isExcludablePointer(parts)) {
       return false;
+    }
+
+    const mergedHeadersDeprecated = getMergedMessageHeadersDeprecation(
+      parts,
+      ctx,
+      nextVisited
+    );
+    if (mergedHeadersDeprecated !== undefined) {
+      return mergedHeadersDeprecated;
     }
 
     const target = lookupRawLocalPointer(ctx.schema, parts);
@@ -249,6 +280,70 @@ function isExcludablePointer(parts: readonly string[]): boolean {
 
 function isMessageSchemaKey(segment: string | undefined): boolean {
   return segment === 'payload' || segment === 'headers';
+}
+
+function isMessageHeadersPointer(parts: readonly string[]): boolean {
+  return (
+    parts[parts.length - 1] === 'headers' &&
+    ((parts.length === 4 &&
+      parts[0] === 'components' &&
+      parts[1] === 'messages') ||
+      (parts.length === 5 &&
+        (parts[0] === 'channels' || parts[0] === 'operations') &&
+        parts[2] === 'messages') ||
+      (parts.length === 6 &&
+        parts[0] === 'operations' &&
+        parts[2] === 'reply' &&
+        parts[3] === 'messages') ||
+      (parts.length === 6 &&
+        parts[0] === 'components' &&
+        (parts[1] === 'channels' ||
+          parts[1] === 'operations' ||
+          parts[1] === 'replies') &&
+        parts[3] === 'messages') ||
+      (parts.length === 7 &&
+        parts[0] === 'components' &&
+        (parts[1] === 'operations' || parts[1] === 'operationTraits') &&
+        parts[3] === 'reply' &&
+        parts[4] === 'messages'))
+  );
+}
+
+function getMergedMessageHeadersDeprecation(
+  parts: readonly string[],
+  ctx: AsyncAPIContext,
+  visited: ReadonlySet<string>
+): boolean | undefined {
+  if (!isMessageHeadersPointer(parts)) {
+    return undefined;
+  }
+
+  const owner = lookupRawLocalPointer(ctx.schema, parts.slice(0, -1));
+  if (
+    !isPlainObject(owner) ||
+    !Array.isArray(owner.traits) ||
+    owner.traits.length === 0
+  ) {
+    return undefined;
+  }
+
+  const { traits, ...messageWithoutTraits } = owner;
+  const resolvedTraits = resolveTraits<AsyncAPIMessageTraitObject>(traits, ctx);
+  const effectiveHeaders = resolveEffectiveMessageHeaders(
+    resolvedTraits,
+    messageWithoutTraits,
+    ctx
+  );
+  switch (effectiveHeaders.status) {
+    case 'empty':
+    case 'unresolved-ref':
+      return false;
+    case 'unsupported-format':
+      return isDeprecatedEntryInternal(effectiveHeaders.schema, ctx, visited);
+    case 'single':
+    case 'merged':
+      return isDeprecatedEntryInternal(effectiveHeaders.value, ctx, visited);
+  }
 }
 
 function isMessageEntryOrSchema(

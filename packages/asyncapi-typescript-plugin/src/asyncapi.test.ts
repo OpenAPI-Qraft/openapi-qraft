@@ -1336,4 +1336,183 @@ describe('Additional AsyncAPI 3.0 structural and schema-object edge cases', () =
       './__snapshots__/exclude-deprecated-full-alignment/schema.ts.snapshot.ts'
     );
   });
+
+  it('remaps filtered message tuple indices across all operation, reply, and trait paths under --exclude-deprecated', () => {
+    const schema = {
+      asyncapi: '3.0.0',
+      info: { title: 'Tuple Index Remapping', version: '1.0.0' },
+      operations: {
+        sendOrder: {
+          action: 'send',
+          messages: [
+            { deprecated: true, payload: { type: 'string' } },
+            {
+              payload: {
+                type: 'object',
+                properties: { id: { type: 'string' } },
+                required: ['id'],
+              },
+            },
+          ],
+          reply: {
+            messages: [
+              { deprecated: true, payload: { type: 'string' } },
+              {
+                payload: {
+                  type: 'object',
+                  properties: { status: { type: 'string' } },
+                  required: ['status'],
+                },
+              },
+            ],
+          },
+        },
+      },
+      components: {
+        operations: {
+          compOp: {
+            action: 'receive',
+            messages: [
+              { deprecated: true, payload: { type: 'number' } },
+              {
+                payload: {
+                  type: 'object',
+                  properties: { code: { type: 'number' } },
+                  required: ['code'],
+                },
+              },
+            ],
+            reply: {
+              messages: [
+                { deprecated: true, payload: { type: 'boolean' } },
+                {
+                  payload: {
+                    type: 'object',
+                    properties: { ok: { type: 'boolean' } },
+                    required: ['ok'],
+                  },
+                },
+              ],
+            },
+          },
+        },
+        replies: {
+          compReply: {
+            messages: [
+              { deprecated: true, payload: { type: 'string' } },
+              {
+                payload: {
+                  type: 'object',
+                  properties: { replyId: { type: 'string' } },
+                  required: ['replyId'],
+                },
+              },
+            ],
+          },
+        },
+        operationTraits: {
+          compTrait: {
+            reply: {
+              messages: [
+                { deprecated: true, payload: { type: 'string' } },
+                {
+                  payload: {
+                    type: 'object',
+                    properties: { traitValue: { type: 'string' } },
+                    required: ['traitValue'],
+                  },
+                },
+              ],
+            },
+          },
+        },
+      },
+    };
+
+    const ctx = { schema, excludeDeprecated: true } as never;
+    const print = (ref: string) =>
+      ts
+        .createPrinter()
+        .printNode(
+          ts.EmitHint.Unspecified,
+          buildLocalRefType(ref, ctx),
+          ts.createSourceFile('test.ts', '', ts.ScriptTarget.Latest)
+        );
+
+    expect(
+      print('#/operations/sendOrder/messages/1/payload/properties/id')
+    ).toBe('operations["sendOrder"]["messages"]["0"]["payload"]["id"]');
+    expect(
+      print('#/operations/sendOrder/reply/messages/1/payload/properties/status')
+    ).toBe(
+      'operations["sendOrder"]["reply"]["messages"]["0"]["payload"]["status"]'
+    );
+    expect(
+      print('#/components/operations/compOp/messages/1/payload/properties/code')
+    ).toBe(
+      'components["operations"]["compOp"]["messages"]["0"]["payload"]["code"]'
+    );
+    expect(
+      print(
+        '#/components/operations/compOp/reply/messages/1/payload/properties/ok'
+      )
+    ).toBe(
+      'components["operations"]["compOp"]["reply"]["messages"]["0"]["payload"]["ok"]'
+    );
+    expect(
+      print(
+        '#/components/replies/compReply/messages/1/payload/properties/replyId'
+      )
+    ).toBe(
+      'components["replies"]["compReply"]["messages"]["0"]["payload"]["replyId"]'
+    );
+    expect(
+      print(
+        '#/components/operationTraits/compTrait/reply/messages/1/payload/properties/traitValue'
+      )
+    ).toBe(
+      'components["operationTraits"]["compTrait"]["reply"]["messages"]["0"]["payload"]["traitValue"]'
+    );
+    expect(
+      print('#/operations/sendOrder/messages/0/payload/properties/id')
+    ).toBe('unknown');
+  });
+
+  it('omits deprecated unsupported multi-format headers overriding trait headers under --exclude-deprecated', () => {
+    const code = renderAsyncAPI(
+      {
+        asyncapi: '3.0.0',
+        info: {
+          title: 'Deprecated Unsupported Format Headers',
+          version: '1.0.0',
+        },
+        components: {
+          messageTraits: {
+            activeTrait: {
+              headers: {
+                type: 'object',
+                properties: {
+                  traceId: { type: 'string' },
+                },
+              },
+            },
+          },
+          messages: {
+            deprecatedAvroHeaders: {
+              traits: [{ $ref: '#/components/messageTraits/activeTrait' }],
+              headers: {
+                schemaFormat: 'application/vnd.apache.avro;version=1.9.0',
+                deprecated: true,
+                schema: { type: 'record', name: 'OldHeaders', fields: [] },
+              },
+              payload: { type: 'string' },
+            },
+          },
+        },
+      },
+      { excludeDeprecated: true }
+    );
+
+    expect(code).not.toContain('headers:');
+  });
 });

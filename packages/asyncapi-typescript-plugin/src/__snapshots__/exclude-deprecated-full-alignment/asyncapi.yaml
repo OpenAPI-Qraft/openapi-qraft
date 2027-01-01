@@ -62,6 +62,41 @@ operations:
       $ref: '#/channels/activeChannel'
     traits:
       - $ref: '#/components/operationTraits/deprecatedOperationTrait'
+  sendOrder:
+    action: send
+    channel:
+      $ref: '#/channels/activeChannel'
+    messages:
+      - deprecated: true
+        payload:
+          type: object
+          properties:
+            legacyId:
+              type: string
+      - payload:
+          type: object
+          properties:
+            id:
+              type: string
+          required:
+            - id
+    reply:
+      channel:
+        $ref: '#/channels/activeChannel'
+      messages:
+        - deprecated: true
+          payload:
+            type: object
+            properties:
+              oldStatus:
+                type: string
+        - payload:
+            type: object
+            properties:
+              status:
+                type: string
+            required:
+              - status
 components:
   schemas:
     deprecatedHeadersSchema:
@@ -81,6 +116,18 @@ components:
           type: string
         removedPayloadField:
           $ref: '#/components/messages/messageWithDeprecatedInlinePayload/payload/properties/legacyId'
+        remappedOrderId:
+          $ref: '#/operations/sendOrder/messages/1/payload/properties/id'
+        remappedReplyStatus:
+          $ref: '#/operations/sendOrder/reply/messages/1/payload/properties/status'
+        removedOrderLegacyId:
+          $ref: '#/operations/sendOrder/messages/0/payload/properties/legacyId'
+        removedMergedDeprecatedHeaders:
+          $ref: '#/components/messages/messageOverridingTraitWithDeprecatedHeaders/headers'
+        removedInheritedDeprecatedHeaders:
+          $ref: '#/components/messages/messageInheritingDeprecatedTraitHeaders/headers'
+        keptRevivedMergedHeaders:
+          $ref: '#/components/messages/messageRevivingDeprecatedTraitHeaders/headers'
       required:
         - keptField
   servers:
@@ -158,6 +205,38 @@ components:
         $ref: '#/components/messages/messageWithDeprecatedInlinePayload/payload'
       headers:
         $ref: '#/components/messageTraits/traitWithDeprecatedInlineHeaders/headers'
+    messageOverridingTraitWithDeprecatedHeaders:
+      traits:
+        - $ref: '#/components/messageTraits/activeTrait'
+      headers:
+        type: object
+        deprecated: true
+        properties:
+          replacedHeader:
+            type: string
+      payload:
+        type: string
+    messageInheritingDeprecatedTraitHeaders:
+      traits:
+        - $ref: '#/components/messageTraits/traitWithDeprecatedInlineHeaders'
+      headers:
+        type: object
+        properties:
+          extraHeader:
+            type: string
+      payload:
+        type: string
+    messageRevivingDeprecatedTraitHeaders:
+      traits:
+        - $ref: '#/components/messageTraits/traitWithDeprecatedInlineHeaders'
+      headers:
+        type: object
+        deprecated: false
+        properties:
+          revivedHeader:
+            type: string
+      payload:
+        type: string
   operations:
     componentTraitDeprecatedOperation:
       action: send

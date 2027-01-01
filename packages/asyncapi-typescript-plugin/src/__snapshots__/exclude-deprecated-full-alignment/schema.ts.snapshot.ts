@@ -46,11 +46,41 @@ export interface operations {
     operationWithDeprecatedChannelAndReply: {
         action: "receive";
     };
+    sendOrder: {
+        action: "send";
+        channel: channels["activeChannel"];
+        messages: [
+            {
+                payload: {
+                    id: string;
+                };
+            }
+        ];
+        reply: {
+            channel: channels["activeChannel"];
+            messages: [
+                {
+                    payload: {
+                        status: string;
+                    };
+                }
+            ];
+        };
+        readonly $refs?: {
+            readonly channel: "activeChannel";
+            readonly reply: {
+                readonly channel: "activeChannel";
+            };
+        };
+    };
 }
 export interface components {
     schemas: {
         containerReferencingRemovedFields: {
             keptField: string;
+            remappedOrderId?: operations["sendOrder"]["messages"]["0"]["payload"]["id"];
+            remappedReplyStatus?: operations["sendOrder"]["reply"]["messages"]["0"]["payload"]["status"];
+            keptRevivedMergedHeaders?: components["messages"]["messageRevivingDeprecatedTraitHeaders"]["headers"];
         };
     };
     messages: {
@@ -65,6 +95,19 @@ export interface components {
         };
         messageWithDeprecatedInlinePayload: {};
         messageReferencingDeprecatedInlinePayload: {};
+        messageOverridingTraitWithDeprecatedHeaders: {
+            payload: string;
+        };
+        messageInheritingDeprecatedTraitHeaders: {
+            payload: string;
+        };
+        messageRevivingDeprecatedTraitHeaders: {
+            payload: string;
+            headers?: {
+                inlineObsoleteHeader?: string;
+                revivedHeader?: string;
+            };
+        };
     };
     parameters: never;
     securitySchemes: never;

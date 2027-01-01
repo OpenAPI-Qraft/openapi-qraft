@@ -19,6 +19,7 @@ import {
   isSchemaNodeNullable,
   isSchemaPropertyRequired,
 } from './schema-optionality.js';
+import { isDeprecatedEntry } from './ts.js';
 
 export {
   lookupRawLocalPointer,
@@ -60,6 +61,7 @@ export function buildLocalRefType(
   }
 
   const schemaStartIndex = getSchemaContextStartIndex(segments);
+  const messageTupleIndexPos = getMessageTupleIndexPosition(segments);
   let type: ts.TypeNode = ts.factory.createTypeReferenceNode(
     ts.factory.createIdentifier(rootSegment)
   );
@@ -77,6 +79,14 @@ export function buildLocalRefType(
     const segment = segments[i];
 
     if (schemaStartIndex === undefined || i < schemaStartIndex) {
+      if (ctx?.excludeDeprecated && i === messageTupleIndexPos) {
+        const emittedIndex = resolveEmittedMessageTupleIndex(segments, i, ctx);
+        if (emittedIndex === undefined) {
+          return UNKNOWN;
+        }
+        type = addStringIndexedAccess(type, emittedIndex);
+        continue;
+      }
       type = addStringIndexedAccess(type, segment);
       continue;
     }
@@ -491,6 +501,86 @@ function getSchemaContextStartIndex(
   }
 
   return undefined;
+}
+
+function getMessageTupleIndexPosition(
+  segments: readonly string[]
+): number | undefined {
+  if (segments[0] === 'operations') {
+    if (segments[2] === 'messages') {
+      return 3;
+    }
+    if (segments[2] === 'reply' && segments[3] === 'messages') {
+      return 4;
+    }
+    return undefined;
+  }
+
+  if (segments[0] === 'components') {
+    if (
+      (segments[1] === 'operations' || segments[1] === 'replies') &&
+      segments[3] === 'messages'
+    ) {
+      return 4;
+    }
+    if (
+      (segments[1] === 'operations' || segments[1] === 'operationTraits') &&
+      segments[3] === 'reply' &&
+      segments[4] === 'messages'
+    ) {
+      return 5;
+    }
+  }
+
+  return undefined;
+}
+
+function resolveEmittedMessageTupleIndex(
+  segments: readonly string[],
+  messageIndexPos: number,
+  ctx: AsyncAPIContext
+): string | undefined {
+  const segment = segments[messageIndexPos];
+  if (!/^(?:0|[1-9]\d*)$/.test(segment)) {
+    return undefined;
+  }
+
+  const messagesArray = lookupRawLocalPointer(
+    ctx.schema,
+    segments.slice(0, messageIndexPos)
+  );
+  if (!Array.isArray(messagesArray)) {
+    return undefined;
+  }
+
+  const sourceIndex = Number(segment);
+  if (sourceIndex >= messagesArray.length) {
+    return undefined;
+  }
+
+  if (!isRetainedOperationMessage(messagesArray[sourceIndex], ctx)) {
+    return undefined;
+  }
+
+  let emittedIndex = 0;
+  for (let index = 0; index < sourceIndex; index++) {
+    if (isRetainedOperationMessage(messagesArray[index], ctx)) {
+      emittedIndex += 1;
+    }
+  }
+
+  return String(emittedIndex);
+}
+
+function isRetainedOperationMessage(
+  entry: unknown,
+  ctx: AsyncAPIContext
+): boolean {
+  return (
+    Boolean(entry) &&
+    typeof entry === 'object' &&
+    !isDeprecatedEntry(entry, ctx)
+  );
 }
 
 function isMessageSchemaKey(segment: string | undefined): boolean {
