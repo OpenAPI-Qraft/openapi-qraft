@@ -1256,4 +1256,213 @@ describe('bundleAsyncAPIDocument', () => {
     });
     expect(loadDocument).not.toHaveBeenCalled();
   });
+
+  it('resolves self-references against a relative JSON Schema $id without reloading the document', async () => {
+    const { loadDocument } = createMemoryLoader({
+      'file:///workspace/schemas/order.json': {
+        $id: 'nested/order.json',
+        type: 'object',
+        properties: {
+          item: { $ref: 'order.json#/$defs/Item' },
+        },
+        $defs: {
+          Item: {
+            type: 'object',
+            properties: {
+              productCode: { type: 'string' },
+            },
+          },
+        },
+      },
+    });
+
+    const bundled = await bundleAsyncAPIDocument(
+      {
+        asyncapi: '3.0.0',
+        info: { title: 'Self Reference Via $id', version: '1.0.0' },
+        components: {
+          schemas: {
+            Order: { $ref: './schemas/order.json' },
+          },
+        },
+      },
+      {
+        baseUri: 'file:///workspace/asyncapi.yaml',
+        loadDocument,
+      }
+    );
+
+    expect(loadDocument).toHaveBeenCalledTimes(1);
+    expect(loadDocument).toHaveBeenCalledWith(
+      'file:///workspace/schemas/order.json'
+    );
+    expect(loadDocument).not.toHaveBeenCalledWith(
+      'file:///workspace/schemas/nested/order.json'
+    );
+
+    const schemas = (
+      bundled.components as Record<string, Record<string, unknown>>
+    ).schemas;
+    expect(schemas.order).toMatchObject({
+      $id: 'nested/order.json',
+      properties: {
+        item: { $ref: '#/components/schemas/Item' },
+      },
+    });
+    expect(schemas.Item).toEqual({
+      type: 'object',
+      properties: {
+        productCode: { type: 'string' },
+      },
+    });
+  });
+
+  it('resolves canonical URL $id self-references in memory without fetching the remote URL', async () => {
+    const { loadDocument } = createMemoryLoader({
+      'file:///workspace/schemas/order.json': {
+        $id: 'https://example.com/schemas/order.json',
+        type: 'object',
+        properties: {
+          item: { $ref: 'https://example.com/schemas/order.json#/$defs/Item' },
+        },
+        $defs: {
+          Item: {
+            type: 'string',
+          },
+        },
+      },
+    });
+
+    const bundled = await bundleAsyncAPIDocument(
+      {
+        asyncapi: '3.0.0',
+        info: { title: 'Canonical URL $id Self Ref', version: '1.0.0' },
+        components: {
+          schemas: {
+            Order: { $ref: './schemas/order.json' },
+          },
+        },
+      },
+      {
+        baseUri: 'file:///workspace/asyncapi.yaml',
+        loadDocument,
+      }
+    );
+
+    expect(loadDocument).toHaveBeenCalledTimes(1);
+    expect(loadDocument).not.toHaveBeenCalledWith(
+      'https://example.com/schemas/order.json'
+    );
+
+    const schemas = (
+      bundled.components as Record<string, Record<string, unknown>>
+    ).schemas;
+    expect(schemas.order).toMatchObject({
+      properties: {
+        item: { $ref: '#/components/schemas/Item' },
+      },
+    });
+    expect(schemas.Item).toEqual({ type: 'string' });
+  });
+
+  it('resolves references to embedded child schema $ids in memory without loading a separate file', async () => {
+    const { loadDocument } = createMemoryLoader({
+      'file:///workspace/schemas/order.json': {
+        $id: 'nested/order.json',
+        type: 'object',
+        properties: {
+          item: { $ref: 'item.json' },
+        },
+        $defs: {
+          Item: {
+            $id: 'item.json',
+            type: 'object',
+            properties: {
+              title: { type: 'string' },
+            },
+          },
+        },
+      },
+    });
+
+    const bundled = await bundleAsyncAPIDocument(
+      {
+        asyncapi: '3.0.0',
+        info: { title: 'Embedded Child $id', version: '1.0.0' },
+        components: {
+          schemas: {
+            Order: { $ref: './schemas/order.json' },
+          },
+        },
+      },
+      {
+        baseUri: 'file:///workspace/asyncapi.yaml',
+        loadDocument,
+      }
+    );
+
+    expect(loadDocument).toHaveBeenCalledTimes(1);
+    expect(loadDocument).not.toHaveBeenCalledWith(
+      'file:///workspace/schemas/nested/item.json'
+    );
+
+    const schemas = (
+      bundled.components as Record<string, Record<string, unknown>>
+    ).schemas;
+    expect(schemas.order).toMatchObject({
+      properties: {
+        item: { $ref: '#/components/schemas/Item' },
+      },
+    });
+    expect(schemas.Item).toEqual({
+      $id: 'item.json',
+      type: 'object',
+      properties: {
+        title: { type: 'string' },
+      },
+    });
+  });
+
+  it('rewrites root schema $id self-references back to local root JSON pointers', async () => {
+    const { loadDocument } = createMemoryLoader({});
+
+    const bundled = await bundleAsyncAPIDocument(
+      {
+        asyncapi: '3.0.0',
+        info: { title: 'Root Schema $id Self Ref', version: '1.0.0' },
+        components: {
+          schemas: {
+            Order: {
+              $id: 'nested/order.json',
+              type: 'object',
+              properties: {
+                item: { $ref: 'order.json#/$defs/Item' },
+              },
+              $defs: {
+                Item: {
+                  type: 'string',
+                },
+              },
+            },
+          },
+        },
+      },
+      {
+        baseUri: 'file:///workspace/asyncapi.yaml',
+        loadDocument,
+      }
+    );
+
+    expect(loadDocument).not.toHaveBeenCalled();
+
+    const schemas = (
+      bundled.components as Record<string, Record<string, unknown>>
+    ).schemas;
+    expect(schemas.Order).toMatchObject({
+      $id: 'nested/order.json',
+      properties: {
+        item: { $ref: '#/components/schemas/Order/%24defs/Item' },
+      },
+    });
+  });
 });

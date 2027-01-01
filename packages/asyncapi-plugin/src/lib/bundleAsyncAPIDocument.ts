@@ -98,11 +98,20 @@ const SCHEMA_SINGLE_KEYS = new Set([
   'schema',
 ]);
 
+interface RegisteredSchemaId {
+  document: unknown;
+  documentUri: string;
+  baseUri: string;
+  pointerSegments: readonly string[];
+}
+
 interface BundlerState {
   rootBaseUri: string | undefined;
   rootDocument: AsyncAPISchemaObject;
   loadDocument: (canonicalUri: string) => Promise<LoadedExternalDocument>;
   documentCache: Map<string, Promise<LoadedExternalDocument>>;
+  registeredSchemaUris: Set<string>;
+  schemaIdRegistry: Map<string, RegisteredSchemaId>;
   hoistedRefs: Map<string, string>;
   hoistedBuckets: Map<ComponentBucket, Map<string, unknown>>;
   reservedKeysByBucket: Map<ComponentBucket, Set<string>>;
@@ -138,10 +147,17 @@ export async function bundleAsyncAPIDocument(
     rootDocument,
     loadDocument: options.loadDocument,
     documentCache: new Map(),
+    registeredSchemaUris: new Set(),
+    schemaIdRegistry: new Map(),
     hoistedRefs: new Map(),
     hoistedBuckets: new Map(),
     reservedKeysByBucket: collectInitialReservedKeys(rootDocument),
   };
+
+  if (rootBaseUri !== undefined) {
+    state.registeredSchemaUris.add(rootBaseUri);
+    registerSchemaIds(rootDocument, rootBaseUri, rootBaseUri, true, state);
+  }
 
   const bundledRoot = (await bundleValue(
     rootDocument,
@@ -327,6 +343,7 @@ async function bundleReferenceObject(
 
   let targetDocumentUri: string;
   let targetDocument: unknown;
+  let pointerSegments: string[];
 
   if (parsedRef.isLocal) {
     if (!currentDocumentUri) {
@@ -337,6 +354,11 @@ async function bundleReferenceObject(
     }
     targetDocumentUri = currentDocumentUri;
     targetDocument = currentDocument;
+    pointerSegments = parseFragmentPointer(
+      parsedRef.fragmentPart,
+      ref,
+      sourceLabel
+    );
   } else {
     targetDocumentUri = resolveExternalDocumentUri(
       parsedRef.documentPart,
@@ -345,47 +367,80 @@ async function bundleReferenceObject(
       activeBaseUri
     );
 
-    // If an external document references back to the root document (with or without a fragment),
-    // verify the target exists and rewrite directly to the local root pointer instead of re-hoisting root.
-    if (
+    const registeredIdTarget = state.schemaIdRegistry.get(targetDocumentUri);
+    if (registeredIdTarget) {
+      const fragmentSegments = parseFragmentPointer(
+        parsedRef.fragmentPart,
+        ref,
+        sourceLabel
+      );
+      const combinedPointerSegments = [
+        ...registeredIdTarget.pointerSegments,
+        ...fragmentSegments,
+      ];
+
+      if (
+        state.rootBaseUri !== undefined &&
+        registeredIdTarget.documentUri === state.rootBaseUri
+      ) {
+        resolvePointerSegments(
+          state.rootDocument,
+          combinedPointerSegments,
+          ref,
+          sourceLabel,
+          registeredIdTarget.documentUri
+        );
+        return {
+          $ref: formatLocalPointer(combinedPointerSegments),
+          ...bundledSiblings,
+        };
+      }
+
+      targetDocument = registeredIdTarget.document;
+      targetDocumentUri = registeredIdTarget.documentUri;
+      pointerSegments = combinedPointerSegments;
+    } else if (
       state.rootBaseUri !== undefined &&
       targetDocumentUri === state.rootBaseUri
     ) {
-      const pointerSegments = parseFragmentPointer(
+      // If an external document references back to the root document (with or without a fragment),
+      // verify the target exists and rewrite directly to the local root pointer instead of re-hoisting root.
+      const rootPointerSegments = parseFragmentPointer(
         parsedRef.fragmentPart,
         ref,
         sourceLabel
       );
       resolvePointerSegments(
         state.rootDocument,
-        pointerSegments,
+        rootPointerSegments,
         ref,
         sourceLabel,
         targetDocumentUri
       );
       return {
-        $ref: formatLocalPointer(pointerSegments),
+        $ref: formatLocalPointer(rootPointerSegments),
         ...bundledSiblings,
       };
-    }
-
-    const loadedExternal = await loadCachedDocument(
-      targetDocumentUri,
-      ref,
-      sourceLabel,
-      state
-    );
-    targetDocument = loadedExternal.document;
-    if (loadedExternal.finalUri) {
-      targetDocumentUri = normalizeDocumentUri(loadedExternal.finalUri);
+    } else {
+      const loadedExternal = await loadCachedDocument(
+        targetDocumentUri,
+        ref,
+        sourceLabel,
+        bucket,
+        state
+      );
+      targetDocument = loadedExternal.document;
+      if (loadedExternal.finalUri) {
+        targetDocumentUri = normalizeDocumentUri(loadedExternal.finalUri);
+      }
+      pointerSegments = parseFragmentPointer(
+        parsedRef.fragmentPart,
+        ref,
+        sourceLabel
+      );
     }
   }
 
-  const pointerSegments = parseFragmentPointer(
-    parsedRef.fragmentPart,
-    ref,
-    sourceLabel
-  );
   const targetValue = resolvePointerSegments(
     targetDocument,
     pointerSegments,
@@ -1079,10 +1134,73 @@ function resolveExternalDocumentUri(
   return targetUrl.href;
 }
 
+function registerSchemaIds(
+  document: unknown,
+  documentUri: string,
+  initialBaseUri: string,
+  isAsyncApiRoot: boolean,
+  state: BundlerState
+): void {
+  const visit = (
+    node: unknown,
+    currentBaseUri: string | undefined,
+    pointerSegments: readonly string[]
+  ): void => {
+    if (Array.isArray(node)) {
+      for (let index = 0; index < node.length; index++) {
+        visit(node[index], currentBaseUri, [...pointerSegments, String(index)]);
+      }
+      return;
+    }
+
+    if (!isPlainObject(node)) {
+      return;
+    }
+
+    let nextBaseUri = currentBaseUri;
+    if (isSchemaContextPath(pointerSegments, isAsyncApiRoot, 'schemas')) {
+      nextBaseUri = resolveIdBaseUri(node.$id, documentUri, currentBaseUri);
+      if (
+        nextBaseUri !== undefined &&
+        isRemoteHttpUri(documentUri) &&
+        nextBaseUri.startsWith('file:')
+      ) {
+        return;
+      }
+
+      if (
+        nextBaseUri !== undefined &&
+        nextBaseUri !== currentBaseUri &&
+        !state.schemaIdRegistry.has(nextBaseUri)
+      ) {
+        state.schemaIdRegistry.set(nextBaseUri, {
+          document,
+          documentUri,
+          baseUri: nextBaseUri,
+          pointerSegments,
+        });
+      }
+    }
+
+    for (const [key, entryValue] of Object.entries(node)) {
+      const shouldSkipLiteral = isAsyncApiRoot
+        ? isLiteralDataChild(pointerSegments, key)
+        : isAtSchemaNode(pointerSegments) && SCHEMA_LITERAL_DATA_KEYS.has(key);
+      if (shouldSkipLiteral) {
+        continue;
+      }
+      visit(entryValue, nextBaseUri, [...pointerSegments, key]);
+    }
+  };
+
+  visit(document, initialBaseUri, []);
+}
+
 async function loadCachedDocument(
   canonicalUri: string,
   ref: string,
   sourceLabel: string,
+  bucket: ComponentBucket,
   state: BundlerState
 ): Promise<LoadedExternalDocument> {
   let pending = state.documentCache.get(canonicalUri);
@@ -1091,8 +1209,9 @@ async function loadCachedDocument(
     state.documentCache.set(canonicalUri, pending);
   }
 
+  let loaded: LoadedExternalDocument;
   try {
-    return await pending;
+    loaded = await pending;
   } catch (error) {
     if (
       error instanceof QraftCliError &&
@@ -1107,6 +1226,28 @@ async function loadCachedDocument(
       { code: 'ERR_UNRESOLVABLE_REF', cause: error }
     );
   }
+
+  const effectiveUri = loaded.finalUri
+    ? normalizeDocumentUri(loaded.finalUri)
+    : canonicalUri;
+  const isAsyncApiRoot =
+    isPlainObject(loaded.document) &&
+    typeof loaded.document.asyncapi === 'string';
+  if (
+    (isAsyncApiRoot || bucket === 'schemas') &&
+    !state.registeredSchemaUris.has(effectiveUri)
+  ) {
+    state.registeredSchemaUris.add(effectiveUri);
+    registerSchemaIds(
+      loaded.document,
+      effectiveUri,
+      effectiveUri,
+      isAsyncApiRoot,
+      state
+    );
+  }
+
+  return loaded;
 }
 
 function parseFragmentPointer(
