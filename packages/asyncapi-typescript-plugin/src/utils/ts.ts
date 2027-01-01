@@ -168,7 +168,7 @@ function isExcludablePointer(parts: readonly string[]): boolean {
   if (
     parts.length === 4 &&
     parts[0] === 'channels' &&
-    (parts[2] === 'parameters' || parts[2] === 'messages')
+    parts[2] === 'parameters'
   ) {
     return true;
   }
@@ -177,7 +177,7 @@ function isExcludablePointer(parts: readonly string[]): boolean {
     parts.length === 5 &&
     parts[0] === 'components' &&
     parts[1] === 'channels' &&
-    (parts[3] === 'parameters' || parts[3] === 'messages')
+    parts[3] === 'parameters'
   ) {
     return true;
   }
@@ -186,7 +186,7 @@ function isExcludablePointer(parts: readonly string[]): boolean {
     parts.length === 4 &&
     parts[0] === 'components' &&
     parts[1] === 'messages' &&
-    (parts[3] === 'payload' || parts[3] === 'headers')
+    isMessageSchemaKey(parts[3])
   ) {
     return true;
   }
@@ -201,20 +201,35 @@ function isExcludablePointer(parts: readonly string[]): boolean {
   }
 
   if (
-    parts.length === 5 &&
-    parts[0] === 'channels' &&
-    parts[2] === 'messages' &&
-    (parts[4] === 'payload' || parts[4] === 'headers')
+    (parts[0] === 'channels' || parts[0] === 'operations') &&
+    isMessageEntryOrSchema(parts, 2)
   ) {
     return true;
   }
 
   if (
-    parts.length === 6 &&
+    parts[0] === 'operations' &&
+    parts[2] === 'reply' &&
+    isMessageEntryOrSchema(parts, 3)
+  ) {
+    return true;
+  }
+
+  if (
     parts[0] === 'components' &&
-    parts[1] === 'channels' &&
-    parts[3] === 'messages' &&
-    (parts[5] === 'payload' || parts[5] === 'headers')
+    (parts[1] === 'channels' ||
+      parts[1] === 'operations' ||
+      parts[1] === 'replies') &&
+    isMessageEntryOrSchema(parts, 3)
+  ) {
+    return true;
+  }
+
+  if (
+    parts[0] === 'components' &&
+    (parts[1] === 'operations' || parts[1] === 'operationTraits') &&
+    parts[3] === 'reply' &&
+    isMessageEntryOrSchema(parts, 4)
   ) {
     return true;
   }
@@ -230,4 +245,23 @@ function isExcludablePointer(parts: readonly string[]): boolean {
   }
 
   return parts.length >= 5 && parts[parts.length - 2] === 'properties';
+}
+
+function isMessageSchemaKey(segment: string | undefined): boolean {
+  return segment === 'payload' || segment === 'headers';
+}
+
+function isMessageEntryOrSchema(
+  parts: readonly string[],
+  messagesIndex: number
+): boolean {
+  if (parts[messagesIndex] !== 'messages') {
+    return false;
+  }
+
+  return (
+    parts.length === messagesIndex + 2 ||
+    (parts.length === messagesIndex + 3 &&
+      isMessageSchemaKey(parts[messagesIndex + 2]))
+  );
 }

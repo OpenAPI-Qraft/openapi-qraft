@@ -63,3 +63,7 @@ components:
         - string
         - null
       nullable: true
+    InlineMessageStatusRef:
+      $ref: '#/operations/sendOrder/messages/0/payload/properties/status'
+    InlineReplyOutcomeRef:
+      $ref: '#/operations/sendOrder/reply/messages/0/payload/properties/outcome'

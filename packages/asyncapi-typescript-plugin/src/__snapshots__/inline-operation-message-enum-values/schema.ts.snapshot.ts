@@ -44,6 +44,8 @@ export interface components {
     schemas: {
         MultiTypeUnion: (string | number) & (("alpha" | "beta") | (10 | 20));
         NullableLiteralNullType: string | null;
+        InlineMessageStatusRef: operations["sendOrder"]["messages"]["0"]["payload"]["status"];
+        InlineReplyOutcomeRef: operations["sendOrder"]["reply"]["messages"]["0"]["payload"]["outcome"];
     };
     messages: never;
     parameters: never;

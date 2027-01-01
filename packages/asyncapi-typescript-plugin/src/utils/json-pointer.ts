@@ -431,7 +431,7 @@ function getSchemaContextStartIndex(
     }
     if (
       segments[1] === 'messages' &&
-      (segments[3] === 'payload' || segments[3] === 'headers') &&
+      isMessageSchemaKey(segments[3]) &&
       segments.length > 4
     ) {
       return 4;
@@ -451,25 +451,50 @@ function getSchemaContextStartIndex(
       return 4;
     }
     if (
-      segments[1] === 'channels' &&
+      (segments[1] === 'channels' ||
+        segments[1] === 'operations' ||
+        segments[1] === 'replies') &&
       segments[3] === 'messages' &&
-      (segments[5] === 'payload' || segments[5] === 'headers') &&
+      isMessageSchemaKey(segments[5]) &&
       segments.length > 6
     ) {
       return 6;
     }
+    if (
+      (segments[1] === 'operations' || segments[1] === 'operationTraits') &&
+      segments[3] === 'reply' &&
+      segments[4] === 'messages' &&
+      isMessageSchemaKey(segments[6]) &&
+      segments.length > 7
+    ) {
+      return 7;
+    }
   }
 
   if (
-    segments[0] === 'channels' &&
+    (segments[0] === 'channels' || segments[0] === 'operations') &&
     segments[2] === 'messages' &&
-    (segments[4] === 'payload' || segments[4] === 'headers') &&
+    isMessageSchemaKey(segments[4]) &&
     segments.length > 5
   ) {
     return 5;
   }
 
+  if (
+    segments[0] === 'operations' &&
+    segments[2] === 'reply' &&
+    segments[3] === 'messages' &&
+    isMessageSchemaKey(segments[5]) &&
+    segments.length > 6
+  ) {
+    return 6;
+  }
+
   return undefined;
+}
+
+function isMessageSchemaKey(segment: string | undefined): boolean {
+  return segment === 'payload' || segment === 'headers';
 }
 
 function addStringIndexedAccess(

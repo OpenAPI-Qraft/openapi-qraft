@@ -335,6 +335,65 @@ describe('buildLocalRefType', () => {
         )
       )
     ).toBe('channels["orders"]["messages"]["created"]["payload"]["status"]');
+    expect(
+      printTypeNode(
+        buildLocalRefType(
+          '#/operations/sendOrder/messages/0/payload/properties/id'
+        )
+      )
+    ).toBe('operations["sendOrder"]["messages"]["0"]["payload"]["id"]');
+    expect(
+      printTypeNode(
+        buildLocalRefType(
+          '#/operations/sendOrder/messages/0/headers/properties/traceId'
+        )
+      )
+    ).toBe('operations["sendOrder"]["messages"]["0"]["headers"]["traceId"]');
+    expect(
+      printTypeNode(
+        buildLocalRefType(
+          '#/operations/sendOrder/reply/messages/0/payload/properties/outcome'
+        )
+      )
+    ).toBe(
+      'operations["sendOrder"]["reply"]["messages"]["0"]["payload"]["outcome"]'
+    );
+    expect(
+      printTypeNode(
+        buildLocalRefType(
+          '#/components/operations/sendOrder/messages/0/payload/properties/id'
+        )
+      )
+    ).toBe(
+      'components["operations"]["sendOrder"]["messages"]["0"]["payload"]["id"]'
+    );
+    expect(
+      printTypeNode(
+        buildLocalRefType(
+          '#/components/operations/sendOrder/reply/messages/0/headers/properties/correlationId'
+        )
+      )
+    ).toBe(
+      'components["operations"]["sendOrder"]["reply"]["messages"]["0"]["headers"]["correlationId"]'
+    );
+    expect(
+      printTypeNode(
+        buildLocalRefType(
+          '#/components/replies/orderReply/messages/0/payload/properties/status'
+        )
+      )
+    ).toBe(
+      'components["replies"]["orderReply"]["messages"]["0"]["payload"]["status"]'
+    );
+    expect(
+      printTypeNode(
+        buildLocalRefType(
+          '#/components/operationTraits/withReply/reply/messages/0/payload/properties/status'
+        )
+      )
+    ).toBe(
+      'components["operationTraits"]["withReply"]["reply"]["messages"]["0"]["payload"]["status"]'
+    );
   });
 
   it('builds FlattenedDeepRequired refs for --enum-values without rewriting property names', () => {
