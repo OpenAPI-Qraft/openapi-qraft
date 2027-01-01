@@ -49,7 +49,7 @@ export function getRedocAPIsToQraft(
       if (!qraftConfig) {
         if (apiName) {
           throw new QraftCliError(
-            `API "${itemApiName}" is missing an "${configKey}" key. See https://openapi-qraft.github.io/openapi-qraft/docs/codegen/CLI/redocly-config.`,
+            `API "${itemApiName}" is missing an "${configKey}" key. See https://openapi-qraft.github.io/openapi-qraft/docs/codegen/cli/redocly-config.`,
             { code: 'ERR_MISSING_API_CONFIG' }
           );
         }
@@ -59,7 +59,7 @@ export function getRedocAPIsToQraft(
 
       if (typeof qraftConfig !== 'object') {
         throw new QraftCliError(
-          `API "${itemApiName}" has an invalid "${configKey}" key. See https://openapi-qraft.github.io/openapi-qraft/docs/codegen/CLI/redocly-config.`,
+          `API "${itemApiName}" has an invalid "${configKey}" key. See https://openapi-qraft.github.io/openapi-qraft/docs/codegen/cli/redocly-config.`,
           { code: 'ERR_MISSING_API_CONFIG' }
         );
       }
@@ -75,7 +75,7 @@ export function getRedocAPIsToQraft(
 
       if (!outputPath) {
         throw new QraftCliError(
-          `API ${itemApiName} is missing an "output-dir" key. See https://openapi-qraft.github.io/openapi-qraft/docs/codegen/CLI/redocly-config.`,
+          `API ${itemApiName} is missing an "output-dir" key. See https://openapi-qraft.github.io/openapi-qraft/docs/codegen/cli/redocly-config.`,
           { code: 'ERR_MISSING_API_OUTPUT' }
         );
       }

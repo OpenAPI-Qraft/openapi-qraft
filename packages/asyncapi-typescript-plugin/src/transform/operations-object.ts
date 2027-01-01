@@ -30,7 +30,7 @@ import { transformLocationDescriptionValue } from './location-description.js';
 export default function transformOperationsObject(
   ctx: AsyncAPIContext
 ): ts.TypeNode {
-  const operationsObj = ctx.rawSchema.operations as
+  const operationsObj = ctx.schema.operations as
     | Record<string, AsyncAPIOperationObject>
     | undefined;
 

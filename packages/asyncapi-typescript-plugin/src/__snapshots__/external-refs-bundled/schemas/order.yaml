@@ -1,0 +1,24 @@
+type: object
+required:
+  - id
+  - items
+properties:
+  id:
+    $ref: ../shared/common.yaml#/components/schemas/OrderId
+  items:
+    type: array
+    items:
+      $ref: "#/$defs/LineItem"
+  parentOrder:
+    $ref: "#"
+$defs:
+  LineItem:
+    type: object
+    required:
+      - sku
+      - quantity
+    properties:
+      sku:
+        type: string
+      quantity:
+        type: integer

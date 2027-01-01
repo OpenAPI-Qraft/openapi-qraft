@@ -27,7 +27,7 @@ import {
 export default function transformChannelsObject(
   ctx: AsyncAPIContext
 ): ts.TypeNode {
-  const channelsObj = ctx.rawSchema.channels as
+  const channelsObj = ctx.schema.channels as
     | Record<string, AsyncAPIChannelObject>
     | undefined;
 

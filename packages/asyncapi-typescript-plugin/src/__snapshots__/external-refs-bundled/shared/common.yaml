@@ -1,0 +1,22 @@
+components:
+  schemas:
+    OrderId:
+      type: string
+      format: uuid
+    TraceHeaders:
+      type: object
+      required:
+        - x-trace-id
+      properties:
+        x-trace-id:
+          type: string
+  correlationIds:
+    OrderCorrelation:
+      location: "$message.header#/x-correlation-id"
+  messageTraits:
+    StandardHeaders:
+      headers:
+        type: object
+        properties:
+          x-source:
+            type: string

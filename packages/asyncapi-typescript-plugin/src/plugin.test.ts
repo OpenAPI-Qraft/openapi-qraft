@@ -289,8 +289,7 @@ describe('AsyncAPI error classification', () => {
       silent: true,
       transform: undefined,
       postTransform: undefined,
-      document: {} as never,
-      rawSchema: {},
+      schema: {},
       resolve: () => undefined,
     };
 

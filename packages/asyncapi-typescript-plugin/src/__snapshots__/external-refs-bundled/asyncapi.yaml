@@ -1,0 +1,25 @@
+asyncapi: 3.0.0
+info:
+  title: Multi-file Orders API
+  version: 1.0.0
+servers:
+  production:
+    $ref: ./servers/production.yaml
+channels:
+  orders:
+    address: orders/{region}
+    servers:
+      - $ref: "#/servers/production"
+    parameters:
+      region:
+        $ref: ./parameters/region.yaml
+    messages:
+      orderCreated:
+        $ref: ./messages/orderCreated.yaml
+operations:
+  publishOrder:
+    action: send
+    channel:
+      $ref: "#/channels/orders"
+    messages:
+      - $ref: "#/channels/orders/messages/orderCreated"

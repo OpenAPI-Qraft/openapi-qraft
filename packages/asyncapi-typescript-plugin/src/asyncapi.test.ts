@@ -1,8 +1,9 @@
-import type { AsyncAPIDocumentInterface } from '@qraft/asyncapi-plugin';
+import type { AsyncAPISchemaObject } from '@qraft/asyncapi-plugin';
 import type { AsyncAPITSOptions } from './types.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readSchema } from '@qraft/asyncapi-plugin';
 import * as yaml from 'js-yaml';
 import ts from 'typescript';
 import { describe, expect, it, vi } from 'vitest';
@@ -27,18 +28,10 @@ const UTF8_CHECK_MARK = '%E2%9C%93';
 const INVALID_UTF8_BYTE = '%FF';
 
 function renderAsyncAPI(
-  rawSchema: Record<string, unknown>,
+  schema: AsyncAPISchemaObject,
   options?: AsyncAPITSOptions
 ): string {
-  return astToString(
-    asyncapiTS(
-      {
-        document: {} as AsyncAPIDocumentInterface,
-        rawSchema,
-      },
-      options
-    )
-  );
+  return astToString(asyncapiTS(schema, options));
 }
 
 /**
@@ -866,6 +859,17 @@ describe('generated TypeScript baseline snapshots', () => {
 
     await expect(code).toMatchFileSnapshot(
       './__snapshots__/known-broken/schema-object-enum-values-union/schema.ts.snapshot.ts'
+    );
+  });
+
+  it('bundles multi-file YAML external $refs end-to-end via readSchema and asyncapiTS', async () => {
+    const bundledSchema = await readSchema(
+      fixturePath('external-refs-bundled/asyncapi.yaml')
+    );
+    const code = renderAsyncAPI(bundledSchema);
+
+    await expect(code).toMatchFileSnapshot(
+      './__snapshots__/external-refs-bundled/schema.ts.snapshot.ts'
     );
   });
 });

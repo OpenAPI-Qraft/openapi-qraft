@@ -42,7 +42,7 @@ import { transformServerObject } from './servers-object.js';
 export default function transformComponentsObject(
   ctx: AsyncAPIContext
 ): ts.TypeNode {
-  const componentsObj = ctx.rawSchema.components as
+  const componentsObj = ctx.schema.components as
     | AsyncAPIComponentsObject
     | undefined;
 
