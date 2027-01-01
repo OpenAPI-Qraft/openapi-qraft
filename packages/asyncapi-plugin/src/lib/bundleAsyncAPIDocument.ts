@@ -64,6 +64,40 @@ const COMPONENT_BUCKETS: ReadonlySet<string> = new Set<ComponentBucket>([
   'messageBindings',
 ]);
 
+const SCHEMA_LITERAL_DATA_KEYS = new Set([
+  'default',
+  'const',
+  'enum',
+  'examples',
+  'example',
+]);
+
+const SCHEMA_MAP_KEYS = new Set([
+  'properties',
+  'patternProperties',
+  '$defs',
+  'definitions',
+  'dependentSchemas',
+  'dependencies',
+]);
+
+const SCHEMA_ARRAY_KEYS = new Set(['allOf', 'anyOf', 'oneOf', 'prefixItems']);
+
+const SCHEMA_SINGLE_KEYS = new Set([
+  'additionalProperties',
+  'additionalItems',
+  'not',
+  'if',
+  'then',
+  'else',
+  'contains',
+  'propertyNames',
+  'unevaluatedItems',
+  'unevaluatedProperties',
+  'contentSchema',
+  'schema',
+]);
+
 interface BundlerState {
   rootBaseUri: string | undefined;
   rootDocument: AsyncAPISchemaObject;
@@ -230,14 +264,16 @@ async function bundleValue(
     setOwnProperty(
       result,
       key,
-      await bundleValue(
-        entryValue,
-        currentDocument,
-        currentDocumentUri,
-        isRootDocument,
-        [...pathSegments, key],
-        state
-      )
+      isLiteralDataChild(pathSegments, key)
+        ? cloneLiteralValue(entryValue)
+        : await bundleValue(
+            entryValue,
+            currentDocument,
+            currentDocumentUri,
+            isRootDocument,
+            [...pathSegments, key],
+            state
+          )
     );
   }
   return result;
@@ -399,17 +435,238 @@ async function bundleSiblingEntries(
     setOwnProperty(
       result,
       key,
-      await bundleValue(
-        entryValue,
-        currentDocument,
-        currentDocumentUri,
-        isRootDocument,
-        [...pathSegments, key],
-        state
-      )
+      isLiteralDataChild(pathSegments, key)
+        ? cloneLiteralValue(entryValue)
+        : await bundleValue(
+            entryValue,
+            currentDocument,
+            currentDocumentUri,
+            isRootDocument,
+            [...pathSegments, key],
+            state
+          )
     );
   }
   return result;
+}
+
+function isLiteralDataChild(
+  pathSegments: readonly string[],
+  key: string
+): boolean {
+  const resolved = resolveContextAtPath(pathSegments);
+  if (!resolved) {
+    return false;
+  }
+
+  const { context, remaining } = resolved;
+
+  if (context === 'schemas') {
+    return isAtSchemaNode(remaining) && SCHEMA_LITERAL_DATA_KEYS.has(key);
+  }
+
+  if (
+    (context === 'messages' || context === 'messageTraits') &&
+    remaining.length === 0
+  ) {
+    return key === 'examples';
+  }
+
+  if (
+    (context === 'parameters' || context === 'serverVariables') &&
+    remaining.length === 0
+  ) {
+    return key === 'default' || key === 'enum' || key === 'examples';
+  }
+
+  return false;
+}
+
+function resolveContextAtPath(
+  pathSegments: readonly string[]
+): { context: ComponentBucket; remaining: readonly string[] } | undefined {
+  if (pathSegments.length < 2) {
+    return undefined;
+  }
+
+  const [rootKey, secondKey] = pathSegments;
+
+  if (
+    rootKey === 'components' &&
+    pathSegments.length >= 3 &&
+    isComponentBucket(secondKey)
+  ) {
+    return advanceContext(secondKey, pathSegments.slice(3));
+  }
+
+  if (rootKey === 'servers') {
+    return advanceContext('servers', pathSegments.slice(2));
+  }
+
+  if (rootKey === 'channels') {
+    return advanceContext('channels', pathSegments.slice(2));
+  }
+
+  if (rootKey === 'operations') {
+    return advanceContext('operations', pathSegments.slice(2));
+  }
+
+  return undefined;
+}
+
+function advanceContext(
+  context: ComponentBucket,
+  rest: readonly string[]
+): { context: ComponentBucket; remaining: readonly string[] } {
+  if (rest.length === 0 || context === 'schemas') {
+    return { context, remaining: rest };
+  }
+
+  const [head] = rest;
+
+  switch (context) {
+    case 'servers': {
+      if (head === 'variables' && rest.length >= 2) {
+        return advanceContext('serverVariables', rest.slice(2));
+      }
+      if (head === 'bindings') {
+        return { context: 'serverBindings', remaining: rest.slice(1) };
+      }
+      return { context, remaining: rest };
+    }
+    case 'channels': {
+      if (head === 'servers' && rest.length >= 2) {
+        return advanceContext('servers', rest.slice(2));
+      }
+      if (head === 'messages' && rest.length >= 2) {
+        return advanceContext('messages', rest.slice(2));
+      }
+      if (head === 'parameters' && rest.length >= 2) {
+        return advanceContext('parameters', rest.slice(2));
+      }
+      if (head === 'bindings') {
+        return { context: 'channelBindings', remaining: rest.slice(1) };
+      }
+      return { context, remaining: rest };
+    }
+    case 'operations': {
+      if (head === 'channel') {
+        return advanceContext('channels', rest.slice(1));
+      }
+      if (head === 'messages' && rest.length >= 2) {
+        return advanceContext('messages', rest.slice(2));
+      }
+      if (head === 'reply') {
+        return advanceContext('replies', rest.slice(1));
+      }
+      if (head === 'traits' && rest.length >= 2) {
+        return advanceContext('operationTraits', rest.slice(2));
+      }
+      if (head === 'bindings') {
+        return { context: 'operationBindings', remaining: rest.slice(1) };
+      }
+      return { context, remaining: rest };
+    }
+    case 'replies': {
+      if (head === 'channel') {
+        return advanceContext('channels', rest.slice(1));
+      }
+      if (head === 'messages' && rest.length >= 2) {
+        return advanceContext('messages', rest.slice(2));
+      }
+      if (head === 'address') {
+        return { context: 'replyAddresses', remaining: rest.slice(1) };
+      }
+      return { context, remaining: rest };
+    }
+    case 'messages': {
+      if (head === 'payload' || head === 'headers') {
+        return { context: 'schemas', remaining: rest.slice(1) };
+      }
+      if (head === 'traits' && rest.length >= 2) {
+        return advanceContext('messageTraits', rest.slice(2));
+      }
+      if (head === 'correlationId') {
+        return { context: 'correlationIds', remaining: rest.slice(1) };
+      }
+      if (head === 'bindings') {
+        return { context: 'messageBindings', remaining: rest.slice(1) };
+      }
+      return { context, remaining: rest };
+    }
+    case 'messageTraits': {
+      if (head === 'headers') {
+        return { context: 'schemas', remaining: rest.slice(1) };
+      }
+      if (head === 'correlationId') {
+        return { context: 'correlationIds', remaining: rest.slice(1) };
+      }
+      if (head === 'bindings') {
+        return { context: 'messageBindings', remaining: rest.slice(1) };
+      }
+      return { context, remaining: rest };
+    }
+    case 'operationTraits': {
+      if (head === 'reply') {
+        return advanceContext('replies', rest.slice(1));
+      }
+      if (head === 'bindings') {
+        return { context: 'operationBindings', remaining: rest.slice(1) };
+      }
+      return { context, remaining: rest };
+    }
+    default:
+      return { context, remaining: rest };
+  }
+}
+
+function isAtSchemaNode(remaining: readonly string[]): boolean {
+  let index = 0;
+  while (index < remaining.length) {
+    const segment = remaining[index];
+
+    if (SCHEMA_MAP_KEYS.has(segment) || SCHEMA_ARRAY_KEYS.has(segment)) {
+      if (index + 1 >= remaining.length) {
+        return false;
+      }
+      index += 2;
+      continue;
+    }
+
+    if (segment === 'items') {
+      if (index + 1 < remaining.length && /^\d+$/.test(remaining[index + 1])) {
+        index += 2;
+      } else {
+        index += 1;
+      }
+      continue;
+    }
+
+    if (SCHEMA_SINGLE_KEYS.has(segment)) {
+      index += 1;
+      continue;
+    }
+
+    return false;
+  }
+
+  return true;
+}
+
+function cloneLiteralValue(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(cloneLiteralValue);
+  }
+
+  if (!isPlainObject(value)) {
+    return value;
+  }
+
+  const copy: Record<string, unknown> = {};
+  for (const [key, entryValue] of Object.entries(value)) {
+    setOwnProperty(copy, key, cloneLiteralValue(entryValue));
+  }
+  return copy;
 }
 
 function classifySubPath(

@@ -840,4 +840,89 @@ describe('bundleAsyncAPIDocument', () => {
       )
     ).rejects.toThrow(/DoesNotExist/);
   });
+
+  it('preserves literal $ref-shaped objects in schema examples/default/const/enum and message examples while still resolving properties named after those keywords', async () => {
+    const { loadDocument } = createMemoryLoader({
+      'file:///workspace/real-default.yaml': { type: 'string' },
+    });
+
+    const bundled = await bundleAsyncAPIDocument(
+      {
+        asyncapi: '3.0.0',
+        info: { title: 'Literal Data', version: '1.0.0' },
+        components: {
+          schemas: {
+            Sample: {
+              type: 'object',
+              default: { $ref: './missing.json' },
+              const: { $ref: './missing.json' },
+              enum: [{ $ref: './missing.json' }],
+              examples: [{ $ref: './missing.json' }],
+              properties: {
+                default: {
+                  $ref: './real-default.yaml',
+                  default: { $ref: './missing-sibling.json' },
+                },
+                examples: {
+                  type: 'object',
+                  default: { $ref: './missing-nested.json' },
+                },
+              },
+            },
+          },
+          messages: {
+            Event: {
+              payload: {
+                schemaFormat: 'application/schema+json;version=draft-07',
+                schema: {
+                  type: 'object',
+                  examples: [{ $ref: './missing-multi-format.json' }],
+                },
+              },
+              examples: [
+                {
+                  name: 'LiteralExample',
+                  payload: { $ref: './missing-message-example.json' },
+                },
+              ],
+            },
+          },
+        },
+      },
+      {
+        baseUri: 'file:///workspace/root.yaml',
+        loadDocument,
+      }
+    );
+
+    const components = bundled.components as Record<
+      string,
+      Record<string, unknown>
+    >;
+    const sample = components.schemas.Sample as Record<string, unknown>;
+    expect(sample.default).toEqual({ $ref: './missing.json' });
+    expect(sample.const).toEqual({ $ref: './missing.json' });
+    expect(sample.enum).toEqual([{ $ref: './missing.json' }]);
+    expect(sample.examples).toEqual([{ $ref: './missing.json' }]);
+    expect(sample.properties).toEqual({
+      default: {
+        $ref: '#/components/schemas/real-default',
+        default: { $ref: './missing-sibling.json' },
+      },
+      examples: {
+        type: 'object',
+        default: { $ref: './missing-nested.json' },
+      },
+    });
+    expect(components.schemas['real-default']).toEqual({ type: 'string' });
+
+    const event = components.messages.Event as Record<string, unknown>;
+    expect(event.examples).toEqual([
+      {
+        name: 'LiteralExample',
+        payload: { $ref: './missing-message-example.json' },
+      },
+    ]);
+    expect(loadDocument).toHaveBeenCalledTimes(1);
+  });
 });
