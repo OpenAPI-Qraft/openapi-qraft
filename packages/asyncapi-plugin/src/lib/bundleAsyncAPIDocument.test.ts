@@ -371,7 +371,7 @@ describe('bundleAsyncAPIDocument', () => {
     });
   });
 
-  it('hoists external $refs into all 19 AsyncAPI 3 components buckets and never inlines topology links', async () => {
+  it('hoists external $refs into all 19 AsyncAPI 3 components buckets and never expands topology links inline', async () => {
     const { loadDocument } = createMemoryLoader({
       'file:///workspace/server.yaml': {
         host: 'broker.example.com',
@@ -650,7 +650,7 @@ describe('bundleAsyncAPIDocument', () => {
         components: {
           schemas: {
             'user/event~1': { type: 'string' },
-            'price#usd': { type: 'number' },
+            'price#dollars': { type: 'number' },
           },
         },
         items: [{ type: 'number' }],
@@ -673,7 +673,7 @@ describe('bundleAsyncAPIDocument', () => {
               $ref: './escaped.yaml#/components/schemas/user%7E1event%7E01',
             },
             WithHash: {
-              $ref: './escaped.yaml#/components/schemas/price%23usd',
+              $ref: './escaped.yaml#/components/schemas/price%23dollars',
             },
             WithSpace: {
               $ref: './my%20file.yaml',
@@ -700,9 +700,9 @@ describe('bundleAsyncAPIDocument', () => {
     });
     expect(schemas['user/event~1']).toEqual({ type: 'string' });
     expect(schemas.WithHash).toEqual({
-      $ref: '#/components/schemas/price%23usd',
+      $ref: '#/components/schemas/price%23dollars',
     });
-    expect(schemas['price#usd']).toEqual({ type: 'number' });
+    expect(schemas['price#dollars']).toEqual({ type: 'number' });
     expect(schemas.WithSpace).toEqual({
       $ref: '#/components/schemas/my%20file',
     });

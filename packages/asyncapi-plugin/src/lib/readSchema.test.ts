@@ -520,8 +520,8 @@ describe('HTTP header URL matching', () => {
     ).toBe(false);
     expect(
       matchHttpHeaderUrl(
-        'https://api.example.com/vspec.yaml',
-        'https://api.example.com/v**/spec.yaml'
+        'https://api.example.com/version-spec.yaml',
+        'https://api.example.com/version-**/spec.yaml'
       )
     ).toBe(false);
     expect(

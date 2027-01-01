@@ -15,10 +15,10 @@ $defs:
   LineItem:
     type: object
     required:
-      - sku
+      - productCode
       - quantity
     properties:
-      sku:
+      productCode:
         type: string
       quantity:
         type: integer

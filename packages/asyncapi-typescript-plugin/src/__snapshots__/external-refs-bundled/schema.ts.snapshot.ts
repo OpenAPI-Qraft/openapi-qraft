@@ -46,7 +46,7 @@ export interface components {
             parentOrder?: components["schemas"]["order"];
             $defs: {
                 LineItem: {
-                    sku: string;
+                    productCode: string;
                     quantity: number;
                 };
             };
@@ -54,7 +54,7 @@ export interface components {
         /** Format: uuid */
         OrderId: string;
         LineItem: {
-            sku: string;
+            productCode: string;
             quantity: number;
         };
     };
