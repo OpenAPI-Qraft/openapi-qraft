@@ -122,10 +122,6 @@ resolve:
 
 The CLI will automatically use these credentials when fetching both OpenAPI and AsyncAPI schemas (including root documents and external HTTP `$ref` targets), merging both root-level and per-API `apis.<name>.resolve.http.headers` rules.
 
-:::note
-HTTP redirects follow standard Fetch and Redocly `readFileFromUrl` behavior: `fetch` strips `Authorization` headers on cross-origin redirects, while custom headers (such as `X-API-KEY`) matched on the initial URL are forwarded to redirect targets. Prefer `Authorization` or avoid cross-origin redirects when scoping secret headers to specific hosts.
-:::
-
 ### Extended Configuration Example
 
 Here's a more comprehensive example of a `redocly.yaml` configuration that demonstrates advanced features:

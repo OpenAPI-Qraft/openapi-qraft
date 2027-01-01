@@ -7,7 +7,7 @@ Shared AsyncAPI 3.x plugin base for `@qraft/cli`. It handles reading, validating
 - **AsyncAPI 3.x support**: Validates the `asyncapi` version field and rejects non-3.x documents (including AsyncAPI 2.x).
 - **Flexible input sources**: Loads documents from local file paths, `file://` URLs, HTTP(S) URLs, or readable streams such as `stdin`.
 - **YAML and JSON parsing**: Parses JSON and YAML documents, including flow-style YAML fallback.
-- **Redocly authentication headers**: Fetches HTTP(S) documents and external `$ref` targets through Redocly's `readFileFromUrl`, applying root and per-API `resolve.http.headers` rules from `redocly.yaml` to matching URLs and resolving relative `$ref`s against the final URL after redirects. Redirect handling matches standard Fetch and Redocly OpenAPI behavior: `Authorization` is stripped by `fetch` on cross-origin redirects, whereas custom headers (such as `X-API-KEY`) matched on the initial URL are forwarded across redirects; prefer `Authorization` or avoid cross-origin redirects when restricting credentials to specific hosts.
+- **Redocly authentication headers**: Fetches HTTP(S) documents and external `$ref` targets through Redocly's `readFileFromUrl`, applying root and per-API `resolve.http.headers` rules from `redocly.yaml` to matching URLs and resolving relative `$ref`s against the final URL after redirects.
 - **Built-in AsyncAPI 3-aware `$ref` bundling**: Resolves external `$ref` targets (local files, `file://`, `http(s)://`, YAML/JSON) into local `components/*` sections while preserving root internal `#/...` pointers, handling circular and chained references, assigning collision-free component keys, and preventing remote documents from referencing local `file://` files.
 
 ## Installation
