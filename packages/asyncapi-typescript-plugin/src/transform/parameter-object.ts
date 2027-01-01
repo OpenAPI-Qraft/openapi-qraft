@@ -107,9 +107,9 @@ function createStructuredObjectType(
     );
   }
 
-  const enumValues =
-    value.enum?.filter((entry): entry is string => typeof entry === 'string') ??
-    [];
+  const enumValues = Array.isArray(value.enum)
+    ? value.enum.filter((entry): entry is string => typeof entry === 'string')
+    : [];
   if (enumValues.length > 0) {
     members.push(
       ts.factory.createPropertySignature(

@@ -969,4 +969,29 @@ describe('generated TypeScript baseline snapshots', () => {
       './__snapshots__/parameter-and-server-variable-objects/immutable.ts.snapshot.ts'
     );
   });
+
+  it('omits malformed non-array enum values on parameters and serverVariables without throwing', () => {
+    const code = renderAsyncAPI({
+      asyncapi: '3.0.0',
+      info: { title: 'Malformed Enum', version: '1.0.0' },
+      components: {
+        serverVariables: {
+          region: {
+            default: 'us-east-1',
+            enum: 'not-an-array',
+          },
+        },
+        parameters: {
+          tenantId: {
+            default: 'default-tenant',
+            enum: 'not-an-array',
+          },
+        },
+      },
+    });
+
+    expect(code).toContain('default: "us-east-1";');
+    expect(code).toContain('default: "default-tenant";');
+    expect(code).not.toContain('enum:');
+  });
 });
