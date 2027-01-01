@@ -28,7 +28,9 @@ describe('asyncapi-typescript types generation', () => {
 
     await expect(
       fs.readFileSync('/mock-fs/schema.ts', 'utf-8')
-    ).toMatchFileSnapshot('./__snapshots__/no-extra-options.ts.snapshot.ts');
+    ).toMatchFileSnapshot(
+      './__snapshots__/cli/no-extra-options.ts.snapshot.ts'
+    );
   });
 
   test('with --asyncapi-types-file-name', async () => {
@@ -52,7 +54,7 @@ describe('asyncapi-typescript types generation', () => {
     await expect(
       fs.readFileSync('/mock-fs/asyncapi.ts', 'utf-8')
     ).toMatchFileSnapshot(
-      './__snapshots__/with-asyncapi-types-file-name.ts.snapshot.ts'
+      './__snapshots__/cli/with-asyncapi-types-file-name.ts.snapshot.ts'
     );
   });
 
@@ -75,7 +77,7 @@ describe('asyncapi-typescript types generation', () => {
 
     await expect(
       fs.readFileSync('/mock-fs/schema.ts', 'utf-8')
-    ).toMatchFileSnapshot('./__snapshots__/with-enum.ts.snapshot.ts');
+    ).toMatchFileSnapshot('./__snapshots__/cli/with-enum.ts.snapshot.ts');
   });
 
   test('with --enum-values', async () => {
@@ -97,7 +99,9 @@ describe('asyncapi-typescript types generation', () => {
 
     await expect(
       fs.readFileSync('/mock-fs/schema.ts', 'utf-8')
-    ).toMatchFileSnapshot('./__snapshots__/with-enum-values.ts.snapshot.ts');
+    ).toMatchFileSnapshot(
+      './__snapshots__/cli/with-enum-values.ts.snapshot.ts'
+    );
   });
 
   test('with --immutable', async () => {
@@ -119,7 +123,7 @@ describe('asyncapi-typescript types generation', () => {
 
     await expect(
       fs.readFileSync('/mock-fs/schema.ts', 'utf-8')
-    ).toMatchFileSnapshot('./__snapshots__/with-immutable.ts.snapshot.ts');
+    ).toMatchFileSnapshot('./__snapshots__/cli/with-immutable.ts.snapshot.ts');
   });
 
   test('with --ref-metadata=false omits $refs on operations and channels', async () => {
@@ -139,10 +143,11 @@ describe('asyncapi-typescript types generation', () => {
       '--ref-metadata=false',
     ]);
 
-    const output = fs.readFileSync('/mock-fs/schema.ts', 'utf-8');
-    expect(output).not.toContain('$refs');
-    expect(output).toContain('channel: channels["lightingMeasured"];');
-    expect(output).toContain('servers["events-test"]');
+    await expect(
+      fs.readFileSync('/mock-fs/schema.ts', 'utf-8')
+    ).toMatchFileSnapshot(
+      './__snapshots__/cli/with-ref-metadata-false.ts.snapshot.ts'
+    );
   });
 
   test('with --ref-metadata false (space-separated) omits $refs', async () => {
@@ -163,8 +168,10 @@ describe('asyncapi-typescript types generation', () => {
       'false',
     ]);
 
-    expect(fs.readFileSync('/mock-fs/schema.ts', 'utf-8')).not.toContain(
-      '$refs'
+    await expect(
+      fs.readFileSync('/mock-fs/schema.ts', 'utf-8')
+    ).toMatchFileSnapshot(
+      './__snapshots__/cli/with-ref-metadata-false.ts.snapshot.ts'
     );
   });
 
@@ -187,8 +194,10 @@ describe('asyncapi-typescript types generation', () => {
         ...extraArgs,
       ]);
 
-      expect(fs.readFileSync('/mock-fs/schema.ts', 'utf-8')).toContain(
-        'readonly $refs?:'
+      await expect(
+        fs.readFileSync('/mock-fs/schema.ts', 'utf-8')
+      ).toMatchFileSnapshot(
+        './__snapshots__/cli/no-extra-options.ts.snapshot.ts'
       );
     }
   });

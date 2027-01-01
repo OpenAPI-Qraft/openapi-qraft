@@ -1,5 +1,9 @@
 import type { AsyncAPIDocumentInterface } from '@qraft/asyncapi-plugin';
 import type { AsyncAPITSOptions } from './types.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import * as yaml from 'js-yaml';
 import { describe, expect, it } from 'vitest';
 import asyncapiTS, { astToString } from './asyncapi.js';
 import {
@@ -10,6 +14,14 @@ import {
   extractServerKeyFromRef,
   parseLocalJsonPointer,
 } from './utils/json-pointer.js';
+
+const SNAPSHOTS_DIR = fileURLToPath(
+  new URL('./__snapshots__/', import.meta.url)
+);
+const ENCODED_SLASH = '%2F';
+const ENCODED_TILDE_ONE = '%7E1';
+const UTF8_CHECK_MARK = '%E2%9C%93';
+const INVALID_UTF8_BYTE = '%FF';
 
 function renderAsyncAPI(
   rawSchema: Record<string, unknown>,
@@ -26,10 +38,42 @@ function renderAsyncAPI(
   );
 }
 
-const ENCODED_SLASH = '%2F';
-const ENCODED_TILDE_ONE = '%7E1';
-const UTF8_CHECK_MARK = '%E2%9C%93';
-const INVALID_UTF8_BYTE = '%FF';
+/**
+ * Resolves a fixture path relative to `src/__snapshots__/`.
+ *
+ * @returns The absolute path to the fixture file.
+ */
+function fixturePath(relativePath: string): string {
+  return path.join(SNAPSHOTS_DIR, relativePath);
+}
+
+/**
+ * Reads and parses a YAML fixture file from `src/__snapshots__/`.
+ *
+ * @returns The parsed YAML root object.
+ * @throws {Error} When the parsed YAML document is not a plain object.
+ */
+function loadFixture(relativePath: string): Record<string, unknown> {
+  const fullPath = fixturePath(relativePath);
+  const parsed: unknown = yaml.load(fs.readFileSync(fullPath, 'utf-8'));
+
+  if (!isPlainObject(parsed)) {
+    throw new Error(
+      `Expected YAML fixture at "${relativePath}" to parse to a plain object`
+    );
+  }
+
+  return parsed;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+
+  const prototype: unknown = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
 
 describe('RFC 6901 JSON Pointer helpers', () => {
   it('decodes percent-encoding before ~1 and ~0 escapes', () => {
@@ -134,600 +178,212 @@ describe('RFC 6901 JSON Pointer helpers', () => {
   });
 });
 
-describe('message name and trait inheritance', () => {
-  it('omits name when absent on both message and traits', () => {
-    const code = renderAsyncAPI({
-      asyncapi: '3.0.0',
-      info: { title: 'T', version: '1.0.0' },
-      components: {
-        messages: {
-          nameless: {
-            payload: { type: 'string' },
-          },
-        },
-        messageTraits: {
-          headersOnly: {
-            contentType: 'application/json',
-          },
-        },
-      },
+describe('generated TypeScript baseline snapshots', () => {
+  it('captures message name and trait inheritance (including headers overwrite bugs)', async () => {
+    // Baseline for PR 3: multiple message traits with headers currently let the
+    // later trait overwrite earlier trait headers, and message.headers drops
+    // trait headers completely instead of applying RFC 7396 merge patch.
+    const code = renderAsyncAPI(
+      loadFixture('message-traits-and-inheritance/asyncapi.yaml')
+    );
+
+    await expect(code).toMatchFileSnapshot(
+      './__snapshots__/message-traits-and-inheritance/schema.ts.snapshot.ts'
+    );
+  });
+
+  it('captures $refs metadata with default options (immutable: false)', async () => {
+    const code = renderAsyncAPI(loadFixture('ref-metadata/asyncapi.yaml'), {
+      immutable: false,
     });
 
-    expect(code).toContain('nameless: {');
-    expect(code).not.toContain('name:');
+    await expect(code).toMatchFileSnapshot(
+      './__snapshots__/ref-metadata/default.ts.snapshot.ts'
+    );
   });
 
-  it('emits explicit message.name when present', () => {
-    const code = renderAsyncAPI({
-      asyncapi: '3.0.0',
-      info: { title: 'T', version: '1.0.0' },
-      components: {
-        messages: {
-          userSignedUp: {
-            name: 'UserSignedUpEvent',
-            payload: { type: 'string' },
-          },
-        },
-      },
+  it('captures $refs metadata with immutable: true (exposes mutable tuple bug)', async () => {
+    // Baseline for PR 3: channel.servers, operation.messages, and reply.messages
+    // tuples omit the readonly modifier when immutable is true.
+    const code = renderAsyncAPI(loadFixture('ref-metadata/asyncapi.yaml'), {
+      immutable: true,
     });
 
-    expect(code).toContain('name: "UserSignedUpEvent";');
+    await expect(code).toMatchFileSnapshot(
+      './__snapshots__/ref-metadata/immutable.ts.snapshot.ts'
+    );
   });
 
-  it('inherits name from message.traits with later-trait and message.name precedence', () => {
-    const code = renderAsyncAPI({
-      asyncapi: '3.0.0',
-      info: { title: 'T', version: '1.0.0' },
-      components: {
-        messageTraits: {
-          firstTrait: { name: 'FromFirstTrait' },
-          secondTrait: { name: 'FromSecondTrait' },
-          'escaped/trait': {
-            name: 'FromEscapedTrait',
-            headers: {
-              type: 'object',
-              properties: { traceId: { type: 'string' } },
-              required: ['traceId'],
-            },
-          },
-        },
-        messages: {
-          fromSingleTrait: {
-            traits: [{ $ref: '#/components/messageTraits/firstTrait' }],
-            payload: { type: 'string' },
-          },
-          fromMultipleTraits: {
-            traits: [
-              { $ref: '#/components/messageTraits/firstTrait' },
-              { $ref: '#/components/messageTraits/secondTrait' },
-            ],
-            payload: { type: 'string' },
-          },
-          overriddenByMessage: {
-            name: 'ExplicitMessageName',
-            traits: [{ $ref: '#/components/messageTraits/secondTrait' }],
-            payload: { type: 'string' },
-          },
-          fromInlineTrait: {
-            traits: [
-              { $ref: '#/components/messageTraits/firstTrait' },
-              { name: 'FromInlineTrait' },
-            ],
-            payload: { type: 'string' },
-          },
-          fromEscapedTrait: {
-            traits: [{ $ref: '#/components/messageTraits/escaped~1trait' }],
-            payload: { type: 'string' },
-          },
-          unresolvedTrait: {
-            traits: [{ $ref: '#/components/messageTraits/doesNotExist' }],
-            payload: { type: 'string' },
-          },
-        },
-      },
+  it('captures output when refMetadata is disabled', async () => {
+    const code = renderAsyncAPI(loadFixture('ref-metadata/asyncapi.yaml'), {
+      refMetadata: false,
     });
 
-    expect(code).toMatch(
-      /fromSingleTrait:\s*\{[\s\S]*?name: "FromFirstTrait";/
-    );
-    expect(code).toMatch(
-      /fromMultipleTraits:\s*\{[\s\S]*?name: "FromSecondTrait";/
-    );
-    expect(code).toMatch(
-      /overriddenByMessage:\s*\{[\s\S]*?name: "ExplicitMessageName";/
-    );
-    expect(code).toMatch(
-      /fromInlineTrait:\s*\{[\s\S]*?name: "FromInlineTrait";/
-    );
-    expect(code).toMatch(
-      /fromEscapedTrait:\s*\{[\s\S]*?name: "FromEscapedTrait";[\s\S]*?headers: components\["messageTraits"\]\["escaped\/trait"\]\["headers"\];/
-    );
-    expect(code).toMatch(/unresolvedTrait:\s*\{\s*payload\?: string;\s*\};/);
-  });
-
-  it('inherits headers, contentType, and correlationId from inline message traits', () => {
-    const code = renderAsyncAPI({
-      asyncapi: '3.0.0',
-      info: { title: 'T', version: '1.0.0' },
-      components: {
-        messageTraits: {
-          baseTrait: {
-            contentType: 'text/plain',
-            headers: {
-              type: 'object',
-              properties: { baseHeader: { type: 'string' } },
-              required: ['baseHeader'],
-            },
-            correlationId: { location: '$message.header#/baseId' },
-          },
-        },
-        correlationIds: {
-          'trace/id': { location: '$message.header#/traceId' },
-        },
-        messages: {
-          overriddenByInlineTrait: {
-            traits: [
-              { $ref: '#/components/messageTraits/baseTrait' },
-              {
-                contentType: 'application/json',
-                headers: {
-                  type: 'object',
-                  properties: { inlineHeader: { type: 'number' } },
-                  required: ['inlineHeader'],
-                },
-                correlationId: {
-                  $ref: '#/components/correlationIds/trace~1id',
-                },
-              },
-            ],
-            payload: { type: 'string' },
-          },
-          inlineCorrelationOnly: {
-            traits: [
-              {
-                correlationId: { location: '$message.header#/inlineCorr' },
-              },
-            ],
-            payload: { type: 'string' },
-          },
-        },
-      },
-    });
-
-    expect(code).toMatch(
-      /overriddenByInlineTrait:\s*\{[\s\S]*?headers:\s*\{\s*inlineHeader: number;\s*\};[\s\S]*?contentType: "application\/json";[\s\S]*?correlationId: components\["correlationIds"\]\["trace\/id"\];/
-    );
-    expect(code).toMatch(
-      /inlineCorrelationOnly:\s*\{[\s\S]*?correlationId:\s*\{\s*location: "\$message\.header#\/inlineCorr";\s*\};/
-    );
-  });
-});
-
-describe('$refs key metadata on operations and channels', () => {
-  const richSchema = {
-    asyncapi: '3.0.0',
-    info: { title: 'T', version: '1.0.0' },
-    servers: {
-      public: { host: 'public.example.com', protocol: 'wss' },
-      'prod/eu': { host: 'eu.example.com', protocol: 'wss' },
-    },
-    channels: {
-      orders: {
-        address: '/orders',
-        messages: {
-          orderCreated: { $ref: '#/components/messages/orderCreated' },
-          orderAck: { $ref: '#/components/messages/orderAck' },
-        },
-        servers: [{ $ref: '#/servers/public' }, { $ref: '#/servers/prod~1eu' }],
-      },
-      noServersChannel: {
-        address: '/internal',
-        messages: {
-          ping: { $ref: '#/components/messages/orderCreated' },
-        },
-      },
-      emptyServersChannel: {
-        address: '/empty-servers',
-        servers: [],
-      },
-      'user/signedUp': {
-        address: '/users/signedUp',
-        messages: {
-          'event/v1~beta': { $ref: '#/components/messages/orderCreated' },
-        },
-        servers: [{ $ref: '#/servers/prod~1eu' }],
-      },
-    },
-    operations: {
-      fullReplyOp: {
-        action: 'receive',
-        channel: { $ref: '#/channels/orders' },
-        messages: [{ $ref: '#/channels/orders/messages/orderCreated' }],
-        reply: {
-          address: { $ref: '#/components/replyAddresses/replyAddr' },
-          channel: { $ref: '#/channels/orders' },
-          messages: [{ $ref: '#/channels/orders/messages/orderAck' }],
-        },
-      },
-      replyMessagesOnlyOp: {
-        action: 'send',
-        channel: { $ref: '#/channels/orders' },
-        messages: [{ $ref: '#/channels/orders/messages/orderCreated' }],
-        reply: {
-          messages: [{ $ref: '#/channels/orders/messages/orderAck' }],
-        },
-      },
-      replyAddressOnlyOp: {
-        action: 'send',
-        channel: { $ref: '#/channels/orders' },
-        reply: {
-          address: { location: '$message.header#/replyTo' },
-        },
-      },
-      noMessagesOp: {
-        action: 'send',
-        channel: { $ref: '#/channels/orders' },
-      },
-      emptyMessagesOp: {
-        action: 'send',
-        channel: { $ref: '#/channels/orders' },
-        messages: [],
-      },
-      escapedKeysOp: {
-        action: 'send',
-        channel: { $ref: '#/channels/user~1signedUp' },
-        messages: [
-          { $ref: '#/channels/user~1signedUp/messages/event~1v1~0beta' },
-        ],
-      },
-      nonMatchingRefsOp: {
-        action: 'send',
-        channel: { $ref: 'external.yaml#/channels/orders' },
-        messages: [
-          { $ref: '#/components/messages/orderCreated' },
-          { payload: { type: 'string' } },
-        ],
-        reply: {
-          channel: { $ref: '#/components/channels/orders' },
-          messages: [{ $ref: 'external.yaml#/channels/orders/messages/ack' }],
-        },
-      },
-    },
-    components: {
-      messages: {
-        orderCreated: { payload: { type: 'string' } },
-        orderAck: { payload: { type: 'boolean' } },
-      },
-      replyAddresses: {
-        replyAddr: { location: '$message.header#/replyTo' },
-      },
-    },
-  };
-
-  it('emits readonly $refs metadata by default even when immutable is false', () => {
-    const code = renderAsyncAPI(richSchema, { immutable: false });
-
-    // Channel with servers emits readonly $refs with decoded server keys
-    expect(code).toContain(
-      `    orders: {
-        address: "/orders";
-        messages: {
-            orderCreated: components["messages"]["orderCreated"];
-            orderAck: components["messages"]["orderAck"];
-        };
-        servers: [
-            servers["public"],
-            servers["prod/eu"]
-        ];
-        readonly $refs?: {
-            readonly servers: readonly [
-                "public",
-                "prod/eu"
-            ];
-        };
-    };`
-    );
-
-    // Channels without servers or with empty servers omit $refs completely
-    expect(code).toMatch(
-      /noServersChannel:\s*\{[\s\S]*?messages:\s*\{[\s\S]*?\};\s*\};/
-    );
-    expect(code).toMatch(
-      /emptyServersChannel:\s*\{\s*address: "\/empty-servers";\s*\};/
-    );
-
-    // Operation with full channel + messages + reply (reply.address excluded from $refs)
-    expect(code).toContain(
-      `    fullReplyOp: {
-        action: "receive";
-        channel: channels["orders"];
-        messages: [
-            channels["orders"]["messages"]["orderCreated"]
-        ];
-        reply: {
-            address: components["replyAddresses"]["replyAddr"];
-            channel: channels["orders"];
-            messages: [
-                channels["orders"]["messages"]["orderAck"]
-            ];
-        };
-        readonly $refs?: {
-            readonly channel: "orders";
-            readonly messages: readonly [
-                "orderCreated"
-            ];
-            readonly reply: {
-                readonly channel: "orders";
-                readonly messages: readonly [
-                    "orderAck"
-                ];
-            };
-        };
-    };`
-    );
-
-    // Operation with reply.messages but no reply.channel does NOT infer reply.channel
-    expect(code).toContain(
-      `    replyMessagesOnlyOp: {
-        action: "send";
-        channel: channels["orders"];
-        messages: [
-            channels["orders"]["messages"]["orderCreated"]
-        ];
-        reply: {
-            messages: [
-                channels["orders"]["messages"]["orderAck"]
-            ];
-        };
-        readonly $refs?: {
-            readonly channel: "orders";
-            readonly messages: readonly [
-                "orderCreated"
-            ];
-            readonly reply: {
-                readonly messages: readonly [
-                    "orderAck"
-                ];
-            };
-        };
-    };`
-    );
-
-    // Operation with reply containing only inline address omits reply from $refs
-    expect(code).toContain(
-      `    replyAddressOnlyOp: {
-        action: "send";
-        channel: channels["orders"];
-        reply: {
-            address: {
-                location: "$message.header#/replyTo";
-            };
-        };
-        readonly $refs?: {
-            readonly channel: "orders";
-        };
-    };`
-    );
-
-    // Operation with omitted or empty messages omits messages from $refs (does NOT infer from channel)
-    expect(code).toContain(
-      `    noMessagesOp: {
-        action: "send";
-        channel: channels["orders"];
-        readonly $refs?: {
-            readonly channel: "orders";
-        };
-    };`
-    );
-    expect(code).toContain(
-      `    emptyMessagesOp: {
-        action: "send";
-        channel: channels["orders"];
-        readonly $refs?: {
-            readonly channel: "orders";
-        };
-    };`
-    );
-
-    // RFC 6901 escaped channel/message/server keys decode properly in both indexed access and $refs
-    expect(code).toContain(
-      `    escapedKeysOp: {
-        action: "send";
-        channel: channels["user/signedUp"];
-        messages: [
-            channels["user/signedUp"]["messages"]["event/v1~beta"]
-        ];
-        readonly $refs?: {
-            readonly channel: "user/signedUp";
-            readonly messages: readonly [
-                "event/v1~beta"
-            ];
-        };
-    };`
-    );
-
-    // Operation with no matching local refs omits $refs completely (never emits $refs?: {})
-    expect(code).not.toContain('$refs?: {}');
-    expect(code).toMatch(
-      /nonMatchingRefsOp:\s*\{[\s\S]*?action: "send";[\s\S]*?\};\s*\n\}/
-    );
-    expect(code.slice(code.indexOf('nonMatchingRefsOp:'))).not.toContain(
-      '$refs'
+    await expect(code).toMatchFileSnapshot(
+      './__snapshots__/ref-metadata/disabled.ts.snapshot.ts'
     );
   });
 
-  it('keeps $refs readonly when immutable is true', () => {
-    const code = renderAsyncAPI(richSchema, { immutable: true });
-
-    expect(code).toContain('readonly $refs?: {');
-    expect(code).toContain('readonly servers: readonly [');
-    expect(code).toContain('readonly channel: "orders";');
-    expect(code).toContain('readonly messages: readonly [');
-  });
-
-  it('disables $refs on both operations and channels when refMetadata is false', () => {
-    const code = renderAsyncAPI(richSchema, { refMetadata: false });
-
-    expect(code).not.toContain('$refs');
-    expect(code).toContain('channel: channels["user/signedUp"];');
-    expect(code).toContain('servers["prod/eu"]');
-  });
-
-  it('resolves RFC 6901 escaped $ref targets in resolveRef', () => {
-    const code = renderAsyncAPI({
-      asyncapi: '3.0.0',
-      info: { title: 'T', version: '1.0.0' },
-      channels: {
-        'a/b': {
-          parameters: {
-            env: { $ref: '#/components/parameters/env~1param' },
-          },
-        },
-      },
-      components: {
-        parameters: {
-          'env/param': {
-            enum: ['dev', 'prod'],
-          },
-        },
-      },
-    });
-
-    expect(code).toContain('env: "dev" | "prod";');
-  });
-
-  it('decodes RFC 6901 escaped component $refs in replyAddresses, correlationIds, parameter schemas, and component servers', () => {
-    const code = renderAsyncAPI({
-      asyncapi: '3.0.0',
-      info: { title: 'T', version: '1.0.0' },
-      channels: {
-        events: { address: '/events' },
-      },
-      operations: {
-        sendEvent: {
-          action: 'send',
-          channel: { $ref: '#/channels/events' },
-          reply: {
-            address: { $ref: '#/components/replyAddresses/reply~1addr' },
-          },
-        },
-      },
-      components: {
-        schemas: {
-          'User/Id': { type: 'string' },
-        },
-        parameters: {
-          userId: {
-            schema: { $ref: '#/components/schemas/User~1Id' },
-          },
-        },
-        servers: {
-          'prod/eu': { host: 'eu.example.com', protocol: 'wss' },
-          euAlias: { $ref: '#/components/servers/prod~1eu' },
-        },
-        replyAddresses: {
-          'reply/addr': { location: '$message.header#/replyTo' },
-        },
-        correlationIds: {
-          'corr~id': { location: '$message.header#/corrId' },
-        },
-        messages: {
-          event: {
-            correlationId: { $ref: '#/components/correlationIds/corr~0id' },
-          },
-        },
-      },
-    });
-
-    expect(code).toContain(
-      'address: components["replyAddresses"]["reply/addr"];'
+  it('captures non-matching and external $refs stripping bug (known-broken)', async () => {
+    // Baseline for PR 1/PR 2: non-matching refs omit $refs metadata as expected,
+    // but oapiRef strips "external.yaml" and emits broken local indexed access
+    // channels["orders"]["messages"]["acknowledgment"] (TS2339).
+    const code = renderAsyncAPI(
+      loadFixture('known-broken/non-matching-external-refs/asyncapi.yaml')
     );
-    expect(code).toContain(
-      'correlationId: components["correlationIds"]["corr~id"];'
+
+    await expect(code).toMatchFileSnapshot(
+      './__snapshots__/known-broken/non-matching-external-refs/schema.ts.snapshot.ts'
     );
-    expect(code).toContain('schema: components["schemas"]["User/Id"];');
-    expect(code).toContain('euAlias: components["servers"]["prod/eu"];');
   });
 
-  it('preserves channel, message, and $refs links for percent-encoded, malformed-percent, and properties-named refs', () => {
-    const code = renderAsyncAPI({
-      asyncapi: '3.0.0',
-      info: { title: 'T', version: '1.0.0' },
-      channels: {
-        orders: {
-          address: '/orders',
-          messages: {
-            orderCreated: { $ref: '#/components/messages/orderCreated' },
-            properties: { $ref: '#/components/messages/orderCreated' },
-          },
-        },
-        'hello world/sub': {
-          address: '/hello',
-          messages: {
-            'message/v1': { $ref: '#/components/messages/orderCreated' },
-          },
-        },
-        '100%raw': {
-          address: '/raw',
-          messages: {
-            ping: { $ref: '#/components/messages/orderCreated' },
-          },
-        },
-      },
-      operations: {
-        receiveOrder: {
-          action: 'receive',
-          channel: { $ref: `#/channels${ENCODED_SLASH}orders` },
-          messages: [
-            {
-              $ref: `#/channels${ENCODED_SLASH}orders${ENCODED_SLASH}messages${ENCODED_SLASH}orderCreated`,
-            },
-            {
-              $ref: `#${ENCODED_SLASH}channels${ENCODED_SLASH}orders${ENCODED_SLASH}messages${ENCODED_SLASH}properties`,
-            },
-          ],
-        },
-        receiveEncodedEscape: {
-          action: 'receive',
-          channel: {
-            $ref: `#/channels/hello%20world${ENCODED_TILDE_ONE}sub`,
-          },
-          messages: [
-            {
-              $ref: `#/channels/hello%20world${ENCODED_TILDE_ONE}sub/messages/message${ENCODED_TILDE_ONE}v1`,
-            },
-          ],
-        },
-        receiveRawPercent: {
-          action: 'receive',
-          channel: { $ref: '#/channels/100%raw' },
-          messages: [{ $ref: '#/channels/100%raw/messages/ping' }],
-        },
-      },
-      components: {
-        messages: {
-          orderCreated: { payload: { type: 'string' } },
-        },
-      },
-    });
-
-    expect(code).toContain('channel: channels["orders"];');
-    expect(code).toContain('channels["orders"]["messages"]["orderCreated"]');
-    expect(code).toContain('channels["orders"]["messages"]["properties"]');
-    expect(code).toContain('readonly channel: "orders";');
-    expect(code).toContain('"orderCreated"');
-    expect(code).toContain('"properties"');
-
-    expect(code).toContain('channel: channels["hello world/sub"];');
-    expect(code).toContain(
-      'channels["hello world/sub"]["messages"]["message/v1"]'
+  it('captures RFC 6901 escaped, percent-encoded, malformed-percent, properties-named, nested property, and chained local $refs', async () => {
+    // Baseline for PR 1: oapiRef only filters "properties" in pointer.slice(3)
+    // (index >= 3), so #/components/messages/properties and
+    // #/components/schemas/Order/properties/items emit valid indexed access,
+    // while #/components/schemas/Container/properties/properties collapses to
+    // components["schemas"]["Container"] (wrong type). Also exposes
+    // nestedItemsPayload.payload? marked optional despite required array.
+    // Note: percent-encoded refs on actual oapiRef sites live in
+    // known-broken/oapi-ref-percent-encoded/schema.ts.snapshot.ts.
+    const code = renderAsyncAPI(
+      loadFixture('rfc6901-and-properties-refs/asyncapi.yaml')
     );
-    expect(code).toContain('readonly channel: "hello world/sub";');
-    expect(code).toContain('"message/v1"');
 
-    expect(code).toContain('channel: channels["100%raw"];');
-    expect(code).toContain('channels["100%raw"]["messages"]["ping"]');
-    expect(code).toContain('readonly channel: "100%raw";');
-    expect(code).toContain('"ping"');
+    await expect(code).toMatchFileSnapshot(
+      './__snapshots__/rfc6901-and-properties-refs/schema.ts.snapshot.ts'
+    );
+  });
+
+  it('captures percent-encoded RFC 6901 refs on oapiRef sites (known-broken)', async () => {
+    // Baseline for PR 1: @redocly/openapi-core parseRef inside oapiRef unescapes
+    // ~1/~0 before decodeURIComponent, so %7E1 and %2F on oapiRef sites emit
+    // invalid indexed access types (TS2339).
+    const code = renderAsyncAPI(
+      loadFixture('known-broken/oapi-ref-percent-encoded/asyncapi.yaml')
+    );
+
+    await expect(code).toMatchFileSnapshot(
+      './__snapshots__/known-broken/oapi-ref-percent-encoded/schema.ts.snapshot.ts'
+    );
+  });
+
+  it('captures payload optionality, parameters, metadata, and root defaultContentType', async () => {
+    // Baseline for PR 3: areAllPropertiesOptional currently treats primitives,
+    // arrays, oneOf/anyOf, and allOf-with-required as optional; channel parameters
+    // drop default/location/description; operations.summary is emitted as a string
+    // literal property; operation title/description, channel title/summary/description,
+    // and root defaultContentType are omitted.
+    const code = renderAsyncAPI(
+      loadFixture('payload-optionality-and-parameters/asyncapi.yaml')
+    );
+
+    await expect(code).toMatchFileSnapshot(
+      './__snapshots__/payload-optionality-and-parameters/schema.ts.snapshot.ts'
+    );
+  });
+
+  it('captures AsyncAPI 3 structures and multi-format schema objects', async () => {
+    // Baseline for PR 3: inline channel messages become unknown, inline operation
+    // messages are dropped, multi-format schemas become unknown, operation traits
+    // are ignored, and $refs on channels/operations/reply are dropped.
+    const code = renderAsyncAPI(
+      loadFixture('asyncapi3-structures-and-multi-format/asyncapi.yaml')
+    );
+
+    await expect(code).toMatchFileSnapshot(
+      './__snapshots__/asyncapi3-structures-and-multi-format/schema.ts.snapshot.ts'
+    );
+  });
+
+  it('captures reply.channel pointing to #/components/channels/... bug (known-broken)', async () => {
+    // Baseline for PR 3: reply.channel referencing #/components/channels/... is
+    // dropped and reply.messages emits invalid components["channels"][...] (TS2339).
+    const code = renderAsyncAPI(
+      loadFixture('known-broken/component-reply-channel-ref/asyncapi.yaml')
+    );
+
+    await expect(code).toMatchFileSnapshot(
+      './__snapshots__/known-broken/component-reply-channel-ref/schema.ts.snapshot.ts'
+    );
+  });
+
+  it('captures schema-object edge cases (const null, $defs readOnly, items false, nullable unions)', async () => {
+    // Baseline for PR 3: const: null emits unknown, $defs checks lowercase "readonly",
+    // items: false emits unknown[], and type: ['object', 'null'] with allOf/oneOf
+    // duplicates the composition inside and outside the null union.
+    const code = renderAsyncAPI(
+      loadFixture('schema-object-edge-cases/asyncapi.yaml')
+    );
+
+    await expect(code).toMatchFileSnapshot(
+      './__snapshots__/schema-object-edge-cases/schema.ts.snapshot.ts'
+    );
+  });
+
+  it('captures Draft-07 definitions $ref bug (known-broken)', async () => {
+    // Baseline for PR 3: schema-object.ts ignores Draft-07 "definitions", so local
+    // $refs targeting definitions emit invalid indexed access types.
+    const code = renderAsyncAPI(
+      loadFixture('known-broken/schema-object-definitions/asyncapi.yaml')
+    );
+
+    await expect(code).toMatchFileSnapshot(
+      './__snapshots__/known-broken/schema-object-definitions/schema.ts.snapshot.ts'
+    );
+  });
+
+  it('captures --additional-properties edge cases', async () => {
+    // Baseline for PR 3: --additional-properties is skipped for { type: 'object' }
+    // without properties and overrides explicit additionalProperties: false.
+    const code = renderAsyncAPI(
+      loadFixture('schema-object-additional-properties/asyncapi.yaml'),
+      { additionalProperties: true }
+    );
+
+    await expect(code).toMatchFileSnapshot(
+      './__snapshots__/schema-object-additional-properties/schema.ts.snapshot.ts'
+    );
+  });
+
+  it('captures --empty-objects-unknown with additionalProperties: false', async () => {
+    // Baseline for PR 3: --empty-objects-unknown ignores explicit additionalProperties: false
+    // and emits Record<string, unknown> instead of Record<string, never>.
+    const code = renderAsyncAPI(
+      loadFixture('schema-object-empty-objects-unknown/asyncapi.yaml'),
+      { emptyObjectsUnknown: true }
+    );
+
+    await expect(code).toMatchFileSnapshot(
+      './__snapshots__/schema-object-empty-objects-unknown/schema.ts.snapshot.ts'
+    );
+  });
+
+  it('captures --enum inside oneOf and anyOf collision bug', async () => {
+    // Baseline for PR 3: collectUnionCompositions does not append union indices to
+    // options.path, causing duplicate enum declarations under --enum.
+    // Note: TypeScript allows declaration merging when all string enum members are
+    // distinct, so tsc passes here; numeric/overlapping members would fail.
+    const code = renderAsyncAPI(
+      loadFixture('schema-object-enum-union/asyncapi.yaml'),
+      { enum: true }
+    );
+
+    await expect(code).toMatchFileSnapshot(
+      './__snapshots__/schema-object-enum-union/enum.ts.snapshot.ts'
+    );
+  });
+
+  it('captures --enum-values inside oneOf and anyOf collision bug (known-broken)', async () => {
+    // Baseline for PR 3: collectUnionCompositions does not append union indices to
+    // options.path, causing duplicate *Values const declarations under --enum-values.
+    const code = renderAsyncAPI(
+      loadFixture('known-broken/schema-object-enum-values-union/asyncapi.yaml'),
+      { enumValues: true }
+    );
+
+    await expect(code).toMatchFileSnapshot(
+      './__snapshots__/known-broken/schema-object-enum-values-union/schema.ts.snapshot.ts'
+    );
   });
 });

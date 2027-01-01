@@ -1,0 +1,22 @@
+# Intentional edge case: percent-encoded RFC 6901 refs (%2F, %20, %7E1) on oapiRef sites
+asyncapi: '3.0.0'
+info:
+  title: Percent-Encoded oapiRef Baseline
+  version: '1.0.0'
+channels:
+  orders:
+    address: /orders
+    messages:
+      encodedComponentMessage:
+        $ref: '#/components%2Fmessages%2ForderCreated'
+components:
+  schemas:
+    'hello world/sub':
+      type: string
+  messages:
+    orderCreated:
+      payload:
+        type: string
+    encodedSchemaPayload:
+      payload:
+        $ref: '#/components/schemas/hello%20world%7E1sub'

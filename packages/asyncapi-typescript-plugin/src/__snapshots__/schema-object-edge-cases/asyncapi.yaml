@@ -1,0 +1,49 @@
+# Intentional edge case: const: null, $defs readOnly, items: false, and type: [object, null] with allOf/oneOf
+asyncapi: '3.0.0'
+info:
+  title: Schema Edge Cases Baseline
+  version: '1.0.0'
+components:
+  schemas:
+    nullConstant:
+      const: null
+    defsWithReadOnly:
+      type: object
+      $defs:
+        entry:
+          type: string
+          readOnly: true
+      properties:
+        entry:
+          $ref: '#/components/schemas/defsWithReadOnly/$defs/entry'
+    emptyArrayItemsFalse:
+      type: array
+      items: false
+    nullableObjectWithAllOf:
+      type:
+        - object
+        - 'null'
+      allOf:
+        - type: object
+          properties:
+            name:
+              type: string
+          required:
+            - name
+    nullableObjectWithOneOf:
+      type:
+        - object
+        - 'null'
+      oneOf:
+        - type: object
+          properties:
+            left:
+              type: string
+          required:
+            - left
+        - type: object
+          properties:
+            right:
+              type: number
+          required:
+            - right

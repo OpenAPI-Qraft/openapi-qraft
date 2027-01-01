@@ -1,0 +1,128 @@
+# Intentional edge case: RFC 6901 escaped (~0/~1), percent-encoded (%2F/%7E1), malformed-percent (100%raw), properties-named keys, 2.x schema on parameter, and chained/nested property refs
+asyncapi: '3.0.0'
+info:
+  title: RFC 6901 Baseline
+  version: '1.0.0'
+channels:
+  'alpha/beta':
+    parameters:
+      environment:
+        $ref: '#/components/parameters/environment~1parameter'
+  events:
+    address: /events
+  orders:
+    address: /orders
+    messages:
+      orderCreated:
+        $ref: '#/components/messages/orderCreated'
+      properties:
+        $ref: '#/components/messages/properties'
+  'hello world/sub':
+    address: /hello
+    messages:
+      'message/version1':
+        $ref: '#/components/messages/orderCreated'
+  '100%raw':
+    address: /raw
+    messages:
+      ping:
+        $ref: '#/components/messages/orderCreated'
+operations:
+  sendEvent:
+    action: send
+    channel:
+      $ref: '#/channels/events'
+    reply:
+      address:
+        $ref: '#/components/replyAddresses/reply~1address'
+  receiveOrder:
+    action: receive
+    channel:
+      $ref: '#/channels%2Forders'
+    messages:
+      - $ref: '#/channels%2Forders%2Fmessages%2ForderCreated'
+      - $ref: '#%2Fchannels%2Forders%2Fmessages%2Fproperties'
+  receiveEncodedEscape:
+    action: receive
+    channel:
+      $ref: '#/channels/hello%20world%7E1sub'
+    messages:
+      - $ref: '#/channels/hello%20world%7E1sub/messages/message%7E1version1'
+  receiveRawPercent:
+    action: receive
+    channel:
+      $ref: '#/channels/100%raw'
+    messages:
+      - $ref: '#/channels/100%raw/messages/ping'
+components:
+  schemas:
+    'User/Id':
+      type: string
+    Order:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: string
+      required:
+        - items
+    OrderItemsAlias:
+      $ref: '#/components/schemas/Order/properties/items'
+    Container:
+      type: object
+      properties:
+        properties:
+          type: string
+      required:
+        - properties
+    ContainerPropertiesAlias:
+      $ref: '#/components/schemas/Container/properties/properties'
+    Target:
+      type: object
+      properties:
+        value:
+          type: string
+      required:
+        - value
+    AliasB:
+      $ref: '#/components/schemas/Target'
+    AliasA:
+      $ref: '#/components/schemas/AliasB'
+  parameters:
+    'environment/parameter':
+      enum:
+        - development
+        - production
+    userId:
+      # Intentional edge case: AsyncAPI 2.x schema field on a parameter
+      schema:
+        $ref: '#/components/schemas/User~1Id'
+  servers:
+    'production/europe':
+      host: europe.example.com
+      protocol: wss
+    europeAlias:
+      $ref: '#/components/servers/production~1europe'
+  replyAddresses:
+    'reply/address':
+      location: '$message.header#/replyTo'
+  correlationIds:
+    'correlation~id':
+      location: '$message.header#/correlationId'
+  messages:
+    orderCreated:
+      payload:
+        type: string
+    properties:
+      payload:
+        type: number
+    event:
+      correlationId:
+        $ref: '#/components/correlationIds/correlation~0id'
+    chainedPayload:
+      payload:
+        $ref: '#/components/schemas/AliasA'
+    nestedItemsPayload:
+      payload:
+        $ref: '#/components/schemas/OrderItemsAlias'

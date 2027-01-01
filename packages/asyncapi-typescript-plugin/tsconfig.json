@@ -7,5 +7,5 @@
     "resolveJsonModule": true
   },
   "include": ["src/**/*", "augmentation/**/*"],
-  "exclude": ["src/__snapshots__/**/*"]
+  "exclude": ["src/__snapshots__/known-broken/**/*"]
 }
