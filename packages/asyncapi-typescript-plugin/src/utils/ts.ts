@@ -16,6 +16,10 @@ import {
   resolveTraits,
 } from './merge-traits.js';
 import { resolveEffectiveMessageHeaders } from './message-headers.js';
+import {
+  isMultiFormatSchemaObject,
+  unwrapMultiFormatSchema,
+} from './multi-format-schema.js';
 
 export { isReferenceObject } from './merge-traits.js';
 
@@ -53,7 +57,7 @@ function isDeprecatedEntryInternal(
   }
 
   if (!isReferenceObject(entry)) {
-    return isEffectiveDeprecatedObject(entry, ctx);
+    return isEffectiveDeprecatedObject(entry, ctx, visited);
   }
 
   const nextVisited = new Set(visited);
@@ -122,7 +126,7 @@ function isDeprecatedEntryInternal(
       continue;
     }
 
-    return isEffectiveDeprecatedObject(target, ctx);
+    return isEffectiveDeprecatedObject(target, ctx, nextVisited);
   }
 }
 
@@ -166,7 +170,8 @@ export function createTupleType(
 
 function isEffectiveDeprecatedObject(
   target: object,
-  ctx: AsyncAPIContext
+  ctx: AsyncAPIContext,
+  visited: ReadonlySet<string>
 ): boolean {
   if (
     'traits' in target &&
@@ -179,7 +184,18 @@ function isEffectiveDeprecatedObject(
     return (merged as { deprecated?: unknown }).deprecated === true;
   }
 
-  return (target as { deprecated?: unknown }).deprecated === true;
+  if ((target as { deprecated?: unknown }).deprecated === true) {
+    return true;
+  }
+
+  if (isMultiFormatSchemaObject(target)) {
+    const unwrapped = unwrapMultiFormatSchema(target);
+    if (unwrapped.supported) {
+      return isDeprecatedEntryInternal(unwrapped.schema, ctx, visited);
+    }
+  }
+
+  return false;
 }
 
 function isExcludablePointer(parts: readonly string[]): boolean {

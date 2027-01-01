@@ -14,6 +14,7 @@ import {
   tsLiteral,
   tsModifiers,
   tsPropertyIndex,
+  UNKNOWN,
 } from 'openapi-typescript';
 import ts from 'typescript';
 import {
@@ -293,6 +294,23 @@ function transformMergedOperationReply(
       replyChannelId: replyResult.replyChannelId,
       replyMessageKeys: replyResult.replyMessageKeys,
     };
+  }
+
+  const lastValue = sources[sources.length - 1].value;
+  if (isReferenceObject(lastValue)) {
+    const resolvedLast = ctx.resolve<unknown>(lastValue.$ref);
+    if (!isPlainObject(resolvedLast)) {
+      return {
+        property: ts.factory.createPropertySignature(
+          tsModifiers({ readonly: ctx.immutable }),
+          tsPropertyIndex('reply'),
+          undefined,
+          UNKNOWN
+        ),
+        replyChannelId: undefined,
+        replyMessageKeys: [],
+      };
+    }
   }
 
   const resolvedReplies: Record<string, unknown>[] = [];

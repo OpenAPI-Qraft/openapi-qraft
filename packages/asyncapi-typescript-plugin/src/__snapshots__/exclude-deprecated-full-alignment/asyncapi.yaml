@@ -128,8 +128,34 @@ components:
           $ref: '#/components/messages/messageInheritingDeprecatedTraitHeaders/headers'
         keptRevivedMergedHeaders:
           $ref: '#/components/messages/messageRevivingDeprecatedTraitHeaders/headers'
+        removedDeprecatedMultiFormatRef:
+          $ref: '#/components/schemas/DeprecatedMultiFormatSchema'
+        removedDeprecatedMultiFormatNestedRef:
+          $ref: '#/components/schemas/DeprecatedMultiFormatRefWrapper'
+        removedDeprecatedMultiFormatPayloadRef:
+          $ref: '#/components/messages/messageWithDeprecatedMultiFormatPayload/payload'
+        removedDeprecatedMultiFormatHeadersRef:
+          $ref: '#/components/messages/messageWithDeprecatedMultiFormatHeaders/headers'
       required:
         - keptField
+    ContainerWithDeprecatedDefinition:
+      type: object
+      $defs:
+        DeprecatedDefinition:
+          type: string
+          deprecated: true
+      properties:
+        item:
+          $ref: '#/components/schemas/ContainerWithDeprecatedDefinition/$defs/DeprecatedDefinition'
+    DeprecatedMultiFormatSchema:
+      schemaFormat: 'application/schema+json;version=draft-07'
+      schema:
+        type: string
+        deprecated: true
+    DeprecatedMultiFormatRefWrapper:
+      schemaFormat: 'application/schema+json;version=draft-07'
+      schema:
+        $ref: '#/components/schemas/deprecatedHeadersSchema'
   servers:
     oldComponentBroker:
       host: old-component.example.com
@@ -235,6 +261,29 @@ components:
         properties:
           revivedHeader:
             type: string
+      payload:
+        type: string
+    messageReferencingContainerDefinitionProperty:
+      payload:
+        $ref: '#/components/schemas/ContainerWithDeprecatedDefinition/properties/item'
+    messageWithDeprecatedMultiFormatPayload:
+      payload:
+        schemaFormat: 'application/schema+json;version=draft-07'
+        schema:
+          type: object
+          deprecated: true
+          properties:
+            legacyField:
+              type: string
+    messageWithDeprecatedMultiFormatHeaders:
+      headers:
+        schemaFormat: 'application/schema+json;version=draft-07'
+        schema:
+          type: object
+          deprecated: true
+          properties:
+            legacyHeader:
+              type: string
       payload:
         type: string
   operations:

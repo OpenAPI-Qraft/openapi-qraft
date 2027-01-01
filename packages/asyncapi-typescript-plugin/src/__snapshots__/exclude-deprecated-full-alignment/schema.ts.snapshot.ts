@@ -82,6 +82,13 @@ export interface components {
             remappedReplyStatus?: operations["sendOrder"]["reply"]["messages"]["0"]["payload"]["status"];
             keptRevivedMergedHeaders?: components["messages"]["messageRevivingDeprecatedTraitHeaders"]["headers"];
         };
+        ContainerWithDeprecatedDefinition: {
+            item?: components["schemas"]["ContainerWithDeprecatedDefinition"]["$defs"]["DeprecatedDefinition"];
+            $defs: {
+                /** @deprecated */
+                DeprecatedDefinition: string;
+            };
+        };
     };
     messages: {
         revivedFromDeprecatedTrait: {
@@ -107,6 +114,13 @@ export interface components {
                 inlineObsoleteHeader?: string;
                 revivedHeader?: string;
             };
+        };
+        messageReferencingContainerDefinitionProperty: {
+            payload: components["schemas"]["ContainerWithDeprecatedDefinition"]["item"];
+        };
+        messageWithDeprecatedMultiFormatPayload: {};
+        messageWithDeprecatedMultiFormatHeaders: {
+            payload: string;
         };
     };
     parameters: never;

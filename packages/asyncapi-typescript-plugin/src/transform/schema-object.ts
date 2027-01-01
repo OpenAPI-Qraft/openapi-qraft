@@ -529,24 +529,10 @@ function transformSchemaObjectCore(
           );
         }
 
-        const { $ref, readOnly } =
-          typeof v === 'object'
-            ? {
-                $ref: '$ref' in v && v.$ref,
-                readOnly: 'readOnly' in v && v.readOnly,
-              }
-            : {};
+        const readOnly = typeof v === 'object' && 'readOnly' in v && v.readOnly;
 
-        if (options.ctx.excludeDeprecated) {
-          const resolved = $ref
-            ? options.ctx.resolve<SchemaObject>($ref as string)
-            : v;
-          if (
-            (resolved as SchemaObject)?.deprecated ||
-            isDeprecatedEntry(v, options.ctx)
-          ) {
-            continue;
-          }
+        if (isDeprecatedEntry(v, options.ctx)) {
+          continue;
         }
         const propOptions: TransformSchemaOptions = {
           ...options,

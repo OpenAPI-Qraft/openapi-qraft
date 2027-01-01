@@ -68,6 +68,18 @@ export interface operations {
             };
         };
     };
+    /**
+     * Reply Trait Title
+     * @description Inherited operation description
+     */
+    sendWithUnresolvableReplyRef: {
+        action: "send";
+        channel: channels["orders"];
+        reply: unknown;
+        readonly $refs?: {
+            readonly channel: "orders";
+        };
+    };
 }
 export interface components {
     schemas: {

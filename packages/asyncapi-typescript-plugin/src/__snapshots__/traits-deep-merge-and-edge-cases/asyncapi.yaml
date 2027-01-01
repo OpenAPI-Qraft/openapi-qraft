@@ -30,6 +30,15 @@ operations:
     reply:
       address:
         location: '$message.header#/overrideReplyTo'
+  sendWithUnresolvableReplyRef:
+    action: send
+    channel:
+      $ref: '#/channels/orders'
+    traits:
+      - $ref: '#/components/operationTraits/replyTrait'
+    # Intentional edge case: unresolvable external ref overriding trait reply
+    reply:
+      $ref: 'external.yaml#/components/replies/RemoteReply'
 components:
   schemas:
     BaseHeaders:
