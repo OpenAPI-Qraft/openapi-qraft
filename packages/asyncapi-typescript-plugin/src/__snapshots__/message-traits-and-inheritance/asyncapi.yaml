@@ -49,9 +49,13 @@ components:
             type: string
         required:
           - traceId
+    aliasTrait:
+      $ref: '#/components/messageTraits/baseTrait'
   correlationIds:
     'trace/id':
       location: '$message.header#/traceId'
+    aliasCorrelation:
+      $ref: '#/components/correlationIds/trace~1id'
   messages:
     nameless:
       payload:
@@ -86,6 +90,13 @@ components:
     fromEscapedTrait:
       traits:
         - $ref: '#/components/messageTraits/escaped~1trait'
+      payload:
+        type: string
+    fromChainedTraitAlias:
+      traits:
+        - $ref: '#/components/messageTraits/aliasTrait'
+      correlationId:
+        $ref: '#/components/correlationIds/aliasCorrelation'
       payload:
         type: string
     unresolvedTrait:

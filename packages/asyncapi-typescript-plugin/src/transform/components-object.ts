@@ -23,6 +23,7 @@ import {
 } from 'openapi-typescript';
 import ts from 'typescript';
 import {
+  buildLocalRefType,
   createIndexedAccessType,
   extractComponentKeyFromRef,
 } from '../utils/json-pointer.js';
@@ -272,14 +273,20 @@ function transformMessages(
     return items;
   }
 
-  for (const [name, message] of getEntries<AsyncAPIMessageObject>(
-    messages,
-    ctx
-  )) {
-    const subType = transformMessageObject(message, {
-      path: createRef(['components', 'messages', name]),
-      ctx,
-    });
+  for (const [name, message] of getEntries<
+    AsyncAPIMessageObject | ReferenceObject
+  >(messages, ctx)) {
+    if (!message || typeof message !== 'object') {
+      continue;
+    }
+
+    const subType =
+      '$ref' in message && typeof message.$ref === 'string'
+        ? buildLocalRefType(message.$ref)
+        : transformMessageObject(message as AsyncAPIMessageObject, {
+            path: createRef(['components', 'messages', name]),
+            ctx,
+          });
 
     const property = ts.factory.createPropertySignature(
       tsModifiers({ readonly: ctx.immutable }),
@@ -287,7 +294,9 @@ function transformMessages(
       undefined,
       subType
     );
-    addJSDocComment(message as unknown as any, property);
+    if (!('$ref' in message)) {
+      addJSDocComment(message as unknown as any, property);
+    }
     items.push(property);
   }
 
@@ -491,6 +500,18 @@ function transformMessageTraits(
       continue;
     }
 
+    if ('$ref' in trait && typeof trait.$ref === 'string') {
+      items.push(
+        ts.factory.createPropertySignature(
+          tsModifiers({ readonly: ctx.immutable }),
+          tsPropertyIndex(name),
+          undefined,
+          buildLocalRefType(trait.$ref)
+        )
+      );
+      continue;
+    }
+
     const traitObj = trait as Record<string, unknown>;
     const members: ts.TypeElement[] = [];
 
@@ -617,13 +638,18 @@ function transformReplyAddresses(
       continue;
     }
 
+    const isRef = '$ref' in address && typeof address.$ref === 'string';
     const property = ts.factory.createPropertySignature(
       tsModifiers({ readonly: ctx.immutable }),
       tsPropertyIndex(name),
       undefined,
-      createLocationDescriptionType(address, ctx)
+      isRef
+        ? buildLocalRefType((address as ReferenceObject).$ref)
+        : createLocationDescriptionType(address, ctx)
     );
-    addJSDocComment(address as unknown as any, property);
+    if (!isRef) {
+      addJSDocComment(address as unknown as any, property);
+    }
     items.push(property);
   }
 
@@ -645,13 +671,19 @@ function transformCorrelationIds(
       continue;
     }
 
+    const isRef =
+      '$ref' in correlationId && typeof correlationId.$ref === 'string';
     const property = ts.factory.createPropertySignature(
       tsModifiers({ readonly: ctx.immutable }),
       tsPropertyIndex(name),
       undefined,
-      createLocationDescriptionType(correlationId, ctx)
+      isRef
+        ? buildLocalRefType((correlationId as ReferenceObject).$ref)
+        : createLocationDescriptionType(correlationId, ctx)
     );
-    addJSDocComment(correlationId as unknown as any, property);
+    if (!isRef) {
+      addJSDocComment(correlationId as unknown as any, property);
+    }
     items.push(property);
   }
 

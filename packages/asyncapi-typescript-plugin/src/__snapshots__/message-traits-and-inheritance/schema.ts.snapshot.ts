@@ -32,6 +32,12 @@ export interface components {
             payload?: string;
             headers: components["messageTraits"]["escaped/trait"]["headers"];
         };
+        fromChainedTraitAlias: {
+            payload?: string;
+            headers: components["messageTraits"]["aliasTrait"]["headers"];
+            contentType: "text/plain";
+            correlationId: components["correlationIds"]["aliasCorrelation"];
+        };
         unresolvedTrait: {
             payload?: string;
         };
@@ -91,6 +97,7 @@ export interface components {
                 traceId: string;
             };
         };
+        aliasTrait: components["messageTraits"]["baseTrait"];
     };
     operationTraits: never;
     replyAddresses: never;
@@ -98,5 +105,6 @@ export interface components {
         "trace/id": {
             location: "$message.header#/traceId";
         };
+        aliasCorrelation: components["correlationIds"]["trace/id"];
     };
 }
