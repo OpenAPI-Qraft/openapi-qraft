@@ -1,5 +1,7 @@
 import '@qraft/test-utils/vitestFsMock';
+import type { AddressInfo } from 'node:net';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
@@ -15,6 +17,25 @@ function createResponseWithUrl(
   const response = new Response(body, init);
   Object.defineProperty(response, 'url', { value: url });
   return response;
+}
+
+async function startTestHttpServer(
+  handler: http.RequestListener
+): Promise<{ baseUrl: string; close: () => Promise<void> }> {
+  const server = http.createServer(handler);
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => resolve());
+  });
+  const address = server.address() as AddressInfo;
+  return {
+    baseUrl: `http://127.0.0.1:${address.port}`,
+    close: () =>
+      new Promise<void>((resolve, reject) => {
+        server.closeAllConnections?.();
+        server.close((error) => (error ? reject(error) : resolve()));
+      }),
+  };
 }
 
 describe('readSchema', () => {
@@ -333,98 +354,131 @@ describe('readSchema', () => {
     }
   });
 
-  it('preserves redirected response.url as finalUrl when resolving relative $refs', async () => {
-    const receivedHeaders = new Map<
-      string,
-      Record<string, string> | undefined
-    >();
-    const fetchMock = vi.fn(
-      async (input: string | URL | Request, init?: RequestInit) => {
-        const url = String(input);
-        receivedHeaders.set(
-          url,
-          init?.headers as Record<string, string> | undefined
+  it('follows real HTTP redirects via fetch, strips Authorization across origins, and resolves relative $refs against the redirected finalUrl', async () => {
+    const originRequests: Array<{
+      path: string;
+      headers: http.IncomingHttpHeaders;
+    }> = [];
+    const destinationRequests: Array<{
+      path: string;
+      headers: http.IncomingHttpHeaders;
+    }> = [];
+
+    const destinationServer = await startTestHttpServer((req, res) => {
+      const requestPath = req.url ?? '/';
+      destinationRequests.push({ path: requestPath, headers: req.headers });
+
+      if (requestPath === '/v2/spec.yaml') {
+        res.writeHead(200, { 'content-type': 'application/yaml' });
+        res.end(
+          [
+            'asyncapi: 3.0.0',
+            'info:',
+            '  title: Redirected Spec',
+            '  version: 1.0.0',
+            'components:',
+            '  schemas:',
+            '    RedirectedItem:',
+            '      $ref: ./alias.yaml',
+          ].join('\n')
         );
-
-        if (url === 'https://origin.example.com/entry.yaml') {
-          return createResponseWithUrl(
-            [
-              'asyncapi: 3.0.0',
-              'info:',
-              '  title: Redirected Spec',
-              '  version: 1.0.0',
-              'components:',
-              '  schemas:',
-              '    LocalToCdn:',
-              '      $ref: ./alias.yaml',
-            ].join('\n'),
-            'https://cdn.other.test/v2/spec.yaml',
-            { status: 200 }
-          );
-        }
-
-        if (url === 'https://cdn.other.test/v2/alias.yaml') {
-          return createResponseWithUrl(
-            'type: object\nproperties:\n  leaf:\n    $ref: ./leaf.yaml\n',
-            'https://cdn.other.test/v3/models/real.yaml',
-            { status: 200 }
-          );
-        }
-
-        if (url === 'https://cdn.other.test/v3/models/leaf.yaml') {
-          return new Response('type: string\n', { status: 200 });
-        }
-
-        return new Response('Not Found', {
-          status: 404,
-          statusText: 'Not Found',
-        });
+        return;
       }
-    );
 
-    vi.stubGlobal('fetch', fetchMock);
+      if (requestPath === '/v2/alias.yaml') {
+        res.writeHead(307, {
+          location: `${destinationServer.baseUrl}/v3/models/real.yaml`,
+        });
+        res.end();
+        return;
+      }
 
-    const bundled = await readSchema('https://origin.example.com/entry.yaml', {
-      httpHeaders: [
-        {
-          matches: 'https://origin.example.com/**',
-          name: 'X-Api-Key',
-          value: 'origin-secret',
-        },
-        {
-          matches: 'https://cdn.other.test/v3/**',
-          name: 'X-Cdn-Token',
-          value: 'cdn-v3-token',
-        },
-      ],
+      if (requestPath === '/v3/models/real.yaml') {
+        res.writeHead(200, { 'content-type': 'application/yaml' });
+        res.end('type: object\nproperties:\n  leaf:\n    $ref: ./leaf.yaml\n');
+        return;
+      }
+
+      if (requestPath === '/v3/models/leaf.yaml') {
+        res.writeHead(200, { 'content-type': 'application/yaml' });
+        res.end('type: string\n');
+        return;
+      }
+
+      res.writeHead(404);
+      res.end('Not Found');
     });
 
-    expect(bundled.components).toEqual({
-      schemas: {
-        LocalToCdn: { $ref: '#/components/schemas/real' },
-        real: {
-          type: 'object',
-          properties: {
-            leaf: { $ref: '#/components/schemas/leaf' },
+    const originServer = await startTestHttpServer((req, res) => {
+      const requestPath = req.url ?? '/';
+      originRequests.push({ path: requestPath, headers: req.headers });
+
+      if (requestPath === '/entry.yaml') {
+        res.writeHead(302, {
+          location: `${destinationServer.baseUrl}/v2/spec.yaml`,
+        });
+        res.end();
+        return;
+      }
+
+      res.writeHead(404);
+      res.end('Not Found');
+    });
+
+    try {
+      const bundled = await readSchema(`${originServer.baseUrl}/entry.yaml`, {
+        httpHeaders: [
+          {
+            matches: `${originServer.baseUrl}/**`,
+            name: 'Authorization',
+            value: 'Bearer origin-secret',
           },
-        },
-        leaf: { type: 'string' },
-      },
-    });
+          {
+            matches: `${destinationServer.baseUrl}/v3/**`,
+            name: 'X-Models-Token',
+            value: 'models-v3-token',
+          },
+        ],
+      });
 
-    expect(
-      receivedHeaders.get('https://origin.example.com/entry.yaml')
-    ).toEqual({
-      'X-Api-Key': 'origin-secret',
-    });
-    expect(receivedHeaders.get('https://cdn.other.test/v2/alias.yaml')).toEqual(
-      {}
-    );
-    expect(
-      receivedHeaders.get('https://cdn.other.test/v3/models/leaf.yaml')
-    ).toEqual({
-      'X-Cdn-Token': 'cdn-v3-token',
-    });
+      expect(bundled.components).toEqual({
+        schemas: {
+          RedirectedItem: { $ref: '#/components/schemas/real' },
+          real: {
+            type: 'object',
+            properties: {
+              leaf: { $ref: '#/components/schemas/leaf' },
+            },
+          },
+          leaf: { type: 'string' },
+        },
+      });
+
+      expect(originRequests).toHaveLength(1);
+      expect(originRequests[0].path).toBe('/entry.yaml');
+      expect(originRequests[0].headers.authorization).toBe(
+        'Bearer origin-secret'
+      );
+
+      expect(destinationRequests.map((entry) => entry.path)).toEqual([
+        '/v2/spec.yaml',
+        '/v2/alias.yaml',
+        '/v3/models/real.yaml',
+        '/v3/models/leaf.yaml',
+      ]);
+      // Cross-origin redirect drops Authorization per Fetch spec; follow-up refs match destination rules.
+      expect(destinationRequests[0].headers.authorization).toBeUndefined();
+      expect(destinationRequests[0].headers['x-models-token']).toBeUndefined();
+      expect(destinationRequests[1].headers.authorization).toBeUndefined();
+      expect(destinationRequests[1].headers['x-models-token']).toBeUndefined();
+      expect(destinationRequests[2].headers.authorization).toBeUndefined();
+      expect(destinationRequests[3].headers.authorization).toBeUndefined();
+      expect(destinationRequests[3].headers['x-models-token']).toBe(
+        'models-v3-token'
+      );
+    } finally {
+      await Promise.all([originServer.close(), destinationServer.close()]);
+    }
   });
 
   it('rejects HTTP responses whose resolved finalUrl uses a non-HTTP protocol', async () => {
