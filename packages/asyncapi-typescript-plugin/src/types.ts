@@ -1,4 +1,4 @@
-import type { AsyncAPIDocumentInterface } from '@qraft/asyncapi-plugin';
+import type { AsyncAPISchemaObject } from '@qraft/asyncapi-plugin';
 import type ts from 'typescript';
 
 export interface AsyncAPITSOptions {
@@ -105,8 +105,7 @@ export interface AsyncAPIContext {
   postTransform: AsyncAPITSOptions['postTransform'];
   injectFooter: ts.Node[];
   resolve<T>(ref: string): T | undefined;
-  document: AsyncAPIDocumentInterface;
-  rawSchema: Record<string, unknown>;
+  schema: AsyncAPISchemaObject;
 }
 
 export interface AsyncAPIChannelObject {

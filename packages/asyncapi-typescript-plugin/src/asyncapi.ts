@@ -1,4 +1,4 @@
-import type { AsyncAPIDocumentInterface } from '@qraft/asyncapi-plugin';
+import type { AsyncAPISchemaObject } from '@qraft/asyncapi-plugin';
 import type ts from 'typescript';
 import type { AsyncAPIContext, AsyncAPITSOptions } from './types.js';
 import { performance } from 'node:perf_hooks';
@@ -29,18 +29,13 @@ export function astToString(
   return openapiAstToString(ast, options);
 }
 
-export interface AsyncAPITSInput {
-  document: AsyncAPIDocumentInterface;
-  rawSchema: Record<string, unknown>;
-}
-
 /**
  * Resolves a local RFC 6901 JSON Pointer against `schema`, following chained local `$ref`s.
  *
  * @returns The resolved target value, or `undefined` if the pointer is non-local, missing, or cyclic.
  */
 export function resolveRef<T>(
-  schema: Record<string, unknown>,
+  schema: AsyncAPISchemaObject,
   $ref: string
 ): T | undefined {
   const visited = new Set<string>();
@@ -96,14 +91,12 @@ export function resolveRef<T>(
 }
 
 export default function asyncapiTS(
-  input: AsyncAPITSInput,
+  schema: AsyncAPISchemaObject,
   options: AsyncAPITSOptions = {}
 ): ts.Node[] {
   // Clear openapi-typescript's module-level enum cache so deduplicated enums
   // cannot leak across consecutive runs (e.g., multiple APIs in `qraft redocly`).
   enumCache.clear();
-
-  const { document, rawSchema } = input;
 
   const ctx: AsyncAPIContext = {
     alphabetize: options.alphabetize ?? false,
@@ -126,10 +119,9 @@ export default function asyncapiTS(
         ? options.postTransform
         : undefined,
     injectFooter: [],
-    document,
-    rawSchema,
+    schema,
     resolve<T>($ref: string): T | undefined {
-      return resolveRef<T>(rawSchema, $ref);
+      return resolveRef<T>(schema, $ref);
     },
   };
 

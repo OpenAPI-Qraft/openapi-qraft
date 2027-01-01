@@ -1,0 +1,10 @@
+name: OrderCreated
+summary: Published when an order is created
+headers:
+  $ref: ../shared/common.yaml#/components/schemas/TraceHeaders
+payload:
+  $ref: ../schemas/order.yaml
+correlationId:
+  $ref: ../shared/common.yaml#/components/correlationIds/OrderCorrelation
+traits:
+  - $ref: ../shared/common.yaml#/components/messageTraits/StandardHeaders

@@ -76,7 +76,7 @@ export function transformServerObject(
 export default function transformServersObject(
   ctx: AsyncAPIContext
 ): ts.TypeNode {
-  const serversObj = ctx.rawSchema.servers as
+  const serversObj = ctx.schema.servers as
     | Record<string, AsyncAPIServerObject | ReferenceObject>
     | undefined;
 

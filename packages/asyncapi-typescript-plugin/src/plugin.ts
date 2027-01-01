@@ -49,16 +49,13 @@ export const plugin: QraftCommandPlugin<QraftCommand> = {
       )
       .action(
         'asyncapi-typescript',
-        async ({ output, args, reporter, document, rawSchema }) => {
+        async ({ output, args, reporter, schema }) => {
           reporter.step('Generating AsyncAPI Document Types...');
 
-          const code = generateSchemaTypes(
-            { document, rawSchema },
-            {
-              args,
-              silent: true,
-            }
-          );
+          const code = generateSchemaTypes(schema, {
+            args,
+            silent: true,
+          });
 
           return [
             {

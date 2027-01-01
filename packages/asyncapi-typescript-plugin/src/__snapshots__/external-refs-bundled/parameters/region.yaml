@@ -1,0 +1,4 @@
+description: Deployment region
+enum:
+  - us
+  - eu

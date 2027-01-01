@@ -1,9 +1,9 @@
-import type { AsyncAPITSInput } from './asyncapi.js';
+import type { AsyncAPISchemaObject } from '@qraft/asyncapi-plugin';
 import type { AsyncAPITSOptions } from './types.js';
 import asyncapiTS, { astToString } from './asyncapi.js';
 
 export function generateSchemaTypes(
-  input: AsyncAPITSInput,
+  schema: AsyncAPISchemaObject,
   {
     silent,
     args,
@@ -12,7 +12,7 @@ export function generateSchemaTypes(
     args: Omit<AsyncAPITSOptions, 'silent' | 'transform' | 'postTransform'>;
   }
 ): string {
-  const ast = asyncapiTS(input, {
+  const ast = asyncapiTS(schema, {
     alphabetize: args.alphabetize,
     additionalProperties: args.additionalProperties,
     defaultNonNullable: args.defaultNonNullable,

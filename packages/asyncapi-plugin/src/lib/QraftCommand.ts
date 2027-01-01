@@ -1,10 +1,10 @@
-// eslint-disable-next-line import-x/no-extraneous-dependencies
-import type { AsyncAPIDocumentInterface } from '@asyncapi/parser';
 import type {
   QraftCommandActionOptions,
   QraftCommandOptions,
   TaskReporter,
 } from '@qraft/plugin';
+import type { RedoclyHttpHeader } from '@qraft/plugin/lib/loadRedoclyConfig';
+import type { AsyncAPISchemaObject } from './readSchema.js';
 import { URL } from 'node:url';
 import {
   handleSchemaInput,
@@ -16,7 +16,10 @@ import {
   ASYNCAPI_QRAFT_REDOC_CONFIG_KEY,
   getRedocAPIsToQraft,
 } from '@qraft/plugin/lib/getRedocAPIsToQraft';
-import { loadRedoclyConfig } from '@qraft/plugin/lib/loadRedoclyConfig';
+import {
+  getRedoclyResolveHttpHeaders,
+  loadRedoclyConfig,
+} from '@qraft/plugin/lib/loadRedoclyConfig';
 import { createRedoclyOption } from '@qraft/plugin/lib/resolveRedoclyPlan';
 import { packageVersion } from '../packageVersion.js';
 
@@ -38,14 +41,19 @@ export class QraftCommand extends QraftCommandBase<AsyncAPIQraftCommandActionOpt
     args: Record<string, any>,
     task: TaskReporter
   ): Promise<AsyncAPIQraftCommandActionOptions> {
-    const input = args.redocly
+    const resolvedInput = args.redocly
       ? await handleRedoclySchemaInput(args.redocly, inputs[0], this.cwd)
-      : handleSchemaInput(inputs[0], this.cwd, 'AsyncAPI Document');
+      : {
+          input: handleSchemaInput(inputs[0], this.cwd, 'AsyncAPI Document'),
+          httpHeaders: undefined,
+        };
 
     task.step('Reading AsyncAPI Document...');
 
     const { readSchema } = await import('./readSchema.js');
-    const { document, rawSchema } = await readSchema(input);
+    const schema = await readSchema(resolvedInput.input, {
+      httpHeaders: resolvedInput.httpHeaders,
+    });
 
     const outputDir = normalizeOutputDirPath(args.outputDir);
 
@@ -53,8 +61,7 @@ export class QraftCommand extends QraftCommandBase<AsyncAPIQraftCommandActionOpt
       inputs,
       args,
       reporter: task,
-      document,
-      rawSchema,
+      schema,
       output: {
         dir: outputDir,
         clean: args.clean,
@@ -68,15 +75,14 @@ export class QraftCommand extends QraftCommandBase<AsyncAPIQraftCommandActionOpt
 }
 
 export interface AsyncAPIQraftCommandActionOptions extends QraftCommandActionOptions {
-  document: AsyncAPIDocumentInterface;
-  rawSchema: Record<string, unknown>;
+  schema: AsyncAPISchemaObject;
 }
 
 async function handleRedoclySchemaInput(
-  redoclyConfigPath: string,
+  redoclyConfigPath: string | true,
   inputAPIName: string,
   cwd: URL
-) {
+): Promise<{ input: URL; httpHeaders: RedoclyHttpHeader[] }> {
   if (!inputAPIName) {
     throw new QraftCliError(
       'No API specified. Please specify the API to be generated.',
@@ -84,7 +90,7 @@ async function handleRedoclySchemaInput(
     );
   }
 
-  const redoc = await loadRedoclyConfig(String(redoclyConfigPath), cwd);
+  const redoc = await loadRedoclyConfig(redoclyConfigPath, cwd);
 
   const api = getRedocAPIsToQraft(
     redoc,
@@ -93,11 +99,15 @@ async function handleRedoclySchemaInput(
     inputAPIName
   )[inputAPIName];
 
-  if (!api)
+  if (!api) {
     throw new QraftCliError(
-      `API not found in Redocly API (${inputAPIName}) found in the Redocly configuration: ${inputAPIName}. Please specify the correct API.`,
+      `API "${inputAPIName}" was not found in the Redocly configuration. Please specify the correct API.`,
       { code: 'ERR_MISSING_API' }
     );
+  }
 
-  return new URL(api['root'], cwd);
+  return {
+    input: new URL(api['root'], cwd),
+    httpHeaders: getRedoclyResolveHttpHeaders(redoc, inputAPIName),
+  };
 }
