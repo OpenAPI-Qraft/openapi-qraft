@@ -8,6 +8,8 @@ const ASYNCAPI_ROOT_SEGMENTS = new Set([
   'components',
 ]);
 
+const RFC6901_ARRAY_INDEX_RE = /^(?:0|[1-9]\d*)$/;
+
 /**
  * Builds a TypeScript indexed access type node from a local RFC 6901 JSON Pointer (`#/...`).
  *
@@ -59,18 +61,23 @@ export function buildLocalRefType(ref: string): ts.TypeNode {
       continue;
     }
 
-    if (
-      segment === 'prefixItems' &&
-      i + 1 < segments.length &&
-      /^\d+$/.test(segments[i + 1])
-    ) {
+    if (segment === 'prefixItems') {
+      if (
+        i + 1 >= segments.length ||
+        !RFC6901_ARRAY_INDEX_RE.test(segments[i + 1])
+      ) {
+        return UNKNOWN;
+      }
       type = addNumericIndexedAccess(type, Number(segments[i + 1]));
       i += 1;
       continue;
     }
 
     if (segment === 'items') {
-      if (i + 1 < segments.length && /^\d+$/.test(segments[i + 1])) {
+      if (
+        i + 1 < segments.length &&
+        RFC6901_ARRAY_INDEX_RE.test(segments[i + 1])
+      ) {
         type = addNumericIndexedAccess(type, Number(segments[i + 1]));
         i += 1;
       } else {

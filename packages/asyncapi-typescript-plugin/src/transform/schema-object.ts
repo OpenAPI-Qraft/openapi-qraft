@@ -78,7 +78,11 @@ function transformSchemaObjectInternal(
       typeof schemaObject === 'object' &&
       schemaObject !== null &&
       !('$ref' in schemaObject) &&
-      schemaObject.nullable
+      (schemaObject.nullable ||
+        (Array.isArray(schemaObject.type) &&
+          schemaObject.type.some(
+            (entry) => entry === 'null' || entry === null
+          )))
     ) {
       type = tsNullable([type]);
     }

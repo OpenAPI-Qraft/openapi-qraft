@@ -264,6 +264,22 @@ describe('buildLocalRefType', () => {
       )
     ).toBe('components["schemas"]["Tuple"][0]');
     expect(
+      printTypeNode(buildLocalRefType('#/components/schemas/Tuple/prefixItems'))
+    ).toBe('unknown');
+    expect(
+      printTypeNode(
+        buildLocalRefType('#/components/schemas/Tuple/prefixItems/foo')
+      )
+    ).toBe('unknown');
+    expect(
+      printTypeNode(
+        buildLocalRefType('#/components/schemas/Tuple/prefixItems/01')
+      )
+    ).toBe('unknown');
+    expect(
+      printTypeNode(buildLocalRefType('#/components/schemas/Tuple/items/01'))
+    ).toBe('components["schemas"]["Tuple"][number]["01"]');
+    expect(
       printTypeNode(
         buildLocalRefType('#/components/schemas/Tuple/items/0/properties/id')
       )
@@ -620,6 +636,33 @@ describe('enumCache isolation and ctx.transform', () => {
     // Once each for NullableDate, Typeless, Holder, requiredDate, and refProp.
     expect(transformSpy).toHaveBeenCalledTimes(5);
     expect(postTransformSpy).toHaveBeenCalledTimes(5);
+  });
+
+  it('preserves nullable unions for JSON Schema type arrays when ctx.transform overrides the type', () => {
+    const code = renderAsyncAPI(
+      {
+        asyncapi: '3.0.0',
+        info: { title: 'Type Array Nullable Transform', version: '1.0.0' },
+        components: {
+          schemas: {
+            NullableDate: {
+              type: ['string', 'null'],
+              format: 'date-time',
+            },
+          },
+        },
+      },
+      {
+        transform: (schemaObject) => {
+          if (schemaObject.format === 'date-time') {
+            return ts.factory.createTypeReferenceNode('Date');
+          }
+          return undefined;
+        },
+      }
+    );
+
+    expect(code).toContain('NullableDate: Date | null;');
   });
 });
 
