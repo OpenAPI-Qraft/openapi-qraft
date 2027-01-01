@@ -5,12 +5,12 @@ import type {
 } from '../types.js';
 import {
   addJSDocComment,
-  oapiRef,
+  getEntries,
   tsModifiers,
   tsPropertyIndex,
-} from 'openapi-typescript/dist/lib/ts.js';
-import { getEntries } from 'openapi-typescript/dist/lib/utils.js';
+} from 'openapi-typescript';
 import ts from 'typescript';
+import { buildLocalRefType } from '../utils/json-pointer.js';
 
 export function transformServerObject(
   server: AsyncAPIServerObject,
@@ -94,7 +94,7 @@ export default function transformServersObject(
     let serverType: ts.TypeNode;
 
     if ('$ref' in server) {
-      serverType = oapiRef((server as ReferenceObject).$ref);
+      serverType = buildLocalRefType((server as ReferenceObject).$ref);
     } else {
       serverType = transformServerObject(server as AsyncAPIServerObject, ctx);
     }

@@ -7,14 +7,15 @@ import type {
 } from '../types.js';
 import {
   addJSDocComment,
-  oapiRef,
+  getEntries,
   tsLiteral,
   tsModifiers,
   tsPropertyIndex,
-} from 'openapi-typescript/dist/lib/ts.js';
-import { getEntries } from 'openapi-typescript/dist/lib/utils.js';
+} from 'openapi-typescript';
 import ts from 'typescript';
 import {
+  buildLocalRefType,
+  createIndexedAccessType,
   extractChannelKeyFromRef,
   extractChannelMessageRef,
 } from '../utils/json-pointer.js';
@@ -187,10 +188,7 @@ function transformOperationChannelRef(
       tsModifiers({ readonly: ctx.immutable }),
       tsPropertyIndex('channel'),
       undefined,
-      ts.factory.createIndexedAccessTypeNode(
-        ts.factory.createTypeReferenceNode('channels'),
-        createStringLiteralType(channelId)
-      )
+      createIndexedAccessType('channels', [channelId])
     ),
   };
 }
@@ -208,20 +206,15 @@ function transformOperationMessages(
         const channelMessageRef = extractChannelMessageRef(message.$ref);
         if (channelMessageRef) {
           messageTypes.push(
-            ts.factory.createIndexedAccessTypeNode(
-              ts.factory.createIndexedAccessTypeNode(
-                ts.factory.createIndexedAccessTypeNode(
-                  ts.factory.createTypeReferenceNode('channels'),
-                  createStringLiteralType(channelMessageRef.channelId)
-                ),
-                createStringLiteralType('messages')
-              ),
-              createStringLiteralType(channelMessageRef.messageKey)
-            )
+            createIndexedAccessType('channels', [
+              channelMessageRef.channelId,
+              'messages',
+              channelMessageRef.messageKey,
+            ])
           );
           messageKeys.push(channelMessageRef.messageKey);
         } else {
-          messageTypes.push(oapiRef(message.$ref));
+          messageTypes.push(buildLocalRefType(message.$ref));
         }
       }
     }

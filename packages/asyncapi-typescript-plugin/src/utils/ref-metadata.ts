@@ -2,7 +2,7 @@ import {
   QUESTION_TOKEN,
   tsModifiers,
   tsPropertyIndex,
-} from 'openapi-typescript/dist/lib/ts.js';
+} from 'openapi-typescript';
 import ts from 'typescript';
 
 /**

@@ -15,7 +15,7 @@ export interface operations {
         ];
         reply: {
             messages: [
-                channels["orders"]["messages"]["acknowledgment"]
+                unknown
             ];
         };
     };
