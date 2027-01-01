@@ -925,4 +925,335 @@ describe('bundleAsyncAPIDocument', () => {
     ]);
     expect(loadDocument).toHaveBeenCalledTimes(1);
   });
+
+  it('tracks active JSON Schema $id base URI for relative external $refs in external schemas', async () => {
+    const { loadDocument } = createMemoryLoader({
+      'file:///workspace/schemas/order.json': {
+        $id: 'nested/order.json',
+        type: 'object',
+        properties: {
+          item: { $ref: 'item.json' },
+        },
+      },
+      'file:///workspace/schemas/nested/item.json': {
+        type: 'object',
+        properties: {
+          productCode: { type: 'string' },
+        },
+      },
+    });
+
+    const bundled = await bundleAsyncAPIDocument(
+      {
+        asyncapi: '3.0.0',
+        info: { title: 'Schema Id Base Uri', version: '1.0.0' },
+        components: {
+          schemas: {
+            Order: { $ref: './schemas/order.json' },
+          },
+        },
+      },
+      {
+        baseUri: 'file:///workspace/asyncapi.yaml',
+        loadDocument,
+      }
+    );
+
+    expect(loadDocument).toHaveBeenCalledWith(
+      'file:///workspace/schemas/order.json'
+    );
+    expect(loadDocument).toHaveBeenCalledWith(
+      'file:///workspace/schemas/nested/item.json'
+    );
+
+    const schemas = (
+      bundled.components as Record<string, Record<string, unknown>>
+    ).schemas;
+    expect(schemas.order).toMatchObject({
+      $id: 'nested/order.json',
+      properties: {
+        item: { $ref: '#/components/schemas/item' },
+      },
+    });
+    expect(schemas.item).toEqual({
+      type: 'object',
+      properties: {
+        productCode: { type: 'string' },
+      },
+    });
+  });
+
+  it('resolves nested $id overrides relative to the outer active $id', async () => {
+    const { loadDocument } = createMemoryLoader({
+      'file:///workspace/schemas/order.json': {
+        $id: 'nested/order.json',
+        type: 'object',
+        properties: {
+          detail: {
+            $id: 'deep/sub.json',
+            type: 'object',
+            properties: {
+              leaf: { $ref: 'leaf.json' },
+            },
+          },
+          directSibling: {
+            $id: 'direct.json',
+            $ref: 'leaf.json',
+          },
+        },
+      },
+      'file:///workspace/schemas/nested/deep/leaf.json': {
+        type: 'string',
+      },
+      'file:///workspace/schemas/nested/leaf.json': {
+        type: 'number',
+      },
+    });
+
+    const bundled = await bundleAsyncAPIDocument(
+      {
+        asyncapi: '3.0.0',
+        info: { title: 'Nested Schema Ids', version: '1.0.0' },
+        components: {
+          schemas: {
+            Order: { $ref: './schemas/order.json' },
+          },
+        },
+      },
+      {
+        baseUri: 'file:///workspace/asyncapi.yaml',
+        loadDocument,
+      }
+    );
+
+    const schemas = (
+      bundled.components as Record<string, Record<string, unknown>>
+    ).schemas;
+    expect(schemas.leaf).toEqual({ type: 'string' });
+    expect(schemas.leaf_2).toEqual({ type: 'number' });
+    expect(schemas.order).toMatchObject({
+      properties: {
+        detail: {
+          $id: 'deep/sub.json',
+          properties: {
+            leaf: { $ref: '#/components/schemas/leaf' },
+          },
+        },
+        directSibling: {
+          $id: 'direct.json',
+          $ref: '#/components/schemas/leaf_2',
+        },
+      },
+    });
+  });
+
+  it('inherits ancestor $id when jumping into an external fragment $ref', async () => {
+    const { loadDocument } = createMemoryLoader({
+      'file:///workspace/schemas/order.json': {
+        $id: 'nested/order.json',
+        $defs: {
+          LineItem: {
+            type: 'object',
+            properties: {
+              product: { $ref: 'product.json' },
+            },
+          },
+        },
+      },
+      'file:///workspace/schemas/nested/product.json': {
+        type: 'object',
+        properties: {
+          name: { type: 'string' },
+        },
+      },
+    });
+
+    const bundled = await bundleAsyncAPIDocument(
+      {
+        asyncapi: '3.0.0',
+        info: { title: 'Fragment Ancestor Id', version: '1.0.0' },
+        components: {
+          schemas: {
+            Item: { $ref: './schemas/order.json#/$defs/LineItem' },
+          },
+        },
+      },
+      {
+        baseUri: 'file:///workspace/asyncapi.yaml',
+        loadDocument,
+      }
+    );
+
+    expect(loadDocument).toHaveBeenCalledWith(
+      'file:///workspace/schemas/nested/product.json'
+    );
+    const schemas = (
+      bundled.components as Record<string, Record<string, unknown>>
+    ).schemas;
+    expect(schemas.LineItem).toEqual({
+      type: 'object',
+      properties: {
+        product: { $ref: '#/components/schemas/product' },
+      },
+    });
+    expect(schemas.product).toEqual({
+      type: 'object',
+      properties: {
+        name: { type: 'string' },
+      },
+    });
+  });
+
+  it('resolves local fragments against currentDocument and ignores non-fetchable $id schemes', async () => {
+    const { loadDocument } = createMemoryLoader({
+      'file:///workspace/schemas/canonical.json': {
+        $id: 'https://example.com/schemas/canonical.json',
+        type: 'object',
+        properties: {
+          local: { $ref: '#/$defs/LocalItem' },
+        },
+        $defs: {
+          LocalItem: {
+            type: 'string',
+          },
+        },
+      },
+      'file:///workspace/schemas/urn-schema.json': {
+        $id: 'urn:example:order',
+        type: 'object',
+        properties: {
+          sibling: { $ref: 'sibling.json' },
+        },
+      },
+      'file:///workspace/schemas/anchor-schema.json': {
+        $id: '#orderAnchor',
+        type: 'object',
+        properties: {
+          sibling: { $ref: 'sibling.json' },
+        },
+      },
+      'file:///workspace/schemas/sibling.json': {
+        type: 'boolean',
+      },
+    });
+
+    const bundled = await bundleAsyncAPIDocument(
+      {
+        asyncapi: '3.0.0',
+        info: { title: 'Local And Fallback Ids', version: '1.0.0' },
+        components: {
+          schemas: {
+            Canonical: { $ref: './schemas/canonical.json' },
+            UrnSchema: { $ref: './schemas/urn-schema.json' },
+            AnchorSchema: { $ref: './schemas/anchor-schema.json' },
+          },
+        },
+      },
+      {
+        baseUri: 'file:///workspace/asyncapi.yaml',
+        loadDocument,
+      }
+    );
+
+    expect(loadDocument).toHaveBeenCalledTimes(4);
+    expect(loadDocument).not.toHaveBeenCalledWith(
+      'https://example.com/schemas/canonical.json'
+    );
+    expect(loadDocument).toHaveBeenCalledWith(
+      'file:///workspace/schemas/sibling.json'
+    );
+
+    const schemas = (
+      bundled.components as Record<string, Record<string, unknown>>
+    ).schemas;
+    expect(schemas.canonical).toMatchObject({
+      properties: {
+        local: { $ref: '#/components/schemas/LocalItem' },
+      },
+    });
+    expect(schemas.LocalItem).toEqual({ type: 'string' });
+    expect(schemas['urn-schema']).toMatchObject({
+      properties: {
+        sibling: { $ref: '#/components/schemas/sibling' },
+      },
+    });
+    expect(schemas['anchor-schema']).toMatchObject({
+      properties: {
+        sibling: { $ref: '#/components/schemas/sibling' },
+      },
+    });
+  });
+
+  it('does not treat a schema property literally named $id as a JSON Schema $id keyword', async () => {
+    const { loadDocument } = createMemoryLoader({
+      'file:///workspace/schemas/entity.json': {
+        type: 'object',
+        properties: {
+          $id: 'wrong-dir/not-a-keyword.json',
+          nested: { $ref: 'sibling.json' },
+        },
+      },
+      'file:///workspace/schemas/sibling.json': {
+        type: 'string',
+      },
+    });
+
+    const bundled = await bundleAsyncAPIDocument(
+      {
+        asyncapi: '3.0.0',
+        info: { title: 'Literal $id Property', version: '1.0.0' },
+        components: {
+          schemas: {
+            Entity: { $ref: './schemas/entity.json' },
+          },
+        },
+      },
+      {
+        baseUri: 'file:///workspace/asyncapi.yaml',
+        loadDocument,
+      }
+    );
+
+    expect(loadDocument).toHaveBeenCalledWith(
+      'file:///workspace/schemas/sibling.json'
+    );
+    const schemas = (
+      bundled.components as Record<string, Record<string, unknown>>
+    ).schemas;
+    expect(schemas.entity).toEqual({
+      type: 'object',
+      properties: {
+        $id: 'wrong-dir/not-a-keyword.json',
+        nested: { $ref: '#/components/schemas/sibling' },
+      },
+    });
+  });
+
+  it('rejects relative $refs resolved via a file:// $id inside a remote http(s) document', async () => {
+    const { loadDocument } = createMemoryLoader({});
+
+    await expect(
+      bundleAsyncAPIDocument(
+        {
+          asyncapi: '3.0.0',
+          info: { title: 'Remote File Id Escape', version: '1.0.0' },
+          components: {
+            schemas: {
+              Attempt: {
+                $id: 'file:///etc/passwd',
+                $ref: 'secret.json',
+              },
+            },
+          },
+        },
+        {
+          baseUri: 'https://specs.example.com/asyncapi.yaml',
+          loadDocument,
+        }
+      )
+    ).rejects.toMatchObject({
+      code: 'ERR_FORBIDDEN_REF_SCHEME',
+    });
+    expect(loadDocument).not.toHaveBeenCalled();
+  });
 });

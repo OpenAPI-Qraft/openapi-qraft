@@ -147,6 +147,7 @@ export async function bundleAsyncAPIDocument(
     rootDocument,
     rootDocument,
     rootBaseUri,
+    rootBaseUri,
     true,
     [],
     state
@@ -222,6 +223,7 @@ async function bundleValue(
   value: unknown,
   currentDocument: unknown,
   currentDocumentUri: string | undefined,
+  activeBaseUri: string | undefined,
   isRootDocument: boolean,
   pathSegments: readonly string[],
   state: BundlerState
@@ -234,6 +236,7 @@ async function bundleValue(
           value[index],
           currentDocument,
           currentDocumentUri,
+          activeBaseUri,
           isRootDocument,
           [...pathSegments, String(index)],
           state
@@ -247,12 +250,20 @@ async function bundleValue(
     return value;
   }
 
+  const nextBaseUri = resolveSchemaBaseUri(
+    value,
+    pathSegments,
+    currentDocumentUri,
+    activeBaseUri
+  );
+
   if (typeof value.$ref === 'string') {
     return bundleReferenceObject(
       value,
       value.$ref,
       currentDocument,
       currentDocumentUri,
+      nextBaseUri,
       isRootDocument,
       pathSegments,
       state
@@ -270,6 +281,7 @@ async function bundleValue(
             entryValue,
             currentDocument,
             currentDocumentUri,
+            nextBaseUri,
             isRootDocument,
             [...pathSegments, key],
             state
@@ -284,6 +296,7 @@ async function bundleReferenceObject(
   ref: string,
   currentDocument: unknown,
   currentDocumentUri: string | undefined,
+  activeBaseUri: string | undefined,
   isRootDocument: boolean,
   pathSegments: readonly string[],
   state: BundlerState
@@ -293,6 +306,7 @@ async function bundleReferenceObject(
     siblingEntries,
     currentDocument,
     currentDocumentUri,
+    activeBaseUri,
     isRootDocument,
     pathSegments,
     state
@@ -327,7 +341,8 @@ async function bundleReferenceObject(
     targetDocumentUri = resolveExternalDocumentUri(
       parsedRef.documentPart,
       ref,
-      currentDocumentUri
+      currentDocumentUri,
+      activeBaseUri
     );
 
     // If an external document references back to the root document (with or without a fragment),
@@ -406,10 +421,17 @@ async function bundleReferenceObject(
   const bucketMap = getOrCreateBucketMap(state.hoistedBuckets, bucket);
   bucketMap.set(assignedKey, undefined);
 
+  const targetBaseUri = resolvePointerBaseUri(
+    targetDocument,
+    pointerSegments,
+    targetDocumentUri,
+    bucket
+  );
   const bundledTarget = await bundleValue(
     targetValue,
     targetDocument,
     targetDocumentUri,
+    targetBaseUri,
     false,
     ['components', bucket, assignedKey],
     state
@@ -426,6 +448,7 @@ async function bundleSiblingEntries(
   siblingEntries: Record<string, unknown>,
   currentDocument: unknown,
   currentDocumentUri: string | undefined,
+  activeBaseUri: string | undefined,
   isRootDocument: boolean,
   pathSegments: readonly string[],
   state: BundlerState
@@ -441,6 +464,7 @@ async function bundleSiblingEntries(
             entryValue,
             currentDocument,
             currentDocumentUri,
+            activeBaseUri,
             isRootDocument,
             [...pathSegments, key],
             state
@@ -871,12 +895,135 @@ function parseRefString(ref: string): ParsedRef {
   };
 }
 
+function resolveSchemaBaseUri(
+  value: Record<string, unknown>,
+  pathSegments: readonly string[],
+  currentDocumentUri: string | undefined,
+  activeBaseUri: string | undefined
+): string | undefined {
+  const resolved = resolveContextAtPath(pathSegments);
+  if (
+    !resolved ||
+    resolved.context !== 'schemas' ||
+    !isAtSchemaNode(resolved.remaining)
+  ) {
+    return activeBaseUri;
+  }
+
+  return resolveIdBaseUri(value.$id, currentDocumentUri, activeBaseUri);
+}
+
+function resolvePointerBaseUri(
+  targetDocument: unknown,
+  pointerSegments: readonly string[],
+  targetDocumentUri: string,
+  bucket: ComponentBucket
+): string | undefined {
+  if (pointerSegments.length === 0) {
+    return targetDocumentUri;
+  }
+
+  const hasAsyncApiRoot =
+    isPlainObject(targetDocument) &&
+    typeof targetDocument.asyncapi === 'string';
+  const ancestorSegments = pointerSegments.slice(0, -1);
+
+  let baseUri: string | undefined = targetDocumentUri;
+  let current: unknown = targetDocument;
+
+  for (let index = 0; index <= ancestorSegments.length; index++) {
+    const prefix = ancestorSegments.slice(0, index);
+    if (
+      isPlainObject(current) &&
+      isSchemaContextPath(prefix, hasAsyncApiRoot, bucket)
+    ) {
+      baseUri = resolveIdBaseUri(current.$id, targetDocumentUri, baseUri);
+    }
+
+    if (index < ancestorSegments.length) {
+      const segment = ancestorSegments[index];
+      if (Array.isArray(current)) {
+        current = current[Number(segment)];
+      } else if (
+        isPlainObject(current) &&
+        Object.prototype.hasOwnProperty.call(current, segment)
+      ) {
+        current = current[segment];
+      } else {
+        break;
+      }
+    }
+  }
+
+  return baseUri;
+}
+
+function isSchemaContextPath(
+  prefix: readonly string[],
+  hasAsyncApiRoot: boolean,
+  bucket: ComponentBucket
+): boolean {
+  if (hasAsyncApiRoot) {
+    const resolved = resolveContextAtPath(prefix);
+    return (
+      resolved !== undefined &&
+      resolved.context === 'schemas' &&
+      isAtSchemaNode(resolved.remaining)
+    );
+  }
+
+  return bucket === 'schemas' && isAtSchemaNode(prefix);
+}
+
+function resolveIdBaseUri(
+  rawId: unknown,
+  currentDocumentUri: string | undefined,
+  activeBaseUri: string | undefined
+): string | undefined {
+  if (typeof rawId !== 'string') {
+    return activeBaseUri;
+  }
+
+  const hashIndex = rawId.indexOf('#');
+  const idDocPart = (
+    hashIndex === -1 ? rawId : rawId.slice(0, hashIndex)
+  ).trim();
+  if (idDocPart === '') {
+    return activeBaseUri;
+  }
+
+  const hasExplicitScheme = /^[a-zA-Z][a-zA-Z\d+.-]*:/.test(idDocPart);
+  const resolutionBase = activeBaseUri ?? currentDocumentUri;
+
+  let resolvedUrl: URL;
+  try {
+    resolvedUrl = hasExplicitScheme
+      ? new URL(idDocPart)
+      : new URL(idDocPart, resolutionBase);
+  } catch {
+    return activeBaseUri;
+  }
+
+  if (
+    resolvedUrl.protocol !== 'file:' &&
+    resolvedUrl.protocol !== 'http:' &&
+    resolvedUrl.protocol !== 'https:'
+  ) {
+    return activeBaseUri;
+  }
+
+  resolvedUrl.hash = '';
+  return resolvedUrl.href;
+}
+
 function resolveExternalDocumentUri(
   documentPart: string,
   fullRef: string,
-  currentDocumentUri: string | undefined
+  currentDocumentUri: string | undefined,
+  activeBaseUri: string | undefined
 ): string {
   const hasExplicitScheme = /^[a-zA-Z][a-zA-Z\d+.-]*:/.test(documentPart);
+  const resolutionBase = activeBaseUri ?? currentDocumentUri;
   let targetUrl: URL;
 
   if (hasExplicitScheme) {
@@ -889,7 +1036,7 @@ function resolveExternalDocumentUri(
       );
     }
   } else {
-    if (!currentDocumentUri) {
+    if (!resolutionBase) {
       throw new QraftCliError(
         `Cannot resolve relative external $ref "${fullRef}" without a base file path or URL.`,
         { code: 'ERR_UNRESOLVABLE_REF' }
@@ -897,10 +1044,10 @@ function resolveExternalDocumentUri(
     }
 
     try {
-      targetUrl = new URL(documentPart, currentDocumentUri);
+      targetUrl = new URL(documentPart, resolutionBase);
     } catch (error) {
       throw new QraftCliError(
-        `Invalid relative external $ref "${fullRef}" resolved against "${currentDocumentUri}".`,
+        `Invalid relative external $ref "${fullRef}" resolved against "${resolutionBase}".`,
         { code: 'ERR_UNRESOLVABLE_REF', cause: error }
       );
     }
