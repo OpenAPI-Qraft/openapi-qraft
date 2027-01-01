@@ -1,0 +1,185 @@
+asyncapi: '3.0.0'
+info:
+  title: Optionality Baseline
+  version: '1.0.0'
+defaultContentType: application/json
+channels:
+  notifications:
+    title: Notifications Channel
+    summary: Channel summary text
+    description: Delivers notification messages
+    address: /notifications/{region}/{topic}/{channelId}/{tenantId}
+    parameters:
+      region:
+        $ref: '#/components/parameters/region'
+      channelId:
+        $ref: '#/components/parameters/channelId'
+      topic:
+        description: Notification topic name
+        default: general
+        location: '$message.header#/topic'
+        enum:
+          - general
+          - alerts
+      tenantId:
+        description: Tenant identifier
+        location: '$message.header#/tenantId'
+    messages:
+      alert:
+        $ref: '#/components/messages/primitiveString'
+operations:
+  receiveNotification:
+    action: receive
+    title: Receive Notification
+    summary: Summary of receive notification
+    description: Description of receive notification
+    channel:
+      $ref: '#/channels/notifications'
+    messages:
+      - $ref: '#/channels/notifications/messages/alert'
+components:
+  parameters:
+    region:
+      description: Geographic region code
+      default: europe
+      location: '$message.header#/region'
+      enum:
+        - europe
+        - america
+    channelId:
+      description: Channel identifier
+      location: '$message.header#/channelId'
+  messages:
+    primitiveString:
+      payload:
+        type: string
+      headers:
+        type: string
+    primitiveNumber:
+      payload:
+        type: number
+      headers:
+        type: number
+    primitiveBoolean:
+      payload:
+        type: boolean
+      headers:
+        type: boolean
+    numberArray:
+      payload:
+        type: array
+        items:
+          type: number
+      headers:
+        type: array
+        items:
+          type: number
+    oneOfPayload:
+      payload:
+        oneOf:
+          - type: object
+            properties:
+              kind:
+                const: alpha
+            required:
+              - kind
+          - type: object
+            properties:
+              code:
+                type: number
+            required:
+              - code
+      headers:
+        oneOf:
+          - type: string
+          - type: number
+    anyOfPayload:
+      payload:
+        anyOf:
+          - type: object
+            properties:
+              name:
+                type: string
+            required:
+              - name
+          - type: 'null'
+      headers:
+        anyOf:
+          - type: string
+          - type: boolean
+    allOfAllOptional:
+      payload:
+        allOf:
+          - type: object
+            properties:
+              first:
+                type: string
+          - type: object
+            properties:
+              second:
+                type: number
+      headers:
+        allOf:
+          - type: object
+            properties:
+              optionalHeader:
+                type: string
+    allOfWithRequired:
+      payload:
+        allOf:
+          - type: object
+            properties:
+              id:
+                type: string
+            required:
+              - id
+          - type: object
+            properties:
+              label:
+                type: string
+      headers:
+        allOf:
+          - type: object
+            properties:
+              token:
+                type: string
+            required:
+              - token
+    emptySchema:
+      payload: {}
+      headers: {}
+    emptyObject:
+      payload:
+        type: object
+      headers:
+        type: object
+    allOptionalObject:
+      payload:
+        type: object
+        properties:
+          note:
+            type: string
+      headers:
+        type: object
+        properties:
+          hint:
+            type: string
+    objectWithRequired:
+      payload:
+        type: object
+        properties:
+          id:
+            type: string
+        required:
+          - id
+      headers:
+        type: object
+        properties:
+          authorization:
+            type: string
+        required:
+          - authorization
+    explicitContentType:
+      contentType: text/plain
+      payload:
+        type: string

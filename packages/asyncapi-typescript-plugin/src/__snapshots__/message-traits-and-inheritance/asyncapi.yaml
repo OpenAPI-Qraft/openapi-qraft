@@ -1,0 +1,134 @@
+# Intentional edge case: unresolved message trait $ref, escaped trait/correlationId keys, and multiple traits with headers
+asyncapi: '3.0.0'
+info:
+  title: Traits Baseline
+  version: '1.0.0'
+components:
+  messageTraits:
+    firstTrait:
+      name: FromFirstTrait
+    secondTrait:
+      name: FromSecondTrait
+    headersOnly:
+      contentType: application/json
+    baseTrait:
+      contentType: text/plain
+      headers:
+        type: object
+        properties:
+          baseHeader:
+            type: string
+        required:
+          - baseHeader
+      correlationId:
+        location: '$message.header#/baseId'
+    commonHeaders:
+      headers:
+        type: object
+        properties:
+          requestId:
+            type: string
+          traceId:
+            type: string
+        required:
+          - requestId
+    replyHeaders:
+      headers:
+        type: object
+        properties:
+          replyTo:
+            type: string
+        required:
+          - replyTo
+    'escaped/trait':
+      name: FromEscapedTrait
+      headers:
+        type: object
+        properties:
+          traceId:
+            type: string
+        required:
+          - traceId
+  correlationIds:
+    'trace/id':
+      location: '$message.header#/traceId'
+  messages:
+    nameless:
+      payload:
+        type: string
+    userSignedUp:
+      name: UserSignedUpEvent
+      payload:
+        type: string
+    fromSingleTrait:
+      traits:
+        - $ref: '#/components/messageTraits/firstTrait'
+      payload:
+        type: string
+    fromMultipleTraits:
+      traits:
+        - $ref: '#/components/messageTraits/firstTrait'
+        - $ref: '#/components/messageTraits/secondTrait'
+      payload:
+        type: string
+    overriddenByMessage:
+      name: ExplicitMessageName
+      traits:
+        - $ref: '#/components/messageTraits/secondTrait'
+      payload:
+        type: string
+    fromInlineTrait:
+      traits:
+        - $ref: '#/components/messageTraits/firstTrait'
+        - name: FromInlineTrait
+      payload:
+        type: string
+    fromEscapedTrait:
+      traits:
+        - $ref: '#/components/messageTraits/escaped~1trait'
+      payload:
+        type: string
+    unresolvedTrait:
+      traits:
+        - $ref: '#/components/messageTraits/doesNotExist'
+      payload:
+        type: string
+    overriddenByInlineTrait:
+      traits:
+        - $ref: '#/components/messageTraits/baseTrait'
+        - contentType: application/json
+          headers:
+            type: object
+            properties:
+              inlineHeader:
+                type: number
+            required:
+              - inlineHeader
+          correlationId:
+            $ref: '#/components/correlationIds/trace~1id'
+      payload:
+        type: string
+    inlineCorrelationOnly:
+      traits:
+        - correlationId:
+            location: '$message.header#/inlineCorrelation'
+      payload:
+        type: string
+    mergedHeaders:
+      traits:
+        - $ref: '#/components/messageTraits/commonHeaders'
+        - $ref: '#/components/messageTraits/replyHeaders'
+      payload:
+        type: string
+    messageAndTraitHeaders:
+      traits:
+        - $ref: '#/components/messageTraits/commonHeaders'
+      headers:
+        type: object
+        properties:
+          messageHeader:
+            type: string
+        required:
+          - messageHeader
+      payload:
+        type: string

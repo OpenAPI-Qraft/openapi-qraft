@@ -1,0 +1,14 @@
+asyncapi: '3.0.0'
+info:
+  title: Additional Properties Baseline
+  version: '1.0.0'
+components:
+  schemas:
+    bareObject:
+      type: object
+    closedObjectWithProperties:
+      type: object
+      properties:
+        identifier:
+          type: string
+      additionalProperties: false

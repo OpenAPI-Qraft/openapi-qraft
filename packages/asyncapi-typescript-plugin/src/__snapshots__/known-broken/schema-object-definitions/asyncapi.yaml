@@ -1,0 +1,20 @@
+# Intentional edge case: Draft-07 "definitions" keyword targeted by local $ref
+asyncapi: '3.0.0'
+info:
+  title: Definitions Baseline
+  version: '1.0.0'
+components:
+  schemas:
+    Envelope:
+      type: object
+      definitions:
+        Metadata:
+          type: object
+          properties:
+            source:
+              type: string
+          required:
+            - source
+      properties:
+        metadata:
+          $ref: '#/components/schemas/Envelope/definitions/Metadata'

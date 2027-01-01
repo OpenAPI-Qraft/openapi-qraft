@@ -1,0 +1,93 @@
+asyncapi: '3.0.0'
+info:
+  title: Reference Metadata Baseline
+  version: '1.0.0'
+servers:
+  public:
+    host: public.example.com
+    protocol: wss
+  'production/europe':
+    host: europe.example.com
+    protocol: wss
+channels:
+  orders:
+    address: /orders
+    messages:
+      orderCreated:
+        $ref: '#/components/messages/orderCreated'
+      orderAcknowledged:
+        $ref: '#/components/messages/orderAcknowledged'
+    servers:
+      - $ref: '#/servers/public'
+      - $ref: '#/servers/production~1europe'
+  noServersChannel:
+    address: /internal
+    messages:
+      ping:
+        $ref: '#/components/messages/orderCreated'
+  emptyServersChannel:
+    address: /empty-servers
+    servers: []
+  'user/signedUp':
+    address: /users/signedUp
+    messages:
+      'event/version1~beta':
+        $ref: '#/components/messages/orderCreated'
+    servers:
+      - $ref: '#/servers/production~1europe'
+operations:
+  fullReplyOperation:
+    action: receive
+    channel:
+      $ref: '#/channels/orders'
+    messages:
+      - $ref: '#/channels/orders/messages/orderCreated'
+    reply:
+      address:
+        $ref: '#/components/replyAddresses/replyAddress'
+      channel:
+        $ref: '#/channels/orders'
+      messages:
+        - $ref: '#/channels/orders/messages/orderAcknowledged'
+  replyMessagesOnlyOperation:
+    action: send
+    channel:
+      $ref: '#/channels/orders'
+    messages:
+      - $ref: '#/channels/orders/messages/orderCreated'
+    reply:
+      messages:
+        - $ref: '#/channels/orders/messages/orderAcknowledged'
+  replyAddressOnlyOperation:
+    action: send
+    channel:
+      $ref: '#/channels/orders'
+    reply:
+      address:
+        location: '$message.header#/replyTo'
+  noMessagesOperation:
+    action: send
+    channel:
+      $ref: '#/channels/orders'
+  emptyMessagesOperation:
+    action: send
+    channel:
+      $ref: '#/channels/orders'
+    messages: []
+  escapedKeysOperation:
+    action: send
+    channel:
+      $ref: '#/channels/user~1signedUp'
+    messages:
+      - $ref: '#/channels/user~1signedUp/messages/event~1version1~0beta'
+components:
+  messages:
+    orderCreated:
+      payload:
+        type: string
+    orderAcknowledged:
+      payload:
+        type: boolean
+  replyAddresses:
+    replyAddress:
+      location: '$message.header#/replyTo'

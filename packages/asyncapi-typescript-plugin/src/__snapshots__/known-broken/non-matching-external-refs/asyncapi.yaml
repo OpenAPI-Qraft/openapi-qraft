@@ -1,0 +1,30 @@
+# Intentional edge case: external YAML $refs and non-standard #/components/channels/... $ref
+asyncapi: '3.0.0'
+info:
+  title: Non-Matching Refs Baseline
+  version: '1.0.0'
+channels:
+  orders:
+    address: /orders
+    messages:
+      orderCreated:
+        $ref: '#/components/messages/orderCreated'
+operations:
+  nonMatchingRefsOperation:
+    action: send
+    channel:
+      $ref: 'external.yaml#/channels/orders'
+    messages:
+      - $ref: '#/components/messages/orderCreated'
+      - payload:
+          type: string
+    reply:
+      channel:
+        $ref: '#/components/channels/orders'
+      messages:
+        - $ref: 'external.yaml#/channels/orders/messages/acknowledgment'
+components:
+  messages:
+    orderCreated:
+      payload:
+        type: string

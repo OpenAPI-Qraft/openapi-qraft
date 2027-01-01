@@ -1,0 +1,120 @@
+# Intentional edge case: multi-format schemas (OpenAPI 3.0 nullable, OpenAPI 3.1 type: [string, null], Avro record) and inline/referenced AsyncAPI 3 structures
+asyncapi: '3.0.0'
+info:
+  title: AsyncAPI 3 Structures Baseline
+  version: '1.0.0'
+channels:
+  inlineChannel:
+    address: /inline
+    messages:
+      inlineMessage:
+        payload:
+          type: object
+          properties:
+            text:
+              type: string
+          required:
+            - text
+  referencedChannel:
+    $ref: '#/components/channels/sharedChannel'
+operations:
+  withInlineMessages:
+    action: send
+    channel:
+      $ref: '#/channels/inlineChannel'
+    messages:
+      - payload:
+          type: object
+          properties:
+            count:
+              type: number
+          required:
+            - count
+    traits:
+      - $ref: '#/components/operationTraits/auditTrait'
+      - summary: Inline operation trait summary
+  referencedOperation:
+    $ref: '#/components/operations/sharedOperation'
+  withReferencedReply:
+    action: send
+    channel:
+      $ref: '#/channels/inlineChannel'
+    reply:
+      $ref: '#/components/replies/sharedReply'
+components:
+  channels:
+    sharedChannel:
+      address: /shared
+      messages:
+        reply:
+          payload:
+            type: boolean
+  operations:
+    sharedOperation:
+      action: receive
+      channel:
+        $ref: '#/channels/inlineChannel'
+  operationTraits:
+    auditTrait:
+      summary: Audit trait summary
+      description: Adds audit metadata
+      bindings:
+        kafka:
+          clientId: audit-client
+  replies:
+    sharedReply:
+      address:
+        location: '$message.header#/replyTo'
+      channel:
+        $ref: '#/channels/inlineChannel'
+      messages:
+        - $ref: '#/channels/inlineChannel/messages/inlineMessage'
+  messages:
+    asyncapi3MultiFormat:
+      payload:
+        schemaFormat: 'application/vnd.aai.asyncapi+json;version=3.0.0'
+        schema:
+          type: object
+          properties:
+            id:
+              type: string
+          required:
+            - id
+    jsonSchemaDraft07MultiFormat:
+      payload:
+        schemaFormat: 'application/schema+json;version=draft-07'
+        schema:
+          type: object
+          properties:
+            version:
+              type: integer
+    jsonSchema202012MultiFormat:
+      payload:
+        schemaFormat: 'application/schema+json;version=https://json-schema.org/draft/2020-12/schema'
+        schema:
+          type: object
+          properties:
+            active:
+              type: boolean
+    openapi30MultiFormat:
+      payload:
+        schemaFormat: 'application/vnd.oai.openapi;version=3.0.0'
+        schema:
+          type: string
+          nullable: true
+    openapi31MultiFormat:
+      payload:
+        schemaFormat: 'application/vnd.oai.openapi;version=3.1.0'
+        schema:
+          type:
+            - string
+            - 'null'
+    avroMultiFormat:
+      payload:
+        schemaFormat: 'application/vnd.apache.avro;version=1.9.0'
+        schema:
+          type: record
+          name: UserRecord
+          fields:
+            - name: identifier
+              type: string

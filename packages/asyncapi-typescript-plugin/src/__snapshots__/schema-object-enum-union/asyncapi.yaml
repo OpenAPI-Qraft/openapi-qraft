@@ -1,0 +1,26 @@
+asyncapi: '3.0.0'
+info:
+  title: Enum Union Baseline
+  version: '1.0.0'
+components:
+  schemas:
+    Choice:
+      oneOf:
+        - type: string
+          enum:
+            - alpha
+            - beta
+        - type: string
+          enum:
+            - gamma
+            - delta
+    Alternative:
+      anyOf:
+        - type: string
+          enum:
+            - one
+            - two
+        - type: string
+          enum:
+            - three
+            - four
