@@ -1,5 +1,18 @@
 # @openapi-qraft/tanstack-query-react-types
 
+## 2.15.0-beta.15
+
+### Minor Changes
+
+- 5818b0c: Support `QueryFnOptionsByQueryKey` in direct operation invoke signatures for write operations generated with `--queryable-write-operations`:
+  - Add `ServiceOperationQueryableMutationFn` and `ServiceOperationMutationFnClientOptions` to `@openapi-qraft/tanstack-query-react-types` accepting `QueryFnOptionsByQueryKey<TSchema, TQueryParams, TMeta, TSignal> | ServiceOperationMutationFnOptions<TBody, TMutationParams, TMeta, TSignal>` (with non-`void`, `exactOptionalPropertyTypes`-safe `client` callback options), and add mutually exclusive `queryKey?: never` / `body?: never` guards to prevent conflicting options.
+  - Update `@openapi-qraft/tanstack-query-react-plugin` codegen to emit `ServiceOperationQueryableMutationFn` for write operations when `--queryable-write-operations` is enabled (preserving `QueryParameters` when `operationInvokeFn` is included), while keeping non-queryable write operation signatures unchanged.
+  - Update `operationInvokeFn` typing and strip `queryKey`/`body`/`parameters` cleanly before forwarding to `requestFn`, with runtime and type-level tests in `@openapi-qraft/react`.
+
+- a63b49a: Align 2nd `client` callback parameter typing in `ServiceOperationMutationFn` and `ServiceOperationQueryFn`:
+  - Add `ServiceOperationQueryFnClientOptions` in `@openapi-qraft/tanstack-query-react-types` (including `baseUrl?: string`, `parameters?: never` for no-parameter operations, and `Exclude<TParams, undefined>` for optional parameters) and use it for the 2nd `client` argument in `ServiceOperationQueryFn` as well as composing `ServiceOperationMutationFnClientOptions` on top of it.
+  - Use `ServiceOperationMutationFnClientOptions` for the 2nd `client` argument in `ServiceOperationMutationFn` so passing `requestFn` (or inline callbacks accessing `options.parameters` / `options.baseUrl`) works for all-optional, multipart, and no-body operations, including under `exactOptionalPropertyTypes: true`.
+
 ## 2.15.0-beta.14
 
 ### Patch Changes

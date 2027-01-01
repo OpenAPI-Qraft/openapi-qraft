@@ -1,5 +1,30 @@
 # @qraft/cli
 
+## 1.0.0-beta.14
+
+### Patch Changes
+
+- dc6a6bd: Replace placeholder README files with accurate package documentation and align package metadata (`description`, `keywords`, `homepage`, `bugs`, and `packageManager`) across `@qraft/asyncapi-plugin`, `@qraft/asyncapi-typescript-plugin`, `@qraft/plugin`, and `@qraft/cli`.
+- Updated dependencies [100c47c]
+- Updated dependencies [717fcd3]
+- Updated dependencies [9aeae6a]
+- Updated dependencies [822cd16]
+- Updated dependencies [960b397]
+- Updated dependencies [dc6a6bd]
+- Updated dependencies [316a824]
+- Updated dependencies [5818b0c]
+- Updated dependencies [d97d5c9]
+- Updated dependencies [a63b49a]
+- Updated dependencies [927942f]
+- Updated dependencies [7e13dd7]
+  - @qraft/asyncapi-typescript-plugin@1.0.0-beta.14
+  - @openapi-qraft/openapi-typescript-plugin@2.15.0-beta.15
+  - @qraft/asyncapi-plugin@1.0.0-beta.14
+  - @qraft/plugin@1.0.0-beta.14
+  - @openapi-qraft/tanstack-query-react-plugin@2.15.0-beta.15
+  - @openapi-qraft/plugin@2.15.0-beta.15
+  - @qraft/cli-utils@1.0.0-beta.14
+
 ## 1.0.0-beta.13
 
 ### Patch Changes

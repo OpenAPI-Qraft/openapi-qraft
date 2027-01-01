@@ -1,5 +1,23 @@
 # @qraft/plugin
 
+## 1.0.0-beta.14
+
+### Minor Changes
+
+- 927942f: Extract shared `parseBooleanOption` CLI boolean argument parser to `@qraft/plugin/lib/parseBooleanOption` and reuse it across `@qraft/asyncapi-typescript-plugin` and `@openapi-qraft/tanstack-query-react-plugin`.
+
+### Patch Changes
+
+- 717fcd3: Drop `@asyncapi/parser` and Rollup bundling in `@qraft/asyncapi-plugin`, unify the plugin API around `schema`, and add an AsyncAPI 3.x-aware external `$ref` bundler:
+  - Remove `@asyncapi/parser` and Rollup `_vendor`/`_virtual` bundling from `@qraft/asyncapi-plugin` (compiling directly with `tsc`), reducing published output size from ~16 MB to ~35 KB and eliminating the broken `@asyncapi/parser` `.d.ts` type import.
+  - Remove `document` (`AsyncAPIDocumentInterface`) and rename `rawSchema` to `schema` across `@qraft/asyncapi-plugin` (`readSchema`, `AsyncAPIQraftCommandActionOptions`) and `@qraft/asyncapi-typescript-plugin` (`asyncapiTS(schema, options)`, `generateSchemaTypes`, `AsyncAPIContext`).
+  - Add explicit AsyncAPI `3.x` version enforcement, flow-style and indented YAML support, `redocly: true` support, and root plus per-API `resolve.http.headers` support via Redocly's `readFileFromUrl`.
+  - Add `bundleAsyncAPIDocument` to resolve and hoist external local/HTTP `$ref`s into the appropriate AsyncAPI 3.0 `components/*` sections while preserving root `$ref` topology, `$refs` metadata, and circular references.
+  - Fix the lowercase `/docs/codegen/cli/redocly-config` documentation links in `@qraft/plugin`.
+
+- dc6a6bd: Replace placeholder README files with accurate package documentation and align package metadata (`description`, `keywords`, `homepage`, `bugs`, and `packageManager`) across `@qraft/asyncapi-plugin`, `@qraft/asyncapi-typescript-plugin`, `@qraft/plugin`, and `@qraft/cli`.
+- 7e13dd7: Unify root and per-API `apis.<name>.resolve.http.headers` merging via `getMergedRedoclyConfig` in `@qraft/plugin` and apply it in `@openapi-qraft/plugin` so per-API HTTP authentication headers work consistently alongside root-level rules.
+
 ## 1.0.0-beta.13
 
 ## 1.0.0-beta.12

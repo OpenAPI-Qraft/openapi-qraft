@@ -1,5 +1,16 @@
 # @openapi-qraft/plugin
 
+## 2.15.0-beta.15
+
+### Patch Changes
+
+- 7e13dd7: Unify root and per-API `apis.<name>.resolve.http.headers` merging via `getMergedRedoclyConfig` in `@qraft/plugin` and apply it in `@openapi-qraft/plugin` so per-API HTTP authentication headers work consistently alongside root-level rules.
+- Updated dependencies [717fcd3]
+- Updated dependencies [dc6a6bd]
+- Updated dependencies [927942f]
+- Updated dependencies [7e13dd7]
+  - @qraft/plugin@1.0.0-beta.14
+
 ## 2.15.0-beta.14
 
 ### Patch Changes

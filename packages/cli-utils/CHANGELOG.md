@@ -1,5 +1,15 @@
 # @qraft/cli-utils
 
+## 1.0.0-beta.14
+
+### Patch Changes
+
+- Updated dependencies [717fcd3]
+- Updated dependencies [dc6a6bd]
+- Updated dependencies [927942f]
+- Updated dependencies [7e13dd7]
+  - @qraft/plugin@1.0.0-beta.14
+
 ## 1.0.0-beta.13
 
 ### Patch Changes

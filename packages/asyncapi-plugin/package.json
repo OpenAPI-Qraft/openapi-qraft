@@ -1,6 +1,6 @@
 {
   "name": "@qraft/asyncapi-plugin",
-  "version": "1.0.0-beta.13",
+  "version": "1.0.0-beta.14",
   "license": "MIT",
   "description": "Shared AsyncAPI 3.x plugin base for @qraft/cli with document validation, HTTP header resolution, and external $ref bundling",
   "packageManager": "yarn@4.19.0",

@@ -1,5 +1,36 @@
 # @openapi-qraft/tanstack-query-react-plugin
 
+## 2.15.0-beta.15
+
+### Minor Changes
+
+- 5818b0c: Support `QueryFnOptionsByQueryKey` in direct operation invoke signatures for write operations generated with `--queryable-write-operations`:
+  - Add `ServiceOperationQueryableMutationFn` and `ServiceOperationMutationFnClientOptions` to `@openapi-qraft/tanstack-query-react-types` accepting `QueryFnOptionsByQueryKey<TSchema, TQueryParams, TMeta, TSignal> | ServiceOperationMutationFnOptions<TBody, TMutationParams, TMeta, TSignal>` (with non-`void`, `exactOptionalPropertyTypes`-safe `client` callback options), and add mutually exclusive `queryKey?: never` / `body?: never` guards to prevent conflicting options.
+  - Update `@openapi-qraft/tanstack-query-react-plugin` codegen to emit `ServiceOperationQueryableMutationFn` for write operations when `--queryable-write-operations` is enabled (preserving `QueryParameters` when `operationInvokeFn` is included), while keeping non-queryable write operation signatures unchanged.
+  - Update `operationInvokeFn` typing and strip `queryKey`/`body`/`parameters` cleanly before forwarding to `requestFn`, with runtime and type-level tests in `@openapi-qraft/react`.
+
+- d97d5c9: Reduce `@openapi-qraft/react` package size, runtime bundle footprint, and improve tree-shaking & code-splitting across usage patterns:
+  - Add direct `./qraftAPIClient` and `./qraftReactAPIClient` subpath exports in `@openapi-qraft/react` so non-React and server-side consumers can import `qraftAPIClient` without crossing the `'use client'` boundary or resolving `react`.
+  - Split internal `requestFn` helpers into dedicated `baseRequestFn`, `urlSerializer`, and `bodySerializer` modules while keeping full root-entry re-exports and moving `RequestFn*` / `OperationSchema` / `HeadersOptions` type imports to `@openapi-qraft/tanstack-query-react-types` directly.
+  - Decouple internal runtime modules for cleaner tree-shaking and ESM code-splitting: move `queryClient` assertions out of `qraftAPIClient` into `queryClient`-requiring helpers, separate standard vs. infinite query execution and `pageParam` merging (`qraftQueryFn` / `qraftInfiniteQueryFn`, `prepareQueryParameters` / `prepareInfiniteQueryParameters`), separate `resolveQueryOptions` / `resolveMutationOptions` binding primitives from `composeQueryOptions` / `composeMutationOptions`, extract framework-agnostic `createSecureRequestFn`, and streamline `bodySerializer`, `responseUtils`, `urlSerializer`, `mergeHeaders`, `composeQueryFilters`, `composeMutationFilters`, `Unstable_QraftSecureRequestFn`, `jwt-decode`, `qraftPredefinedParametersRequestFn`, and `operationInvokeFn`.
+  - Exclude colocated test files from the published package and omit duplicated `sourcesContent` from JS/CJS sourcemaps (`sourcemapExcludeSources: true`, since `src/` is published alongside `dist/`), reducing the unpacked package size by ~25% and unifying Rollup into a single multi-entry build pass.
+  - Update `@openapi-qraft/tanstack-query-react-plugin` to emit direct subpath imports (`@openapi-qraft/react/qraftAPIClient`, `@openapi-qraft/react/qraftReactAPIClient`, and `@openapi-qraft/react/callbacks/<name>`) instead of barrel imports in generated client factories (requires `@openapi-qraft/react` with the new subpath exports).
+
+### Patch Changes
+
+- a63b49a: Align 2nd `client` callback parameter typing in `ServiceOperationMutationFn` and `ServiceOperationQueryFn`:
+  - Add `ServiceOperationQueryFnClientOptions` in `@openapi-qraft/tanstack-query-react-types` (including `baseUrl?: string`, `parameters?: never` for no-parameter operations, and `Exclude<TParams, undefined>` for optional parameters) and use it for the 2nd `client` argument in `ServiceOperationQueryFn` as well as composing `ServiceOperationMutationFnClientOptions` on top of it.
+  - Use `ServiceOperationMutationFnClientOptions` for the 2nd `client` argument in `ServiceOperationMutationFn` so passing `requestFn` (or inline callbacks accessing `options.parameters` / `options.baseUrl`) works for all-optional, multipart, and no-body operations, including under `exactOptionalPropertyTypes: true`.
+
+- 927942f: Extract shared `parseBooleanOption` CLI boolean argument parser to `@qraft/plugin/lib/parseBooleanOption` and reuse it across `@qraft/asyncapi-typescript-plugin` and `@openapi-qraft/tanstack-query-react-plugin`.
+- Updated dependencies [717fcd3]
+- Updated dependencies [dc6a6bd]
+- Updated dependencies [927942f]
+- Updated dependencies [7e13dd7]
+  - @qraft/plugin@1.0.0-beta.14
+  - @openapi-qraft/plugin@2.15.0-beta.15
+  - @qraft/cli-utils@1.0.0-beta.14
+
 ## 2.15.0-beta.14
 
 ### Minor Changes
